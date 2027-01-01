@@ -1,0 +1,101 @@
+import type { JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import type { Quality } from "../../game/contract";
+import { ACTION_GROUPS, chordLabel, chordOf, defaultBindings, rebind, type Action, type BindingPreset } from "../../input/bindings";
+import type { Language, MessageKey } from "../../localization";
+import { Button, Segmented, Slider, Tabs, Toggle, type Tab } from "../components";
+import { useServices } from "../context";
+import { VOLUMES } from "../settings";
+
+type Page = "general" | "graphics" | "audio" | "controls" | "accessibility";
+const QUALITIES: readonly Quality[] = ["auto", "low", "medium", "high"];
+
+function Controls(): JSX.Element {
+  const { settings, localization: text } = useServices();
+  const { bindings, preset, edgeScroll, cameraSpeed } = settings.signal.value;
+  const [waiting, setWaiting] = useState<Action>();
+  const [displaced, setDisplaced] = useState<Action>();
+  useEffect(() => {
+    if (!waiting) return;
+    // Captured before anything else, so that Escape and Tab can be reached by the dialog only after this ends.
+    const listen = (event: KeyboardEvent): void => {
+      const chord = chordOf(event);
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!chord) return;
+      if (chord !== "Escape" || waiting === "menu") {
+        const result = rebind(settings.value.bindings, waiting, chord);
+        settings.update({ bindings: result.bindings });
+        setDisplaced(result.displaced);
+      }
+      setWaiting(undefined);
+    };
+    addEventListener("keydown", listen, true);
+    return () => removeEventListener("keydown", listen, true);
+  }, [waiting]);
+  return (
+    <>
+      <div class="sod-columns">
+        <Segmented label={text.t("settings.preset")} value={preset} options={(["explorer", "commander"] as const).map((value) => ({ value, label: text.t(`settings.preset.${value}`) }))} onChange={(next: BindingPreset) => settings.update({ preset: next, bindings: defaultBindings(next) })} />
+        <Slider label={text.t("settings.cameraSpeed")} value={cameraSpeed} min={0.5} max={2} step={0.1} format={(value) => text.percent(Math.round(value * 100))} onChange={(value) => settings.update({ cameraSpeed: value })} />
+      </div>
+      <p class="sod-second">{text.t(`settings.preset.${preset}.info`)}</p>
+      <Toggle label={text.t("settings.edgeScroll")} info={text.t("settings.edgeScroll.info")} checked={edgeScroll} onChange={(value) => settings.update({ edgeScroll: value })} />
+      {displaced && <p class="is-warning" role="status">{text.t("settings.displaced", { name: text.t(`action.${displaced}`) })}</p>}
+      {Object.entries(ACTION_GROUPS).map(([group, actions]) => (
+        <section key={group}>
+          <h3>{text.t(`keys.${group}` as MessageKey)}</h3>
+          <ul class="sod-bindings">
+            {actions.map((action) => (
+              <li key={action}>
+                <span>{text.t(`action.${action}`)}</span>
+                <button type="button" class={`sod-binding${waiting === action ? " is-waiting" : ""}`} aria-label={text.t("settings.rebind", { name: text.t(`action.${action}`), key: chordLabel(bindings[action][0]) })} onClick={() => { setDisplaced(undefined); setWaiting(action); }}>
+                  {waiting === action ? text.t("settings.pressKey") : <bdi dir="ltr">{bindings[action].length ? bindings[action].map(chordLabel).join("  ·  ") : "–"}</bdi>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <section>
+        <h3>{text.t("keys.fixed")}</h3>
+        <ul class="sod-bindings">{(["select", "add", "box", "same", "order", "queue", "group", "recall", "pan", "zoom", "touch"] as const).map((key) => <li key={key}><span>{text.t(`keys.${key}`)}</span><span class="sod-second">{text.t(`keys.${key}.how`)}</span></li>)}</ul>
+      </section>
+      <Button onClick={() => settings.update({ bindings: defaultBindings(preset) })}>{text.t("settings.resetKeys")}</Button>
+    </>
+  );
+}
+
+export function SettingsView(): JSX.Element {
+  const { settings, localization: text, audio } = useServices();
+  const [page, setPage] = useState<Page>("general");
+  const value = settings.signal.value;
+  const tabs: readonly Tab<Page>[] = [
+    { id: "general", label: text.t("settings.general"), icon: "settings" }, { id: "graphics", label: text.t("settings.graphics"), icon: "graphics" }, { id: "audio", label: text.t("settings.audio"), icon: "sound" },
+    { id: "controls", label: text.t("settings.controls"), icon: "controls" }, { id: "accessibility", label: text.t("settings.accessibility"), icon: "accessibility" },
+  ];
+  return (
+    <Tabs vertical label={text.t("settings.title")} tabs={tabs} value={page} onChange={setPage} class="sod-settings">
+      {page === "general" && <>
+        <Segmented label={text.t("settings.language")} value={value.language} options={[{ value: "en", label: "English" }, { value: "ar", label: "العربية" }]} onChange={(language: Language) => settings.update({ language })} />
+        <Toggle label={text.t("settings.hints")} info={text.t("settings.hints.info")} checked={value.hints} onChange={(hints) => settings.update({ hints })} />
+        <Toggle label={text.t("settings.autosave")} info={text.t("settings.autosave.info")} checked={value.autosave} onChange={(autosave) => settings.update({ autosave })} />
+      </>}
+      {page === "graphics" && <>
+        <Segmented label={text.t("settings.quality")} value={value.quality} options={QUALITIES.map((quality) => ({ value: quality, label: text.t(`quality.${quality}`) }))} onChange={(quality) => settings.update({ quality })} />
+        <p class="sod-second">{text.t("settings.quality.info")}</p>
+      </>}
+      {page === "audio" && <>
+        <Toggle label={text.t("settings.mute")} checked={value.muted} onChange={(muted) => settings.update({ muted })} />
+        {VOLUMES.map((name) => <Slider key={name} label={text.t(`volume.${name}`)} value={value.volumes[name]} min={0} max={1} step={0.05} format={(level) => text.percent(Math.round(level * 100))} onChange={(level) => { settings.update({ volumes: { ...value.volumes, [name]: level } }); if (name === "effects") audio.play("hammer"); else if (name === "voice") audio.play("order"); }} />)}
+      </>}
+      {page === "controls" && <Controls />}
+      {page === "accessibility" && <>
+        <Slider label={text.t("settings.textScale")} value={value.textScale} min={0.85} max={1.4} step={0.05} format={(scale) => text.percent(Math.round(scale * 100))} onChange={(textScale) => settings.update({ textScale })} />
+        <Toggle label={text.t("settings.colorblind")} info={text.t("settings.colorblind.info")} checked={value.colorblind} onChange={(colorblind) => settings.update({ colorblind })} />
+        <Toggle label={text.t("settings.reducedMotion")} info={text.t("settings.reducedMotion.info")} checked={value.reducedMotion} onChange={(reducedMotion) => settings.update({ reducedMotion })} />
+        <Toggle label={text.t("settings.subtitles")} info={text.t("settings.subtitles.info")} checked={value.subtitles} onChange={(subtitles) => settings.update({ subtitles })} />
+      </>}
+    </Tabs>
+  );
+}

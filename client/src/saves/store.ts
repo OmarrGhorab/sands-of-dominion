@@ -1,0 +1,98 @@
+import { pack, readDetails, unpack, type SaveDetails } from "./envelope";
+
+export type SaveKind = "manual" | "quick" | "auto";
+export interface SaveEntry extends SaveDetails { id: string; kind: SaveKind; bytes: number }
+interface Row { id: string; kind: SaveKind; file: Uint8Array<ArrayBuffer> }
+
+const DATABASE = "sands-of-dominion";
+export const AUTO_SLOTS = 3;
+
+const done = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+});
+const settled = (transaction: IDBTransaction): Promise<void> => new Promise((resolve, reject) => {
+  transaction.oncomplete = () => resolve();
+  transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+});
+
+/** Saved games and campaign progress in this browser. Files and entries share one format, so export is a plain copy. */
+export class SaveStore {
+  #database: Promise<IDBDatabase> | undefined;
+
+  #open(): Promise<IDBDatabase> {
+    return (this.#database ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open(DATABASE, 1);
+      request.onupgradeneeded = () => {
+        // `entries` holds the details alone, so listing never reads megabytes of worlds.
+        request.result.createObjectStore("entries", { keyPath: "id" });
+        request.result.createObjectStore("files", { keyPath: "id" });
+        request.result.createObjectStore("campaign");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => { this.#database = undefined; reject(request.error ?? new Error("IndexedDB is unavailable")); };
+    }));
+  }
+
+  /** Newest first. */
+  async list(): Promise<SaveEntry[]> {
+    const entries = await done((await this.#open()).transaction("entries").objectStore("entries").getAll() as IDBRequest<SaveEntry[]>);
+    return entries.sort((a, b) => b.savedAt - a.savedAt);
+  }
+
+  async save(details: SaveDetails, world: Uint8Array, kind: SaveKind = "manual", id?: string): Promise<SaveEntry> {
+    return this.#put(id ?? (await this.#slot(kind)), kind, await pack(details, world), details);
+  }
+
+  /** The engine's bytes for a save. Throws `SaveError` when the file is damaged. */
+  async load(id: string): Promise<Uint8Array<ArrayBuffer>> { return unpack(await this.export(id)); }
+
+  async export(id: string): Promise<Uint8Array<ArrayBuffer>> {
+    const row = await done((await this.#open()).transaction("files").objectStore("files").get(id) as IDBRequest<Row | undefined>);
+    if (!row) throw new Error(`No save ${id}`);
+    return row.file;
+  }
+  /** Checks a file from disk fully before storing it. */
+  async import(file: Uint8Array<ArrayBuffer>): Promise<SaveEntry> {
+    await unpack(file);
+    return this.#put(crypto.randomUUID(), "manual", file, readDetails(file));
+  }
+
+  async rename(id: string, name: string): Promise<void> {
+    const entry = (await this.list()).find((one) => one.id === id);
+    if (!entry) throw new Error(`No save ${id}`);
+    const { id: _, kind, bytes: __, ...details } = entry;
+    await this.#put(id, kind, await pack({ ...details, name }, await this.load(id)), { ...details, name });
+  }
+  async remove(id: string): Promise<void> {
+    const transaction = (await this.#open()).transaction(["entries", "files"], "readwrite");
+    transaction.objectStore("entries").delete(id);
+    transaction.objectStore("files").delete(id);
+    await settled(transaction);
+  }
+
+  async campaignProgress(): Promise<string[]> {
+    return (await done((await this.#open()).transaction("campaign").objectStore("campaign").getAllKeys())) as string[];
+  }
+  async completeMission(mission: string): Promise<void> {
+    const transaction = (await this.#open()).transaction("campaign", "readwrite");
+    transaction.objectStore("campaign").put(Date.now(), mission);
+    await settled(transaction);
+  }
+
+  async #slot(kind: SaveKind): Promise<string> {
+    if (kind === "manual") return crypto.randomUUID();
+    if (kind === "quick") return "quick";
+    const autos = (await this.list()).filter((entry) => entry.kind === "auto");
+    for (let i = 1; i <= AUTO_SLOTS; i++) if (!autos.some((entry) => entry.id === `auto-${i}`)) return `auto-${i}`;
+    return autos.at(-1)!.id;
+  }
+  async #put(id: string, kind: SaveKind, file: Uint8Array<ArrayBuffer>, details: SaveDetails): Promise<SaveEntry> {
+    const entry: SaveEntry = { ...details, id, kind, bytes: file.length };
+    const transaction = (await this.#open()).transaction(["entries", "files"], "readwrite");
+    transaction.objectStore("entries").put(entry);
+    transaction.objectStore("files").put({ id, kind, file } satisfies Row);
+    await settled(transaction);
+    return entry;
+  }
+}

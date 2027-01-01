@@ -1,0 +1,73 @@
+import type { JSX } from "preact";
+import { useState } from "preact/hooks";
+import { BALANCE, PERSONALITIES } from "../../generated/data";
+import { mapScene } from "../art/maps";
+import { Button, Dialog, Emblem, IconButton, Portrait, Segmented, Select, TextField, Toggle } from "../components";
+import { useText } from "../context";
+import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "./names";
+import { defaultSetup, MAPS, MAX_OPPONENTS, randomSeed, SIZES, START_GOODS, type Opponent, type SkirmishSetup } from "./skirmish";
+
+const TEAMS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+
+export function MapPicker({ value, onChange }: { value: number; onChange: (map: number) => void }): JSX.Element {
+  const text = useText();
+  return (
+    <div class="sod-maps" role="radiogroup" aria-label={text.t("skirmish.map")}>
+      {MAPS.map((map) => (
+        <button key={map} type="button" role="radio" aria-checked={map === value} class="sod-map-card" onClick={() => onChange(map)}>
+          <svg viewBox="0 0 120 120" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mapScene(map) }} /><span>{text.t(MAP_KEYS[map]!)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function OpponentRow({ one, seat, onChange, onRemove }: { one: Opponent; seat: number; onChange: (next: Opponent) => void; onRemove: () => void }): JSX.Element {
+  const text = useText();
+  return (
+    <li class="sod-opponent">
+      <div class="sod-opponent-portrait"><Portrait ruler={PERSONALITIES[one.personality]!} /></div>
+      <div class="sod-opponent-main">
+        <Select label={text.t("skirmish.lord")} hideLabel value={one.personality} options={PERSONALITIES.map((_, id) => ({ value: id, label: text.lord(id), art: <Emblem seat={seat} personality={id} /> }))} onChange={(personality) => onChange({ ...one, personality })} />
+        <p class="sod-second">{text.lordInfo(one.personality)}</p>
+      </div>
+      <Select label={text.t("skirmish.difficulty")} value={one.difficulty} options={DIFFICULTY_KEYS.map((key, id) => ({ value: id, label: text.t(key) }))} onChange={(difficulty) => onChange({ ...one, difficulty })} />
+      <Select label={text.t("skirmish.team")} value={one.team} options={TEAMS.map((team) => ({ value: team as number, label: text.number(team + 1) }))} onChange={(team) => onChange({ ...one, team })} />
+      <IconButton size="small" icon="cross" label={text.t("skirmish.remove", { name: text.lord(one.personality) })} onClick={onRemove} />
+    </li>
+  );
+}
+
+export function SkirmishScreen({ onStart, onBack }: { onStart: (setup: SkirmishSetup) => void; onBack: () => void }): JSX.Element {
+  const text = useText();
+  const [setup, setSetup] = useState<SkirmishSetup>(defaultSetup);
+  const change = (patch: Partial<SkirmishSetup>): void => setSetup((old) => ({ ...old, ...patch }));
+  const { opponents } = setup;
+  const allied = opponents.length > 0 && opponents.every((one) => one.team === setup.team);
+  const add = (): void => {
+    const free = PERSONALITIES.findIndex((_, id) => !opponents.some((one) => one.personality === id));
+    change({ opponents: [...opponents, { personality: Math.max(0, free), difficulty: opponents.at(-1)?.difficulty ?? 2, team: opponents.length + 1 }] });
+  };
+  return (
+    <Dialog size="large" icon="skirmish" title={text.t("skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="army" disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t("skirmish.start")}</Button></>}>
+      <div class="sod-setup">
+        <section>
+          <h3>{text.t("skirmish.map")}</h3>
+          <MapPicker value={setup.map} onChange={(map) => change({ map })} />
+          <Segmented label={text.t("skirmish.size")} value={setup.size} options={SIZES.map((size) => ({ value: size as number, label: text.t(SIZE_KEYS[size]!) }))} onChange={(size) => change({ size })} />
+          <Segmented label={text.t("skirmish.goods")} value={setup.startGoods} options={START_GOODS.map((percent) => ({ value: percent as number, label: text.t(`goods.${percent}`) }))} onChange={(startGoods) => change({ startGoods })} />
+          <p class="sod-second">{text.t("skirmish.goods.info", { gold: (BALANCE.start_goods.gold * setup.startGoods) / 100, wood: (BALANCE.start_goods.wood * setup.startGoods) / 100, stone: (BALANCE.start_goods.stone * setup.startGoods) / 100 })}</p>
+          <div class="sod-seed"><TextField label={text.t("skirmish.seed")} latin value={setup.seed} maxLength={24} onInput={(seed) => change({ seed })} /><Button onClick={() => change({ seed: randomSeed() })}>{text.t("skirmish.newSeed")}</Button></div>
+          <Toggle label={text.t("skirmish.fog")} info={text.t("skirmish.fog.info")} checked={setup.fog} onChange={(fog) => change({ fog })} />
+        </section>
+        <section>
+          <h3>{text.t("skirmish.opponents")}<small class="sod-number">{text.t("resource.of", { have: opponents.length, limit: MAX_OPPONENTS })}</small></h3>
+          <div class="sod-self"><Emblem seat={0} /><strong>{text.t("lord.player")}</strong><Select label={text.t("skirmish.team")} value={setup.team} options={TEAMS.map((team) => ({ value: team as number, label: text.number(team + 1) }))} onChange={(team) => change({ team })} /></div>
+          <ul class="sod-opponents">{opponents.map((one, i) => <OpponentRow key={i} one={one} seat={i + 1} onChange={(next) => change({ opponents: opponents.map((old, j) => (j === i ? next : old)) })} onRemove={() => change({ opponents: opponents.filter((_, j) => j !== i) })} />)}</ul>
+          {opponents.length === 0 && <p class="sod-empty">{text.t("skirmish.alone")}</p>}
+          {opponents.length < MAX_OPPONENTS && <Button icon="plus" onClick={add}>{text.t("skirmish.add")}</Button>}
+        </section>
+      </div>
+    </Dialog>
+  );
+}

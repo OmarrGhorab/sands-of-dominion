@@ -1,0 +1,58 @@
+.sod-root {
+  --sod-icon-cut: var(--sod-panel);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--sod-text);
+  font: 400 var(--sod-rem) / 1.35 "Alegreya Sans", "Almarai", sans-serif;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sod-root:lang(ar) { font-family: "Almarai", "Alegreya Sans", sans-serif; line-height: 1.5; }
+.sod-root :where(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; padding: 0; }
+.sod-root :where(ul, ol) { list-style: none; }
+.sod-root :where(h1, h2, h3) { font-family: "Almendra", "Aref Ruqaa", serif; font-weight: 700; color: var(--sod-highlight); line-height: 1.15; }
+.sod-root:lang(ar) :where(h1, h2, h3) { font-family: "Aref Ruqaa", "Almendra", serif; line-height: 1.5; }
+.sod-root h2 { font-size: 1.5em; }
+.sod-root h3 { font-size: 1.25em; }
+.sod-root small { font-size: 0.875em; }
+.sod-root :where(button, input) { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; text-align: inherit; cursor: pointer; border-radius: var(--sod-radius); }
+.sod-root :where([aria-disabled="true"]) { cursor: not-allowed; }
+.sod-root *, .sod-root *::before, .sod-root *::after { box-sizing: border-box; }
+.sod-root em { font-style: normal; }
+
+/* One visible focus mark everywhere, readable on wood, brass and the world alike. */
+.sod-root :focus { outline: none; }
+.sod-root :focus-visible { outline: 3px solid var(--sod-highlight); outline-offset: 2px; box-shadow: 0 0 0 2px var(--sod-background); z-index: 1; }
+
+.sod-number { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum", "tnum"; }
+.sod-second { color: var(--sod-text-second); }
+.is-bad { color: var(--sod-danger-text); }
+.is-good { color: var(--sod-healthy-text); }
+.is-warning { color: var(--sod-low); }
+.sod-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.sod-icon { display: inline-block; flex: none; inline-size: 1.5em; block-size: 1.5em; vertical-align: middle; fill: currentColor; overflow: visible; }
+.sod-art .s { opacity: 0.58; }
+.sod-art .c, .sod-art .l { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sod-art .l { stroke: currentColor; }
+.sod-art .c { stroke: var(--sod-icon-cut); stroke-width: 3; }
+.sod-art .h { fill: var(--sod-icon-cut); }
+[dir="rtl"] .sod-mirror { transform: scaleX(-1); }
+.sod-emblem { flex: none; inline-size: 2.25em; block-size: 2.6em; }
+
+.sod-body, .sod-layers { position: absolute; inset: 0; pointer-events: none; }
+.sod-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--sod-s2); background: var(--sod-background); color: var(--sod-highlight); font-size: 1.25em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sod-root:not(.is-still) .sod-tooltip, .sod-root:not(.is-still) .sod-listbox { animation: sod-rise 120ms ease-out; }
+  .sod-root:not(.is-still) .sod-window { animation: sod-open 180ms ease-out; }
+  .sod-root:not(.is-still) .sod-toast { animation: sod-slide 220ms ease-out; }
+}
+.sod-root.is-still * { transition: none !important; }
+@keyframes sod-rise { from { opacity: 0; translate: 0 4px; } }
+@keyframes sod-open { from { opacity: 0; translate: 0 10px; } }
+@keyframes sod-slide { from { opacity: 0; translate: 0 14px; } }
