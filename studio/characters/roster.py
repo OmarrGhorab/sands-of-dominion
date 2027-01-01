@@ -340,11 +340,11 @@ def engineer_b(w):
     f.wear(trousers(f, w.linen, seed=56))
     boots(f, w.boot, 0.18, straps=w.leather)
     shirt = f.wear(tunic(f, w.olive_trim, hem=f.knee + 0.16, sleeve=0.5, seed=57, trim=0.03, band=False))
-    f.wear(gear.cuirass(f, w.leather, out=0.02, layers=shirt[:1], trim=w.dark, name="jerkin", ridge=0))
+    jerkin = f.wear(gear.cuirass(f, w.leather, out=0.02, layers=shirt[:1], trim=w.dark, name="jerkin", ridge=0))
     belt(f, w.dark, buckle=w.brass, wide=0.055)
     gear.hang(gear.hammer(w.wood, w.steel, 0.34, 0.09, 0.035), f, (0.2, -0.08, f.hip + 0.02), turn=(180, 0, 0))
     gear.hang(gear.bag(w.leather, w.brass, (0.16, 0.08, 0.14)), f, (-0.17, -0.12, f.hip + 0.06), turn=(0, 0, -45))
-    headcloth(f, w.team_plain, w.cord, layers=shirt[:1], seed=12)
+    headcloth(f, w.team_plain, w.cord, layers=[shirt[0], jerkin[0]], seed=12)
     gear.hold(gear.hammer(w.wood, w.steel, 0.82, 0.17, 0.085), f, "r", slide=-0.1)
     return f, {**EMPTY, **LOWERED, **ON_HIP}, {"r": (-0.3, -0.85, -0.3)}, "r"
 
@@ -412,11 +412,11 @@ def fire_archer(w):
     f.wear(trousers(f, w.charcoal, seed=22))
     boots(f, w.boot, 0.22, straps=w.leather)
     robe = f.wear(tunic(f, w.team, hem=f.knee + 0.08, sleeve=0.88, bell=-0.005, seed=23, trim=0.035))
-    f.wear(gear.cuirass(f, w.leather, out=0.02, layers=robe[:1], trim=w.dark, name="jerkin", ridge=0))
+    jerkin = f.wear(gear.cuirass(f, w.leather, out=0.02, layers=robe[:1], trim=w.dark, name="jerkin", ridge=0))
     belt(f, w.dark, buckle=w.brass)
     for s in "lr":
         gear.plates_on(f, w.leather, "lowerarm", "hand", s, (0.3, 0.92), 0.03, name="bracer", trim=w.dark)
-    headcloth(f, w.charcoal, w.brass_cord, layers=robe[:1], seed=8)
+    headcloth(f, w.charcoal, w.brass_cord, layers=[robe[0], jerkin[0]], seed=8)
     gear.hang(gear.quiver(w.dark, w.pale, w.steel, w.ember, count=9), f, (-0.25, 0.0, f.hip - 0.3), turn=(-10, 10, 0))
     gear.hold(gear.bow(w.wood, w.cord, grip=w.leather), f, "l", turn=180)
     gear.hold(gear.carried(gear.fire_arrow(w.wood, w.steel, w.ember, w.charcoal, w.dark, w.fire)), f, "r")

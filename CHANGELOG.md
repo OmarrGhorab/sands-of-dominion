@@ -12,6 +12,7 @@ Newest first. The number links to the pull request.
   them, gloves, and breastplates with a star. Seven more kinds of soldiers come in two looks.
 - Domes, portals, awnings and single planks have the colours they were designed with.
 - Braziers, ovens and forges burn with the same flames as burning arrows. No more white specks on shadowed walls.
+- Helmets, mail and blades mirror sky, sand and sun instead of looking like grey plaster.
 - Panels show the face of a soldier and the engine itself instead of a sign.
 - Realistic people, riders and animals: skinned figures with real faces, simulated cloth and recorded movement, made in
   Blender from code. Six kinds of soldiers come in two looks. Burning arrows carry flames from our own gas solver

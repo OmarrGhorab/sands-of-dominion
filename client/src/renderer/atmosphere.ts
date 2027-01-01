@@ -3,7 +3,7 @@ import {
   type DataArrayTexture, type Node,
 } from "three/webgpu";
 import {
-  cameraViewMatrix, dot, mix, output, positionWorld, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4,
+  cameraViewMatrix, dot, max, mix, output, positionWorld, pow, reflect, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4,
 } from "three/tsl";
 import type { View } from "../game/view";
 import { createDetail, Layer } from "./detail";
@@ -86,6 +86,16 @@ export class Atmosphere {
     const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
     return vec4(this.veil(color), output.a) as unknown as Node<"vec4">;
+  }
+
+  /** What polished metal shows of the world: sand below, haze at the horizon, blue above and the glare around the sun. */
+  mirror(normal: Node<"vec3">, rough: Node<"float">): Node<"vec3"> {
+    const way = reflect(this.toCamera.negate(), normal).toVar();
+    const blur = rough.mul(0.8).add(0.05);
+    const sky = mix(vec3(0.72, 0.62, 0.48), vec3(0.17, 0.27, 0.48), smoothstep(0, 0.9, way.y));
+    const sand = mix(vec3(0.3, 0.23, 0.155), vec3(0.11, 0.08, 0.055), smoothstep(0, -0.9, way.y));
+    const glare = pow(max(dot(way, vec3(SUN.x, SUN.y, SUN.z)), 0), mix(30, 4, rough)).mul(0.8);
+    return mix(sand, sky, smoothstep(blur.negate(), blur, way.y)).add(vec3(1, 0.84, 0.6).mul(glare)) as unknown as Node<"vec3">;
   }
 
   /** Fog of war: explored land turns to faded ink, unknown land to dark parchment. */

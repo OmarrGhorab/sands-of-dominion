@@ -10,6 +10,9 @@ from gear import sweep
 from headgear import ball
 from people import coordinates
 
+# A strap round a horse's head lies in a plane that also cuts its neck and chest. Only skin this near counts.
+HEAD = 0.17
+
 
 class Mount:
     """An animal to put things on."""
@@ -156,9 +159,9 @@ def rein_weights(far):
 def bridle(mount, leather, metal, tassel=None, cord=None, reins=None):
     """`reins` is where the hand is, if somebody rides."""
     made, head = [], lambda x, a, v: on_head(x, a, v)
-    nose, _ = strap(mount, head(0, 0.41, -0.03), ALONG, leather, 0.022, 0.005, zero=ABOVE)
-    throat, _ = strap(mount, head(0, 0.06, -0.06), ALONG * 0.95 - ABOVE * 0.3, leather, 0.018, 0.006, zero=ABOVE)
-    brow, line = strap(mount, head(0, 0.085, -0.02), ALONG, leather, 0.024, 0.006, (-78, 78), zero=ABOVE)
+    nose, round_it = strap(mount, head(0, 0.41, -0.03), ALONG, leather, 0.022, 0.005, zero=ABOVE, near_=HEAD)
+    throat, _ = strap(mount, head(0, 0.06, -0.06), ALONG * 0.95 - ABOVE * 0.3, leather, 0.018, 0.006, zero=ABOVE, near_=HEAD)
+    brow, line = strap(mount, head(0, 0.085, -0.02), ALONG, leather, 0.024, 0.006, (-78, 78), zero=ABOVE, near_=HEAD)
     made += [nose, throat, brow]
     for k in (1, -1):
         cheek = [head(k * 0.072, 0.07, -0.02), head(k * 0.091, 0.2, -0.045), head(k * 0.071, 0.33, -0.05), head(k * 0.056, 0.47, -0.058)]
@@ -186,9 +189,8 @@ def bridle(mount, leather, metal, tassel=None, cord=None, reins=None):
             stiff(m, mount.rig, "head")
     if tassel:
         made += tassels(mount, line, 0.05, tassel, cord, 0.06)
-        p = head(0, 0.34, -0.15)
-        for s in (0.0,):
-            made.append(stiff(finish(sweep("beard tassel", out([p, p - [0, 0, 0.05], p - [0, 0, 0.09], p - [0, 0, 0.27]]), [0.005, 0.008, 0.024, 0.032], 10), tassel, 0), mount.rig, "head"))
+        p = round_it[len(round_it) // 2]
+        made.append(stiff(finish(sweep("beard tassel", out([p, p - [0, 0, 0.05], p - [0, 0, 0.09], p - [0, 0, 0.27]]), [0.005, 0.008, 0.024, 0.032], 10), tassel, 0), mount.rig, "head"))
     return made
 
 

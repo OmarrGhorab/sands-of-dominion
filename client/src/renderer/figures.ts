@@ -1,6 +1,6 @@
 import { DoubleSide, MeshStandardNodeMaterial, type MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import {
-  attribute, cos, Fn, fract, interleavedGradientNoise, int, ivec2, mix, normalize, screenCoordinate, sin, texture, textureLoad,
+  attribute, cos, Fn, fract, interleavedGradientNoise, int, ivec2, mix, normalize, screenCoordinate, sin, smoothstep, texture, textureLoad,
   uv, varyingProperty, vec3, vec4,
 } from "three/tsl";
 import { UNITS } from "../generated/data";
@@ -99,13 +99,13 @@ function createFigureSurface(air: Atmosphere, figure: Figure): MeshStandardNodeM
   const dyed = vTone.rgb.mul(paint.r.mul(3.6));
   const seed = vMore.x;
   const sunned = vec3(1).add(vec3(0.12, 0.02, -0.1).mul(fract(seed.mul(7.3)).sub(0.5)));
-  // Plain grey iron looks like plaster when it has nothing to mirror, so it is drawn darker than it is.
-  const iron = mix(vec3(1), vec3(0.6, 0.62, 0.68), surface.g);
-  material.colorNode = vec4(mix(paint, dyed, surface.b).mul(iron).mul(sunned).mul(vMore.z), 1);
+  material.colorNode = vec4(mix(paint, dyed, surface.b).mul(sunned).mul(vMore.z), 1);
   material.roughnessNode = surface.r;
-  // There is no sky to mirror, in which real metal would be black.
-  material.metalnessNode = surface.g.mul(0.4);
+  // Where a seam lets armor into the edge of dyed cloth, the dye decides, or the edge would glitter.
+  const metal = surface.g.mul(smoothstep(0, 0.3, surface.b).oneMinus()).toVar();
+  material.metalnessNode = metal;
   let glow = vec3(0.5, 0.05, 0.02).mul(vTone.w).add(paint.mul(surface.a.oneMinus()).mul(3));
+  glow = glow.add(paint.mul(air.mirror(normal, surface.r as unknown as F)).mul(metal));
   if (fire) {
     // Firelight on whoever holds it, never steady.
     const flicker = sin(air.time.mul(13).add(seed.mul(40))).mul(0.16).add(sin(air.time.mul(31).add(seed.mul(90))).mul(0.1)).add(1);

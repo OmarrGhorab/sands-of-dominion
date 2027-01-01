@@ -42,11 +42,12 @@ for name in args.names:
     bpy.ops.wm.save_as_mainfile(filepath=str(args.folder / f"{name}.blend"))
     look.kindle()
     look.studio(tuple(map(int, args.size.split("x"))), args.samples)
+    # Far enough away that the tip of the weapon is in the picture too.
+    tall = max((ob.matrix_world @ v.co).z for ob in look.shown() for v in ob.data.vertices)
     if mounted:
-        look.shoot(args.folder / f"{name}.png", (0, -0.2, 1.42 if mount.top(0) < 1.8 else 1.62), 7.6 if mount.top(0) < 1.8 else 8.8, turn=-50, pitch=7)
+        high = max(3.9 if mount.top(0) < 1.8 else 4.5, tall + 0.75)
+        look.shoot(args.folder / f"{name}.png", (0, -0.2, high / 2 - 0.53), high / 36 * 70, turn=-50, pitch=7)
     else:
-        # Far enough away that the tip of the weapon is in the picture too.
-        tall = max((ob.matrix_world @ v.co).z for ob in look.shown() for v in ob.data.vertices)
         high = max(2.68, tall + 0.5)
         look.shoot(args.folder / f"{name}.png", (0, 0, high / 2 - 0.33), high / 36 * 70)
     if args.close:
