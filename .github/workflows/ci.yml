@@ -24,6 +24,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q lld-18 clang-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld
       - name: Install Blood
         run: tools/scripts/install-blood.sh && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Generated code is current
+        run: node tools/code-generation/generate.mjs --check
       - run: blood check
         working-directory: engine
       - run: blood lint

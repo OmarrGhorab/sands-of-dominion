@@ -1,0 +1,82 @@
+{
+  "$comment": "Binary interface of the simulation module. Everything is little-endian i32 words. Packed fields list [name, bits] from the low bit up. tools/code-generation turns this into Blood, TypeScript and Rust.",
+  "abi": 2,
+  "units_per_tile": 1024,
+  "max_players": 8,
+  "neutral": 255,
+  "enums": {
+    "Terrain": ["sand", "dune", "grass", "fertile", "rock", "cliff", "shallow", "water", "deep", "road"],
+    "Feature": ["none", "palm", "tree", "stone", "iron", "game", "ruin", "bush"],
+    "MapKind": ["oasis", "river_valley", "desert", "mountain_pass", "coast", "plains", "showcase"],
+    "Controller": ["none", "human", "computer"],
+    "Season": ["spring", "summer", "autumn", "winter"],
+    "Anim": ["idle", "walk", "attack", "shoot", "work", "carry", "die", "repair"],
+    "Formation": ["line", "column", "square", "wedge", "shield_wall", "loose", "defensive"],
+    "Relation": ["war", "ceasefire", "peace", "allied"],
+    "ProjectileKind": ["arrow", "bolt", "fire_arrow", "javelin", "boulder", "oil"],
+    "Fog": ["hidden", "explored", "visible"],
+    "Command": ["none", "move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "build", "build_line", "demolish", "repair", "toggle_gate", "recruit", "cancel_recruit", "set_rally", "set_product", "set_paused", "set_tax", "set_ration", "trade", "diplomacy", "pour_oil", "upgrade", "research", "surrender"],
+    "Reject": ["ok", "unknown_command", "not_yours", "no_such_target", "off_map", "blocked_terrain", "occupied", "too_expensive", "limit_reached", "needs_fertile_ground", "needs_shore", "needs_resource_nearby", "no_population", "missing_equipment", "queue_full", "not_available", "under_attack", "not_connected", "defeated", "needs_building", "already_done"],
+    "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease"],
+    "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute"]
+  },
+  "records": {
+    "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reserved"],
+    "Unit": [
+      "id",
+      [["kind", 8], ["owner", 8], ["anim", 8], ["flags", 8]],
+      "x",
+      "y",
+      [["z", 16], ["facing", 8], ["carrying", 8]],
+      [["hp", 8], ["morale", 8], ["stamina", 8], ["level", 8]]
+    ],
+    "Building": [
+      "id",
+      [["kind", 8], ["owner", 8], ["rotation", 8], ["flags", 8]],
+      [["x", 16], ["y", 16]],
+      [["hp", 8], ["progress", 8], ["workers", 8], ["fire", 8]],
+      [["stock", 16], ["good", 8], ["work", 8]]
+    ],
+    "Projectile": ["id", [["kind", 8], ["owner", 8], ["progress", 16]], "from_x", "from_y", "to_x", "to_y", [["from_z", 16], ["to_z", 16]]],
+    "Event": ["tick", [["kind", 8], ["player", 8], ["a", 16]], "x", "y", "b"],
+    "Tile": [[["index", 32]], [["terrain", 8], ["height", 8], ["feature", 8], ["amount", 8]]],
+    "Player": [
+      [["id", 8], ["team", 8], ["controller", 8], ["alive", 8]],
+      [["personality", 8], ["relation", 8], ["offer", 8], ["visible", 8]],
+      "score",
+      { "goods": 21 },
+      { "income": 21 },
+      { "prices": 21 },
+      { "capacity": 4 },
+      "population",
+      "housing",
+      "unemployed",
+      "jobs",
+      "army",
+      "upkeep",
+      "happiness",
+      { "happiness_parts": 10 },
+      "tax",
+      "ration",
+      "food_days",
+      "health",
+      "security",
+      "productivity",
+      "technologies",
+      "researching",
+      "research_progress",
+      "kills",
+      "losses",
+      "buildings_lost",
+      "reserved"
+    ],
+    "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"]
+  },
+  "flags": {
+    "Unit": ["selected_by_owner", "on_wall", "burning", "stealth", "broken", "holding", "villager_soldier", "charging"],
+    "Building": ["gate_open", "paused", "no_workers", "no_input", "storage_full", "no_resource", "upgraded", "connected"]
+  },
+  "happiness_parts": ["tax", "ration", "variety", "housing", "water", "services", "safety", "jobs", "casualties", "health"],
+  "stores": ["warehouse", "granary", "cistern", "armory"],
+  "weather": ["clear", "rain", "sandstorm", "drought"]
+}

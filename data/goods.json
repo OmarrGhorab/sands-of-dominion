@@ -1,0 +1,26 @@
+{
+  "$comment": "Order is the good's id. store: where carriers take it. price: base market price in gold for 10 units.",
+  "goods": [
+    { "key": "gold", "store": "none", "price": 0 },
+    { "key": "wood", "store": "warehouse", "price": 8 },
+    { "key": "stone", "store": "warehouse", "price": 12 },
+    { "key": "iron", "store": "warehouse", "price": 40 },
+    { "key": "water", "store": "cistern", "price": 4 },
+    { "key": "wheat", "store": "warehouse", "price": 16 },
+    { "key": "flour", "store": "warehouse", "price": 26 },
+    { "key": "bread", "store": "granary", "price": 16, "food": true },
+    { "key": "meat", "store": "granary", "price": 18, "food": true },
+    { "key": "fruit", "store": "granary", "price": 14, "food": true },
+    { "key": "fish", "store": "granary", "price": 15, "food": true },
+    { "key": "cheese", "store": "granary", "price": 17, "food": true },
+    { "key": "swords", "store": "armory", "price": 120 },
+    { "key": "spears", "store": "armory", "price": 50 },
+    { "key": "bows", "store": "armory", "price": 60 },
+    { "key": "crossbows", "store": "armory", "price": 110 },
+    { "key": "shields", "store": "armory", "price": 60 },
+    { "key": "leather_armor", "store": "armory", "price": 60 },
+    { "key": "metal_armor", "store": "armory", "price": 130 },
+    { "key": "horses", "store": "armory", "price": 160 },
+    { "key": "siege_parts", "store": "armory", "price": 140 }
+  ]
+}

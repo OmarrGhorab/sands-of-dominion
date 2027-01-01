@@ -556,6 +556,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "protocol"
+version = "0.1.0"
+
+[[package]]
 name = "pulley-interpreter"
 version = "52.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
