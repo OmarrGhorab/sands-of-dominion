@@ -6,7 +6,7 @@ import { readGlb } from "./glb.mjs";
 const root = new URL("../../", import.meta.url), dir = new URL("client/public/models/", root);
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 const { buildings } = json("data/buildings.json"), { units } = json("data/units.json"), manifest = json("client/public/models/models.json");
-const materials = new Set("stone stone_dark plaster wood wood_dark thatch tile metal brass cloth team skin leather foliage trunk wheat water glow dirt hide".split(" "));
+const materials = new Set("stone stone_dark plaster wood wood_dark thatch tile metal brass cloth team skin leather foliage trunk wheat water glow dirt hide rock".split(" "));
 const props = `palm_a palm_b palm_c tree_a tree_b bush_a bush_b rock_a rock_b rock_c stone_deposit iron_deposit cliff_a ruin_a ruin_b fruit_tree
   reeds crate barrel cart market_stall banner torch horse camel goat gazelle rubble_small rubble_large scaffold boat arrow bolt javelin boulder villager_b`.split(/\s+/);
 const joined = ["palisade", "sandstone_wall", "reinforced_wall", "barricade", "aqueduct", "trench", "irrigation_canal"];
@@ -53,7 +53,8 @@ for (const key of files) {
     const over = Math.max(-min[axis], max[axis]) - size / 2;
     if (over > (want.slack ?? 0.15)) say(`${over.toFixed(2)} m outside its footprint along ${"xyz"[axis]}`);
   }
-  if (min[1] < -0.6 || min[1] > 0.3) say(`lowest point is ${min[1].toFixed(2)} m`);
+  // Piers reach down into the water.
+  if (min[1] < (key === "fishing_dock" ? -2 : -0.6) || min[1] > 0.3) say(`lowest point is ${min[1].toFixed(2)} m`);
   if (want.top && max[1] < want.top - 0.05) say(`top is ${max[1].toFixed(2)} m, units walk at ${want.top} m`);
   if (!entry) say("missing from models.json");
   for (const part of want.parts ?? []) if (!parts.has(part)) say(`no part ${part}`);

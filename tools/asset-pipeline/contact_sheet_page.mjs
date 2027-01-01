@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "/three/examples/jsm/loaders/GLTFLoader.js";
 
 const base = {
-  stone: 0xd6b27a, stone_dark: 0xa88457, plaster: 0xe6d1a6, wood: 0xa87d4c, wood_dark: 0x72502f, thatch: 0xc9a457, tile: 0xc06a44,
-  metal: 0x8d9199, brass: 0xd9aa49, cloth: 0xf2ead8, team: 0x9f3030, skin: 0xb07a50, leather: 0x80522f, foliage: 0x5d8a42,
-  trunk: 0x9a754a, wheat: 0xd9b348, water: 0x398c9a, glow: 0xffb347, dirt: 0xb3925f, hide: 0xb58352,
+  stone: 0xd2aa6e, stone_dark: 0xa98355, plaster: 0xddbc85, wood: 0x8a5d36, wood_dark: 0x5b3d28, thatch: 0xc79c58, tile: 0xb5623e,
+  metal: 0x8f9296, brass: 0xc08a3e, cloth: 0xe9dcc0, team: 0xb0302a, skin: 0xa8714a, leather: 0x704a2c, foliage: 0x6c8a3e,
+  trunk: 0x8c6a45, wheat: 0xddaf4b, water: 0x2f97a0, glow: 0xffb04a, dirt: 0xa67a4b, hide: 0xa57a4e, rock: 0xd3b789,
 };
 const SIZE = 512;
 /** Draws a repeating 2 m texture and uses it as both tone and relief. */
@@ -34,7 +34,7 @@ const pantiles = texture((c, rand) => {
   for (let i = 0; i < 10; i++) { const x = i * SIZE / 10, g = c.createLinearGradient(x, 0, x + SIZE / 10, 0); g.addColorStop(0, "#a0a0a0"); g.addColorStop(0.5, "#fff"); g.addColorStop(1, "#a0a0a0"); c.fillStyle = g; c.fillRect(x, 0, SIZE / 10 + 1, SIZE); }
   for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(120,50,20,${rand() * 0.2})`; c.fillRect(Math.floor(rand() * 10) * SIZE / 10, rand() * SIZE, SIZE / 10, 60); }
 });
-const maps = { tile: pantiles, stone: masonry, stone_dark: masonry, wood: grain, wood_dark: grain, trunk: grain, thatch: straw, wheat: straw, plaster: rough, dirt: rough };
+const maps = { tile: pantiles, stone: masonry, stone_dark: masonry, wood: grain, wood_dark: grain, trunk: grain, thatch: straw, wheat: straw, plaster: rough, dirt: rough, rock: rough };
 const materials = Object.fromEntries(Object.entries(base).map(([name, color]) => [name, new THREE.MeshStandardMaterial({
   color, vertexColors: true, map: maps[name] ?? null, bumpMap: maps[name] ?? null, bumpScale: 3,
   roughness: name === "metal" || name === "brass" ? 0.45 : name === "water" ? 0.15 : 0.9, metalness: name === "metal" || name === "brass" ? 0.5 : 0,
@@ -75,7 +75,7 @@ window.draw = async ({ cells, columns, cell, angle = 45, pitch = 35 }) => {
     const box = new THREE.Box3().setFromObject(group), ball = box.getBoundingSphere(new THREE.Sphere());
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xd8b77b, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.005; ground.receiveShadow = true;
-    scene.add(ground, new THREE.HemisphereLight(0xcfe0f5, 0xb98a4e, 1.5));
+    scene.add(ground, new THREE.HemisphereLight(0xcfe0f5, 0xb98a4e, 1.9));
     const sun = new THREE.DirectionalLight(0xffe2b0, 4.2), r = ball.radius * 1.3;
     sun.position.copy(ball.center).add(new THREE.Vector3(-0.35, 1.0, 0.75).multiplyScalar(r * 3));
     sun.target.position.copy(ball.center);
