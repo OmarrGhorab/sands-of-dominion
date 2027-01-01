@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+target/
+.blood/
+test-results/
+playwright-report/
+.env
+*.log
