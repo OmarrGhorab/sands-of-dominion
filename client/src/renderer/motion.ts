@@ -30,7 +30,7 @@ const RULES: readonly [RegExp, Motion][] = [
   [/^(sail|blade|rotor|fan)/, Motion.sails],
   [/^(flag|banner|pennant|cloth)/, Motion.flag],
   [/^(gate|portcullis|door)/, Motion.gate],
-  [/^(bridge|deck)/, Motion.bridge],
+  [/^(bridge|deck|ramp)/, Motion.bridge],
   [/^(bucket|rope)/, Motion.bucket],
 ];
 

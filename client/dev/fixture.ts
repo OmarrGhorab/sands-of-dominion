@@ -119,7 +119,7 @@ export class Fixture {
       const wave = Math.sin(x * 0.11 + 2) * Math.cos(y * 0.13) + Math.sin(x * 0.05 - y * 0.07) * 0.8;
       if (wave > 0.75) this.terrain[tile] = Terrain.dune;
       const off = Math.abs(y - this.river(x % 128));
-      if (off < 9) this.terrain[tile] = hash(x, y) < 0.72 - off * 0.05 ? Terrain.grass : Terrain.sand;
+      if (off < 11) this.terrain[tile] = hash(x, y) < 0.95 - off * 0.07 ? Terrain.grass : Terrain.sand;
       if (off < 6.3) this.terrain[tile] = Terrain.grass;
       if (off < 5.2) this.terrain[tile] = Terrain.shallow;
       if (off < 4) this.terrain[tile] = Terrain.water;
@@ -161,7 +161,7 @@ export class Fixture {
       const grove = Math.sin(x * 0.4 + 1) * Math.cos(y * 0.37) * 0.25;
       if (terrain === Terrain.grass) { if (roll < 0.34 + grove) grow(Feature.palm, 60 + roll * 400); else if (roll < 0.52) grow(Feature.bush, 20); else if (roll < 0.57) grow(Feature.tree, 100); }
       else if (terrain === Terrain.rock || terrain === Terrain.cliff) { if (roll < 0.2) grow(Feature.stone, 200); else if (roll < 0.23) grow(Feature.iron, 200); }
-      else if (terrain === Terrain.sand) { const near = Math.hypot(x - 64, y - 62); if (roll < (near < 30 ? 0.05 : 0.02)) grow(Feature.palm, 90); else if (roll < 0.085) grow(Feature.bush, 20); else if (roll > 0.9985) grow(Feature.ruin, 100); else if (roll > 0.997) grow(Feature.game, 3); }
+      else if (terrain === Terrain.sand) { const near = Math.hypot(x - 64, y - 62); if (roll < (near < 34 ? 0.075 + Math.max(0, grove) * 0.5 : 0.025)) grow(Feature.palm, 90); else if (roll < (near < 34 ? 0.16 : 0.07)) grow(Feature.bush, 20); else if (roll > 0.9985) grow(Feature.ruin, 100); else if (roll > 0.997) grow(Feature.game, 3); }
       else if (terrain === Terrain.dune && roll < 0.01) grow(Feature.bush, 10);
     }
   }
@@ -193,7 +193,7 @@ export class Fixture {
     this.build("barracks", 55, 50, 0);
     this.build("house", 56, 57); this.build("house", 56, 64, 1); this.build("house", 59, 69);
     this.build("house", 55, 69, 1); this.build("mosque", 72, 50); this.build("house", 73, 57); this.build("tavern", 74, 61, 1);
-    this.build("garden", 69, 58); this.build("granary", 56, 60, 1);
+    this.build("garden", 69, 58); this.build("house", 70, 62); this.build("house", 60, 60); this.build("house", 73, 70, 1); this.build("shrine", 58, 54); this.build("granary", 56, 60, 1);
     // Outside: farms and food to the west, industry to the south-west, a quay on the river.
     this.build("wheat_farm", 30, 48, 0, { work: 230 }); this.build("wheat_farm", 36, 48, 0, { work: 205 }); this.build("wheat_farm", 30, 54, 0, { work: 170 }); this.build("wheat_farm", 36, 54, 0, { work: 245 });
     this.build("orchard", 31, 61, 0, { work: 200 });
@@ -202,7 +202,7 @@ export class Fixture {
     this.build("stone_quarry", 41, 76); this.build("lumber_camp", 55, 41); this.build("warehouse", 46, 75);
     this.build("stable", 70, 79); this.build("archery_range", 77, 79); this.build("blacksmith", 84, 73, 1); this.build("siege_workshop", 86, 77);
     this.build("fishing_dock", 70, 36, 2); this.build("house", 84, 60); this.build("house", 88, 62, 1); this.build("house", 84, 66); this.build("shrine", 88, 66);
-    this.build("house", 92, 70, 0, { progress: 120 });
+    this.build("house", 88, 70); this.build("house", 80, 86, 1); this.build("house", 84, 88); this.build("house", 56, 84, 1); this.build("house", 46, 82); this.build("house", 92, 70, 0, { progress: 120 });
     this.build("trading_post", 92, 74, 0, { owner: 0 });
     // Flatten the ground under everything.
     for (const b of this.buildings) { const [w, h] = BUILDINGS[b.kind]!.size; for (let j = 0; j < Math.max(w, h); j++) for (let i = 0; i < Math.max(w, h); i++) this.height[(b.y + j) * this.size + b.x + i] = 8; }

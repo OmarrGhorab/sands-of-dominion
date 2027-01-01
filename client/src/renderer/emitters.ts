@@ -22,6 +22,10 @@ export function fireAt(particles: Particles, x: number, y: number, z: number, he
   if (Math.random() < 0.7) particles.emit({ ...at, y: at.y + size * 0.5, vy: 2.9, vx: jitter(0.3), vz: jitter(0.3), life: 4.5, from: 1.4, to: 5, sheet: Sheet.smoke, color: SOOT, alpha: 0.55 * heat + 0.2 });
 }
 
+export function lampAt(particles: Particles, x: number, y: number, z: number): void {
+  particles.emit({ x, y: y - 0.1, z, life: 0.7, from: 0.9, to: 0.8, sheet: Sheet.fire, color: FLAME, alpha: 0.85 });
+}
+
 /** The cloud around a falling building or a landing boulder. */
 export function dustRing(particles: Particles, x: number, y: number, z: number, radius: number, share: number): void {
   const count = Math.ceil((10 + radius * 9) * share);

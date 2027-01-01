@@ -33,6 +33,8 @@ export class Scenery {
   }
 
   update(): void {
+    // From high up pebbles and tufts are less than a pixel.
+    const far = this.stage.rig.currentZoom < 0.5;
     if (!this.stage.rig.moved && this.dirty.size === 0 && this.shown) return;
     for (const chunk of this.dirty) this.packed.delete(chunk);
     const metres = CHUNK * TILE;
@@ -40,7 +42,7 @@ export class Scenery {
     for (let y = 0; y < this.chunks; y++) for (let x = 0; x < this.chunks; x++) {
       if (this.stage.rig.sees((x + 0.5) * metres, (y + 0.5) * metres, metres * 0.75 + 8)) visible.push(y * this.chunks + x);
     }
-    const shown = visible.join();
+    const shown = `${far}:${visible.join()}`;
     const same = shown === this.shown && !visible.some((chunk) => this.dirty.has(chunk));
     this.dirty.clear();
     if (same) return;
@@ -50,7 +52,10 @@ export class Scenery {
     for (const chunk of visible) {
       let lists = this.packed.get(chunk);
       if (!lists) this.packed.set(chunk, (lists = this.pack(chunk)));
-      for (const [key, list] of lists) (key[0] === "~" ? this.small.get(key.slice(1)) : this.solid.get(key)).append(list);
+      for (const [key, list] of lists) {
+        if (key[0] !== "~") this.solid.get(key).append(list);
+        else if (!far) this.small.get(key.slice(1)).append(list);
+      }
     }
     this.solid.end();
     this.small.end();
@@ -101,6 +106,10 @@ export class Scenery {
         case Feature.game: for (let i = 0; i < clamp(amount, 1, 3); i++) add("gazelle", ...spot(i + 1), 0.9 + roll(i) * 0.2); break;
       }
       if (feature !== Feature.none) continue;
+      if (terrain < Terrain.rock && roll(60) < 0.2 * plants && this.byBuilding(tx, ty)) {
+        add(["crate", "barrel", "bush_a", "bush_b", "barrel", "bush_a"][(roll(61) * 6) | 0]!, ...spot(62), 0.8 + roll(63) * 0.3);
+        continue;
+      }
       // Dressing that means nothing to the game: pebbles, tufts and reeds.
       if (terrain === Terrain.shallow) {
         if (this.byLand(tx, ty)) {
@@ -128,6 +137,10 @@ export class Scenery {
   private reed(add: (key: string, x: number, z: number, size: number) => void, x: number, z: number, roll: number): void {
     const { ground } = this.stage;
     if (ground.waterAt(x, z) - ground.heightAt(x, z) < 0.55) add("reeds", x, z, 0.7 + roll * 0.6);
+  }
+
+  private byBuilding(x: number, y: number): boolean {
+    return this.occupied(x + 1, y) || this.occupied(x - 1, y) || this.occupied(x, y + 1) || this.occupied(x, y - 1);
   }
 
   private byLand(x: number, y: number): boolean {

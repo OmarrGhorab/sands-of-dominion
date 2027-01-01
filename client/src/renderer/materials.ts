@@ -182,6 +182,12 @@ export function createSurface(air: Atmosphere, kind: SurfaceKind): MeshStandardN
       const dyed = select(dye.lessThan(0.3), vec3(0.62, 0.5, 0.33), select(dye.lessThan(0.55), vec3(0.075, 0.13, 0.25), select(dye.lessThan(0.8), vec3(0.36, 0.1, 0.055), vec3(0.2, 0.2, 0.085))));
       paint = select(isMaterial(id, "cloth"), dyed, paint) as unknown as V3;
     }
+    if (kind === "still") {
+      const swatch = id.sub(round(id)).mul(2.4).add(fract(seed.mul(3.7)));
+      const dye = fract(swatch);
+      const awning = select(dye.lessThan(0.34), look.rgb, select(dye.lessThan(0.56), vec3(0.42, 0.085, 0.045), select(dye.lessThan(0.78), vec3(0.19, 0.29, 0.34), vec3(0.6, 0.27, 0.085))));
+      paint = select(isMaterial(id, "cloth"), awning, paint) as unknown as V3;
+    }
     const color = paint.mul(sampled.x.mul(2)).mul(mix(coolness, warmth, sampled.y)).toVar();
     if (kind !== "unit") {
       const height = positionWorld.y.sub(base);

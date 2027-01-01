@@ -21,11 +21,13 @@ export interface Model {
 }
 
 const STRIDE = 16;
+const SWATCH = 0.06;
 
 /** Collects parts into one model. */
 export class ModelBuilder {
   private readonly vertices: number[] = [];
   private readonly indices: number[] = [];
+  private pieces = 0;
   private readonly materials = new Set<string>();
 
   constructor(private readonly info: ModelInfo = {}) {}
@@ -46,13 +48,16 @@ export class ModelBuilder {
     const normal = geometry.getAttribute("normal");
     const normalMatrix = transform && new Matrix3().getNormalMatrix(transform);
     const base = this.vertices.length / STRIDE;
+    // The fraction of the material number tells pieces apart, so that the awnings of one market differ in color.
+    const piece = material === "cloth" ? pieces(geometry) : undefined;
+    const first = this.pieces++;
     const p = new Vector3();
     const n = new Vector3();
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i);
       n.fromBufferAttribute(normal, i);
       if (transform) { p.applyMatrix4(transform); n.applyMatrix3(normalMatrix!).normalize(); }
-      this.vertices.push(p.x, p.y, p.z, n.x, n.y, n.z, id, motion, parentMotion, 1, ...pivot, ...parentPivot);
+      this.vertices.push(p.x, p.y, p.z, n.x, n.y, n.z, id + ((first + (piece?.[i] ?? 0)) % 7) * SWATCH, motion, parentMotion, 1, ...pivot, ...parentPivot);
     }
     const index = geometry.index;
     const flipped = (transform?.determinant() ?? 1) < 0;
@@ -79,6 +84,28 @@ export class ModelBuilder {
       index: new BufferAttribute(wide ? new Uint32Array(this.indices) : new Uint16Array(this.indices), 1),
     };
   }
+}
+
+/** Numbers the loose pieces of a mesh, per vertex: vertices at one place or in one triangle belong together. */
+function pieces(geometry: BufferGeometry): number[] {
+  const position = geometry.getAttribute("position");
+  const leader = Array.from({ length: position.count }, (_, i) => i);
+  const find = (i: number): number => { while (leader[i] !== i) i = leader[i] = leader[leader[i]!]!; return i; };
+  const places = new Map<string, number>();
+  for (let i = 0; i < position.count; i++) {
+    const place = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => v.toFixed(3)).join();
+    const twin = places.get(place);
+    if (twin === undefined) places.set(place, i);
+    else leader[find(i)] = find(twin);
+  }
+  const { index } = geometry;
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const at = (k: number) => find(index ? index.getX(i + k) : i + k);
+    leader[at(1)] = at(0);
+    leader[at(2)] = at(0);
+  }
+  const numbers = new Map<number, number>();
+  return leader.map((_, i) => { const top = find(i); if (!numbers.has(top)) numbers.set(top, numbers.size); return numbers.get(top)!; });
 }
 
 /** Flattens a loaded glTF scene. Node names are `material` or `part:material`. */

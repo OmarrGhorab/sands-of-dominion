@@ -5,7 +5,7 @@ import { records, type View } from "../game/view";
 import { instance } from "./batch";
 import { debrisOf, type Debris } from "./debris";
 import type { Particles } from "./effects";
-import { fireAt, smokeAt, dustRing } from "./emitters";
+import { fireAt, lampAt, smokeAt, dustRing } from "./emitters";
 import { teamColor } from "./palette";
 import { clamp, hash, mix, TILE, yawOfRotation } from "./scale";
 import { cropShape } from "./crops";
@@ -32,6 +32,8 @@ const RUBBLE_SECONDS = 60;
 /** Key of a building's `Building.hp` at full health. */
 const FULL = 255;
 const SMOKING = new Set<BuildingKey>(["bakery", "blacksmith", "armor_workshop", "weapon_workshop", "tavern", "siege_workshop"]);
+/** Buildings whose fire anchors are lamps and braziers, lit without anything burning down. */
+const LIT = new Set<BuildingKey>(["shrine", "treasury", "military_academy", "barracks"]);
 const SPINNING = new Set<BuildingKey>(["windmill"]);
 
 export class Buildings {
@@ -282,6 +284,9 @@ export class Buildings {
       };
       if (SMOKING.has(def.key) && site.workers > 0 && !(site.flags & (BuildingFlag.paused | BuildingFlag.noInput))) {
         for (const at of anchors?.smoke ?? []) if (Math.random() < beats * 6) smokeAt(this.particles, ...place(at), 1);
+      }
+      if (LIT.has(def.key) && site.fire === 0) {
+        for (const at of anchors?.fire ?? []) if (Math.random() < beats * 7) lampAt(this.particles, ...place(at));
       }
       if (site.fire > 0) {
         const heat = site.fire / 255;
