@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lets two browsers play a match against each other on the real server with the real rules. Needs build/sod.wasm and a
+# Lets browsers, and ten players without one, play against each other on the real server with the real rules. Needs build/sod.wasm and a
 # built client:
 #   scripts/with-services.sh scripts/play-test.sh
 set -euo pipefail
@@ -17,4 +17,6 @@ trap 'kill -INT $server; wait $server || true; rm -rf "$files"' EXIT
 curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 --output /dev/null "http://127.0.0.1:$PORT/health/ready"
 
 cd ../client
-SOD_SERVER=http://127.0.0.1:$PORT CLIENT_PORT=4174 npx playwright test online.spec.ts "$@"
+export SOD_SERVER=http://127.0.0.1:$PORT
+npx vitest run src/network/online/crowd.test.ts
+CLIENT_PORT=4174 npx playwright test online.spec.ts "$@"

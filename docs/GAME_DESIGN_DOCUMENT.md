@@ -74,3 +74,26 @@ weakest realm falls every three days. The standings are public, the next date is
 Score counts people, soldiers, kills, gold and happiness, and a broken keep is worth as much as fifty people, so there are
 several ways not to be last and the quickest is to take somebody else's place. Ten realms are down to one by day 36, which
 is 36 minutes.
+
+## Rank
+
+Ranked matches are duels, or a free-for-all of four to ten under the reckoning. How far a player came decides what the
+rating does: outlasting strong rivals lifts it, falling before weak ones costs it, and a middle place among equals changes little
+([0061](decisions/0061-rating-by-place.md)). Each mode has a rating of its own.
+
+| Rank | From | Divisions |
+|---|---|---|
+| Bronze | the start | 3 |
+| Silver | 1350 | 3 |
+| Gold | 1500 | 3 |
+| Emerald | 1650 | 3 |
+| Emir | 1800 | |
+| Sultan | 2000 | |
+
+A rank needs five placement matches, and a season lasts 90 days.
+
+## Levels and missions
+
+Matches against people also give experience, and three missions a week give more. Levels, full weeks and ranks open banners
+and titles that others see in rooms, in results and on the leaderboard. Nothing of it changes a match
+([0062](decisions/0062-rewards-are-for-show.md)).

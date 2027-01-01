@@ -23,8 +23,8 @@ flowchart BT
 | The game in a browser | `client/tests/game.spec.ts` | `npm run e2e` | Building, recruiting, sieges, saving, map editor and survival, played with mouse and keys |
 | Renderer | `client/tests/renderer.spec.ts` | `npm run e2e` | Both graphics interfaces draw the settlement, answer picks and release memory |
 | Interface | `client/dev/interface.spec.ts` | `npm run e2e:interface` | Every window by mouse and keyboard, both languages, accessibility of every screen |
-| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, reconnecting, crash recovery, limits, forged messages |
-| Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; two browsers in one match |
+| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
+| Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; ten players in one ranked match; two browsers in one match |
 | Speed | `tools/testing/benchmark.mjs` | by hand | Ticks over budget. Results go into [PERFORMANCE_BUDGET](PERFORMANCE_BUDGET.md) with the machine |
 
 ## Rules for tests

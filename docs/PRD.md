@@ -17,7 +17,7 @@ A castle-building strategy game for the browser, in English and Arabic. No insta
 | 3 | Besiege it: breach, climb, burn, ram | Done |
 | 4 | Play against seven computer lords with different habits, at six difficulties | Done |
 | 5 | Campaign of eight missions, a tutorial, survival, and maps of one's own | Done |
-| 6 | Online matches for up to ten, ranked duels, spectators, replays | Done; not hosted |
+| 6 | Online matches for up to ten, ranks for duels and free-for-alls, weekly missions, spectators, replays | Done; not hosted |
 | 7 | Leave and come back: saves, reconnecting, a steward for absent players | Done |
 | 8 | Keyboard, mouse and touch; rebindable keys; colour-blind marks; reduced motion; text size | Done |
 | 9 | 60 FPS at 1080p on a middling gaming PC with 2,000 soldiers | **Not measured**: no such machine yet, see [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md) |

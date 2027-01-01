@@ -2,7 +2,7 @@ import type { ReadonlySignal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
 import type { MapRules } from "../game/edit";
 import type { Recording } from "../simulation/protocol";
-import type { MatchInfo, MatchResult, MatchState } from "./online/messages";
+import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, PlayerPage, PlayerResult, Reward, Week } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
@@ -13,7 +13,7 @@ export class OnlineError extends Error {
   constructor(readonly code: OnlineErrorCode) { super(code); }
 }
 
-export interface Account { id: string; name: string; rating: number; guest: boolean }
+export interface Account { id: string; name: string; guest: boolean; /** An index into `PORTRAITS`. */ portrait: number; look: Look; experience: number }
 export type ConnectionState = "offline" | "connecting" | "online" | "reconnecting" | "lost";
 
 export type RoomMode = "duel" | "teams" | "free_for_all" | "cooperative";
@@ -32,14 +32,17 @@ export interface RoomSettings {
   spectators: boolean;
 }
 export interface RoomSummary extends Omit<RoomSettings, "reckoning"> { id: string; host: string; players: number; started: boolean }
-export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
+export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; look: Look; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
 export interface Room extends RoomSummary, RoomSettings { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
 
 export interface ChatMessage { id: string; from: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean; /** Only allies read it. */ allies?: boolean }
 export interface Invitation { from: string; code: string; room: string }
 export interface Friend { id: string; name: string; status: "offline" | "online" | "in_match"; /** A request waiting for an answer. */ pending?: "incoming" | "outgoing" }
-export interface LeaderboardRow { rank: number; id: string; name: string; rating: number; wins: number; losses: number }
-export interface MatchRow { id: string; playedAt: number; map: number; mode: RoomMode; seconds: number; won: boolean; ratingChange: number; opponents: readonly string[]; hasReplay: boolean }
+export interface MatchRow { id: string; playedAt: number; map: number; mode: RoomMode; seconds: number; won: boolean; /** Empty when it was never decided. */ place: number | undefined; sides: number; ratingChange: number | undefined; experience: number; opponents: readonly string[]; hasReplay: boolean }
+/** Waiting for a match. */
+export interface Queue { mode: Mode; ranked: boolean; /** People in this queue, and how many it takes to start. */ players: number; needed: number; since: number }
+/** What a match changed for this player. */
+export interface Settled { id: string; result: PlayerResult; reward: Reward }
 
 export interface SharedMapRow { id: string; name: string; description: string; author: string; size: number; downloads: number }
 
@@ -53,14 +56,15 @@ export interface OnlineApi {
   readonly chat: ReadonlySignal<readonly ChatMessage[]>;
   /** Seconds left to return to an interrupted match. */
   readonly reconnectSeconds: ReadonlySignal<number | undefined>;
-  /** True while waiting for a ranked opponent. */
-  readonly searching: ReadonlySignal<boolean>;
+  readonly queue: ReadonlySignal<Queue | undefined>;
   /** Pause, votes and missing players of the current match. */
   readonly matchState: ReadonlySignal<MatchState | undefined>;
   /** The seconds by which a watched match is behind, 0 for a player. */
   readonly delay: ReadonlySignal<number>;
   /** How the current match ended. */
   readonly matchOver: ReadonlySignal<{ id: string; result: MatchResult } | undefined>;
+  /** Comes before `matchOver` for whoever falls early. From then on the player is free to start another match. */
+  readonly settled: ReadonlySignal<Settled | undefined>;
   readonly invitations: ReadonlySignal<readonly Invitation[]>;
 
   signIn(name: string, password: string): Promise<void>;
@@ -82,7 +86,7 @@ export interface OnlineApi {
   invite(friend: string): Promise<void>;
   answerInvitation(invitation: Invitation, accept: boolean): Promise<void>;
   startMatch(): Promise<void>;
-  findRanked(): Promise<void>;
+  findMatch(mode: Mode, ranked: boolean): Promise<void>;
   stopSearching(): Promise<void>;
   /** Called with the link of every match that begins or resumes. Returns the unsubscribe function. */
   onMatch(listener: (link: GameLink, match: MatchInfo) => void): () => void;
@@ -96,7 +100,14 @@ export interface OnlineApi {
   addFriend(name: string): Promise<void>;
   answerFriend(id: string, accept: boolean): Promise<void>;
   removeFriend(id: string): Promise<void>;
-  leaderboard(): Promise<readonly LeaderboardRow[]>;
+  /** Only players who have finished their placement matches. */
+  leaderboard(mode: Mode): Promise<Leaderboard>;
+  /** Anybody's page. */
+  player(id: string): Promise<PlayerPage>;
+  /** This player's missions. */
+  week(): Promise<Week>;
+  /** Rejects with `not_allowed` what has not been earned. */
+  dress(look: Partial<Look & { portrait: number }>): Promise<void>;
   history(): Promise<readonly MatchRow[]>;
   /** Rejects with `version_mismatch` when other rules played the match. */
   replay(match: string): Promise<Recording>;

@@ -20,6 +20,7 @@ erDiagram
   matches ||--o| match_checkpoints : "while it runs"
   matches ||--o| replay_metadata : ""
   users ||--o{ player_achievements : ""
+  users ||--o{ weekly_missions : ""
   achievements ||--o{ player_achievements : ""
   users ||--o{ campaign_progress : ""
   users ||--o{ saved_games : ""
@@ -30,14 +31,15 @@ erDiagram
 | Table | Holds |
 |---|---|
 | `users` | One row for each account or guest. Names are unique regardless of case. Passwords are Argon2id hashes |
-| `player_profiles`, `player_settings` | Portrait and banner; the client's settings as JSON, at most 32 KB |
+| `player_profiles`, `player_settings` | Portrait, banner, title, experience and full weeks of missions; the client's settings as JSON, at most 32 KB |
 | `sessions`, `access_tokens` | SHA-256 of the tokens, never the tokens. `previous_hash` uncovers a stolen refresh token: using one twice ends the session |
 | `friendships`, `blocks` | A pair is one row with the smaller id first, and a request until `accepted` |
-| `seasons`, `rankings` | Glicko-2 rating for each season and mode |
-| `matches`, `match_players` | Every match, with `config` and the `engine` hash needed to replay it |
+| `seasons`, `rankings` | Glicko-2 rating for each season and mode, with the best one after the placement matches |
+| `matches`, `match_players` | Every match, with `config` and the `engine` hash needed to replay it; for each player the place, the change of rating and the experience |
 | `match_log`, `match_checkpoints` | Crash recovery of running matches: commands every second, a saved world every minute. Deleted at the end |
 | `replay_metadata` | Where the replay lies and its hash |
 | `player_statistics` | Totals for the profile |
+| `weekly_missions` | Progress of one player in one mission of one week, counted in weeks since 1970. The missions themselves are in `data/progression.json` |
 | `achievements`, `player_achievements` | Only the server gives achievements marked `online`. The client claims the others |
 | `campaign_progress` | Best result for each mission |
 | `saved_games`, `maps` | Describe files in the object storage, with size and SHA-256 |

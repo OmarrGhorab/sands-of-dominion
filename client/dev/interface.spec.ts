@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS } from "../src/generated/data";
 import { Command, EventKind } from "../src/generated/interface";
+import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language } from "../src/localization";
 import { signal } from "@preact/signals";
 import type { FixtureMatch } from "./match";
@@ -209,6 +210,69 @@ test("signs in, opens a room, chats and starts an online match", async ({ page, 
   await expect(page.locator(".sod-speed")).toHaveCount(0);
 });
 
+test("looks for a match, and gives up", async ({ page, open, text }) => {
+  await open("screen=online&signedin");
+  const card = page.locator(".sod-play-card").filter({ hasText: text.t("mode.free_for_all") });
+  await expect(card).toContainText(text.t("rank.placement", { have: 3, limit: RANKED.placement_matches }));
+  await expect(page.locator(".sod-week li")).toHaveCount(3);
+  await card.getByRole("button", { name: text.t("play.ranked") }).click();
+  await expect(page.locator(".sod-seeking")).toContainText(text.t("queue.players", { have: 6, limit: 10 }));
+  await expect(card.getByRole("button", { name: text.t("play.casual") })).toHaveAttribute("aria-disabled", "true");
+  await button(page, text.t("online.stopSearch")).click();
+  await expect(page.locator(".sod-seeking")).toHaveCount(0);
+});
+
+test("wears what has been earned, and only that", async ({ page, open, text }) => {
+  await open("screen=online&signedin");
+  await page.getByRole("tab", { name: text.t("profile.title") }).click();
+  const person = page.locator(".sod-profile-person");
+  await expect(person).toContainText(text.t("title.well_digger"));
+  await person.getByRole("button", { name: text.t("profile.look") }).click();
+  const wardrobe = page.getByRole("dialog", { name: text.t("profile.look") });
+  const banner = (key: BannerKey) => wardrobe.getByRole("radio", { name: text.t(`banner.${key}`) });
+  // Playwright waits for a control that is open, and this one stays closed.
+  await banner("sultan").click({ force: true });
+  await expect(banner("sultan")).toHaveAttribute("aria-checked", "false");
+  await banner("caravan").click();
+  await expect(banner("caravan")).toHaveAttribute("aria-checked", "true");
+  await wardrobe.getByRole("radio", { name: text.lord(5) }).click();
+  await wardrobe.getByRole("combobox").click();
+  await page.getByRole("option", { name: text.t("title.golden_blade") }).click();
+  await button(page, text.t("close")).last().click();
+  await expect(person).toContainText(text.t("title.golden_blade"));
+  expect(await page.evaluate(() => window.workbench.online.account.value)).toMatchObject({ portrait: 6, look: { banner: 3, title: "golden_blade" } });
+});
+
+test("ranks players by mode and shows who they are", async ({ page, open, text }) => {
+  await open("screen=online&signedin");
+  await page.getByRole("tab", { name: text.t("board.title") }).click();
+  const first = page.locator(".sod-results tbody tr").first();
+  await expect(first).toContainText("Ibex");
+  await expect(first).toContainText(text.t("tier.sultan"));
+  await page.getByRole("radio", { name: text.t("mode.free_for_all") }).click();
+  await expect(first).toContainText("Tarek_77");
+  await first.getByRole("button").click();
+  await expect(page.getByRole("dialog", { name: text.t("profile.open", { name: "Tarek_77" }) })).toContainText(text.t("title.wanderer"));
+});
+
+test("tells the fallen what the match brought, and finds the next one", async ({ page, open, text }) => {
+  await open("screen=online&signedin&reckoning");
+  await page.evaluate(() => window.workbench.online.startMatch());
+  await page.waitForFunction(() => window.workbench.match);
+  await page.evaluate(() => window.workbench.match.fall(7));
+  const again = button(page, text.t("play.again"));
+  await expect(again).toHaveAttribute("aria-disabled", "true");
+  await page.evaluate(() => window.workbench.online.settle());
+  const rewards = page.locator(".sod-rewards");
+  await expect(rewards).toContainText(text.t("rank.up", { rank: text.t("rank.division", { tier: text.t("tier.gold"), division: 3 }) }));
+  await expect(rewards).toContainText(text.t("level.up", { level: 11 }));
+  await expect(rewards).toContainText(text.t("reward.banner", { name: text.t("banner.crescent") }));
+  await page.waitForTimeout(300);
+  expect((await audit(page)).violations).toEqual([]);
+  await again.click();
+  await expect(page.locator(".sod-seeking")).toBeVisible();
+});
+
 /** The canvas is the renderer's and lies outside the interface. */
 const audit = (page: Page) => new AxeBuilder({ page }).exclude("body > canvas").analyze();
 
@@ -219,6 +283,12 @@ test("has no accessibility violations on any screen", async ({ page, open }) => 
     await page.waitForTimeout(query.includes("won") ? 900 : 300);
     const { violations } = await audit(page);
     expect.soft(violations.map(({ id, nodes }) => `${query}: ${id} ${nodes.slice(0, 3).map((node) => `${node.target} ${node.any[0]?.message ?? ""}`).join(" | ")}`)).toEqual([]);
+  }
+  await open("screen=online&signedin");
+  for (const tab of await page.getByRole("tab").all()) {
+    await tab.click();
+    const { violations } = await audit(page);
+    expect.soft(violations.map(({ id, nodes }) => `${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   }
   for (const key of ["F1", "F2", "F3", "F4"]) {
     await open("screen=hud");

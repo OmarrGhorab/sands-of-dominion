@@ -10,6 +10,7 @@ import type { PlacementController } from "../../input/placement";
 import type { SaveDetails } from "../../saves/envelope";
 import type { SaveStore } from "../../saves/store";
 import type { OnlineApi } from "../../network/contract";
+import type { Person } from "../../network/online/messages";
 import type { Services } from "../context";
 import type { Notices } from "./notices";
 
@@ -44,8 +45,8 @@ export interface HudOptions extends Services {
   objectives?: ReadonlySignal<readonly Objective[]>;
   /** Walks a new player through the first minutes. */
   tutorial?: boolean;
-  /** Names of human players by seat. */
-  names?: (player: number) => string | undefined;
+  /** Human players by seat. */
+  humans?: (player: number) => Pick<Person, "name" | "look"> | undefined;
   /** In-match chat and the reconnect banner. */
   online?: OnlineApi;
   /** A recorded match: its length, and the way to any moment of it. */
@@ -54,6 +55,8 @@ export interface HudOptions extends Services {
   onReplay?: () => void;
   onQuit: () => void;
   onRestart?: () => void;
+  /** Leaves and looks for the next match of the same kind. */
+  onAgain?: () => void;
 }
 
 export type PanelName = "economy" | "people" | "trade" | "military" | "diplomacy" | "research" | "objectives";
@@ -73,6 +76,8 @@ export interface Hud extends HudOptions {
   saveGame(name: string, id?: string): Promise<void>;
   togglePanel(panel: PanelName): void;
   nameOf(player: PlayerInfo): string;
+  /** What a lord is known for, or the title a player has earned. */
+  titleOf(player: PlayerInfo): string | undefined;
 }
 
 export const HudContext = createContext<Hud | undefined>(undefined);
