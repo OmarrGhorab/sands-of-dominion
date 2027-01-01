@@ -1,0 +1,451 @@
+//! JSON messages on the same WebSocket as the binary match frames. The TypeScript types are generated from these.
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use uuid::Uuid;
+
+pub const MAX_CHAT_CHARS: usize = 200;
+/// Team and color numbers are below this.
+pub const MAX_SLOTS: usize = crate::generated::MAX_PLAYERS;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub enum Mode {
+    #[serde(rename = "1v1")]
+    OneVsOne,
+    #[serde(rename = "2v2")]
+    TwoVsTwo,
+    #[serde(rename = "3v3")]
+    ThreeVsThree,
+    #[serde(rename = "4v4")]
+    FourVsFour,
+    #[serde(rename = "ffa")]
+    FreeForAll,
+    #[serde(rename = "custom")]
+    Custom,
+}
+
+impl Mode {
+    /// Modes with a matchmaking queue.
+    pub const QUEUED: [Self; 5] = [
+        Self::OneVsOne,
+        Self::TwoVsTwo,
+        Self::ThreeVsThree,
+        Self::FourVsFour,
+        Self::FreeForAll,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::OneVsOne => "1v1",
+            Self::TwoVsTwo => "2v2",
+            Self::ThreeVsThree => "3v3",
+            Self::FourVsFour => "4v4",
+            Self::FreeForAll => "ffa",
+            Self::Custom => "custom",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::QUEUED
+            .into_iter()
+            .chain([Self::Custom])
+            .find(|mode| mode.name() == name)
+    }
+
+    /// Players in a queued match, 0 for custom rooms.
+    pub fn players(self) -> usize {
+        match self {
+            Self::OneVsOne => 2,
+            Self::TwoVsTwo | Self::FreeForAll => 4,
+            Self::ThreeVsThree => 6,
+            Self::FourVsFour => 8,
+            Self::Custom => 0,
+        }
+    }
+
+    /// The team of the n-th player of a queued match.
+    pub fn team(self, player: usize) -> u8 {
+        match self {
+            Self::FreeForAll | Self::Custom => player as u8,
+            _ => (player % 2) as u8,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct RoomSettings {
+    pub name: String,
+    /// Listed for everyone. Private rooms are joined by code.
+    pub public: bool,
+    /// A `MapKind`.
+    pub map: u8,
+    /// Tiles along each side.
+    pub size: u16,
+    /// Empty for a random map.
+    pub seed: Option<u32>,
+    /// Starting goods, 100 is normal.
+    pub start_scale: u16,
+    pub no_fog: bool,
+    pub spectators: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Occupant {
+    Open,
+    Closed,
+    Human {
+        user: Uuid,
+        name: String,
+        ready: bool,
+        connected: bool,
+    },
+    Computer {
+        personality: u8,
+        difficulty: u8,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Slot {
+    pub occupant: Occupant,
+    pub team: u8,
+    pub color: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Person {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Room {
+    pub code: String,
+    pub host: Uuid,
+    pub settings: RoomSettings,
+    pub slots: Vec<Slot>,
+    pub spectators: Vec<Person>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct MatchPlayer {
+    /// The player's number in the simulation.
+    pub slot: u8,
+    /// Empty for computer lords.
+    pub user: Option<Uuid>,
+    pub name: String,
+    pub team: u8,
+    pub color: u8,
+    pub personality: u8,
+    pub difficulty: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct MatchInfo {
+    pub id: Uuid,
+    pub mode: Mode,
+    pub ranked: bool,
+    pub map: u8,
+    pub size: u16,
+    /// Your player number. Empty when watching.
+    pub you: Option<u8>,
+    pub players: Vec<MatchPlayer>,
+    pub spectators: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Outcome {
+    Victory,
+    Defeat,
+    Draw,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum EndReason {
+    /// One team is left.
+    Conquest,
+    TimeLimit,
+    /// Every human left.
+    Abandoned,
+    /// The simulation failed. Nothing is rated.
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct PlayerResult {
+    pub slot: u8,
+    pub outcome: Outcome,
+    pub score: i32,
+    pub kills: i32,
+    pub losses: i32,
+    pub buildings_lost: i32,
+    /// Only in ranked matches.
+    pub rating: Option<RatingChange>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct RatingChange {
+    pub before: i32,
+    pub after: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct MatchResult {
+    pub reason: EndReason,
+    pub winner_team: Option<u8>,
+    pub ticks: u32,
+    pub players: Vec<PlayerResult>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct MatchState {
+    /// Before the first tick, while players load.
+    pub loading: bool,
+    pub paused: bool,
+    /// Players who voted to change `paused`.
+    pub votes: Vec<u8>,
+    pub votes_needed: u8,
+    /// Players who have no connection, with the seconds until they forfeit.
+    pub missing: Vec<Missing>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Missing {
+    pub slot: u8,
+    pub seconds: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Channel {
+    Room,
+    Team,
+    Match,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Presence {
+    Offline,
+    Online,
+    InRoom,
+    InMatch,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export_to = "messages.ts")]
+pub enum ClientMessage {
+    /// Must be the first message.
+    Hello {
+        protocol: u32,
+        abi: u32,
+        token: String,
+    },
+    CreateRoom {
+        settings: RoomSettings,
+        players: u8,
+    },
+    JoinRoom {
+        code: String,
+        spectate: bool,
+    },
+    LeaveRoom,
+    UpdateRoom {
+        settings: RoomSettings,
+    },
+    /// Host only: opens or closes a slot or seats a computer lord.
+    SetSlot {
+        slot: u8,
+        occupant: Occupant,
+    },
+    /// Moves to an open slot, also from the spectators.
+    TakeSlot {
+        slot: u8,
+    },
+    /// Your own slot, or a computer's slot if you are the host.
+    SetBanner {
+        slot: u8,
+        team: u8,
+        color: u8,
+    },
+    Ready {
+        ready: bool,
+    },
+    Kick {
+        user: Uuid,
+    },
+    Start,
+    Invite {
+        user: Uuid,
+    },
+    Chat {
+        channel: Channel,
+        text: String,
+    },
+    JoinQueue {
+        mode: Mode,
+        ranked: bool,
+    },
+    LeaveQueue,
+    /// Starts or resumes the views of your match, or of a match you watch.
+    JoinMatch {
+        id: Uuid,
+    },
+    Resign,
+    /// Stop receiving views. A player who leaves must return in time or forfeits.
+    LeaveMatch,
+    VotePause {
+        pause: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum ServerMessage {
+    Welcome {
+        user: Person,
+        /// What you were part of before the connection was lost.
+        room: Option<Room>,
+        #[serde(rename = "match")]
+        current: Option<MatchInfo>,
+    },
+    Error {
+        code: ErrorCode,
+        /// For developers. Players see a text chosen by `code`.
+        message: String,
+    },
+    Room {
+        room: Room,
+    },
+    RoomLeft {
+        reason: LeftReason,
+    },
+    Invitation {
+        from: Person,
+        code: String,
+        room: String,
+    },
+    Chat {
+        channel: Channel,
+        from: Person,
+        text: String,
+    },
+    Presence {
+        user: Uuid,
+        presence: Presence,
+    },
+    /// The friends list changed: fetch it again.
+    FriendsChanged,
+    Queue {
+        mode: Mode,
+        ranked: bool,
+        waiting: u32,
+        /// People in this queue, you included.
+        players: u32,
+    },
+    QueueLeft,
+    MatchFound {
+        #[serde(rename = "match")]
+        info: MatchInfo,
+    },
+    /// Numbers of views, and sequence numbers of commands, start again after this.
+    MatchJoined {
+        #[serde(rename = "match")]
+        info: MatchInfo,
+    },
+    MatchState {
+        state: MatchState,
+    },
+    MatchEnded {
+        id: Uuid,
+        result: MatchResult,
+    },
+    AchievementEarned {
+        id: String,
+    },
+    /// The server restarts. Running matches continue after reconnecting.
+    Restarting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum LeftReason {
+    Left,
+    Kicked,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum ErrorCode {
+    InvalidRequest,
+    InvalidCredentials,
+    NotSignedIn,
+    SessionExpired,
+    /// The browser runs an older or newer game than the server. Reload.
+    VersionMismatch,
+    Banned,
+    Muted,
+    Forbidden,
+    NotFound,
+    NameTaken,
+    EmailTaken,
+    TooManyRequests,
+    TooLarge,
+    Damaged,
+    LimitReached,
+    RoomFull,
+    AlreadyPlaying,
+    NotReady,
+    ServerFull,
+    Unavailable,
+    /// Signed in from another place.
+    Replaced,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_fields_and_types_are_refused() {
+        let parse = serde_json::from_str::<ClientMessage>;
+        assert_eq!(
+            parse(r#"{"type":"ready","ready":true}"#).unwrap(),
+            ClientMessage::Ready { ready: true }
+        );
+        assert!(parse(r#"{"type":"ready","ready":true,"user":"x"}"#).is_err());
+        assert!(parse(r#"{"type":"become_admin"}"#).is_err());
+    }
+
+    #[test]
+    fn writes_the_typescript_types() {
+        let config = ts_rs::Config::from_env();
+        ClientMessage::export_all(&config).unwrap();
+        ServerMessage::export_all(&config).unwrap();
+        crate::api::export(&config);
+    }
+}

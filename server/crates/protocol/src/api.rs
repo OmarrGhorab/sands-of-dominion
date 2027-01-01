@@ -1,0 +1,190 @@
+//! Bodies of the REST endpoints under `/api`. docs/NETWORK_PROTOCOL.md lists the routes.
+use crate::messages::{EndReason, ErrorCode, Mode, Outcome, Presence, RatingChange};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use ts_rs::TS;
+use uuid::Uuid;
+
+/// Milliseconds since 1970, as JavaScript counts.
+pub type Millis = i64;
+
+macro_rules! dto {
+    ($($(#[$meta:meta])* $name:ident { $($(#[$field_meta:meta])* $field:ident: $type:ty),* $(,)? })*) => {
+        $(
+            $(#[$meta])*
+            #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+            #[ts(export_to = "messages.ts")]
+            pub struct $name { $($(#[$field_meta])* pub $field: $type),* }
+        )*
+
+        #[cfg(test)]
+        pub fn export(config: &ts_rs::Config) {
+            $($name::export_all(config).unwrap();)*
+        }
+    };
+}
+
+dto! {
+    /// Body of every failed request.
+    ApiError { code: ErrorCode, message: String }
+
+    /// What this server offers.
+    ServerInfo {
+        protocol: u32,
+        abi: u32,
+        /// Whether Google sign-in is set up.
+        google: bool,
+        online: u32,
+        matches: u32,
+    }
+
+    Register { name: String, email: String, password: String }
+    SignIn { email: String, password: String }
+    ChangePassword { current: String, new: String }
+    /// Confirms with the password, or with the name for accounts without one.
+    DeleteAccount { confirm: String }
+
+    /// The refresh token travels only in an HttpOnly cookie.
+    Session {
+        token: String,
+        expires: Millis,
+        profile: Profile,
+    }
+    SessionSummary { id: Uuid, created: Millis, last_used: Millis, current: bool }
+
+    Profile {
+        id: Uuid,
+        name: String,
+        guest: bool,
+        moderator: bool,
+        /// Only in your own profile.
+        email: Option<String>,
+        /// Index of a portrait.
+        avatar: i16,
+        /// Index of a banner.
+        banner: i16,
+        created: Millis,
+    }
+    UpdateProfile { name: Option<String>, avatar: Option<i16>, banner: Option<i16> }
+
+    Statistics {
+        matches: i32,
+        victories: i32,
+        defeats: i32,
+        draws: i32,
+        kills: i32,
+        losses: i32,
+        buildings_lost: i32,
+        seconds_played: i32,
+    }
+    Rating { mode: Mode, rating: i32, deviation: i32, games: i32, victories: i32 }
+    PlayerPage { profile: Profile, statistics: Statistics, ratings: Vec<Rating>, achievements: Vec<Earned> }
+    Earned { id: String, at: Millis }
+    Achievement { id: String, earned: Option<Millis> }
+
+    LeaderboardEntry { rank: i32, id: Uuid, name: String, rating: i32, games: i32, victories: i32 }
+
+    Friend { id: Uuid, name: String, state: FriendState, presence: Presence }
+    AddFriend { name: String }
+
+    RoomSummary {
+        code: String,
+        name: String,
+        host: String,
+        map: u8,
+        size: u16,
+        players: u8,
+        slots: u8,
+        spectators: bool,
+    }
+    LiveMatch { id: Uuid, mode: Mode, ranked: bool, map: u8, minutes: u32, players: Vec<String> }
+
+    HistoryEntry {
+        id: Uuid,
+        mode: Mode,
+        ranked: bool,
+        map: u8,
+        ended: Millis,
+        ticks: i32,
+        reason: EndReason,
+        outcome: Outcome,
+        rating: Option<RatingChange>,
+        players: Vec<HistoryPlayer>,
+        replay: bool,
+    }
+    HistoryPlayer { user: Option<Uuid>, name: String, team: u8, outcome: Outcome }
+
+    /// The save itself is uploaded and downloaded as bytes.
+    CloudSave {
+        slot: String,
+        /// Lowercase hex SHA-256 of the bytes.
+        sha256: String,
+        bytes: i32,
+        /// Chosen by the client: name, map, day, preview.
+        #[ts(type = "unknown")]
+        details: Value,
+        updated: Millis,
+    }
+
+    SharedMap {
+        id: Uuid,
+        name: String,
+        description: String,
+        author: String,
+        size: i32,
+        sha256: String,
+        bytes: i32,
+        downloads: i32,
+        public: bool,
+        updated: Millis,
+    }
+
+    CampaignMission { mission: String, stars: i16, best_ticks: Option<i32> }
+
+    ReportPlayer { user: Uuid, reason: ReportReason, details: String }
+    Report {
+        id: Uuid,
+        by: String,
+        user: Uuid,
+        name: String,
+        reason: ReportReason,
+        details: String,
+        /// Recent messages the server itself saw.
+        chat: Vec<String>,
+        at: Millis,
+    }
+    Sanction { user: Uuid, kind: SanctionKind, hours: u32, reason: String, report: Option<Uuid> }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum FriendState {
+    Friends,
+    /// You asked.
+    Sent,
+    /// They asked.
+    Received,
+    Blocked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum ReportReason {
+    Abuse,
+    Cheating,
+    Name,
+    Spam,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum SanctionKind {
+    Mute,
+    Ban,
+    /// Lifts both.
+    Pardon,
+}
