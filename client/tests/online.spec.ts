@@ -77,6 +77,29 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("a ranked duel brings a rating and leads to the next one", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  const [one, other] = await Promise.all([arrive(browser, `Zahra${suffix}`, errors, true), arrive(browser, `Idris${suffix}`, errors, true)]);
+  for (const page of [one, other]) await page.locator(".sod-play-card").first().getByRole("button", { name: "Ranked" }).click();
+  for (const page of [one, other]) await page.waitForFunction(() => (window.sod?.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 90_000 });
+  await other.keyboard.press("Escape");
+  await button(other, "Surrender").click();
+  await other.getByRole("dialog").last().getByRole("button", { name: "Surrender", exact: true }).click();
+  const [won, lost] = [one.getByRole("dialog", { name: "Victory" }), other.getByRole("dialog", { name: "Defeat" })];
+  for (const over of [won, lost]) await expect(over.locator(".sod-rewards")).toContainText("1 of 5 placement matches");
+  await expect(won.locator(".sod-rewards .is-good")).toContainText("+");
+  await expect(lost.locator(".sod-rewards .is-bad")).toContainText("-");
+  await expect(won.locator(".sod-rewards")).toContainText("Achievement: First Victory");
+  await button(one, "Play again").click();
+  await expect(one.locator(".sod-seeking")).toContainText("Looking for an opponent");
+  await button(one, "Stop searching").click();
+  await expect(one.locator(".sod-play-card").first()).toContainText("1 of 5 placement matches");
+  await one.getByRole("tab", { name: "Past matches" }).click();
+  await expect(one.locator(".sod-results")).toContainText(`Idris${suffix}`);
+  expect(errors).toEqual([]);
+});
+
 test("a friend watches a castle hold out against the raiders", async ({ browser }) => {
   const errors: string[] = [];
   const [host, friend] = await Promise.all([arrive(browser, `Salma${suffix}`, errors), arrive(browser, `Tariq${suffix}`, errors)]);

@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
+  Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
+- Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a
+  match brought, also to those who fell early, and leads to the next match.
 - Up to ten realms in a match, on maps of up to 320×320 tiles, with two more player colours. The Reckoning, an option for
   skirmishes and rooms: every three days the weakest realm falls and nobody makes peace. Every match now has places, not only
   a winner, and counts the realms each ruler broke ([#12](https://github.com/OmarrGhorab/sands-of-dominion/pull/12)).

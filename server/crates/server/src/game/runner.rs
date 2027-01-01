@@ -2,8 +2,9 @@
 //! views out, and writes down what is needed to repeat or resume the match.
 use super::{
     pace::Pace,
-    record::{Ending, Recorder, Resume, Setup, Standing},
+    record::{Recorder, Resume, Setup},
     reel::{self, Reel, Watcher},
+    settlement::{Ending, Standing},
 };
 use crate::{config::MatchConfig, outbox::Outbox};
 use protocol::{
@@ -72,8 +73,10 @@ struct Seat {
     link: Option<Link>,
     /// Since when nobody is connected.
     missing: Option<Instant>,
-    /// Surrendered. May keep watching.
+    /// Surrendered or fallen. May keep watching.
     out: bool,
+    /// The place has been reported.
+    settled: bool,
     /// The simulation rules for this player until they return.
     steward: bool,
 }
@@ -118,6 +121,7 @@ impl Runner {
             link: None,
             missing: None,
             out: false,
+            settled: false,
             steward: false,
         });
         Self {
@@ -165,7 +169,8 @@ impl Runner {
             }
         }
         self.recorder.resume(resume);
-        Ok(())
+        // Nobody waits while loading for those who had already lost.
+        self.report_fallen(true)
     }
 
     fn retire(&mut self, slot: u8) {
@@ -225,6 +230,7 @@ impl Runner {
             if let Some(reason) = self.verdict() {
                 return Ok(Some(reason));
             }
+            self.report_fallen(false)?;
             self.account(now);
             due += TICK;
             if now.saturating_duration_since(due) > MAX_LAG {
@@ -518,6 +524,58 @@ impl Runner {
         Ok(())
     }
 
+    /// Sets those free whose place is decided. Without a connection a player is looked at once a second, or if `all` is
+    /// set.
+    fn report_fallen(&mut self, all: bool) -> Result<()> {
+        let idle = all || self.tick.is_multiple_of(LOG_EVERY);
+        let mut fallen = Vec::new();
+        let mut places = Vec::new();
+        for seat in self.seats.iter_mut().filter(|seat| !seat.settled) {
+            let looked;
+            let view = match &seat.link {
+                Some(link) if !link.base.is_empty() => &link.base,
+                // Nobody sees the events that this view consumes.
+                _ if idle => {
+                    looked = self.sim.view(seat.slot.into(), false)?;
+                    &looked
+                }
+                _ => continue,
+            };
+            let players = view[Layout::of(view)?.players].as_chunks().0;
+            let Some(standing) = players
+                .get(usize::from(seat.slot))
+                .map(|record| Standing::read(seat.slot, record))
+            else {
+                continue;
+            };
+            if standing.place == 0 {
+                continue;
+            }
+            seat.settled = true;
+            seat.out = true;
+            seat.missing = None;
+            places = players
+                .iter()
+                .map(|record: &[i32; player::WORDS]| record[player::PLACE] as u8)
+                .collect();
+            fallen.push(standing);
+        }
+        if fallen.is_empty() {
+            return Ok(());
+        }
+        self.recorder.fallen(Ending {
+            reason: EndReason::Conquest,
+            winner_team: None,
+            ticks: self.tick,
+            places,
+            standings: fallen,
+        });
+        self.votes
+            .retain(|slot| self.seats.iter().any(|seat| seat.slot == *slot && !seat.out));
+        self.announce();
+        Ok(())
+    }
+
     fn verdict(&self) -> Option<EndReason> {
         if self.winner != UNDECIDED {
             Some(EndReason::Conquest)
@@ -580,25 +638,15 @@ impl Runner {
         }
         let view = self.sim.view(OBSERVER, true)?;
         let records = &view[Layout::of(&view)?.players];
-        let standing = |(slot, record): (usize, &[i32; player::WORDS])| Standing {
-            slot: slot as u8,
-            score: record[player::SCORE],
-            kills: record[player::KILLS],
-            losses: record[player::LOSSES],
-            buildings_lost: record[player::BUILDINGS_LOST],
-        };
+        let standing = |(slot, record): (usize, &[i32; player::WORDS])| Standing::read(slot as u8, record);
+        let standings: Vec<Standing> = records.as_chunks().0.iter().enumerate().map(standing).collect();
         self.recorder.checksum(self.tick, self.sim.checksum()?);
         Ok(Ending {
             reason,
             winner_team: (reason == EndReason::Conquest).then_some(self.winner as u8),
             ticks: self.tick,
-            standings: records
-                .as_chunks::<{ player::WORDS }>()
-                .0
-                .iter()
-                .enumerate()
-                .map(standing)
-                .collect(),
+            places: standings.iter().map(|standing| standing.place).collect(),
+            standings,
         })
     }
 

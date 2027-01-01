@@ -28,7 +28,7 @@ const missions: Mission[] = [
 ];
 
 interface Workbench { match?: FixtureMatch; stage?: Stage; hud?: HudHandle; online: FixtureOnline; services: typeof services; saves: SaveStore }
-const online = new FixtureOnline(() => new FixtureMatch());
+const online = new FixtureOnline(() => new FixtureMatch(0, query.has("reckoning")));
 const workbench: Workbench = { online, services, saves };
 Object.assign(window, { workbench });
 
@@ -46,8 +46,8 @@ function play(tutorial: boolean, match = new FixtureMatch(state === "watch" ? SP
     { id: "b", text: services.settings.value.language === "ar" ? "ابنِ برجًا عظيمًا" : "Build a great tower", done: false, optional: true },
   ]);
   const hud = createHud(root, {
-    ...services, link: match, renderer: stage, tutorial, objectives, onQuit: () => menu(), onRestart: () => play(tutorial),
-    ...(remote ? { online } : { clock: match, saves: { store: saves, capture: async () => new Uint8Array(4096).fill(7), load: () => play(false), details: { map: 1, seed: "481516", gameVersion: "0.1.0" } } }),
+    ...services, link: match, renderer: stage, tutorial, objectives, onQuit: () => menu(), ...(remote ? { onAgain: () => { menu("online"); void online.findMatch("ffa", true); } } : { onRestart: () => play(tutorial) }),
+    ...(remote ? { online, humans: (player: number) => (player === 0 ? { name: "Amira", look: { banner: 4, title: "well_digger" } } : undefined) } : { clock: match, saves: { store: saves, capture: async () => new Uint8Array(4096).fill(7), load: () => play(false), details: { map: 1, seed: "481516", gameVersion: "0.1.0" } } }),
   });
   Object.assign(workbench, { match, stage, hud });
   leave = () => { stop(); hud.dispose(); stage.dispose(); match.close(); };

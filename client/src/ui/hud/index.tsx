@@ -13,6 +13,7 @@ import { IconButton, Loading, Minimap, MinimapPainter, Panel, Portrait, Tabs, us
 import { PLAYER_COLORS, NEUTRAL_COLOR } from "../art/heraldry";
 import { mount } from "../mount";
 import { OnlineBanner } from "../screens/online/Banner";
+import { titleName } from "../screens/online/Honours";
 import type { IconName } from "../icons";
 import { BuildingPanel } from "./BuildingPanel";
 import { BuildMenu, CATEGORIES, categoryIcon } from "./BuildMenu";
@@ -113,7 +114,8 @@ export interface HudHandle { readonly model: MatchModel; readonly input: InputCo
 export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const { link, renderer, settings, localization: text, audio, saves, clock } = options;
   const model = new MatchModel(link);
-  const nameOf = (player: PlayerInfo): string => options.names?.(player.id) ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
+  const nameOf = (player: PlayerInfo): string => options.humans?.(player.id)?.name ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
+  const titleOf = (player: PlayerInfo): string | undefined => (player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
   const notices = new Notices(model, text, audio, nameOf);
   const orders = new Orders(link, (reason) => notices.refused(reason));
   const placement = new PlacementController(link, renderer, orders);
@@ -166,7 +168,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },
   });
-  const hud: Hud = { ...options, model, orders, input, placement, notices, panel, menu, showPerformance, buildCategory, showBuild, saveGame, togglePanel, nameOf };
+  const hud: Hud = { ...options, model, orders, input, placement, notices, panel, menu, showPerformance, buildCategory, showBuild, saveGame, togglePanel, nameOf, titleOf };
 
   let savedDay = 0;
   const stops = [

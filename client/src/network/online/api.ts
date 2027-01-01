@@ -1,7 +1,7 @@
 import { OnlineError, type OnlineErrorCode } from "../contract";
 import type {
-  Achievement, ApiError, CampaignMission, CloudSave, ErrorCode, Friend, HistoryEntry, LeaderboardEntry, LiveMatch, Mode, PlayerPage,
-  Profile, Report, ReportReason, RoomSummary, Sanction, ServerInfo, Session, SessionSummary, SharedMap, UpdateProfile,
+  Achievement, ApiError, CampaignMission, CloudSave, ErrorCode, Friend, HistoryEntry, Leaderboard, LiveMatch, Mode, PlayerPage,
+  Profile, Report, ReportReason, RoomSummary, Sanction, ServerInfo, Session, SessionSummary, SharedMap, UpdateProfile, Week,
 } from "./messages";
 
 const CODES: Partial<Record<ErrorCode, OnlineErrorCode>> = {
@@ -60,7 +60,7 @@ export class Api {
   info(): Promise<ServerInfo> { return this.#json("GET", "/info", undefined, false); }
   rooms(): Promise<RoomSummary[]> { return this.#json("GET", "/rooms", undefined, false); }
   matches(): Promise<LiveMatch[]> { return this.#json("GET", "/matches", undefined, false); }
-  leaderboard(mode: Mode, page = 0): Promise<LeaderboardEntry[]> { return this.#json("GET", `/leaderboard?mode=${mode}&page=${page}`, undefined, false); }
+  leaderboard(mode: Mode, page = 0): Promise<Leaderboard> { return this.#json("GET", `/leaderboard?mode=${mode}&page=${page}`, undefined, false); }
 
   me(): Promise<Profile> { return this.#json("GET", "/me"); }
   updateMe(changes: Partial<UpdateProfile>): Promise<Profile> { return this.#json("PATCH", "/me", changes); }
@@ -89,6 +89,7 @@ export class Api {
 
   campaign(): Promise<CampaignMission[]> { return this.#json("GET", "/me/campaign"); }
   saveMission(mission: CampaignMission): Promise<void> { return this.#send("PUT", "/me/campaign", mission); }
+  week(): Promise<Week> { return this.#json("GET", "/me/missions"); }
   achievements(): Promise<Achievement[]> { return this.#json("GET", "/me/achievements"); }
   /** For achievements of single player. The server itself gives the online ones. */
   claimAchievement(id: string): Promise<void> { return this.#send("PUT", `/me/achievements/${id}`); }

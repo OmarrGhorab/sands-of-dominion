@@ -60,7 +60,8 @@ All commands run in `deployment/` on the host.
   keeps 14 days.
 - **Restore.** `scripts/restore.sh /var/backups/sod/<time> --yes`. Practice it on another machine.
 - **Moderators.** `docker compose exec server sod-server moderator <player name>`. The person must already have an account.
-- **New season.** `docker compose exec server sod-server season "Season 2"`. Ratings start afresh; old ones remain.
+- **New season.** It begins by itself after 90 days. `docker compose exec server sod-server season "Season 2"` begins one
+  earlier. Ratings start halfway between the old one and 1500; old ones remain.
 
 ## When something is wrong
 

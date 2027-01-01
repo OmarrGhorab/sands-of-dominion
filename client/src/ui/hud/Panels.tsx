@@ -43,7 +43,7 @@ const OFFER_KEYS: Partial<Record<number, MessageKey>> = { [Diplomacy.offerCeasef
 const GIFTS = [50, 100, 250] as const;
 
 function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: PlayerInfo; gift: number; place?: number }): JSX.Element {
-  const { model, orders, localization: text, nameOf } = useHud();
+  const { model, orders, localization: text, nameOf, titleOf } = useHud();
   const computer = player.controller === Controller.computer;
   const relation = RELATIONS[player.relation] ?? RELATIONS[0]!;
   const offer = OFFER_KEYS[player.offer];
@@ -53,7 +53,7 @@ function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: Player
     <li class={`sod-neighbour${player.alive ? "" : " is-defeated"}${player.id === me.id ? " is-me" : ""}`}>
       <Emblem seat={player.id} personality={computer ? player.personality : undefined} />
       <div class="sod-neighbour-name">
-        <h3>{place !== undefined && <b class="sod-number">{text.number(place)}. </b>}{nameOf(player)}</h3><p class="sod-second">{computer ? text.lordTitle(player.personality) : text.t("diplomacy.human")}</p>
+        <h3>{place !== undefined && <b class="sod-number">{text.number(place)}. </b>}{nameOf(player)}</h3><p class="sod-second">{titleOf(player) ?? text.t("diplomacy.human")}</p>
         {(place === undefined || !player.alive) && <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "skull"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>}
       </div>
       {!isNomad(player) && <div class="sod-neighbour-figures">{place !== undefined && <div class="sod-stat"><b class="sod-number">{text.number(player.conquests)}</b><span>{text.t("standing.conquests")}</span></div>}<div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div></div>}

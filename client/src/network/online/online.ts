@@ -4,8 +4,8 @@ import type { MapRules } from "../../game/edit";
 import { engineVersion } from "../../simulation/load";
 import type { Recorded, Recording } from "../../simulation/protocol";
 import {
-  OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type LeaderboardRow, type MatchRow, type OnlineApi, type Room, type RoomMode,
-  type RoomSeat, type RoomSettings, type RoomSummary, type SharedMapRow,
+  OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type MatchRow, type OnlineApi, type Queue, type Room, type RoomMode,
+  type RoomSeat, type RoomSettings, type RoomSummary, type Settled, type SharedMapRow,
 } from "../contract";
 import { Api } from "./api";
 import { OnlineLink } from "./link";
@@ -13,7 +13,6 @@ import type * as wire from "./messages";
 import { Socket, type SocketState } from "./socket";
 
 const CONNECTION: Record<SocketState, ConnectionState> = { closed: "offline", connecting: "connecting", open: "online", reconnecting: "reconnecting", lost: "lost" };
-const START_RATING = 1500;
 const CHAT_KEPT = 200;
 /** Remembers that this browser has a session, so that strangers cause no failing request on every visit. */
 const SIGNED_IN = "sod.online.signed-in";
@@ -25,13 +24,14 @@ export class Online implements OnlineApi {
   readonly room = signal<Room | undefined>(undefined);
   readonly chat = signal<readonly ChatMessage[]>([]);
   readonly reconnectSeconds = signal<number | undefined>(undefined);
-  readonly searching = signal(false);
+  readonly queue = signal<Queue | undefined>(undefined);
 
   /** Milliseconds to the server and back. */
   readonly latency = signal<number | undefined>(undefined);
   readonly matchState = signal<wire.MatchState | undefined>(undefined);
   readonly delay = signal(0);
   readonly matchOver = signal<{ id: string; result: wire.MatchResult } | undefined>(undefined);
+  readonly settled = signal<Settled | undefined>(undefined);
   readonly invitations = signal<readonly Invitation[]>([]);
   /** Counts up whenever the list of friends should be loaded again. */
   readonly friendsChanged = signal(0);
@@ -109,7 +109,6 @@ export class Online implements OnlineApi {
   }
   startMatch(): Promise<void> { return this.#socket.request({ type: "start" }); }
 
-  findRanked(): Promise<void> { return this.findMatch("1v1", true); }
   findMatch(mode: wire.Mode, ranked: boolean): Promise<void> { return this.#socket.request({ type: "join_queue", mode, ranked }); }
   stopSearching(): Promise<void> { return this.#socket.request({ type: "leave_queue" }); }
 
@@ -147,8 +146,11 @@ export class Online implements OnlineApi {
   }
   removeFriend(id: string): Promise<void> { return this.api.removeFriend(id); }
 
-  async leaderboard(): Promise<readonly LeaderboardRow[]> {
-    return (await this.api.leaderboard("1v1")).map(({ rank, id, name, rating, games, victories }) => ({ rank, id, name, rating, wins: victories, losses: games - victories }));
+  leaderboard(mode: wire.Mode): Promise<wire.Leaderboard> { return this.api.leaderboard(mode); }
+  player(id: string): Promise<wire.PlayerPage> { return this.api.player(id); }
+  week(): Promise<wire.Week> { return this.api.week(); }
+  async dress({ portrait, ...look }: Partial<wire.Look & { portrait: number }>): Promise<void> {
+    this.account.value = accountOf(await this.api.updateMe({ ...look, ...(portrait === undefined ? {} : { avatar: portrait }) }));
   }
   async history(): Promise<readonly MatchRow[]> {
     const me = this.account.peek()?.id;
@@ -157,7 +159,8 @@ export class Online implements OnlineApi {
       const team = match.players.find(({ user }) => user === me)?.team;
       return {
         id: match.id, playedAt: match.ended, map: match.map, mode: match.style, seconds: Math.round(match.ticks / 20), won: match.outcome === "victory",
-        ratingChange: match.rating ? match.rating.after - match.rating.before : 0, opponents: match.players.filter((player) => player.team !== team).map(({ name }) => name),
+        place: match.place || undefined, sides: new Set(match.players.map((player) => player.team)).size, experience: match.experience,
+        ratingChange: match.rating ? match.rating.after - match.rating.before : undefined, opponents: match.players.filter((player) => player.team !== team).map(({ name }) => name),
         hasReplay: match.replay,
       };
     });
@@ -180,19 +183,15 @@ export class Online implements OnlineApi {
     remember(true);
     // A new account on an open connection would keep playing as the old one.
     this.#socket.close();
-    this.account.value = { id: profile.id, name: profile.name, rating: START_RATING, guest: profile.guest };
+    this.account.value = accountOf(profile);
     await this.#socket.connect();
-    const { ratings } = await this.api.player(profile.id);
-    const rating = ratings.find(({ mode }) => mode === "1v1")?.rating;
-    const account = this.account.peek();
-    if (rating !== undefined && account?.id === profile.id) this.account.value = { ...account, rating };
   }
 
   #connection(state: SocketState): void {
     batch(() => {
       this.connection.value = CONNECTION[state];
       if (state === "open") return;
-      this.searching.value = false;
+      this.queue.value = undefined;
       this.latency.value = undefined;
       this.#link?.interrupted();
       // The place in the match is kept for a while, whether or not the connection returns by itself.
@@ -206,24 +205,23 @@ export class Online implements OnlineApi {
       case "room": return this.#setRoom(message.room);
       case "room_left": return this.#setRoom(undefined);
       case "chat": return this.#hear(message.from.name, message.text, message.channel === "team");
-      case "queue": this.searching.value = true; return;
-      case "queue_left": this.searching.value = false; return;
+      case "queue": this.queue.value = { mode: message.mode, ranked: message.ranked, players: message.players, needed: message.needed, since: Date.now() - message.waiting * 1000 }; return;
+      case "queue_left": this.queue.value = undefined; return;
       case "match_found":
-        this.searching.value = false;
+        this.queue.value = undefined;
         return this.#open(message.match);
       case "match_joined": this.delay.value = message.delay; return;
       case "match_state": this.matchState.value = message.state; return;
+      case "settled": return this.#settle(message);
       case "match_ended":
         this.matchOver.value = { id: message.id, result: message.result };
         if (this.#waiting?.id === message.id) this.#wait(undefined);
-        this.#rated(message.result);
         if (this.#link?.info.id === message.id) { this.#link.ended = true; this.matchState.value = undefined; }
         return;
       case "invitation": this.invitations.value = [...this.invitations.peek(), { from: message.from.name, code: message.code, room: message.room }]; return;
       case "presence":
       case "friends_changed": this.friendsChanged.value++; return;
-      // The screens read achievements from `matchOver` and the profile. `done` and answers to requests end in the socket.
-      case "achievement_earned":
+      // `done` and answers to requests end in the socket.
       case "restarting":
       case "done": return;
       case "error": console.warn(`The server refused something: ${message.code}, ${message.message}`); return;
@@ -234,7 +232,7 @@ export class Online implements OnlineApi {
     this.#grace = return_within;
     this.#setRoom(room ?? undefined);
     const link = this.#link;
-    if (link?.active && (link.info.id === match?.id || link.info.you === null)) {
+    if (link?.active && (link.info.id === match?.id || !link.fighting)) {
       this.#wait(undefined);
       link.join();
     } else this.#wait(match ?? undefined, return_within);
@@ -253,12 +251,12 @@ export class Online implements OnlineApi {
     this.chat.value = [];
   }
 
-  /** Only the match of this player carries a rating for this player. */
-  #rated({ players }: wire.MatchResult): void {
-    const you = this.#link?.info.you;
-    const rating = players.find(({ slot }) => slot === you)?.rating;
+  /** This player's part in a match is over, even if others still fight. */
+  #settle({ id, result, reward }: Settled): void {
+    this.settled.value = { id, result, reward };
+    if (this.#waiting?.id === id) this.#wait(undefined);
     const account = this.account.peek();
-    if (rating && account) this.account.value = { ...account, rating: rating.after };
+    if (account) this.account.value = { ...account, experience: reward.after };
   }
 
   #hear(from: string, text: string, allies: boolean): void {
@@ -269,6 +267,7 @@ export class Online implements OnlineApi {
     this.#wait(undefined);
     this.#link?.close();
     this.matchOver.value = undefined;
+    this.settled.value = undefined;
     this.matchState.value = undefined;
     this.delay.value = 0;
     if (!this.#room) this.#chatIn(info.id);
@@ -313,12 +312,15 @@ export class Online implements OnlineApi {
       this.#setRoom(undefined);
       this.account.value = undefined;
       this.matchOver.value = undefined;
+      this.settled.value = undefined;
       this.matchState.value = undefined;
       this.invitations.value = [];
       this.chat.value = [];
     });
   }
 }
+
+const accountOf = ({ id, name, guest, avatar, look, experience }: wire.Profile): Account => ({ id, name, guest, portrait: avatar, look, experience });
 
 function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
   const seatList = slots.flatMap(({ occupant, team }, seat): RoomSeat[] => {
@@ -327,7 +329,7 @@ function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
       case "open": return [{ seat, team, ready: false }];
       case "computer": return [{ seat, team, ready: true, computer: { personality: occupant.personality, difficulty: occupant.difficulty } }];
       // The host is ready by starting.
-      case "human": return [{ seat, team, ready: occupant.ready || occupant.user === host, player: { id: occupant.user, name: occupant.name, rating: occupant.rating, latency: occupant.latency } }];
+      case "human": return [{ seat, team, ready: occupant.ready || occupant.user === host, player: { id: occupant.user, name: occupant.name, look: occupant.look, rating: occupant.rating, latency: occupant.latency } }];
     }
   });
   return {

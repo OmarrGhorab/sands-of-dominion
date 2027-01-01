@@ -1,28 +1,24 @@
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PERSONALITIES } from "../../../generated/data";
 import type { MessageKey } from "../../../localization";
 import type { Recording } from "../../../simulation/protocol";
-import type { Account, Friend, LeaderboardRow, MatchRow, OnlineApi, Room, RoomMode, RoomSettings, RoomSummary } from "../../../network/contract";
-import { Button, Checkbox, Dialog, Emblem, Icon, IconButton, Portrait, ScrollArea, Segmented, Select, Tabs, TextField, Toggle, type Tab } from "../../components";
+import { levelOf } from "../../../network/progress";
+import type { Account, Friend, OnlineApi, Room, RoomMode, RoomSettings, RoomSummary } from "../../../network/contract";
+import { Button, Checkbox, Cloth, Dialog, Emblem, Icon, IconButton, Portrait, ScrollArea, Segmented, Select, Tabs, TextField, Toggle, type Tab } from "../../components";
 import { useText } from "../../context";
 import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "../names";
 import { RECKONING, roomFor, SIZES, START_GOODS } from "../skirmish";
 import { MapPicker } from "../Skirmish";
+import { History, Leaderboard } from "./Board";
 import { useAttempt } from "./errors";
+import { titleName } from "./Honours";
+import { Play } from "./Play";
+import { OwnProfile, rulerOf } from "./Profile";
+import { Pending, Problem, useLoaded } from "./shared";
 
 const SEATS = [3, 4, 6, 8, 10];
 const MODES: readonly RoomMode[] = ["duel", "teams", "free_for_all", "cooperative"];
-const Problem = ({ problem }: { problem: MessageKey | undefined }): JSX.Element | null => { const text = useText(); return problem ? <p class="sod-alert" role="alert"><Icon name="warning" />{text.t(problem)}</p> : null; };
-
-/** Loads a list when the page opens and again on demand. */
-function useLoaded<T>(load: () => Promise<T>): { value: T | undefined; problem: MessageKey | undefined; reload: () => void } {
-  const [value, setValue] = useState<T>();
-  const { problem, attempt } = useAttempt();
-  const reload = (): void => void attempt(async () => setValue(await load()));
-  useEffect(reload, []);
-  return { value, problem, reload };
-}
 
 function SignIn({ online }: { online: OnlineApi }): JSX.Element {
   const text = useText();
@@ -69,7 +65,7 @@ function CreateRoom({ online, onClose }: { online: OnlineApi; onClose: () => voi
   );
 }
 
-function Lobby({ online }: { online: OnlineApi }): JSX.Element {
+function Lobby({ online, account }: { online: OnlineApi; account: Account }): JSX.Element {
   const text = useText();
   const { value: rooms, problem, reload } = useLoaded(() => online.rooms());
   const { busy, problem: joinProblem, attempt } = useAttempt();
@@ -78,19 +74,18 @@ function Lobby({ online }: { online: OnlineApi }): JSX.Element {
   const [creating, setCreating] = useState(false);
   useEffect(() => { const timer = setInterval(reload, 5000); return () => clearInterval(timer); }, []);
   const shown = rooms?.filter((room) => !openOnly || (!room.started && room.players < room.seats));
-  const searching = online.searching.value;
   const join = (room: RoomSummary): void => void attempt(() => (room.started ? online.spectate(room.id) : online.joinRoom(room.id)));
   return (
     <>
+      <Play online={online} account={account} />
       <div class="sod-lobby-actions">
-        <Button variant="primary" icon="plus" disabled={searching} onClick={() => setCreating(true)}>{text.t("room.create")}</Button>
-        <Button icon={searching ? "hourglass" : "trophy"} disabled={busy} onClick={() => void attempt(() => (searching ? online.stopSearching() : online.findRanked()))}>{text.t(searching ? "online.stopSearch" : "online.ranked")}</Button>
+        <h3>{text.t("lobby.title")}</h3>
+        <Button icon="plus" disabled={!!online.queue.value} onClick={() => setCreating(true)}>{text.t("room.create")}</Button>
         <div class="sod-join-code"><TextField label={text.t("room.code")} hideLabel latin placeholder={text.t("room.code")} value={code} maxLength={8} onInput={(next) => setCode(next.toUpperCase())} onSubmit={() => { if (code.trim()) void attempt(() => online.joinRoom(code.trim())); }} /><Button disabled={!code.trim() || busy} onClick={() => void attempt(() => online.joinRoom(code.trim()))}>{text.t("room.join")}</Button></div>
       </div>
-      {searching && <p class="sod-searching" role="status"><Icon name="hourglass" />{text.t("online.searching")}</p>}
       <Problem problem={joinProblem ?? problem} />
       <div class="sod-lobby-filter"><Checkbox label={text.t("lobby.openOnly")} checked={openOnly} onChange={setOpenOnly} /></div>
-      {!shown ? <p class="sod-empty" role="status">{text.t("loading")}</p> : shown.length === 0 ? <p class="sod-empty">{text.t("lobby.empty")}</p> : (
+      {!shown ? <Pending problem={undefined} /> : shown.length === 0 ? <p class="sod-empty">{text.t("lobby.empty")}</p> : (
         <ul class="sod-rooms">
           {shown.map((room) => (
             <li key={room.id}>
@@ -155,8 +150,9 @@ function RoomView({ online, room, account }: { online: OnlineApi; room: Room; ac
           {room.seatList.map((seat) => (
             <li key={seat.seat} class={seat.player || seat.computer ? "" : "is-open"}>
               <Emblem seat={seat.seat} personality={seat.computer?.personality} />
+              {seat.player && <Cloth banner={seat.player.look.banner} />}
               <div class="sod-seat-name">
-                {seat.player ? <><strong><bdi>{seat.player.name}</bdi>{seat.player.id === room.hostId && <Icon name="crown" />}</strong><small class="sod-number">{text.t("room.player", { rating: seat.player.rating, latency: seat.player.latency })}</small></>
+                {seat.player ? <><strong><bdi>{seat.player.name}</bdi>{seat.player.id === room.hostId && <Icon name="crown" />}</strong>{titleName(text, seat.player.look.title) && <small class="sod-bearing">{titleName(text, seat.player.look.title)}</small>}<small class="sod-number">{text.t("room.player", { rating: seat.player.rating, latency: seat.player.latency })}</small></>
                   : host ? <Select label={text.t("room.seat", { seat: seat.seat + 1 })} hideLabel value={seat.computer?.personality ?? -1} options={lords} onChange={(personality) => void attempt(() => online.setComputer(seat.seat, personality < 0 ? undefined : { personality, difficulty: seat.computer?.difficulty ?? 2 }))} />
                   : <strong>{seat.computer ? text.lord(seat.computer.personality) : text.t("room.open")}</strong>}
               </div>
@@ -206,42 +202,20 @@ function Friends({ online }: { online: OnlineApi }): JSX.Element {
   );
 }
 
-function Table({ head, children }: { head: readonly MessageKey[]; children: ComponentChildren }): JSX.Element {
-  const text = useText();
-  return <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}><table class="sod-results"><thead><tr>{head.map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
-}
-function Leaderboard({ online, account }: { online: OnlineApi; account: Account }): JSX.Element {
-  const text = useText();
-  const { value: rows, problem } = useLoaded<readonly LeaderboardRow[]>(() => online.leaderboard());
-  if (!rows) return problem ? <Problem problem={problem} /> : <p class="sod-empty" role="status">{text.t("loading")}</p>;
-  if (!rows.length) return <p class="sod-empty">{text.t("board.empty")}</p>;
-  return <Table head={["board.rank", "results.player", "board.rating", "board.wins", "board.losses"]}>{rows.map((row) => <tr key={row.id} class={row.id === account.id ? "is-me" : ""}><td>{text.number(row.rank)}</td><th scope="row"><bdi>{row.name}</bdi></th><td>{text.number(row.rating)}</td><td>{text.number(row.wins)}</td><td>{text.number(row.losses)}</td></tr>)}</Table>;
-}
-type OnReplay = ((recording: Recording) => void) | undefined;
-function History({ online, onReplay }: { online: OnlineApi; onReplay: OnReplay }): JSX.Element {
-  const text = useText();
-  const { busy, problem: replayProblem, attempt } = useAttempt();
-  const { value: rows, problem } = useLoaded<readonly MatchRow[]>(() => online.history());
-  if (!rows) return problem ? <Problem problem={problem} /> : <p class="sod-empty" role="status">{text.t("loading")}</p>;
-  if (!rows.length) return <p class="sod-empty">{text.t("history.empty")}</p>;
-  const watch = (id: string): void => void attempt(async () => onReplay!(await online.replay(id)));
-  return <><Problem problem={replayProblem} /><Table head={["history.when", "history.result", "skirmish.map", "history.against", "history.length", "board.rating", "replay.title"]}>{rows.map((row) => <tr key={row.id}><td>{text.date(row.playedAt)}</td><td class={row.won ? "is-good" : "is-bad"}>{text.t(row.won ? "history.won" : "history.lost")}</td><td>{text.t(MAP_KEYS[row.map] ?? "map.oasis")}</td><th scope="row"><bdi>{row.opponents.join(", ")}</bdi></th><td>{text.duration(row.seconds)}</td><td>{text.signed(row.ratingChange)}</td><td>{row.hasReplay && onReplay && <IconButton size="small" icon="command.play" disabled={busy} label={text.t("replay.watch")} onClick={() => watch(row.id)} />}</td></tr>)}</Table></>;
-}
+type Page = "play" | "profile" | "friends" | "board" | "history";
 
-type Page = "lobby" | "friends" | "board" | "history";
-
-export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; onBack: () => void; onReplay: OnReplay }): JSX.Element {
+export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; onBack: () => void; onReplay: ((recording: Recording) => void) | undefined }): JSX.Element {
   const text = useText();
-  const [page, setPage] = useState<Page>("lobby");
+  const [page, setPage] = useState<Page>("play");
   const account = online.account.value;
   const room = online.room.value;
-  const tabs: readonly Tab<Page>[] = [{ id: "lobby", label: text.t("lobby.title"), icon: "online" }, { id: "friends", label: text.t("friends.title"), icon: "friends" }, { id: "board", label: text.t("board.title"), icon: "trophy" }, { id: "history", label: text.t("history.title"), icon: "history" }];
+  const tabs: readonly Tab<Page>[] = [{ id: "play", label: text.t("play.title"), icon: "online" }, { id: "profile", label: text.t("profile.title"), icon: "crown" }, { id: "friends", label: text.t("friends.title"), icon: "friends" }, { id: "board", label: text.t("board.title"), icon: "trophy" }, { id: "history", label: text.t("history.title"), icon: "history" }];
   return (
     <Dialog size={account ? "large" : "small"} icon="online" title={room ? room.name : text.t("main.online")} onClose={onBack}>
         {!account ? <SignIn online={online} /> : room ? <RoomView online={online} room={room} account={account} /> : (
           <>
-            <div class="sod-account"><div class="sod-account-portrait"><Portrait ruler="player" /></div><strong><bdi>{account.name}</bdi></strong><span class="sod-second">{account.guest ? text.t("online.guestAccount") : text.t("online.rating", { rating: account.rating })}</span><Button size="small" variant="quiet" onClick={() => void online.signOut()}>{text.t("online.signOut")}</Button></div>
-            <Tabs label={text.t("main.online")} tabs={tabs} value={page} onChange={setPage}>{page === "lobby" ? <Lobby online={online} /> : page === "friends" ? <Friends online={online} /> : page === "board" ? <Leaderboard online={online} account={account} /> : <History online={online} onReplay={onReplay} />}</Tabs>
+            <div class="sod-account"><div class="sod-account-portrait"><Portrait ruler={rulerOf(account.portrait)} /></div><strong><bdi>{account.name}</bdi></strong><span class="sod-second">{account.guest ? text.t("online.guestAccount") : titleName(text, account.look.title)}</span><span class="sod-second">{text.t("level", { level: levelOf(account.experience).level })}</span><Button size="small" variant="quiet" onClick={() => void online.signOut()}>{text.t("online.signOut")}</Button></div>
+            <Tabs label={text.t("main.online")} tabs={tabs} value={page} onChange={setPage}>{page === "play" ? <Lobby online={online} account={account} /> : page === "profile" ? <OwnProfile online={online} account={account} /> : page === "friends" ? <Friends online={online} /> : page === "board" ? <Leaderboard online={online} account={account} /> : <History online={online} onReplay={onReplay} />}</Tabs>
           </>
         )}
     </Dialog>

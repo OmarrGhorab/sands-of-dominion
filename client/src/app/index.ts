@@ -91,7 +91,7 @@ export class App {
     const world = await this.#world();
     if (!world) return;
     // A ranked opponent who turns up now would tear this match down.
-    if (this.#online.searching.peek()) void this.#online.stopSearching().catch(() => undefined);
+    if (this.#online.queue.peek()) void this.#online.stopSearching().catch(() => undefined);
     const match = new LocalMatch(plan.start, SEAT);
     const { mission, rules } = plan;
     const goals = signal<readonly Objective[]>([]);
@@ -172,12 +172,14 @@ export class App {
   }
 
   /** A match on the server, as a player or as a spectator. */
-  async #join(link: GameLink, { players }: MatchInfo): Promise<void> {
+  async #join(link: GameLink, { players, mode, ranked, you }: MatchInfo): Promise<void> {
     const world = await this.#world();
     if (!world) { link.close(); return; }
     this.#show(world, link, {
       online: this.#online, onQuit: () => this.menu("online"),
-      names: (slot) => { const player = players.find((one) => one.slot === slot); return player?.user ? player.name : undefined; },
+      humans: (slot) => players.find((one) => one.slot === slot && one.user),
+      // Rooms stay open after their match, so only the queue needs another way in.
+      ...(mode === "custom" || you === null ? {} : { onAgain: () => { this.menu("online"); void this.#online.findMatch(mode, ranked).catch(() => undefined); } }),
     });
   }
 

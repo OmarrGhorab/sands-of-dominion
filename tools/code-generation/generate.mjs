@@ -11,6 +11,7 @@ const { units } = await json("data/units.json");
 const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
+const progression = await json("data/progression.json");
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
 const camel = (s) => s.replace(/_(\w)/g, (_, c) => c.toUpperCase());
@@ -268,12 +269,58 @@ ${["Command", "Reject", "EventKind", "MapKind", "Controller"].map((n) => `pub mo
 ${Object.entries(records).map(([n, r]) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n    pub const WORDS: usize = ${r.words};\n${r.fields.map((f) => `    pub const ${upper(f.name)}: usize = ${f.word};`).join("\n")}\n}`).join("\n\n")}
 `;
 
+// ── Progression ────────────────────────────────────────────────────────────────────────────────
+const { experience, levels, ranked, missions, portraits, banners, titles } = progression;
+for (const key of portraits) if (key !== "player") index(personalities, key, "portrait");
+const unlock = ({ level, weeks, tier }) => (level ? `Unlock::Level(${level})` : weeks ? `Unlock::Weeks(${weeks})` : tier ? `Unlock::Tier(${index(ranked.tiers, tier, "tier")})` : "Unlock::Always");
+const rustProgression = `${note("//")}
+use crate::progression::{Counts, Mission, Unlock};
+
+${Object.entries({ experience, ranked: { ...ranked, tiers: undefined }, level: levels }).flatMap(([group, values]) => Object.entries(values).filter(([, n]) => n !== undefined).map(([key, n]) => `pub const ${upper(group)}_${upper(key)}: i32 = ${n};`)).join("\n")}
+pub const PORTRAITS: usize = ${portraits.length};
+/** The rating at which each tier begins. */
+pub const TIERS: [i32; ${ranked.tiers.length}] = ${u32s(ranked.tiers.map((t) => t.from))};
+/** Every week has one mission of each row. */
+pub const MISSIONS: [&[Mission]; ${missions.length}] = [
+${missions.map((row) => `    &[\n${row.map((m) => `        Mission {\n            key: "${m.key}",\n            counts: Counts::${pascal(m.key)},\n            goal: ${m.goal},\n            experience: ${m.experience},\n        },`).join("\n")}\n    ],`).join("\n")}
+];
+pub const BANNERS: [Unlock; ${banners.length}] = [
+${banners.map((b) => `    ${unlock(b)},`).join("\n")}
+];
+pub const TITLES: [(&str, Unlock); ${titles.length}] = [
+${titles.map((t) => `    ("${t.key}", ${unlock(t)}),`).join("\n")}
+];
+`.replaceAll("/** ", "/// ").replaceAll(" */", "");
+const tsProgression = `${note("//")}
+import type { PersonalityKey } from "./data";
+
+export type TierKey = ${ranked.tiers.map((t) => `"${t.key}"`).join(" | ")};
+export type MissionKey = ${missions.flat().map((m) => `"${m.key}"`).join(" | ")};
+export type BannerKey = ${banners.map((b) => `"${b.key}"`).join(" | ")};
+export type TitleKey = ${titles.map((t) => `"${t.key}"`).join(" | ")};
+/** What opens a reward. Without any of these everybody has it. */
+export interface Unlock { level?: number; weeks?: number; tier?: TierKey }
+
+export const EXPERIENCE = ${JSON.stringify(experience)} as const;
+export const LEVELS = ${JSON.stringify(levels)} as const;
+export const RANKED = ${JSON.stringify({ ...ranked, tiers: undefined })} as const;
+/** A rating is in the last tier that starts at or below it. */
+export const TIERS: readonly { key: TierKey; from: number; divisions: number }[] = ${JSON.stringify(ranked.tiers)};
+export const MISSIONS: readonly { key: MissionKey; goal: number; experience: number }[] = ${JSON.stringify(missions.flat())};
+/** Array order is the number stored in a profile, also for banners. */
+export const PORTRAITS: readonly ("player" | PersonalityKey)[] = ${JSON.stringify(portraits)};
+export const BANNERS: readonly ({ key: BannerKey } & Unlock)[] = ${JSON.stringify(banners)};
+export const TITLES: readonly ({ key: TitleKey } & Unlock)[] = ${JSON.stringify(titles)};
+`;
+
 const outputs = {
   "engine/src/generated/data.blood": bloodData,
   "engine/src/generated/abi.blood": bloodInterface,
   "client/src/generated/interface.ts": tsInterface,
   "client/src/generated/data.ts": tsData,
+  "client/src/generated/progression.ts": tsProgression,
   "server/crates/protocol/src/generated.rs": rust,
+  "server/crates/server/src/generated.rs": rustProgression,
 };
 const check = process.argv.includes("--check");
 let stale = false;

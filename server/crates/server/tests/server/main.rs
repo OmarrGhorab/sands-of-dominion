@@ -5,4 +5,5 @@ mod common;
 mod library;
 mod matches;
 mod people;
+mod progression;
 mod rooms;

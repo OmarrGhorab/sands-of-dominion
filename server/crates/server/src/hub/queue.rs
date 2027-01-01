@@ -1,10 +1,13 @@
-//! Matchmaking. Players meet others of a similar rating, and the longer they wait the less similar it has to be.
+//! Matchmaking. Players meet others of a similar rating, and the longer they wait the less similar it has to be. A
+//! free-for-all waits for a full table at first, and later starts with fewer.
 use protocol::messages::{Mode, Person};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const START_RANGE: f64 = 75.0;
 const RANGE_PER_SECOND: f64 = 8.0;
+/// Realms a free-for-all starts with once somebody has waited this long.
+const SMALLER_TABLES: [(Duration, usize); 2] = [(Duration::from_secs(120), 4), (Duration::from_secs(60), 6)];
 
 #[derive(Clone, Debug)]
 pub struct Waiting {
@@ -16,6 +19,15 @@ pub struct Waiting {
 }
 
 impl Waiting {
+    /// The fewest players this one would start with.
+    fn needed(&self, now: Instant) -> usize {
+        let waited = now.duration_since(self.since);
+        let smaller = SMALLER_TABLES
+            .iter()
+            .find(|(after, _)| self.mode == Mode::FreeForAll && waited >= *after);
+        smaller.map_or(self.mode.players(), |(_, players)| *players)
+    }
+
     fn range(&self, now: Instant) -> f64 {
         START_RANGE + RANGE_PER_SECOND * now.duration_since(self.since).as_secs_f64()
     }
@@ -44,6 +56,13 @@ impl Queue {
         let before = self.waiting.len();
         self.waiting.retain(|entry| entry.person.id != user);
         self.waiting.len() < before
+    }
+
+    /// How many wait for the same kind of match, and how many it takes now.
+    pub fn outlook(&self, entry: &Waiting, now: Instant) -> (usize, usize) {
+        let same = |other: &&Waiting| other.mode == entry.mode && other.ranked == entry.ranked;
+        let needed = self.waiting.iter().filter(same).map(|other| other.needed(now)).min();
+        (self.waiting.iter().filter(same).count(), needed.unwrap_or(0))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Waiting> {
@@ -79,7 +98,7 @@ impl Queue {
                     group.push(other);
                 }
             }
-            if group.len() == mode.players() {
+            if group.len() >= first.needed(now) {
                 let mut group: Vec<Waiting> = group.into_iter().cloned().collect();
                 group.sort_by(|a, b| b.rating.total_cmp(&a.rating));
                 return Some(group);
@@ -147,6 +166,23 @@ mod tests {
             since: now,
         });
         assert_eq!(queue.take_groups(now).len(), 1);
+    }
+
+    #[test]
+    fn a_free_for_all_starts_smaller_after_a_while() {
+        let start = Instant::now();
+        let after = |players: usize, seconds: u64| {
+            let mut queue = queue(&vec![1500.0; players], Mode::FreeForAll, start);
+            let now = start + Duration::from_secs(seconds);
+            let needed = queue.outlook(&queue.waiting[0], now).1;
+            (needed, queue.take_groups(now).first().map(Vec::len))
+        };
+        assert_eq!(after(12, 0), (10, Some(10)));
+        assert_eq!(after(9, 59), (10, None));
+        assert_eq!(after(9, 60), (6, Some(9)));
+        assert_eq!(after(5, 60), (6, None));
+        assert_eq!(after(4, 120), (4, Some(4)));
+        assert_eq!(after(3, 3600), (4, None));
     }
 
     #[test]

@@ -5,12 +5,14 @@ pub mod config;
 pub mod error;
 pub mod extract;
 pub mod game;
+pub mod generated;
 pub mod google;
 pub mod history;
 pub mod hub;
 pub mod library;
 pub mod limits;
 pub mod outbox;
+pub mod progression;
 pub mod rating;
 pub mod social;
 pub mod socket;
@@ -138,6 +140,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/me", get(account::me).patch(account::update_me).delete(account::delete_me))
         .route("/me/settings", get(account::settings).put(account::put_settings))
         .route("/me/campaign", get(account::campaign).put(account::put_campaign))
+        .route("/me/missions", get(progression::week))
         .route("/me/achievements", get(account::achievements))
         .route("/me/achievements/{id}", put(account::claim_achievement))
         .route("/me/friends", get(social::friends).post(social::add_friend))
@@ -328,7 +331,7 @@ async fn matchmaking(app: Arc<App>, stop: CancellationToken) {
     }
 }
 
-/// Removes what has expired, once an hour.
+/// Begins the next season when it is time, and removes what has expired, once an hour.
 async fn housekeeping(app: Arc<App>) {
     let mut hour = tokio::time::interval(Duration::from_secs(3600));
     loop {
@@ -340,6 +343,14 @@ async fn housekeeping(app: Arc<App>) {
 }
 
 async fn clean(app: &App) -> Result<(), Failure> {
+    // Ratings follow when they are next needed, see `Rating::next_season`.
+    sqlx::query(
+        "INSERT INTO seasons (name) SELECT 'Season ' || max(id) + 1 FROM seasons
+         HAVING max(starts_at) < now() - make_interval(days => $1)",
+    )
+    .bind(generated::RANKED_SEASON_DAYS)
+    .execute(&app.db)
+    .await?;
     sqlx::query("DELETE FROM access_tokens WHERE expires_at < now()")
         .execute(&app.db)
         .await?;

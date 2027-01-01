@@ -80,6 +80,15 @@ The client pings every 5 seconds and gives up after 12 silent ones. The server d
 A player without a connection keeps the place for `RECONNECT_SECONDS` (120) and then surrenders. On return `welcome`
 names the match, `join_match` brings a full view. Spectators see the match `SPECTATOR_DELAY_SECONDS` (120) late.
 
+## Finding and finishing a match
+
+`join_queue` names a mode and whether it is ranked. The server answers with `queue` now and whenever something changes: how many
+people wait and how many it takes to start, which goes down while somebody waits for a free-for-all. Then comes `match_found`.
+
+A player's part ends with `settled`, which carries their own result, the change of rating and what they earned. It comes when
+their realm falls, and from then on they may queue again while the others fight on. `match_ended` has the results of
+everybody and goes to whoever is still there.
+
 ## Replays
 
 `GET /api/matches/{id}/replay` is gzipped JSON without names: `config` for `sod_world_new`, `commands` as
