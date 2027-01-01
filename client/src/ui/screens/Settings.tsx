@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Quality } from "../../game/contract";
 import { ACTION_GROUPS, chordLabel, chordOf, defaultBindings, rebind, type Action, type BindingPreset } from "../../input/bindings";
 import type { Language, MessageKey } from "../../localization";
@@ -15,7 +15,8 @@ function Controls(): JSX.Element {
   const { bindings, preset, edgeScroll, cameraSpeed } = settings.signal.value;
   const [waiting, setWaiting] = useState<Action>();
   const [displaced, setDisplaced] = useState<Action>();
-  useEffect(() => {
+  // Before the next frame, or a quick key press would be lost.
+  useLayoutEffect(() => {
     if (!waiting) return;
     // Captured before anything else, so that Escape and Tab can be reached by the dialog only after this ends.
     const listen = (event: KeyboardEvent): void => {

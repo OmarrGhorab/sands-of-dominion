@@ -1,0 +1,437 @@
+/// The only way in. Every command is checked here, whoever sends it.
+namespace sod.sim
+
+/// `words` is [command, a, b, c, d, n, id...].
+pub fn World.command(mut w: World, player: i32, words: [i32]) -> i32 {
+    if words.len() < 6 || player < 0 || player >= MAX_PLAYERS { return REJECT_UNKNOWN_COMMAND }
+    let kind = words[0]
+    let a = words[1]
+    let b = words[2]
+    let c = words[3]
+    let d = words[4]
+    let n = words[5]
+    if n < 0 || n > 2000 || words.len() != 6 + ix(n) { return REJECT_UNKNOWN_COMMAND }
+    if w.editing { return if kind == COMMAND_EDIT { w.edit(a, b, c, d) } else { REJECT_NOT_AVAILABLE } }
+    if !w.players[ix(player)].alive { return REJECT_DEFEATED }
+    let units: Vec<i32> = []
+    for i in 0..ix(n) {
+        let s = w.find_unit(words[6 + i])
+        if s >= 0 && w.units[ix(s)].owner == player && w.is_soldier(s) && !w.vigor[ix(s)].broken && !units.contains(s) { units.push(s) }
+    }
+    match kind {
+        COMMAND_MOVE => w.march(player, units, ORDER_MOVE, a, b, c, d)
+        COMMAND_ATTACK_MOVE => w.march(player, units, ORDER_ATTACK_MOVE, a, b, c, d)
+        COMMAND_PATROL => w.march(player, units, ORDER_PATROL, a, b, c, d)
+        COMMAND_ATTACK_UNIT | COMMAND_FOLLOW => {
+            let t = w.find_unit(a)
+            if t < 0 || !w.sees(player, w.tile_of(w.units[ix(t)].x, w.units[ix(t)].y)) { return REJECT_NO_SUCH_TARGET }
+            if kind == COMMAND_ATTACK_UNIT && !w.hostile(player, w.units[ix(t)].owner) { return REJECT_NO_SUCH_TARGET }
+            w.each(units, if kind == COMMAND_FOLLOW { ORDER_FOLLOW } else { ORDER_ATTACK_UNIT }, 0, 0, a, d)
+        }
+        COMMAND_ATTACK_BUILDING => {
+            let t = w.find_building(a)
+            if t < 0 {
+                // It fell out of sight. Go there and see.
+                for g in w.ghosts { if g.id == a && g.player == player { return w.march(player, units, ORDER_ATTACK_MOVE, g.x * TILE, g.y * TILE, -1, d) } }
+                return REJECT_NO_SUCH_TARGET
+            }
+            if !w.hostile(player, w.buildings[ix(t)].owner) || w.buildings[ix(t)].seen & w.allies(player) == 0 { return REJECT_NO_SUCH_TARGET }
+            w.each(units, ORDER_ATTACK_BUILDING, 0, 0, a, d)
+        }
+        COMMAND_GUARD => {
+            let t = w.find_building(a)
+            if t < 0 || !w.friends(player, w.buildings[ix(t)].owner) { return REJECT_NO_SUCH_TARGET }
+            w.each(units, ORDER_GUARD, 0, 0, a, d)
+        }
+        COMMAND_HOLD => w.each(units, ORDER_HOLD, 0, 0, 0, 0)
+        COMMAND_STOP => w.each(units, ORDER_IDLE, 0, 0, 0, 0)
+        COMMAND_RETREAT => {
+            let keep = w.find_building(w.players[ix(player)].keep)
+            if keep < 0 { return REJECT_NO_SUCH_TARGET }
+            let k = w.buildings[ix(keep)]
+            w.march(player, units, ORDER_RETREAT, k.center_x(), (k.y + k.deep() + 3) * TILE, -1, 0)
+        }
+        COMMAND_SET_FORMATION => {
+            if a < 0 || a > FORMATION_DEFENSIVE { return REJECT_NOT_AVAILABLE }
+            if units.is_empty() { return REJECT_NOT_YOURS }
+            let x: i32 = 0
+            let y: i32 = 0
+            let count = units.len().to_i32()
+            for s in units { w.orders[ix(s)].formation = a; x += w.units[ix(s)].x / count; y += w.units[ix(s)].y / count }
+            // Soldiers at rest show the new formation at once.
+            let resting = true
+            for s in units { if w.motion[ix(s)].going || w.units[ix(s)].top || w.orders[ix(s)].foe != 0 { resting = false } }
+            if resting { w.march(player, units, ORDER_MOVE, x, y, a, 4) } else { REJECT_OK }
+        }
+        COMMAND_BUILD => w.order_build(player, a, b, c, d)
+        COMMAND_BUILD_LINE => w.build_line(player, a, b & 0xffff, b >> 16, c & 0xffff, c >> 16)
+        COMMAND_DEMOLISH | COMMAND_TOGGLE_GATE | COMMAND_POUR_OIL | COMMAND_UPGRADE | COMMAND_RECRUIT | COMMAND_CANCEL_RECRUIT
+            | COMMAND_SET_RALLY | COMMAND_SET_PRODUCT | COMMAND_SET_PAUSED => w.manage(player, kind, a, b, c)
+        COMMAND_REPAIR => {
+            let t = w.find_building(a)
+            if t < 0 || !w.friends(player, w.buildings[ix(t)].owner) { return REJECT_NO_SUCH_TARGET }
+            if !units.is_empty() { return w.each(units, ORDER_REPAIR, 0, 0, a, d) }
+            if w.buildings[ix(t)].owner != player { return REJECT_NOT_YOURS }
+            if w.tick - w.buildings[ix(t)].hit_at < 5 * SECOND { return REJECT_UNDER_ATTACK }
+            w.buildings[ix(t)].repairing = true
+            REJECT_OK
+        }
+        COMMAND_SET_TAX => { if a < 0 || a > 4 { return REJECT_NOT_AVAILABLE }; w.players[ix(player)].tax = a; REJECT_OK }
+        COMMAND_SET_RATION => { if a < 0 || a > 4 { return REJECT_NOT_AVAILABLE }; w.players[ix(player)].ration = a; REJECT_OK }
+        COMMAND_TRADE => w.trade(player, a, b)
+        COMMAND_DIPLOMACY => w.diplomacy(player, a, b, c)
+        COMMAND_RESEARCH => w.start_research(player, a)
+        COMMAND_SURRENDER => { w.defeat(player, NEUTRAL); REJECT_OK }
+        COMMAND_AUTOPILOT => w.autopilot(player, a, b)
+        _ => REJECT_UNKNOWN_COMMAND
+    }
+}
+
+/// The same order for every unit.
+priv fn World.each(mut w: World, units: Vec<i32>, order: i32, x: i32, y: i32, target: i32, queue: i32) -> i32 {
+    if units.is_empty() { return REJECT_NOT_YOURS }
+    for s in units {
+        if queue & 1 == 1 && w.orders[ix(s)].kind != ORDER_IDLE && w.later[ix(s)].len() < 8 { w.later[ix(s)].push(Later { kind: order, x, y, top: false, target }); continue }
+        w.later[ix(s)].clear()
+        w.give(s, order, x, y, false, target, x, y, 0)
+    }
+    REJECT_OK
+}
+
+/// Moves a group: everyone gets a place in the formation around the goal and shares one field.
+/// `formation` -1 keeps what each unit has. `flags`: 1 queue, 2 on the walls, 4 on the spot.
+pub fn World.march(mut w: World, player: i32, units: Vec<i32>, order: i32, to_x: i32, to_y: i32, formation: i32, flags: i32) -> i32 {
+    let x = to_x
+    let y = to_y
+    if units.is_empty() { return REJECT_NOT_YOURS }
+    let limit = w.size * TILE
+    if x < 0 || y < 0 || x >= limit || y >= limit { return REJECT_OFF_MAP }
+    let top = flags & 2 == 2
+    let goal = w.tile_of(x, y)
+    if top {
+        let b = w.building_at(goal)
+        if b < 0 || w.top_cost(goal, MODE_FOOT) == 0 { return REJECT_NO_SUCH_TARGET }
+    } else {
+        // A click on a wall or a cliff means the ground beside it.
+        let open = w.open_tile(x >> 10, y >> 10, 14, player, MODE_FOOT)
+        if open < 0 { return REJECT_BLOCKED_TERRAIN }
+        if open != goal { x = (open % w.size) * TILE + 512; y = (open / w.size) * TILE + 512; goal = open }
+    }
+    let n = units.len().to_i32()
+    let shape = if formation >= 0 && formation <= FORMATION_DEFENSIVE { formation } else { w.orders[ix(units[0])].formation }
+    let cx: i32 = 0
+    let cy: i32 = 0
+    let pace: i32 = 1000
+    let gap: i32 = if shape == FORMATION_SHIELD_WALL { 740 } else { 860 }
+    for s in units {
+        let u = w.units[ix(s)]
+        cx += u.x / n
+        cy += u.y / n
+        pace = min(pace, UNIT[ix(u.kind)].speed)
+        gap = max(gap, UNIT[ix(u.kind)].radius * 2 + 120)
+    }
+    // The formation faces the way it walks.
+    let face = if flags & 4 == 4 { w.units[ix(units[0])].facing } else { heading(x - cx, y - cy) }
+    let sin = cosine(face - 64)
+    let cos = cosine(face)
+    // Front ranks for those who fight hand to hand, slow engines in the back.
+    let ranked: Vec<i32> = []
+    for rank in 0..4i32 { for s in units { if rank_of(w.units[ix(s)].kind) == rank { ranked.push(s) } } }
+    for i in 0..n {
+        let s = ranked[ix(i)]
+        let place = formation_place(shape, i, n, gap)
+        // (place.0 across, place.1 along) turned to the heading.
+        let px = x + (-place.0 * sin + place.1 * cos) / 1024
+        let py = y + (place.0 * cos + place.1 * sin) / 1024
+        let u = w.units[ix(s)]
+        let mode = mode_of(u.kind)
+        let climbs = top && mode != MODE_HEAVY
+        if top {
+            let spot = w.wall_spot(goal, i)
+            px = (spot % w.size) * TILE + 300 + (i * 311) % 424
+            py = (spot / w.size) * TILE + 300 + (i * 173) % 424
+            if !climbs { let o = w.open_tile(x >> 10, y >> 10, 14, player, mode); if o < 0 { continue }; px = (o % w.size) * TILE + 512; py = (o / w.size) * TILE + 512 }
+        } else {
+            px = clamp(px, 0, limit - 1)
+            py = clamp(py, 0, limit - 1)
+            let c = w.ground_cost(w.tile_of(px, py), player, mode)
+            if c == 0 || c >= BREAK { let o = w.open_tile(px >> 10, py >> 10, 6, player, mode); let t = if o < 0 { goal } else { o }; px = (t % w.size) * TILE + 512; py = (t / w.size) * TILE + 512 }
+        }
+        if formation >= 0 { w.orders[ix(s)].formation = shape }
+        if flags & 1 == 1 && w.orders[ix(s)].kind != ORDER_IDLE && w.later[ix(s)].len() < 8 { w.later[ix(s)].push(Later { kind: order, x: px, y: py, top: climbs, target: 0 }); continue }
+        w.later[ix(s)].clear()
+        w.give(s, order, px, py, climbs, 0, if top && !climbs { px } else { x }, if top && !climbs { py } else { y }, if n > 1 && order != ORDER_RETREAT { pace } else { 0 })
+    }
+    REJECT_OK
+}
+
+priv fn rank_of(kind: i32) -> i32 {
+    let def = UNIT[ix(kind)]
+    match def.class {
+        .Siege => 3
+        .Support => 2
+        _ => if def.projectile != NONE { 1 } else { 0 }
+    }
+}
+
+/// The i-th place on top of the walls around a tile: spreads along connected walls, two to a tile on towers.
+priv fn World.wall_spot(w: World, goal: i32, i: i32) -> i32 {
+    let found: Vec<i32> = [goal]
+    let head: u64 = 0
+    let want = ix(i) + 1
+    while head < found.len() && found.len() < want {
+        let t = found[head]
+        head += 1
+        for k in 0..4 {
+            let n = t + STEP_X[k] + STEP_Y[k] * w.size
+            if n >= 0 && n < w.size * w.size && w.top_cost(n, MODE_FOOT) > 0 && !found.contains(n) { found.push(n) }
+        }
+    }
+    found[ix(i) % found.len()]
+}
+
+priv fn World.order_build(mut w: World, player: i32, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
+    let reason = w.check_build(player, kind, x, y, rotation)
+    if reason != REJECT_OK { return reason }
+    w.pay(player, BUILDING[ix(kind)].cost, 1)
+    let slot = w.raise(kind, player, x, y, rotation, false)
+    if slot < 0 { return REJECT_LIMIT_REACHED }
+    let b = w.buildings[ix(slot)]
+    w.tell(bit(player), EVENTKIND_BUILDING_PLACED, player, kind, b.center_x(), b.center_y(), w.building_id(slot))
+    REJECT_OK
+}
+
+/// A line of single tiles in steps along one axis at a time, longer axis first. Tiles that can't be built are skipped.
+pub fn World.build_line(mut w: World, player: i32, kind: i32, x0: i32, y0: i32, x1: i32, y1: i32) -> i32 {
+    if kind < 0 || kind >= BUILDINGS || !BUILDING[ix(kind)].drag { return REJECT_NOT_AVAILABLE }
+    let dx = (x1 - x0).abs()
+    let dy = (y1 - y0).abs()
+    if dx + dy > 200 { return REJECT_LIMIT_REACHED }
+    let sx = if x1 > x0 { 1 } else { -1 }
+    let sy = if y1 > y0 { 1 } else { -1 }
+    let x = x0
+    let y = y0
+    let i: i32 = 0
+    let j: i32 = 0
+    let built = false
+    let first = w.order_build(player, kind, x, y, 0)
+    if first == REJECT_OK { built = true }
+    while i < dx || j < dy {
+        if j >= dy || (i < dx && (1 + 2 * i) * dy < (1 + 2 * j) * dx) { x += sx; i += 1 } else { y += sy; j += 1 }
+        let reason = w.order_build(player, kind, x, y, 0)
+        if reason == REJECT_OK { built = true }
+        if reason == REJECT_TOO_EXPENSIVE { return if built { REJECT_OK } else { reason } }
+    }
+    if built { REJECT_OK } else { first }
+}
+
+/// Commands about one own building.
+priv fn World.manage(mut w: World, player: i32, kind: i32, id: i32, b: i32, c: i32) -> i32 {
+    let slot = w.find_building(id)
+    if slot < 0 { return REJECT_NO_SUCH_TARGET }
+    let s = ix(slot)
+    let t = w.buildings[s]
+    if t.owner != player { return REJECT_NOT_YOURS }
+    match kind {
+        COMMAND_DEMOLISH => {
+            if t.kind == B_KEEP { return REJECT_NOT_AVAILABLE }
+            if w.tick - t.hit_at < 5 * SECOND { return REJECT_UNDER_ATTACK }
+            let def = BUILDING[ix(t.kind)]
+            for g in 0..GOODS { w.add_stock(player, g, def.cost[ix(g)] * REFUND_PERCENT / 100 * t.hp / t.max_hp) }
+            w.tell(bit(player), EVENTKIND_IMPACT, player, 2, t.center_x(), t.center_y(), 0)
+            w.remove_building(slot)
+            REJECT_OK
+        }
+        COMMAND_TOGGLE_GATE => {
+            if !(t.role() is .Gate) || !t.done { return REJECT_NOT_AVAILABLE }
+            w.buildings[s].shut = !t.shut
+            w.route_changed(t.x, t.y, t.wide(), t.deep())
+            REJECT_OK
+        }
+        COMMAND_POUR_OIL => w.pour_oil(player, slot)
+        COMMAND_UPGRADE => {
+            // Thicker walls and a higher parapet: half the price again for half the strength.
+            if !(t.role() is .Tower | .Gate) || !t.done { return REJECT_NOT_AVAILABLE }
+            if t.level > 0 { return REJECT_ALREADY_DONE }
+            let def = BUILDING[ix(t.kind)]
+            for g in 0..GOODS { if w.stock(player, g) < (def.cost[ix(g)] + 1) / 2 { return REJECT_TOO_EXPENSIVE } }
+            for g in 0..GOODS { w.add_stock(player, g, -((def.cost[ix(g)] + 1) / 2)) }
+            w.buildings[s].level = 1
+            w.buildings[s].max_hp += def.hp / 2
+            w.buildings[s].hp += def.hp / 2
+            REJECT_OK
+        }
+        COMMAND_RECRUIT => w.recruit(player, slot, b, c)
+        COMMAND_CANCEL_RECRUIT => w.cancel_recruit(player, slot)
+        COMMAND_SET_RALLY => {
+            if b < 0 || c < 0 || b >= w.size * TILE || c >= w.size * TILE { return REJECT_OFF_MAP }
+            w.buildings[s].rally = true
+            w.buildings[s].rally_x = b
+            w.buildings[s].rally_y = c
+            REJECT_OK
+        }
+        COMMAND_SET_PRODUCT => {
+            let makes = BUILDING[ix(t.kind)].makes
+            if b == NONE || (makes[0] != b && makes[1] != b && makes[2] != b) { return REJECT_NOT_AVAILABLE }
+            w.buildings[s].product = b
+            w.buildings[s].input = 0
+            REJECT_OK
+        }
+        _ => { w.buildings[s].paused = b != 0; REJECT_OK }
+    }
+}
+
+// ── Diplomacy ──────────────────────────────────────────────────────────────────────────────────
+pub fn World.set_relation(mut w: World, a: i32, b: i32, relation: i32) {
+    if w.relation_of(a, b) == relation { return }
+    w.relation[ix(a * MAX_PLAYERS + b)] = relation
+    w.relation[ix(b * MAX_PLAYERS + a)] = relation
+    w.offer[ix(a * MAX_PLAYERS + b)] = 0
+    w.offer[ix(b * MAX_PLAYERS + a)] = 0
+    w.tell(bit(a), EVENTKIND_DIPLOMACY_CHANGED, a, b, 0, 0, relation)
+    w.tell(bit(b), EVENTKIND_DIPLOMACY_CHANGED, b, a, 0, 0, relation)
+    // Gates open and close for the other side now.
+    for i in 0..w.fields.len().to_i32() { if w.fields[ix(i)].owner == a || w.fields[ix(i)].owner == b { w.fields[ix(i)].live = false } }
+    w.judge_victory()
+}
+
+pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold: i32) -> i32 {
+    if other < 0 || other >= MAX_PLAYERS || other == player || !w.players[ix(other)].alive { return REJECT_NO_SUCH_TARGET }
+    let now = w.relation_of(player, other)
+    // Teams chosen before the match stay teams.
+    let sworn = w.players[ix(player)].team == w.players[ix(other)].team
+    let mine = ix(other * MAX_PLAYERS + player)
+    let theirs = ix(player * MAX_PLAYERS + other)
+    match action {
+        DIPLOMACY_DECLARE_WAR => {
+            if sworn { return REJECT_NOT_AVAILABLE }
+            if now == RELATION_WAR { return REJECT_ALREADY_DONE }
+            w.set_relation(player, other, RELATION_WAR)
+            REJECT_OK
+        }
+        DIPLOMACY_OFFER_CEASEFIRE | DIPLOMACY_OFFER_PEACE | DIPLOMACY_OFFER_ALLIANCE => {
+            if now >= action { return REJECT_ALREADY_DONE }
+            if action == DIPLOMACY_OFFER_ALLIANCE && w.count(player, B_EMBASSY) == 0 { return REJECT_NEEDS_BUILDING }
+            if w.offer[theirs] == action { return REJECT_ALREADY_DONE }
+            // Two offers that meet are an agreement.
+            if w.offer[mine] == action { w.set_relation(player, other, action); return REJECT_OK }
+            w.offer[theirs] = action
+            w.tell(bit(other), EVENTKIND_DIPLOMACY_OFFER, other, player, 0, 0, action)
+            REJECT_OK
+        }
+        DIPLOMACY_ACCEPT => {
+            let offer = w.offer[mine]
+            if offer == 0 { return REJECT_NO_SUCH_TARGET }
+            w.set_relation(player, other, offer)
+            REJECT_OK
+        }
+        DIPLOMACY_REJECT => { if w.offer[mine] == 0 { return REJECT_NO_SUCH_TARGET }; w.offer[mine] = 0; REJECT_OK }
+        DIPLOMACY_SEND_TRIBUTE => {
+            if gold <= 0 || w.stock(player, GOLD) < gold { return REJECT_TOO_EXPENSIVE }
+            w.add_stock(player, GOLD, -gold)
+            w.add_stock(other, GOLD, gold)
+            w.tell(bit(other) | bit(player), EVENTKIND_TRADE_DONE, other, GOLD, 0, 0, gold)
+            REJECT_OK
+        }
+        _ => REJECT_UNKNOWN_COMMAND
+    }
+}
+
+/// A steward rules for a player who is away. `lord` is a personality + 1, or 0 to take the realm back.
+priv fn World.autopilot(mut w: World, player: i32, lord: i32, difficulty: i32) -> i32 {
+    let p = ix(player)
+    if lord == 0 { w.players[p].steward = false; return REJECT_OK }
+    if lord < 0 || lord > PERSONALITY.len().to_i32() || difficulty < 0 || difficulty >= DIFFICULTY.len().to_i32() { return REJECT_NOT_AVAILABLE }
+    w.players[p].steward = true
+    w.players[p].personality = lord - 1
+    w.players[p].difficulty = difficulty
+    REJECT_OK
+}
+
+// ── Editor ─────────────────────────────────────────────────────────────────────────────────────
+pub const EDIT_TILE: i32 = 0
+pub const EDIT_BUILDING: i32 = 1
+pub const EDIT_UNITS: i32 = 2
+pub const EDIT_STOCK: i32 = 3
+pub const EDIT_OBJECTIVE: i32 = 4
+pub const EDIT_PLAY: i32 = 5
+pub const EDIT_ERASE: i32 = 6
+pub const EDIT_RELATION: i32 = 7
+
+/// Changes a world that was created for editing and has not started yet.
+priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
+    let x = b & 0xffff
+    let y = b >> 16
+    match op {
+        EDIT_TILE => {
+            let tx = a & 0xffff
+            let ty = a >> 16
+            if !w.inside(tx, ty) || b & 255 > TERRAIN_ROAD || c & 255 > FEATURE_BUSH { return REJECT_OFF_MAP }
+            let t = w.tile(tx, ty)
+            if w.building_at(t) >= 0 { return REJECT_OCCUPIED }
+            w.terrain[ix(t)] = (b & 255).to_u8()
+            w.height[ix(t)] = ((b >> 8) & 255).to_u8()
+            w.set_feature(t, c & 255, (c >> 8) & 255)
+            REJECT_OK
+        }
+        EDIT_BUILDING => {
+            let kind = a & 255
+            let owner = (a >> 8) & 255
+            if kind >= BUILDINGS || (owner >= MAX_PLAYERS && owner != NEUTRAL) { return REJECT_NOT_AVAILABLE }
+            let reason = w.check_place(NEUTRAL, kind, x, y, (a >> 16) & 3)
+            if reason != REJECT_OK { return reason }
+            if kind == B_KEEP {
+                if owner == NEUTRAL { return REJECT_NOT_AVAILABLE }
+                // A player has one keep: placing it again moves it.
+                let old = w.find_building(w.players[ix(owner)].keep)
+                if old >= 0 { w.remove_building(old) }
+            }
+            let slot = w.raise(kind, owner, x, y, (a >> 16) & 3, true)
+            if slot >= 0 && kind == B_KEEP { w.players[ix(owner)].keep = w.building_id(slot); w.players[ix(owner)].start_x = x + 3; w.players[ix(owner)].start_y = y + 3 }
+            if slot < 0 { REJECT_LIMIT_REACHED } else { REJECT_OK }
+        }
+        EDIT_UNITS => {
+            let kind = a & 255
+            let owner = (a >> 8) & 255
+            if kind >= UNITS || owner >= MAX_PLAYERS || !w.inside(x, y) { return REJECT_NOT_AVAILABLE }
+            for i in 0..clamp(a >> 16, 1, 100) {
+                let place = formation_place(FORMATION_SQUARE, i, clamp(a >> 16, 1, 100), 900)
+                let t = w.open_tile(x + place.0 / TILE, y + place.1 / TILE, 8, owner, mode_of(kind))
+                if t < 0 || w.spawn(kind, owner, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512) < 0 { return REJECT_BLOCKED_TERRAIN }
+            }
+            REJECT_OK
+        }
+        EDIT_STOCK => {
+            if a < 0 || a >= GOODS || c < 0 || c >= MAX_PLAYERS || b < 0 || b > 100000 { return REJECT_NOT_AVAILABLE }
+            w.goods[ix(c * GOODS + a)] = b
+            REJECT_OK
+        }
+        EDIT_OBJECTIVE => {
+            if a < 0 || a > GOAL_OWN_BUILDINGS || w.goals.len() >= 16 { return REJECT_NOT_AVAILABLE }
+            w.goals.push(Goal { kind: a, what: b, amount: c })
+            REJECT_OK
+        }
+        EDIT_ERASE => {
+            let tx = a & 0xffff
+            let ty = a >> 16
+            if !w.inside(tx, ty) { return REJECT_OFF_MAP }
+            let slot = w.building_at(w.tile(tx, ty))
+            if slot >= 0 { if w.buildings[ix(slot)].kind == B_KEEP { return REJECT_NOT_AVAILABLE }; w.remove_building(slot) }
+            for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].x >> 10 == tx && w.units[ix(s)].y >> 10 == ty { w.remove_unit(s) } }
+            REJECT_OK
+        }
+        EDIT_RELATION => {
+            if a < 0 || a >= MAX_PLAYERS || b < 0 || b >= MAX_PLAYERS || a == b || c < 0 || c > RELATION_ALLIED { return REJECT_NOT_AVAILABLE }
+            w.set_relation(a, b, c)
+            REJECT_OK
+        }
+        EDIT_PLAY => {
+            w.editing = false
+            w.ghosts.clear()
+            w.rebuild()
+            for p in 0..MAX_PLAYERS { w.look(p) }
+            REJECT_OK
+        }
+        _ => REJECT_UNKNOWN_COMMAND
+    }
+}

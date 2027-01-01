@@ -30,9 +30,13 @@ jobs:
         working-directory: engine
       - run: blood lint
         working-directory: engine
-      - run: blood test
+      - run: blood test --release
         working-directory: engine
       - run: tools/scripts/build-engine.sh
+      - name: The rules give the pinned results
+        run: node tools/testing/checksums.mjs
+      - name: The models fit their budgets
+        run: node tools/asset-pipeline/check_models.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: simulation
@@ -42,7 +46,7 @@ jobs:
   client:
     needs: engine
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: client
@@ -61,12 +65,53 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: browser-results
+          name: client
+          path: client/dist
+          if-no-files-found: error
+
+  # Without a graphics card every picture costs seconds, so the suites run side by side, each on a machine of its own.
+  browser:
+    needs: client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: game
+            run: npx playwright test game.spec.ts
+          - suite: renderer
+            run: npx playwright test renderer.spec.ts --workers=1
+          - suite: interface
+            run: npm run e2e:interface
+    name: browser (${{ matrix.suite }})
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulation
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          name: client
+          path: client/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-${{ matrix.suite }}
           path: client/test-results
           if-no-files-found: ignore
 
@@ -74,6 +119,21 @@ jobs:
     needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      # Every test creates its own database on this server.
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: server
@@ -90,5 +150,37 @@ jobs:
         with:
           workspaces: server
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo test --workspace --all-features --locked
+      - name: The generated message types are current
+        run: git diff --exit-code -- ../client/src/network/online/messages.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - name: The browser's network client works with the server
+        run: scripts/client-test.sh
+      - run: npm run build && npx playwright install --with-deps chromium
+        working-directory: client
+      - name: Two browsers play a match against each other
+        run: scripts/play-test.sh
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - name: No known vulnerabilities in the dependencies
+        run: cargo audit
+
+  deployment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: unused
+      GRAFANA_PASSWORD: unused
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose -f deployment/docker-compose.yml config --quiet
+      - run: docker run --rm -v "$PWD/deployment/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.9.1 check config /etc/prometheus/prometheus.yml
+      - run: docker run --rm -v "$PWD/deployment/caddy:/etc/caddy:ro" caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
+      - run: shellcheck deployment/scripts/*.sh server/scripts/*.sh

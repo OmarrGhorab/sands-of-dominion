@@ -1,0 +1,121 @@
+# Started by hand only. Each part does nothing until its secrets exist. docs/DEPLOYMENT.md lists them.
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      client: { description: Client to Cloudflare, type: boolean, default: true }
+      server: { description: Server to the host, type: boolean, default: true }
+permissions:
+  contents: read
+concurrency: deploy
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      client: ${{ steps.find.outputs.client }}
+      server: ${{ steps.find.outputs.server }}
+    steps:
+      # Conditions of jobs cannot read secrets, so this step says whether they are there.
+      - id: find
+        env:
+          CLIENT: ${{ inputs.client && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && vars.API_HOST != '' }}
+          SERVER: ${{ inputs.server && secrets.DEPLOY_SSH_KEY != '' && secrets.DEPLOY_KNOWN_HOSTS != '' && vars.DEPLOY_TARGET != '' }}
+        run: |
+          echo "client=$CLIENT" >> "$GITHUB_OUTPUT"
+          echo "server=$SERVER" >> "$GITHUB_OUTPUT"
+          [ "$CLIENT" = true ] || echo "::notice::The client is not deployed: not chosen, or its secrets are missing."
+          [ "$SERVER" = true ] || echo "::notice::The server is not deployed: not chosen, or its secrets are missing."
+
+  engine:
+    needs: check
+    if: needs.check.outputs.client == 'true' || needs.check.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/.blood/toolchains
+          key: blood-${{ hashFiles('tools/scripts/install-blood.sh') }}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q lld-18 clang-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld
+      - run: tools/scripts/install-blood.sh && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: tools/scripts/build-engine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulation
+          path: build/sod.wasm
+          if-no-files-found: error
+
+  # The server goes first: an old client gets a clear message from a new server, and reloading then fixes it.
+  server:
+    needs: [check, engine]
+    if: needs.check.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: simulation, path: build }
+      - name: Build and push the images
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for part in server client; do
+            docker build --file "deployment/$part.Dockerfile" --tag "$registry/$part:$GITHUB_SHA" .
+            docker push "$registry/$part:$GITHUB_SHA"
+          done
+      - name: Start them on the host
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          # user@host
+          TARGET: ${{ vars.DEPLOY_TARGET }}
+        run: |
+          install -d -m 700 ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id
+          printf '%s\n' "$KEY" > ~/.ssh/id
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tar --exclude=.env -cz deployment | ssh -i ~/.ssh/id "$TARGET" "mkdir -p sod && tar -xz -C sod"
+          # The versions go into .env, so that commands given on the host later mean the same images.
+          ssh -i ~/.ssh/id "$TARGET" "set -e; cd sod/deployment
+            sed -i '/^SERVER_IMAGE=/d; /^CLIENT_IMAGE=/d' .env
+            echo SERVER_IMAGE=$registry/server:$GITHUB_SHA >> .env
+            echo CLIENT_IMAGE=$registry/client:$GITHUB_SHA >> .env
+            docker compose pull --quiet server web
+            if docker compose ps --services --status running | grep -q postgres; then scripts/backup.sh backups; fi
+            docker compose up --detach --no-build --wait"
+
+  client:
+    needs: [check, engine, server]
+    if: ${{ !cancelled() && needs.check.outputs.client == 'true' && needs.engine.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.server.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: simulation, path: build }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: client/package-lock.json }
+      - name: Build
+        working-directory: client
+        env:
+          API_HOST: ${{ vars.API_HOST }}
+        run: |
+          npm ci
+          VITE_SERVER_URL="https://$API_HOST" npm run build
+          sed "s/API_HOST/$API_HOST/g" ../deployment/cloudflare/_headers > dist/_headers
+      - name: Publish
+        working-directory: deployment/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy

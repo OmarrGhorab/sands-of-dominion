@@ -1,6 +1,6 @@
 import {
   ABI_VERSION, BuildingRecord, EventRecord, PlayerRecord, ProjectileRecord, TileRecord, UnitRecord, ViewHeaderRecord,
-} from "../generated/interface";
+} from "../generated/interface.ts";
 
 /** One section of a view: `count` records of `words` words, the first at `start`. */
 export interface Section { readonly start: number; readonly count: number; readonly words: number }
@@ -20,7 +20,10 @@ export class View {
   readonly fog: Section;
   readonly players: Section;
 
-  constructor(readonly words: Int32Array) {
+  readonly words: Int32Array;
+
+  constructor(words: Int32Array) {
+    this.words = words;
     const h = ViewHeaderRecord;
     if (h.abi(words, 0) !== ABI_VERSION) throw new Error(`View ABI ${h.abi(words, 0)}, client expects ${ABI_VERSION}`);
     this.tick = h.tick(words, 0);

@@ -1,0 +1,519 @@
+/// Computer players. They act through the same commands as people, know only what their side has seen, and know where
+/// the starting places are, as every player does. Personality is data; difficulty is how often and how well they decide.
+namespace sod.sim
+
+priv const RING: i32 = 12
+
+pub fn World.step_lords(mut w: World) {
+    for p in 0..MAX_PLAYERS {
+        let q = w.players[ix(p)]
+        if !q.alive || (q.controller != CONTROLLER_COMPUTER && !q.steward) || w.tick < w.minds[ix(p)].think_at { continue }
+        let d = DIFFICULTY[ix(q.difficulty)].think_ticks
+        w.minds[ix(p)].think_at = w.tick + d + w.rng.below(d / 4 + 1)
+        w.rule(p)
+    }
+}
+
+priv fn World.rule(mut w: World, p: i32) {
+    let keep = w.find_building(w.players[ix(p)].keep)
+    if keep < 0 { return }
+    w.set_policy(p)
+    w.mend_castle(p)
+    w.trade_surplus(p)
+    if !w.develop(p, keep) { w.fortify(p, keep) }
+    w.raise_army(p)
+    w.command_army(p, keep)
+    w.talk(p)
+}
+
+priv fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+    let words: [i32; 6] = [kind, a, b, c, d, 0]
+    w.command(p, words)
+}
+
+// ── Policy ─────────────────────────────────────────────────────────────────────────────────────
+priv fn World.set_policy(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let gold = w.stock(p, GOLD)
+    let tax = if q.happiness < 45 { 0 } else if q.happiness < 58 { 1 } else if q.happiness < 75 || gold > 1500 { 2 } else { 3 }
+    if tax != q.tax { let _ = w.say(p, COMMAND_SET_TAX, tax, 0, 0, 0) }
+    let days = w.food(p) * 100 / max(1, (q.population + q.army) * FOOD_PER_VILLAGER_PER_DAY_PERCENT)
+    let ration = if days < 2 { 1 } else if days > 12 && q.happiness < 70 { 3 } else { 2 }
+    if ration != q.ration { let _ = w.say(p, COMMAND_SET_RATION, ration, 0, 0, 0) }
+    for t in 0..TECHNOLOGIES { if q.researching < 0 && gold > TECHNOLOGY[ix(t)].cost[ix(GOLD)] + 250 { let _ = w.say(p, COMMAND_RESEARCH, t, 0, 0, 0) } }
+}
+
+priv fn World.mend_castle(mut w: World, p: i32) {
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || b.owner != p { continue }
+        if b.done && b.hp < b.max_hp && !b.repairing && w.tick - b.hit_at > 25 * SECOND { let _ = w.say(p, COMMAND_REPAIR, w.building_id(s), 0, 0, 0) }
+        if b.role() is .Oil && b.input >= 20 { let _ = w.say(p, COMMAND_POUR_OIL, w.building_id(s), 0, 0, 0) }
+    }
+}
+
+// ── Economy ────────────────────────────────────────────────────────────────────────────────────
+/// What the castle should have by now: the first thing missing from this list is built next.
+priv fn World.wanted(w: World, p: i32, step: i32) -> (i32, i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    let people = q.population + 4
+    let rich = w.stock(p, GOLD) > 500
+    let horses = me.army[ix(U_LIGHT_CAVALRY)] + me.army[ix(U_DESERT_RIDER)] + me.army[ix(U_LANCER)] + me.army[ix(U_MOUNTED_ARCHER)]
+    let shooters = me.army[ix(U_ARCHER)] + me.army[ix(U_CROSSBOWMAN)] + me.army[ix(U_JAVELIN_THROWER)]
+    let engines = me.army[ix(U_CATAPULT)] + me.army[ix(U_TREBUCHET)] + me.army[ix(U_BATTERING_RAM)]
+    let foot = 100 - horses - shooters - engines
+    // Hands without work go to what sells or arms.
+    let spare = q.unemployed / 5
+    match step {
+        0 => (B_LUMBER_CAMP, 2)
+        1 => (B_HUNTING_LODGE, 1)
+        2 => (B_STONE_QUARRY, 1)
+        3 => (B_HOUSE, if q.housing < people && q.unemployed < 16 { 99 } else { 1 })
+        4 => (B_WHEAT_FARM, 1)
+        5 => (B_WELL, 1)
+        6 => (B_ORCHARD, 1)
+        7 => (B_WINDMILL, 1)
+        8 => (B_BAKERY, 1)
+        9 => (B_MARKET, 1)
+        10 => (if shooters >= foot { B_ARCHERY_RANGE } else { B_BARRACKS }, 1)
+        11 => (B_WEAPON_WORKSHOP, 1)
+        12 => (B_IRON_MINE, 1)
+        13 => (B_LUMBER_CAMP, if people > 24 { 3 } else { 2 })
+        14 => (B_GRANARY, if w.stored(p, STORE_GRANARY) * 10 > w.capacity(p, STORE_GRANARY) * 8 { 9 } else { 0 })
+        15 => (B_WAREHOUSE, if w.stored(p, STORE_WAREHOUSE) * 10 > w.capacity(p, STORE_WAREHOUSE) * 8 { 9 } else { 0 })
+        16 => (B_GARDEN, min(3, people / 12))
+        17 => (if shooters >= foot { B_BARRACKS } else { B_ARCHERY_RANGE }, if foot > 0 && shooters > 0 { 1 } else { 0 })
+        18 => (B_BLACKSMITH, 1 + spare / 2)
+        19 => (B_STABLE, if horses > 0 { if horses > 40 { 2 } else { 1 } } else { 0 })
+        20 => (B_WHEAT_FARM, people / 14 + spare / 3)
+        21 => (B_BAKERY, people / 22)
+        22 => (B_STONE_QUARRY, if me.defense > 60 { 2 } else { 1 })
+        23 => (B_ARMORY, if w.stored(p, STORE_ARMORY) * 10 > w.capacity(p, STORE_ARMORY) * 7 { 4 } else { 0 })
+        24 => (B_ARMOR_WORKSHOP, if foot + engines > 30 || shooters > 30 { 1 } else { 0 })
+        25 => (B_ORCHARD, people / 18 + spare / 2)
+        26 => (B_LIVESTOCK_FARM, people / 20 + spare / 3)
+        27 => (B_TAVERN, if people > 24 { 1 } else { 0 })
+        28 => (B_WELL, people / 25 + 1)
+        29 => (B_TRADING_POST, if me.trade > 50 { 2 } else if rich { 1 } else { 0 })
+        30 => (B_SIEGE_WORKSHOP, if engines > 0 || rich || q.army > 9 { 1 } else { 0 })
+        31 => (B_HOSPITAL, if people > 34 { 1 } else { 0 })
+        32 => (B_SCHOOL, if rich && people > 28 { 1 } else { 0 })
+        33 => (B_MILITARY_ACADEMY, if rich && (me.army[ix(U_MERCENARY)] + me.army[ix(U_INFILTRATOR)] + me.army[ix(U_ENGINEER)] > 0) { 1 } else { 0 })
+        34 => (B_MOSQUE, if rich && people > 36 { 1 } else { 0 })
+        35 => (B_PUBLIC_SQUARE, if people > 40 { 1 } else { 0 })
+        36 => (B_TRAINING_GROUNDS, if rich && me.aggression > 40 { 1 } else { 0 })
+        37 => (B_IRON_MINE, if people > 36 { 2 } else { 1 } + spare / 2)
+        38 => (B_EMBASSY, if rich && me.trade > 50 { 1 } else { 0 })
+        39 => (B_TREASURY, if rich { 1 } else { 0 })
+        40 => (B_WEAPON_WORKSHOP, 1 + people / 40)
+        41 => (B_STONE_QUARRY, 1 + people / 40)
+        _ => (-1, 0)
+    }
+}
+
+/// Builds the next thing the economy needs. True if it did, or if it is saving up for it.
+priv fn World.develop(mut w: World, p: i32, keep: i32) -> bool {
+    let q = w.players[ix(p)]
+    let skill = DIFFICULTY[ix(q.difficulty)].skill
+    let open: i32 = 0
+    for b in w.buildings { if b.live && b.owner == p && !b.done && !(b.role() is .Wall) { open += 1 } }
+    if open >= 1 + skill / 30 { return false }
+    for step in 0..42i32 {
+        let want = w.wanted(p, step)
+        let kind = want.0
+        if kind < 0 || w.count(p, kind) >= want.1 { continue }
+        let def = BUILDING[ix(kind)]
+        if def.limit > 0 && w.count(p, kind) >= def.limit { continue }
+        // Don't open workplaces that nobody can fill.
+        if def.workers > 0 && q.jobs > q.population + 3 && step > 8 { continue }
+        if !w.can_pay(p, def.cost, 1) {
+            // Wood comes first: without it nothing else can be built.
+            if step < 13 { return true }
+            continue
+        }
+        if w.site(p, keep, kind) { return true }
+    }
+    false
+}
+
+/// Finds a place and builds. Resource buildings go next to their resource, everything else around the keep.
+priv fn World.site(mut w: World, p: i32, keep: i32, kind: i32) -> bool {
+    let k = w.buildings[ix(keep)]
+    let cx = k.x + 3
+    let cy = k.y + 3
+    let def = BUILDING[ix(kind)]
+    if def.role is .Gather {
+        let t = w.find_feature(def.gathers, cx, cy, 34)
+        if t < 0 { return false }
+        return w.spiral(p, kind, t % w.size, t / w.size, 0, 9, cx, cy)
+    }
+    let inner = if def.fertile { 8 } else { 5 }
+    w.spiral(p, kind, cx, cy, inner, 30, cx, cy)
+}
+
+priv fn World.spiral(mut w: World, p: i32, kind: i32, x: i32, y: i32, from: i32, to: i32, cx: i32, cy: i32) -> bool {
+    let wide = BUILDING[ix(kind)].w
+    let deep = BUILDING[ix(kind)].h
+    for r in from..to + 1 {
+        let around = max(1, 8 * r)
+        let turn = w.rng.below(around)
+        for i in 0..around {
+            let at = ring_place(r, (i + turn) % around)
+            let bx = x + at.0 - wide / 2
+            let by = y + at.1 - deep / 2
+            if !w.roomy(bx, by, wide, deep, cx, cy) { continue }
+            if w.say(p, COMMAND_BUILD, kind, bx, by, 0) == REJECT_OK { return true }
+        }
+    }
+    false
+}
+
+/// The i-th tile on a square ring of half-width r.
+priv fn ring_place(r: i32, i: i32) -> (i32, i32) {
+    if r == 0 { return (0, 0) }
+    let side = i / (2 * r)
+    let k = i % (2 * r)
+    match side { 0 => (k - r, -r), 1 => (r, k - r), 2 => (r - k, r), _ => (-r, r - k) }
+}
+
+/// Leaves lanes between buildings, the line of the walls and the way through the gates.
+priv fn World.roomy(w: World, x: i32, y: i32, wide: i32, deep: i32, cx: i32, cy: i32) -> bool {
+    if x < 2 || y < 2 || x + wide > w.size - 2 || y + deep > w.size - 2 { return false }
+    for ty in y - 1..y + deep + 1 { for tx in x - 1..x + wide + 1 {
+        let dx = tx - cx
+        let dy = ty - cy
+        let ring = max(dx.abs(), dy.abs())
+        if (ring - RING).abs() <= 2 || (dx.abs() <= 1 && ring < RING + 6 && ring > 3) { return false }
+        let b = w.building_at(w.tile(tx, ty))
+        if b >= 0 && !(w.buildings[ix(b)].role() is .Farm | .Canal) { return false }
+    } }
+    true
+}
+
+// ── Market ─────────────────────────────────────────────────────────────────────────────────────
+priv fn World.trade_surplus(mut w: World, p: i32) {
+    if w.count_staffed(p, B_MARKET) == 0 { return }
+    let q = w.players[ix(p)]
+    let keep_back = match w.wanted(p, 3) { _ => 90 }
+    for g in 1..GOODS {
+        if g == WATER { continue }
+        if GOOD_STORE[ix(g)] == STORE_ARMORY {
+            // Arms that nobody can be paid to carry are worth more as gold.
+            if w.stock(p, g) > 12 { let _ = w.say(p, COMMAND_TRADE, g, -3, 0, 0) }
+            continue
+        }
+        let spare = w.stock(p, g) - if GOOD_FOOD[ix(g)] { (q.population + q.army) * 2 } else if g == WHEAT || g == FLOUR { 60 } else if g == STONE { keep_back + 2 * PERSONALITY[ix(q.personality)].defense } else { keep_back + 40 }
+        if spare > 25 { let _ = w.say(p, COMMAND_TRADE, g, -min(spare, 50), 0, 0) }
+    }
+    let gold = w.stock(p, GOLD)
+    if w.food(p) < (q.population + q.army) / 2 && gold > 60 { let _ = w.say(p, COMMAND_TRADE, BREAD, 20, 0, 0) }
+    if w.stock(p, WOOD) < 15 && gold > 80 { let _ = w.say(p, COMMAND_TRADE, WOOD, 20, 0, 0) }
+    if w.stock(p, STONE) < 20 && gold > 400 { let _ = w.say(p, COMMAND_TRADE, STONE, 30, 0, 0) }
+    if w.stock(p, IRON) < 6 && gold > 500 && w.count(p, B_BLACKSMITH) > 0 { let _ = w.say(p, COMMAND_TRADE, IRON, 10, 0, 0) }
+}
+
+// ── Walls ──────────────────────────────────────────────────────────────────────────────────────
+/// Builds the ring piece by piece: gatehouses, corner towers, then walls between them. Starts over to close gaps.
+priv fn World.fortify(mut w: World, p: i32, keep: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    if q.population < 16 || w.day() * 12 + me.defense < 110 { return }
+    let k = w.buildings[ix(keep)]
+    let cx = k.x + 3
+    let cy = k.y + 3
+    if me.layout == LAYOUT_OPEN {
+        // A few watchtowers instead of a ring.
+        if w.count(p, B_WATCHTOWER) < 3 + w.day() / 6 && w.stock(p, WOOD) > 90 {
+            let a = w.rng.below(256)
+            let _ = w.say(p, COMMAND_BUILD, B_WATCHTOWER, cx + cosine(a) * 13 / 1024, cy + cosine(a - 64) * 13 / 1024, 0)
+        }
+        return
+    }
+    let wall = if me.layout == LAYOUT_LAYERED && w.day() > 16 && w.stock(p, IRON) > 30 { B_REINFORCED_WALL } else { B_SANDSTONE_WALL }
+    let tower = if me.layout == LAYOUT_LAYERED { B_ROUND_TOWER } else { B_SQUARE_TOWER }
+    let around = 8 * RING
+    let step = w.minds[ix(p)].wall_step
+    let tries: i32 = 0
+    while tries < 24 {
+        tries += 1
+        if step >= around + 6 { step = 0; break }
+        if step < 2 {
+            let y = if step == 0 { cy + RING } else { cy - RING }
+            if w.stock(p, STONE) < 60 { break }
+            if w.building_at(w.tile(clamp(cx, 0, w.size - 1), clamp(y, 0, w.size - 1))) < 0 { let _ = w.say(p, COMMAND_BUILD, B_GATEHOUSE, cx - 1, y - 1, 0) }
+        } else if step < 6 {
+            let x = if step & 1 == 0 { cx - RING } else { cx + RING }
+            let y = if step < 4 { cy - RING } else { cy + RING }
+            if w.stock(p, STONE) < 100 { break }
+            if w.inside(x, y) && w.building_at(w.tile(x, y)) < 0 { let _ = w.say(p, COMMAND_BUILD, tower, x - 1, y - 1, 0) }
+        } else {
+            let at = ring_place(RING, step - 6)
+            let x = cx + at.0
+            let y = cy + at.1
+            if w.inside(x, y) && w.building_at(w.tile(x, y)) < 0 {
+                if w.stock(p, STONE) < 30 { break }
+                // Stairs on the inside, near the southern gate.
+                let _ = w.say(p, COMMAND_BUILD, wall, x, y, 0)
+            }
+            if at.1 == RING && at.0 == 4 && w.building_at(w.tile(x, clamp(y - 1, 0, w.size - 1))) < 0 { let _ = w.say(p, COMMAND_BUILD, B_STAIRS, x, y - 1, 0) }
+        }
+        step += 1
+    }
+    w.minds[ix(p)].wall_step = step
+}
+
+// ── Army ───────────────────────────────────────────────────────────────────────────────────────
+priv fn World.raise_army(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    let skill = DIFFICULTY[ix(q.difficulty)].skill
+    let most = me.attack_size * (100 + skill) / 100 + w.day() + me.defense / 8 + min(40, w.stock(p, GOLD) / 60)
+    if q.army >= most || q.population < 12 || w.stock(p, GOLD) < q.upkeep * 2 + 40 { return }
+    // The kind that lags farthest behind its share.
+    let have = Vec.filled<i32>(ix(UNITS), 0)
+    for u in w.units { if u.live && u.owner == p { have[ix(u.kind)] += 1 } }
+    let pick: i32 = -1
+    let lag: i32 = -1000
+    for u in 1..UNITS {
+        let share = me.army[ix(u)]
+        if share == 0 { continue }
+        let behind = share * (q.army + 1) - have[ix(u)] * 100
+        if behind <= lag { continue }
+        let place = w.trainer(p, u)
+        if place < 0 { continue }
+        lag = behind
+        pick = u
+    }
+    // One engine for every ten soldiers, once somebody can build them.
+    let engine = if me.defense > 60 { U_CATAPULT } else { U_BATTERING_RAM }
+    if q.army > 9 && have[ix(U_CATAPULT)] + have[ix(U_BATTERING_RAM)] + have[ix(U_TREBUCHET)] < q.army / 10 && w.trainer(p, engine) >= 0 { pick = engine }
+    // Until the proper barracks stand, anybody with a club will do.
+    if pick < 0 { pick = if w.trainer(p, U_ARCHER) >= 0 && w.stock(p, BOWS) > 0 { U_ARCHER } else { U_MILITIA } }
+    let place = w.trainer(p, pick)
+    if place < 0 || w.queues[ix(place)].len() > 3 { return }
+    let def = UNIT[ix(pick)]
+    for g in 1..GOODS {
+        let need = def.cost[ix(g)]
+        if need == 0 || w.stock(p, g) >= need { continue }
+        w.make(p, g)
+        // Buy what the workshops can't deliver in time.
+        if w.stock(p, GOLD) > GOOD_PRICE[ix(g)] + 250 - skill { let _ = w.say(p, COMMAND_TRADE, g, 3, 0, 0) }
+    }
+    if w.say(p, COMMAND_RECRUIT, w.building_id(place), pick, 1 + skill / 40, 0) == REJECT_OK { return }
+    // The wanted arms are missing: take whoever can be armed today, and clubs when there is gold to spare.
+    if q.army > 6 && w.stock(p, GOLD) < 120 { return }
+    for u in 1..UNITS {
+        let can = UNIT[ix(u)]
+        if u == pick || can.class is .Siege || can.damage < 8 || (u != U_MILITIA && can.cost[ix(HORSES)] + can.cost[ix(SWORDS)] + can.cost[ix(SPEARS)] + can.cost[ix(BOWS)] + can.cost[ix(CROSSBOWS)] == 0) || !w.can_pay(p, can.cost, 1) { continue }
+        if u == U_MILITIA && have[ix(U_MILITIA)] > 6 + q.army / 3 { continue }
+        let at = w.trainer(p, u)
+        if at >= 0 && w.queues[ix(at)].len() < 3 && w.say(p, COMMAND_RECRUIT, w.building_id(at), u, 1, 0) == REJECT_OK { return }
+    }
+}
+
+priv fn World.trainer(w: World, p: i32, unit: i32) -> i32 {
+    let best: i32 = -1
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if b.live && b.done && b.owner == p && can_train(b.kind, unit) && (best < 0 || w.queues[ix(s)].len() < w.queues[ix(best)].len()) { best = s }
+    }
+    best
+}
+
+/// Turns a workshop to the good that is missing.
+priv fn World.make(mut w: World, p: i32, good: i32) {
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || !b.done || b.owner != p || b.product == good { continue }
+        let makes = BUILDING[ix(b.kind)].makes
+        if makes[1] == NONE || (makes[0] != good && makes[1] != good && makes[2] != good) { continue }
+        if w.stock(p, b.product) > 3 || w.rng.below(4) == 0 { let _ = w.say(p, COMMAND_SET_PRODUCT, w.building_id(s), good, 0, 0); return }
+    }
+}
+
+priv fn World.order_units(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, units: Vec<i32>) {
+    if units.is_empty() { return }
+    let words: Vec<i32> = [kind, a, b, c, 0, units.len().to_i32()]
+    for s in units { words.push(w.unit_id(s)) }
+    let _ = w.command(p, words)
+}
+
+priv fn World.command_army(mut w: World, p: i32, keep: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    let skill = DIFFICULTY[ix(q.difficulty)].skill
+    let k = w.buildings[ix(keep)]
+    let kx = k.center_x()
+    let ky = k.center_y()
+    let home: Vec<i32> = []
+    let away: Vec<i32> = []
+    let shooters: Vec<i32> = []
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != p || !w.is_soldier(s) || w.vigor[ix(s)].broken || u.top { continue }
+        let order = w.orders[ix(s)].kind
+        if order == ORDER_ATTACK_MOVE || order == ORDER_ATTACK_BUILDING || length(u.x - kx, u.y - ky) > 32 * TILE { away.push(s); continue }
+        home.push(s)
+        if UNIT[ix(u.kind)].projectile != NONE && UNIT[ix(u.kind)].class is .Ranged && order == ORDER_IDLE { shooters.push(s) }
+    }
+    // Defence: everyone at home goes to where the castle was hit last.
+    let threat = w.nearest_threat(p, kx, ky)
+    if threat >= 0 {
+        let v = w.units[ix(threat)]
+        let ready: Vec<i32> = []
+        for s in home { if w.orders[ix(s)].foe == 0 && (w.orders[ix(s)].kind == ORDER_IDLE || skill > 40) { ready.push(s) } }
+        w.order_units(p, COMMAND_ATTACK_MOVE, v.x, v.y, -1, ready)
+        if away.len() > 0 && me.defense > 45 && w.minds[ix(p)].attacking && length(v.x - kx, v.y - ky) < 14 * TILE && skill > 50 {
+            w.minds[ix(p)].attacking = false
+            w.order_units(p, COMMAND_ATTACK_MOVE, kx, ky + 6 * TILE, -1, away)
+        }
+        return
+    }
+    if w.rng.below(3) == 0 && shooters.len() > 2 && skill >= 30 { w.man_towers(p, shooters) }
+    w.scout(p, home)
+    if w.minds[ix(p)].attacking { w.press_attack(p, away, kx, ky); return }
+    // Raiders: a few riders against something far from its keep.
+    if me.raids && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at {
+        let riders: Vec<i32> = []
+        for s in home { if UNIT[ix(w.units[ix(s)].kind)].speed > 110 && riders.len() < 6 { riders.push(s) } }
+        if riders.len() >= 3 {
+            let t = w.raid_target(p)
+            if t >= 0 {
+                w.minds[ix(p)].raid_at = w.tick + 2 * DAY
+                let b = w.buildings[ix(t)]
+                w.order_units(p, COMMAND_ATTACK_MOVE, b.center_x(), b.center_y(), FORMATION_WEDGE, riders)
+                return
+            }
+        }
+    }
+    let size = me.attack_size * (70 + min(4, w.minds[ix(p)].wave) * 15) / 100
+    let start = me.first_attack_day + (100 - skill) / 15
+    if w.day() < start || home.len().to_i32() < min(size, 90) || w.tick < w.minds[ix(p)].attack_at { return }
+    let enemy = w.choose_enemy(p)
+    if enemy < 0 { return }
+    w.minds[ix(p)].enemy = enemy
+    w.minds[ix(p)].attacking = true
+    w.minds[ix(p)].wave += 1
+    w.minds[ix(p)].attack_at = w.tick + 4 * DAY
+    // The careful ones leave a garrison.
+    let stay = home.len() * ix(me.defense) / 400
+    let army: Vec<i32> = []
+    for i in stay..home.len() { army.push(home[i]) }
+    let e = w.players[ix(enemy)]
+    w.order_units(p, COMMAND_ATTACK_MOVE, e.start_x * TILE, e.start_y * TILE, if me.aggression > 75 { FORMATION_WEDGE } else { FORMATION_LINE }, army)
+}
+
+/// Keeps an attack moving: stragglers and winners go on to the keep, and beaten remnants go home.
+priv fn World.press_attack(mut w: World, p: i32, away: Vec<i32>, kx: i32, ky: i32) {
+    let enemy = w.minds[ix(p)].enemy
+    let me = PERSONALITY[ix(w.players[ix(p)].personality)]
+    if enemy < 0 || !w.players[ix(enemy)].alive || !w.hostile(p, enemy) || away.len().to_i32() < max(2, me.attack_size / 5) {
+        w.minds[ix(p)].attacking = false
+        w.order_units(p, COMMAND_MOVE, kx, ky + 6 * TILE, -1, away)
+        return
+    }
+    let idle: Vec<i32> = []
+    for s in away { if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 { idle.push(s) } }
+    let keep = w.players[ix(enemy)].keep
+    let slot = w.find_building(keep)
+    if slot >= 0 && w.buildings[ix(slot)].seen & bit(p) != 0 { w.order_units(p, COMMAND_ATTACK_BUILDING, keep, 0, 0, idle) }
+    else { w.order_units(p, COMMAND_ATTACK_MOVE, w.players[ix(enemy)].start_x * TILE, w.players[ix(enemy)].start_y * TILE, -1, idle) }
+}
+
+/// Closest visible enemy near the castle, or -1.
+priv fn World.nearest_threat(w: World, p: i32, kx: i32, ky: i32) -> i32 {
+    let best: i32 = -1
+    let best_d: i32 = 24 * TILE
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.kind == U_VILLAGER || u.kind == U_CARAVAN || !w.hostile(p, u.owner) { continue }
+        let d = length(u.x - kx, u.y - ky)
+        if d < best_d && w.sees(p, w.tile_of(u.x, u.y)) && !w.is_hidden(s, p) { best_d = d; best = s }
+    }
+    best
+}
+
+/// Archers climb the towers and gatehouses that stand empty.
+priv fn World.man_towers(mut w: World, p: i32, shooters: Vec<i32>) {
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || !b.done || b.owner != p || !(b.role() is .Tower | .Gate) || !BUILDING[ix(b.kind)].top { continue }
+        let t = w.tile(b.x + b.wide() / 2, b.y + b.deep() / 2)
+        let taken = false
+        for m in w.motion { if m.going && m.gtop && w.tile_of(m.gx, m.gy) == t { taken = true } }
+        for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() { let o = w.cache.tile_head[ix(w.tile(tx, ty))]; if o >= 0 && w.units[ix(o)].live && w.units[ix(o)].top { taken = true } } }
+        if taken { continue }
+        let words: [i32; 8] = [COMMAND_MOVE, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512, -1, 2, 2, w.unit_id(shooters[0]), w.unit_id(shooters[1])]
+        let _ = w.command(p, words)
+        return
+    }
+}
+
+/// Sends one quick unit to look at a place nobody has seen.
+priv fn World.scout(mut w: World, p: i32, home: Vec<i32>) {
+    if w.tick < w.minds[ix(p)].scout_at || home.len() < 3 { return }
+    w.minds[ix(p)].scout_at = w.tick + DAY
+    for e in 0..MAX_PLAYERS {
+        let o = w.players[ix(e)]
+        if !o.alive || !w.hostile(p, e) { continue }
+        let goal = w.tile(clamp(o.start_x, 0, w.size - 1), clamp(o.start_y, 0, w.size - 1))
+        if w.knows(p, goal) { continue }
+        let quick = home[0]
+        for s in home { if UNIT[ix(w.units[ix(s)].kind)].speed > UNIT[ix(w.units[ix(quick)].kind)].speed { quick = s } }
+        let one: Vec<i32> = [quick]
+        w.order_units(p, COMMAND_MOVE, o.start_x * TILE, (o.start_y + 8) * TILE, -1, one)
+        return
+    }
+}
+
+priv fn World.raid_target(w: World, p: i32) -> i32 {
+    let best: i32 = -1
+    let best_score: i32 = 0
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || b.owner >= MAX_PLAYERS || b.seen & w.allies(p) == 0 || !w.hostile(p, b.owner) || BUILDING[ix(b.kind)].workers == 0 { continue }
+        let e = w.players[ix(b.owner)]
+        let score = length(b.x - e.start_x, b.y - e.start_y) + 1
+        if score > best_score { best_score = score; best = s }
+    }
+    best
+}
+
+/// Near and weak enemies first.
+priv fn World.choose_enemy(w: World, p: i32) -> i32 {
+    let me = w.players[ix(p)]
+    let best: i32 = -1
+    let best_score: i32 = std.i32.MAX
+    for e in 0..MAX_PLAYERS {
+        let o = w.players[ix(e)]
+        if !o.alive || !w.hostile(p, e) { continue }
+        let known: i32 = 0
+        for b in w.buildings { if b.live && b.owner == e && b.seen & bit(p) != 0 && b.role() is .Tower | .Gate { known += 1 } }
+        let score = length(o.start_x - me.start_x, o.start_y - me.start_y) + known * 6
+        if score < best_score { best_score = score; best = e }
+    }
+    best
+}
+
+// ── Diplomacy ──────────────────────────────────────────────────────────────────────────────────
+priv fn World.talk(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    for o in 0..MAX_PLAYERS {
+        if o == p || !w.players[ix(o)].alive { continue }
+        let offer = w.offer[ix(o * MAX_PLAYERS + p)]
+        let other = w.players[ix(o)]
+        // Traders and the weaker side like peace; the aggressive like it only when they are losing.
+        let weaker = other.army > q.army * 3 / 2 + 3
+        let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) - me.aggression / 2
+        if offer != 0 {
+            let needs = match offer { DIPLOMACY_OFFER_CEASEFIRE => 25, DIPLOMACY_OFFER_PEACE => 45, _ => 75 }
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, if like >= needs { DIPLOMACY_ACCEPT } else { DIPLOMACY_REJECT }, 0, 0)
+        } else if w.hostile(p, o) && like >= 60 && w.rng.below(40) == 0 {
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_OFFER_PEACE, 0, 0)
+        } else if w.relation_of(p, o) != RELATION_WAR && other.team != q.team && me.aggression > 50 && !weaker && q.army > me.attack_size && w.rng.below(60) == 0 {
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_DECLARE_WAR, 0, 0)
+        }
+    }
+}

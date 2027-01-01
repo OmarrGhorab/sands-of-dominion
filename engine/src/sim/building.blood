@@ -1,0 +1,400 @@
+/// Placing, raising, damaging and removing structures.
+namespace sod.sim
+
+/// Structures must stand within this many tiles of one that is already there.
+priv const REACH: i32 = 22
+
+@inline
+pub fn Building.wide(b: Building) -> i32 { if b.rotation & 1 == 1 { BUILDING[ix(b.kind)].h } else { BUILDING[ix(b.kind)].w } }
+@inline
+pub fn Building.deep(b: Building) -> i32 { if b.rotation & 1 == 1 { BUILDING[ix(b.kind)].w } else { BUILDING[ix(b.kind)].h } }
+pub fn Building.center_x(b: Building) -> i32 { (b.x * 2 + b.wide()) * TILE / 2 }
+pub fn Building.center_y(b: Building) -> i32 { (b.y * 2 + b.deep()) * TILE / 2 }
+@inline
+pub fn Building.role(b: Building) -> Role { BUILDING[ix(b.kind)].role }
+
+/// Distance from a point to the nearest edge of a building.
+pub fn Building.distance(b: Building, x: i32, y: i32) -> i32 {
+    let dx = max(0, max(b.x * TILE - x, x - (b.x + b.wide()) * TILE))
+    let dy = max(0, max(b.y * TILE - y, y - (b.y + b.deep()) * TILE))
+    length(dx, dy)
+}
+
+pub fn World.is_fertile(w: World, tile: i32) -> bool {
+    let terrain = w.ground(tile)
+    terrain == TERRAIN_FERTILE || (w.cache.watered[ix(tile)] && (terrain == TERRAIN_SAND || terrain == TERRAIN_GRASS || terrain == TERRAIN_DUNE))
+}
+
+/// Nearest tile with a feature around a building, or -1.
+pub fn World.find_feature(w: World, feature: i32, cx: i32, cy: i32, reach: i32) -> i32 {
+    let best: i32 = -1
+    let best_d = reach + 1
+    for y in max(0, cy - reach)..min(w.size, cy + reach + 1) { for x in max(0, cx - reach)..min(w.size, cx + reach + 1) {
+        let t = w.tile(x, y)
+        let f = w.feature[ix(t)].to_i32()
+        if f == feature || (feature == FEATURE_TREE && f == FEATURE_PALM) {
+            let d = length(x - cx, y - cy)
+            if d < best_d && w.cache.at[ix(t)] == 0 { best_d = d; best = t }
+        }
+    } }
+    best
+}
+
+pub fn gather_reach(feature: i32) -> i32 { if feature == FEATURE_TREE || feature == FEATURE_GAME { 14 } else { 8 } }
+
+pub fn World.count(w: World, player: i32, kind: i32) -> i32 {
+    let n: i32 = 0
+    for b in w.buildings { if b.live && b.owner == player && b.kind == kind { n += 1 } }
+    n
+}
+
+/// Why a building may not stand here, or REJECT_OK. Checks the ground only, not the price.
+pub fn World.check_place(w: World, player: i32, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
+    let def = BUILDING[ix(kind)]
+    let wide = if rotation & 1 == 1 { def.h } else { def.w }
+    let deep = if rotation & 1 == 1 { def.w } else { def.h }
+    if x < 1 || y < 1 || x + wide >= w.size || y + deep >= w.size { return REJECT_OFF_MAP }
+    let low: i32 = 255
+    let high: i32 = 0
+    let rich: i32 = 0
+    let bridge = kind == B_DRAWBRIDGE
+    for ty in y..y + deep { for tx in x..x + wide {
+        let t = w.tile(tx, ty)
+        if player < MAX_PLAYERS && !w.knows(player, t) { return REJECT_NO_SUCH_TARGET }
+        let on = w.building_at(t)
+        if on >= 0 && !(bridge && w.buildings[ix(on)].role() is .Trench) { return REJECT_OCCUPIED }
+        let terrain = w.ground(t)
+        if terrain == TERRAIN_CLIFF || ((terrain == TERRAIN_WATER || terrain == TERRAIN_DEEP || terrain == TERRAIN_SHALLOW) && !bridge) { return REJECT_BLOCKED_TERRAIN }
+        let feature = w.feature[ix(t)].to_i32()
+        if (feature == FEATURE_STONE || feature == FEATURE_IRON) && !(def.role is .Gather) { return REJECT_BLOCKED_TERRAIN }
+        low = min(low, w.height[ix(t)].to_i32())
+        high = max(high, w.height[ix(t)].to_i32())
+        if w.is_fertile(t) { rich += 1 }
+        let o = w.cache.tile_head[ix(t)]
+        while o >= 0 {
+            if w.units[ix(o)].live && w.hostile(player, w.units[ix(o)].owner) { return REJECT_UNDER_ATTACK }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    if high - low > 3 { return REJECT_BLOCKED_TERRAIN }
+    if def.fertile && rich * 100 < wide * deep * 60 { return REJECT_NEEDS_FERTILE_GROUND }
+    if def.shore && !w.beside_water(x, y, wide, deep) { return REJECT_NEEDS_SHORE }
+    if def.role is .Gather && w.find_feature(def.gathers, x + wide / 2, y + deep / 2, gather_reach(def.gathers)) < 0 { return REJECT_NEEDS_RESOURCE_NEARBY }
+    REJECT_OK
+}
+
+priv fn World.beside_water(w: World, x: i32, y: i32, wide: i32, deep: i32) -> bool {
+    for ty in y - 1..y + deep + 1 { for tx in x - 1..x + wide + 1 {
+        let terrain = w.ground(w.tile(tx, ty))
+        if terrain == TERRAIN_SHALLOW || terrain == TERRAIN_WATER || terrain == TERRAIN_DEEP { return true }
+    } }
+    false
+}
+
+/// Everything that decides whether a player may build here now.
+pub fn World.check_build(w: World, player: i32, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
+    if player < 0 || player >= MAX_PLAYERS || !w.players[ix(player)].alive { return REJECT_DEFEATED }
+    if kind < 0 || kind >= BUILDINGS || kind == B_KEEP { return REJECT_NOT_AVAILABLE }
+    let ground = w.check_place(player, kind, x, y, rotation)
+    if ground != REJECT_OK { return ground }
+    let def = BUILDING[ix(kind)]
+    if def.limit > 0 && w.count(player, kind) >= def.limit { return REJECT_LIMIT_REACHED }
+    if !w.near_own(player, x, y) { return REJECT_NOT_CONNECTED }
+    if !w.can_pay(player, def.cost, 1) { return REJECT_TOO_EXPENSIVE }
+    REJECT_OK
+}
+
+priv fn World.near_own(w: World, player: i32, x: i32, y: i32) -> bool {
+    for b in w.buildings { if b.live && b.done && b.owner == player && length(b.x - x, b.y - y) <= REACH { return true } }
+    false
+}
+
+/// Puts a building on the map without checks or payment. Returns its slot, or -1 when the world is full.
+pub fn World.raise(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation: i32, done: bool) -> i32 {
+    let slot = w.free_buildings.len().to_i32() - 1
+    let empty = Building {
+        gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, rotation: 0, hp: 0, max_hp: 0, built: 0, done: false, paused: false, shut: false, fire: 0
+        product: 0, input: 0, output: 0, timer: 0, assigned: 0, present: 0, level: 0, rally: false, rally_x: 0, rally_y: 0, hit_at: -DAY, training: 0, seen: 0
+        no_input: false, no_resource: false, store_full: false, capture: 0, capturer: NEUTRAL, repairing: false, open_until: 0
+    }
+    if slot >= 0 {
+        let last = ix(slot)
+        slot = w.free_buildings[last]
+        w.free_buildings.truncate(last)
+    } else {
+        slot = w.buildings.len().to_i32()
+        if slot >= MAX_BUILDINGS { return -1 }
+        w.buildings.push(empty)
+        w.queues.push([])
+        for _ in 0..MAX_PLAYERS { w.remembered.push(0) }
+    }
+    let s = ix(slot)
+    let def = BUILDING[ix(kind)]
+    let gen = if w.buildings[s].gen >= 32767 { 1 } else { w.buildings[s].gen + 1 }
+    let max_hp = max(1, def.hp * (100 + w.technology(owner, E_BUILDING_HP)) / 100)
+    w.buildings[s] = Building { gen, live: true, kind, owner, x, y, rotation: rotation & 3, max_hp, hp: if done { max_hp } else { max(1, max_hp / 10) }, done, built: if done { def.build_ticks } else { 0 }, product: def.makes[0], seen: bit(owner), ..empty }
+    w.queues[s].clear()
+    let b = w.buildings[s]
+    for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() {
+        // A drawbridge replaces the trench below it.
+        let under = w.building_at(w.tile(tx, ty))
+        if under >= 0 { w.remove_building(under) }
+        let t = w.tile(tx, ty)
+        if w.feature[ix(t)] != 0 && !(b.role() is .Farm && false) { w.set_feature(t, FEATURE_NONE, 0) }
+    } }
+    w.stamp_building(slot, true)
+    w.route_changed(b.x, b.y, b.wide(), b.deep())
+    if done { w.finish(slot) }
+    slot
+}
+
+pub fn World.stamp_building(mut w: World, slot: i32, on: bool) {
+    let b = w.buildings[ix(slot)]
+    for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() { w.cache.at[ix(w.tile(tx, ty))] = if on { slot + 1 } else { 0 } } }
+}
+
+/// Places a finished building on the nearest fitting ground within `reach`, or returns -1.
+pub fn World.place_free(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation: i32, reach: i32) -> i32 {
+    for r in 0..reach + 1 { for dy in -r..r + 1 { for dx in -r..r + 1 {
+        if max(dx.abs(), dy.abs()) != r { continue }
+        if w.check_place(NEUTRAL, kind, x + dx, y + dy, rotation) == REJECT_OK { return w.raise(kind, owner, x + dx, y + dy, rotation, true) }
+    } } }
+    -1
+}
+
+/// The moment a building is complete.
+pub fn World.finish(mut w: World, slot: i32) {
+    let s = ix(slot)
+    w.buildings[s].done = true
+    let b = w.buildings[s]
+    w.route_changed(b.x, b.y, b.wide(), b.deep())
+    if b.role() is .Canal { w.water_fields() }
+    // Whoever stands inside the finished walls steps out.
+    for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() {
+        let o = w.cache.tile_head[ix(w.tile(tx, ty))]
+        while o >= 0 {
+            let u = w.units[ix(o)]
+            let mode = mode_of(u.kind)
+            if u.live && !u.top && w.ground_cost(w.tile_of(u.x, u.y), u.owner, mode) == 0 { w.eject(o) }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+}
+
+pub fn World.eject(mut w: World, slot: i32) {
+    let u = w.units[ix(slot)]
+    let t = w.open_tile(u.x >> 10, u.y >> 10, 12, u.owner, mode_of(u.kind))
+    if t < 0 { return }
+    w.units[ix(slot)].x = (t % w.size) * TILE + TILE / 2
+    w.units[ix(slot)].y = (t / w.size) * TILE + TILE / 2
+    w.units[ix(slot)].top = false
+    w.motion[ix(slot)].has_way = false
+}
+
+/// Takes a building off the map. Soldiers on top fall to the ground beside it.
+pub fn World.remove_building(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    let id = w.building_id(slot)
+    w.stamp_building(slot, false)
+    w.buildings[s].live = false
+    w.queues[s].clear()
+    w.free_buildings.push(slot)
+    w.route_changed(b.x, b.y, b.wide(), b.deep())
+    if b.role() is .Canal { w.water_fields() }
+    for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() {
+        let o = w.cache.tile_head[ix(w.tile(tx, ty))]
+        while o >= 0 {
+            if w.units[ix(o)].live && w.units[ix(o)].top { w.units[ix(o)].top = false; w.motion[ix(o)].has_way = false }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    for i in 0..w.units.len().to_i32() { if w.units[ix(i)].live && w.jobs[ix(i)].place == id { w.release_job(i); w.halt(i) } }
+    // Those who knew it and cannot see it now go on believing that it stands.
+    for p in 0..MAX_PLAYERS {
+        if b.seen & bit(p) != 0 && p != b.owner && w.players[ix(p)].alive && !w.rect_visible(p, b) {
+            w.ghosts.push(Ghost { player: p, id, word1: b.kind | (b.owner << 8) | (b.rotation << 16), x: b.x, y: b.y, word3: w.remembered[ix(slot * MAX_PLAYERS + p)] })
+        }
+    }
+}
+
+pub fn World.rect_visible(w: World, player: i32, b: Building) -> bool {
+    if w.no_fog { return true }
+    let allies = w.allies(player)
+    for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() { if w.visible[ix(w.tile(tx, ty))].to_i32() & allies != 0 { return true } } }
+    false
+}
+
+/// Damage to a structure. `by` is the player who did it, or NEUTRAL.
+pub fn World.hurt_building(mut w: World, slot: i32, damage: i32, by: i32) {
+    let s = ix(slot)
+    if !w.buildings[s].live || damage <= 0 { return }
+    let b = w.buildings[s]
+    if b.owner < MAX_PLAYERS && w.tick - b.hit_at > 12 * SECOND { w.alarm(b.owner, b.center_x(), b.center_y()) }
+    w.buildings[s].hit_at = w.tick
+    w.buildings[s].hp -= damage
+    if w.buildings[s].hp > 0 { return }
+    let x = b.center_x()
+    let y = b.center_y()
+    w.tell_near(EVENTKIND_BUILDING_DESTROYED, b.owner, b.kind, x, y, w.building_id(slot))
+    if b.role() is .Wall | .Gate | .Tower && b.done && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_WALL_BREACHED, b.owner, b.kind, x, y, 0) }
+    if b.owner < MAX_PLAYERS { w.players[ix(b.owner)].buildings_lost += 1 }
+    if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
+    w.remove_building(slot)
+    // Falling masonry.
+    if b.done && BUILDING[ix(b.kind)].height >= 5 * TILE { w.splash_units(x, y, TILE * 2, 40, DamageKind.Blunt, NEUTRAL) }
+}
+
+pub fn World.alarm(mut w: World, player: i32, x: i32, y: i32) {
+    if player >= MAX_PLAYERS || w.tick - w.players[ix(player)].warned_at < 10 * SECOND { return }
+    w.players[ix(player)].warned_at = w.tick
+    w.tell(bit(player), EVENTKIND_UNDER_ATTACK, player, 0, x, y, 0)
+}
+
+/// Canals that touch a river water the ground around them.
+pub fn World.water_fields(mut w: World) {
+    let queue: Vec<i32> = []
+    let wet = Vec.filled<bool>(w.terrain.len(), false)
+    for slot in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(slot)]
+        if b.live && b.done && b.role() is .Canal && w.beside_water(b.x, b.y, 1, 1) { queue.push(w.tile(b.x, b.y)); wet[ix(w.tile(b.x, b.y))] = true }
+    }
+    let head: u64 = 0
+    while head < queue.len() {
+        let t = queue[head]
+        head += 1
+        for k in 0..4 {
+            let n = t + STEP_X[k] + STEP_Y[k] * w.size
+            let slot = w.building_at(n)
+            if slot < 0 || wet[ix(n)] { continue }
+            let b = w.buildings[ix(slot)]
+            if b.done && b.role() is .Canal { wet[ix(n)] = true; queue.push(n) }
+        }
+    }
+    let now = Vec.filled<bool>(w.terrain.len(), false)
+    for t in queue {
+        let owner = w.buildings[ix(w.building_at(t))].owner
+        let r = 3 * (100 + w.technology(owner, E_CANAL_RANGE)) / 100
+        let tx = t % w.size
+        let ty = t / w.size
+        for y in max(0, ty - r)..min(w.size, ty + r + 1) { for x in max(0, tx - r)..min(w.size, tx + r + 1) { now[ix(w.tile(x, y))] = true } }
+    }
+    for t in 0..now.len() { if now[t] != w.cache.watered[t] { w.tile_changed(t.to_i32()) } }
+    w.cache.watered = move now
+}
+
+// ── Once a second per building ─────────────────────────────────────────────────────────────────
+pub fn World.step_buildings(mut w: World) {
+    for slot in 0..w.buildings.len().to_i32() {
+        let s = ix(slot)
+        let b = w.buildings[s]
+        if !b.live { continue }
+        if b.done && b.shut == false && b.role() is .Gate { w.swing_gate(slot) }
+        if (w.tick + slot) % SECOND != 0 { continue }
+        if !b.done { w.craft(slot, 5) }
+        if b.fire > 0 { w.burn(slot) }
+        if b.repairing { w.mend(slot, max(1, b.max_hp / 60)) }
+        if b.owner == NEUTRAL || b.kind == B_WATCHTOWER { w.capture(slot) }
+        if b.role() is .Oil && b.done { w.heat_oil(slot) }
+    }
+}
+
+/// The view shows an open gate while somebody friendly is near.
+priv fn World.swing_gate(mut w: World, slot: i32) {
+    let b = w.buildings[ix(slot)]
+    if (w.tick + slot) % 8 != 0 { return }
+    for y in max(0, b.y - 2)..min(w.size, b.y + b.deep() + 2) { for x in max(0, b.x - 2)..min(w.size, b.x + b.wide() + 2) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        if o >= 0 && w.units[ix(o)].live && w.friends(b.owner, w.units[ix(o)].owner) { w.buildings[ix(slot)].open_until = w.tick + 2 * SECOND; return }
+    } }
+}
+
+/// Adds work to a construction site. Sites creep forward even without villagers, because the keep has its own masons.
+pub fn World.craft(mut w: World, slot: i32, work: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if !b.live || b.done { return }
+    let total = max(1, BUILDING[ix(b.kind)].build_ticks)
+    let added = min(work, total - b.built)
+    w.buildings[s].built += added
+    w.buildings[s].hp = min(b.max_hp, b.hp + max(1, b.max_hp * 9 / 10 * added / total))
+    if w.buildings[s].built >= total {
+        if w.tick - b.hit_at > 5 * SECOND { w.buildings[s].hp = b.max_hp }
+        w.finish(slot)
+        w.tell(bit(b.owner), EVENTKIND_BUILDING_COMPLETED, b.owner, b.kind, b.center_x(), b.center_y(), w.building_id(slot))
+    }
+}
+
+/// Repairs cost materials in proportion, paid a little at a time.
+pub fn World.mend(mut w: World, slot: i32, hp: i32) -> bool {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if b.hp >= b.max_hp { w.buildings[s].repairing = false; return false }
+    let gain = min(hp, b.max_hp - b.hp)
+    let def = BUILDING[ix(b.kind)]
+    for g in 0..GOODS {
+        let price = def.cost[ix(g)] * REPAIR_COST_PERCENT / 100
+        if price == 0 { continue }
+        // Whole units are due whenever the repaired share crosses the next one.
+        let due = (b.hp + gain) * price / b.max_hp - b.hp * price / b.max_hp
+        if due > w.stock(b.owner, g) { return false }
+        w.add_stock(b.owner, g, -due)
+    }
+    w.buildings[s].hp += gain
+    true
+}
+
+priv fn World.burn(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    let wood = BUILDING[ix(b.kind)].cost[ix(WOOD)] > 0
+    let wet = w.weather == WEATHER_RAIN
+    // People with water put fires out faster.
+    let helped = b.owner < MAX_PLAYERS && w.stock(b.owner, WATER) > 0
+    if helped && w.tick % (2 * SECOND) < SECOND { w.add_stock(b.owner, WATER, -1) }
+    w.buildings[s].fire = clamp(b.fire + (if wood { 6 } else { -14 }) - (if helped { 12 } else { 0 }) - (if wet { 25 } else { 0 }), 0, 255)
+    if wood && b.fire > 90 && w.rng.chance(FIRE_SPREAD_CHANCE_PERCENT) {
+        let k = ix(w.rng.below(8))
+        let n = w.tile(clamp(b.x + b.wide() / 2 + STEP_X[k] * (b.wide() / 2 + 1), 0, w.size - 1), clamp(b.y + b.deep() / 2 + STEP_Y[k] * (b.deep() / 2 + 1), 0, w.size - 1))
+        let other = w.building_at(n)
+        if other >= 0 { w.ignite(other, 60) }
+    }
+    w.hurt_building(slot, FIRE_DAMAGE_PER_SECOND * b.fire / 255 + 1, NEUTRAL)
+}
+
+pub fn World.ignite(mut w: World, slot: i32, heat: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if !b.live || BUILDING[ix(b.kind)].hp == 0 || BUILDING[ix(b.kind)].cost[ix(WOOD)] == 0 { return }
+    if b.fire == 0 && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_FIRE_STARTED, b.owner, b.kind, b.center_x(), b.center_y(), 0) }
+    w.buildings[s].fire = min(255, b.fire + heat)
+}
+
+/// Neutral places, and any watchtower, go to whoever alone holds the ground around them for ten seconds.
+priv fn World.capture(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if !b.done { return }
+    let holder = NEUTRAL
+    let contested = false
+    for y in max(0, b.y - 3)..min(w.size, b.y + b.deep() + 3) { for x in max(0, b.x - 3)..min(w.size, b.x + b.wide() + 3) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        while o >= 0 {
+            let u = w.units[ix(o)]
+            if u.live && !(UNIT[ix(u.kind)].class is .Civilian) {
+                if holder == NEUTRAL { holder = u.owner } else if !w.friends(holder, u.owner) { contested = true }
+                if b.owner != NEUTRAL && !w.hostile(b.owner, u.owner) { contested = true }
+            }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    if holder == NEUTRAL || contested || holder == b.owner { w.buildings[s].capture = 0; return }
+    if b.capturer != holder { w.buildings[s].capture = 0; w.buildings[s].capturer = holder }
+    w.buildings[s].capture += 1
+    if w.buildings[s].capture < 10 { return }
+    w.buildings[s].capture = 0
+    w.buildings[s].owner = holder
+    w.buildings[s].seen |= bit(holder)
+    w.route_changed(b.x, b.y, b.wide(), b.deep())
+    w.tell_near(EVENTKIND_VILLAGE_CAPTURED, holder, b.kind, b.center_x(), b.center_y(), b.owner)
+}

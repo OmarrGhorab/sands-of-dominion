@@ -35,6 +35,8 @@ pub mod command {
     pub const UPGRADE: i32 = 27;
     pub const RESEARCH: i32 = 28;
     pub const SURRENDER: i32 = 29;
+    pub const AUTOPILOT: i32 = 30;
+    pub const EDIT: i32 = 31;
 }
 
 pub mod reject {
@@ -232,7 +234,7 @@ pub mod player {
     pub const KILLS: usize = 96;
     pub const LOSSES: usize = 97;
     pub const BUILDINGS_LOST: usize = 98;
-    pub const RESERVED: usize = 99;
+    pub const OBJECTIVES: usize = 99;
 }
 
 pub mod inspect {

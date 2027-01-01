@@ -4,12 +4,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { PersonalityKey } from "../../generated/data";
 import type { Language, Localization } from "../../localization";
 import type { OnlineApi } from "../../network/contract";
+import type { Recording } from "../../simulation/protocol";
 import type { SaveStore } from "../../saves/store";
 import { BACKDROP } from "../art/backdrop";
 import { Button, Dialog, Icon, Portrait } from "../components";
 import type { Services } from "../context";
 import type { IconName } from "../icons";
 import { mount } from "../mount";
+import { OnlineBanner } from "./online/Banner";
+import { Invitations } from "./online/Invitations";
 import { OnlineScreen } from "./online/Online";
 import { SavesView } from "./Saves";
 import { SettingsView } from "./Settings";
@@ -30,9 +33,12 @@ export interface MenuOptions extends Services {
   online?: OnlineApi;
   onStart: (setup: SkirmishSetup, tutorial: boolean) => void;
   onMission?: (id: string) => void;
+  /** Opens the finished castle that shows the whole game at once. */
+  onShowcase?: () => void;
   onLoad: (id: string) => void;
+  onReplay?: (recording: Recording) => void;
 }
-type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
+export type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
   return <svg class="sod-backdrop" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACKDROP }} />;
@@ -47,6 +53,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
+    ...(options.onShowcase ? [{ icon: "building.keep" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
     { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
     { icon: "load", label: text.t("main.load"), act: () => go("load") }, { icon: "settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "credits", label: text.t("main.credits"), act: () => go("credits") },
   ];
@@ -106,7 +113,8 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
       {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
       {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
       {screen.value === "credits" && <Credits text={text} onBack={back} />}
-      {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} />}
+      {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} onReplay={options.onReplay} />}
+      {options.online && <><OnlineBanner online={options.online} /><Invitations online={options.online} onAccepted={() => go("online")} /></>}
     </div>
   );
 }

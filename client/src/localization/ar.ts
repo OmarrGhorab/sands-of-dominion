@@ -125,7 +125,7 @@ export const ar: Record<MessageKey, Message> = {
   "spectate.watching": "تشاهد", "spectate.hint": "حدّد وحدة أو مبنى لتطّلع عليه.",
   "chat.title": "المحادثة", "chat.write": "اكتب رسالة", "chat.send": "إرسال",
 
-  "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
+  "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.showcase": "القلعة على النهر", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
   "map.oasis": "واحة", "map.river": "وادي النهر", "map.desert": "صحراء مفتوحة", "map.pass": "ممر جبلي", "map.coast": "ساحل", "map.plains": "سهول خضراء", "map.showcase": "خريطة العرض",
   "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة",
   "goods.50": "قليلة", "goods.100": "عادية", "goods.200": "وفيرة", "goods.400": "غنية",
@@ -136,6 +136,7 @@ export const ar: Record<MessageKey, Message> = {
 
   "saves.saveTitle": "حفظ اللعبة", "saves.loadTitle": "تحميل لعبة", "saves.name": "الاسم", "saves.defaultName": "مملكتي", "saves.save": "حفظ", "saves.load": "تحميل", "saves.overwrite": "استبدال", "saves.rename": "إعادة تسمية", "saves.export": "حفظ في ملف", "saves.import": "فتح ملف حفظ", "saves.delete": "حذف", "saves.none": "لا ألعاب محفوظة بعد.",
   "saves.kind.manual": "محفوظة", "saves.kind.quick": "حفظ سريع", "saves.kind.auto": "حفظ تلقائي", "saves.quickName": "حفظ سريع", "saves.autoName": "حفظ تلقائي، اليوم {day}", "saves.saved": "حُفظت اللعبة", "saves.autosaved": "حُفظت اللعبة تلقائيًا", "saves.noQuick": "لا يوجد حفظ سريع بعد",
+  "failure.match": "توقفت المباراة", "failure.match.info": "حدث خلل داخل المباراة ولا يمكن إكمالها. ألعابك المحفوظة سليمة.", "failure.renderer": "لا يستطيع هذا المتصفح رسم العالم", "failure.renderer.info": "تحتاج اللعبة إلى WebGPU أو WebGL 2. حدّث المتصفح أو فعّل تسريع العتاد في إعداداته.", "failure.menu": "القائمة الرئيسية", "failure.load": "حمّل آخر حفظ",
   "saves.failed": "تعذّر الحفظ", "saves.failed.info": "ربما نفدت مساحة التخزين في المتصفح.", "saves.unavailable": "لا يسمح هذا المتصفح بالحفظ هنا. كثيرًا ما تمنعه النوافذ الخاصة.",
   "saves.error.not_a_save": "هذا الملف ليس حفظًا من لعبة رمال السيادة.", "saves.error.damaged": "هذا الحفظ تالف ولا يمكن فتحه.", "saves.error.newer_version": "أُنشئ هذا الحفظ بإصدار أحدث من اللعبة.",
 
@@ -163,4 +164,5 @@ export const ar: Record<MessageKey, Message> = {
   "friends.title": "الأصدقاء", "friends.name": "اسم اللاعب", "friends.add": "أضف صديقًا", "friends.none": "لا أصدقاء هنا بعد.", "friends.remove": "إزالة {name}", "friends.online": "متصل", "friends.offline": "غير متصل", "friends.in_match": "في مباراة", "friends.incoming": "يريد أن يكون صديقك", "friends.outgoing": "أُرسل الطلب",
   "board.title": "الترتيب", "board.empty": "لم يخض أحد مباراة مصنّفة بعد.", "board.rank": "المرتبة", "board.rating": "التصنيف", "board.wins": "فوز", "board.losses": "خسارة",
   "history.title": "المباريات السابقة", "history.empty": "ستظهر مبارياتك هنا.", "history.when": "الوقت", "history.result": "النتيجة", "history.against": "الخصوم", "history.length": "المدة", "history.won": "فوز", "history.lost": "خسارة",
+  "results.rating": "تصنيفك: {before} ← {after}", "spectate.delay": "تشاهد المباراة متأخرًا {time}.", "chat.to": "من يقرؤها", "chat.everyone": "الجميع", "chat.allies": "الحلفاء", "match.loading": "ننتظر وصول الجميع", "match.paused": "المباراة متوقفة", "match.missing": "انقطع اتصال {name}. المكان محفوظ لمدة {time}.", "match.pause": "اطلب استراحة", "match.resume": "لنكمل", "match.votes.pause": "{have} من {limit} يريدون استراحة", "match.votes.resume": "{have} من {limit} يريدون المتابعة", "replay.title": "الإعادة", "replay.position": "لحظة المباراة", "replay.watch": "شاهد الإعادة", "room.invite": "ادعُ صديقًا:", "invite.title": "دعوة", "invite.text": "{name} يدعوك إلى «{room}».", "invite.accept": "انضم", "invite.decline": "ليس الآن",
 };

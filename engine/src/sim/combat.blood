@@ -1,0 +1,721 @@
+/// Orders, targets, blows, missiles, morale.
+namespace sod.sim
+
+/// A unit thinks once per this many ticks; its neighbours by slot think on other ticks.
+priv const THINK: i32 = 8
+/// How far idle soldiers chase before they return, in tiles.
+priv const LEASH: i32 = 9
+pub const GROUND_KEEP_HEAL: i32 = 1
+
+pub fn World.is_soldier(w: World, slot: i32) -> bool { !(UNIT[ix(w.units[ix(slot)].kind)].class is .Civilian) }
+
+/// Height of a unit's feet in 1/1024 tile.
+pub fn World.unit_z(w: World, slot: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let t = w.tile_of(u.x, u.y)
+    let z = w.ground_z(t)
+    if u.top { let b = w.building_at(t); if b >= 0 { z += BUILDING[ix(w.buildings[ix(b)].kind)].height } }
+    z
+}
+
+/// Reach of a weapon from where the unit stands. Towers and walls add to missiles.
+pub fn World.reach_of(w: World, slot: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let def = UNIT[ix(u.kind)]
+    let r = def.range
+    if def.projectile != NONE {
+        if u.top { r += HEIGHT_RANGE_BONUS * TILE }
+        if w.weather == WEATHER_SANDSTORM { r = r * 75 / 100 }
+    }
+    r + def.radius
+}
+
+// ── Orders ─────────────────────────────────────────────────────────────────────────────────────
+pub fn World.give(mut w: World, slot: i32, kind: i32, x: i32, y: i32, top: bool, target: i32, fx: i32, fy: i32, pace: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    w.orders[s] = Order {
+        kind, x, y, top, bx: u.x, by: u.y, target, foe: 0, wall: 0, formation: w.orders[s].formation, cooldown: w.orders[s].cooldown, swing: 0, anchored: false
+    }
+    match kind {
+        ORDER_MOVE | ORDER_ATTACK_MOVE | ORDER_PATROL | ORDER_RETREAT => w.go_with(slot, x, y, top, fx, fy, pace)
+        ORDER_ATTACK_BUILDING | ORDER_GUARD | ORDER_REPAIR => { let b = w.find_building(target); if b >= 0 { w.go_to_building(slot, b) } }
+        ORDER_IDLE | ORDER_HOLD => { w.halt(slot); w.orders[s].x = u.x; w.orders[s].y = u.y }
+        _ => {}
+    }
+}
+
+/// The current order is finished: take the next one, or stand here.
+priv fn World.order_done(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    if w.later[s].len() > 0 {
+        let next = w.later[s][0]
+        w.later[s].drop_front(1)
+        w.give(slot, next.kind, next.x, next.y, next.top, next.target, next.x, next.y, 0)
+        return
+    }
+    w.orders[s].kind = ORDER_IDLE
+    w.orders[s].x = u.x
+    w.orders[s].y = u.y
+    w.orders[s].foe = 0
+    w.halt(slot)
+}
+
+/// One soldier for one tick.
+pub fn World.fight(mut w: World, slot: i32) {
+    let s = ix(slot)
+    if w.orders[s].cooldown > 0 { w.orders[s].cooldown -= 1 }
+    if w.orders[s].swing > 0 { w.orders[s].swing -= 1 }
+    w.units[s].anim = if w.orders[s].swing > 0 { w.units[s].anim } else if w.motion[s].going { ANIM_WALK } else { ANIM_IDLE }
+    let think = (w.tick + slot) % THINK == 0
+    if (w.tick + slot) % SECOND == 0 { w.hearten(slot) }
+    if !w.units[s].live { return }
+    if w.vigor[s].broken {
+        if !w.motion[s].going && think { w.run_home(slot) }
+        return
+    }
+    let def = UNIT[ix(w.units[s].kind)]
+    if think { w.look_about(slot) }
+    if def.heals > 0 { if think { w.tend(slot) }; return }
+    if w.orders[s].kind == ORDER_REPAIR || def.repairs > 0 { w.patch_up(slot); return }
+    if def.damage == 0 { return }
+    let foe = w.find_unit(w.orders[s].foe)
+    if foe >= 0 { w.engage_unit(slot, foe); return }
+    let wall = w.find_building(w.orders[s].wall)
+    if wall >= 0 { w.engage_building(slot, wall) }
+}
+
+/// Chooses targets and keeps the order going.
+priv fn World.look_about(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let o = w.orders[s]
+    let def = UNIT[ix(u.kind)]
+    let reach = w.reach_of(slot)
+    // Forget targets that died, hid or got away.
+    let foe = w.find_unit(o.foe)
+    if o.foe != 0 && (foe < 0 || !w.may_target(u.owner, foe)) { w.orders[s].foe = 0; foe = -1 }
+    let wall = w.find_building(o.wall)
+    if o.wall != 0 && (wall < 0 || !w.hostile(u.owner, w.buildings[ix(wall)].owner)) { w.orders[s].wall = 0 }
+    match o.kind {
+        ORDER_ATTACK_UNIT => {
+            let t = w.find_unit(o.target)
+            if t < 0 || !w.may_target(u.owner, t) { w.order_done(slot); return }
+            w.orders[s].foe = o.target
+            return
+        }
+        ORDER_ATTACK_BUILDING => {
+            let b = w.find_building(o.target)
+            if b < 0 || !w.hostile(u.owner, w.buildings[ix(b)].owner) { w.order_done(slot); return }
+            // Soldiers still defend themselves on the way; siege crews do not let go.
+            if !(def.class is .Siege) && foe < 0 { let near = w.find_foe(slot, min(reach, 3 * TILE)); if near >= 0 { w.orders[s].foe = w.unit_id(near); return } }
+            if foe < 0 && o.wall == 0 { w.orders[s].wall = o.target }
+            return
+        }
+        ORDER_FOLLOW => {
+            let t = w.find_unit(o.target)
+            if t < 0 { w.order_done(slot); return }
+            let v = w.units[ix(t)]
+            let away = length(v.x - u.x, v.y - u.y)
+            if away > 4 * TILE && (!w.motion[s].going || (w.tick + slot) % (4 * THINK) == 0) { w.orders[s].foe = 0; w.go_to(slot, v.x, v.y, v.top); return }
+        }
+        ORDER_GUARD => {
+            let b = w.find_building(o.target)
+            if b < 0 { w.order_done(slot); return }
+            if foe < 0 && !w.motion[s].going && w.buildings[ix(b)].distance(u.x, u.y) > 4 * TILE { w.go_to_building(slot, b) }
+        }
+        ORDER_MOVE | ORDER_RETREAT => {
+            if !w.motion[s].going { w.order_done(slot) }
+            // Archers on the march shoot at what comes too close only once they have arrived.
+            return
+        }
+        ORDER_REPAIR => return
+        _ => {}
+    }
+    let hold = o.kind == ORDER_HOLD
+    let sight = if hold { reach } else { max(reach, min(def.vision, 9) * TILE) }
+    if foe < 0 || (w.tick + slot) % (4 * THINK) == 0 {
+        let near = w.find_foe(slot, sight)
+        if near >= 0 { w.orders[s].foe = w.unit_id(near); foe = near } else { w.orders[s].foe = 0; foe = -1 }
+    }
+    if foe >= 0 { return }
+    // Nobody to fight: structures, then the march, then home.
+    match o.kind {
+        ORDER_ATTACK_MOVE | ORDER_PATROL => {
+            if w.orders[s].wall == 0 {
+                let b = w.find_structure(slot, if def.class is .Siege { reach } else { 4 * TILE })
+                if b >= 0 { w.orders[s].wall = w.building_id(b); return }
+            } else { return }
+            if length(o.x - u.x, o.y - u.y) < 3 * TILE && !w.motion[s].going {
+                if o.kind == ORDER_PATROL { w.orders[s].x = o.bx; w.orders[s].y = o.by; w.orders[s].bx = o.x; w.orders[s].by = o.y; w.go_to(slot, o.bx, o.by, false) } else { w.order_done(slot) }
+            } else if !w.motion[s].going {
+                if w.motion[s].failed { w.order_done(slot) } else { w.go_to(slot, o.x, o.y, o.top) }
+            }
+        }
+        ORDER_IDLE | ORDER_HOLD => {
+            if def.class is .Siege && def.projectile != NONE && w.orders[s].wall == 0 { let b = w.find_structure(slot, reach); if b >= 0 { w.orders[s].wall = w.building_id(b) } }
+            // Back to the post after a chase.
+            if o.anchored && !w.motion[s].going { w.orders[s].anchored = false; w.go_to(slot, o.x, o.y, o.top) }
+        }
+        _ => {}
+    }
+}
+
+/// May soldiers of `player` shoot at this unit? It must be an enemy in sight.
+priv fn World.may_target(w: World, player: i32, slot: i32) -> bool {
+    let v = w.units[ix(slot)]
+    v.live && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
+}
+
+/// An infiltrator is invisible until it strikes or somebody comes within three tiles.
+pub fn World.is_hidden(w: World, slot: i32, viewer: i32) -> bool {
+    let u = w.units[ix(slot)]
+    if !UNIT[ix(u.kind)].stealth || w.friends(u.owner, viewer) || w.orders[ix(slot)].swing > 0 || w.tick - w.vigor[ix(slot)].hit_at < 3 * SECOND { return false }
+    let tx = u.x >> 10
+    let ty = u.y >> 10
+    for y in max(0, ty - 3)..min(w.size, ty + 4) { for x in max(0, tx - 3)..min(w.size, tx + 4) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        while o >= 0 {
+            if w.units[ix(o)].live && w.friends(w.units[ix(o)].owner, viewer) && w.units[ix(o)].kind != U_VILLAGER { return false }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    true
+}
+
+/// The best enemy within `reach`, or -1: near ones, and those the weapon is good against.
+priv fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let def = UNIT[ix(u.kind)]
+    if def.structures_only { return -1 }
+    let zones = (w.size + ZONE - 1) / ZONE
+    let best: i32 = -1
+    let best_score: i32 = std.i32.MAX
+    for zy in max(0, (u.y - reach) >> 13)..min(zones, ((u.y + reach) >> 13) + 1) { for zx in max(0, (u.x - reach) >> 13)..min(zones, ((u.x + reach) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let other = o
+            o = w.cache.zone_next[ix(o)]
+            let v = w.units[ix(other)]
+            if !v.live || v.owner == u.owner { continue }
+            let d = length(v.x - u.x, v.y - u.y)
+            if d > reach || d < def.min_range || !w.hostile(u.owner, v.owner) { continue }
+            let score = d
+            if v.kind == U_VILLAGER || v.kind == U_CARAVAN { score += 5 * TILE }
+            if v.top != u.top && def.projectile == NONE { score += 12 * TILE }
+            if UNIT[ix(v.kind)].class is .Cavalry && def.vs_cavalry > 100 { score -= TILE }
+            if other == w.find_unit(w.orders[ix(slot)].foe) { score -= TILE }
+            if score >= best_score || !w.may_target(u.owner, other) { continue }
+            if def.projectile != NONE && !w.clear_shot(slot, other) { score += 20 * TILE; if score >= best_score { continue } }
+            best_score = score
+            best = other
+        }
+    } }
+    best
+}
+
+/// Flat shots from the ground stop at tall structures. Boulders fly over them.
+priv fn World.clear_shot(w: World, slot: i32, other: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let v = w.units[ix(other)]
+    if u.top || v.top || UNIT[ix(u.kind)].projectile == PROJECTILEKIND_BOULDER { return true }
+    let n = length(v.x - u.x, v.y - u.y) / TILE
+    for k in 1..n {
+        let b = w.building_at(w.tile_of(u.x + (v.x - u.x) * k / n, u.y + (v.y - u.y) * k / n))
+        if b >= 0 && w.buildings[ix(b)].done && BUILDING[ix(w.buildings[ix(b)].kind)].height >= 2 * TILE { return false }
+    }
+    true
+}
+
+/// Nearest enemy structure worth attacking within `reach`, or -1.
+priv fn World.find_structure(w: World, slot: i32, reach: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let def = UNIT[ix(u.kind)]
+    let best: i32 = -1
+    let best_d: i32 = std.i32.MAX
+    for i in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(i)]
+        if !b.live || b.owner == u.owner || b.owner == NEUTRAL || BUILDING[ix(b.kind)].hp == 0 || !w.hostile(u.owner, b.owner) { continue }
+        let d = b.distance(u.x, u.y)
+        if d > reach || d < def.min_range || b.seen & w.allies(u.owner) == 0 { continue }
+        let wall = b.role() is .Wall | .Stairs
+        // Soldiers only hack at a wall that bars their way, and then the search for a way points it out.
+        if wall && !(def.class is .Siege) { continue }
+        let score = d + if wall { 2 * TILE } else { 0 }
+        if score < best_d { best_d = score; best = i }
+    }
+    best
+}
+
+priv fn World.engage_unit(mut w: World, slot: i32, foe: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let v = w.units[ix(foe)]
+    let def = UNIT[ix(u.kind)]
+    let d = length(v.x - u.x, v.y - u.y)
+    let reach = w.reach_of(slot) + UNIT[ix(v.kind)].radius
+    let melee = def.projectile == NONE
+    if d <= reach && d >= def.min_range && (!melee || v.top == u.top || def.range > TILE) {
+        if w.motion[s].going { let run = w.motion[s].run; w.halt(slot); w.motion[s].run = run }
+        if w.orders[s].cooldown == 0 { w.strike_unit(slot, foe) }
+        else if w.orders[s].swing == 0 { w.face(slot, v.x, v.y) }
+        return
+    }
+    let o = w.orders[s]
+    if o.kind == ORDER_HOLD { w.orders[s].foe = 0; return }
+    if (o.kind == ORDER_IDLE || o.kind == ORDER_GUARD) && length(u.x - o.x, u.y - o.y) > LEASH * TILE && o.kind == ORDER_IDLE {
+        w.orders[s].foe = 0
+        w.go_to(slot, o.x, o.y, o.top)
+        return
+    }
+    if (w.tick + slot) % THINK != 0 && w.motion[s].going { return }
+    w.orders[s].anchored = true
+    if d < 7 * TILE && v.top == u.top && w.clear_line(u.x, u.y, v.x, v.y, u.top, u.owner, mode_of(u.kind)) {
+        // Close: run straight at the enemy instead of searching for a way.
+        w.motion[s].going = true
+        w.motion[s].building = 0
+        w.motion[s].gx = v.x
+        w.motion[s].gy = v.y
+        w.motion[s].gtop = v.top
+        w.motion[s].goal = w.tile_of(v.x, v.y)
+        w.motion[s].has_way = true
+        w.motion[s].wx = v.x
+        w.motion[s].wy = v.y
+        w.motion[s].wtop = v.top
+        w.motion[s].pace = 0
+        return
+    }
+    // Far: one field per block of four tiles, so a pack of hunters shares it.
+    let block = 4 * TILE
+    let fx = v.x / block * block + block / 2
+    let fy = v.y / block * block + block / 2
+    let to = w.motion[s]
+    if to.going && length(to.gx - v.x, to.gy - v.y) < 3 * TILE { return }
+    w.go_with(slot, v.x, v.y, v.top, if v.top { v.x } else { fx }, if v.top { v.y } else { fy }, 0)
+}
+
+priv fn World.engage_building(mut w: World, slot: i32, wall: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let b = w.buildings[ix(wall)]
+    let def = UNIT[ix(u.kind)]
+    if !b.live || !w.hostile(u.owner, b.owner) { w.orders[s].wall = 0; return }
+    let d = b.distance(u.x, u.y)
+    if d < def.min_range { w.orders[s].wall = 0; return }
+    // Arrows do nothing to masonry, so archers only draw knives up close.
+    let reach = if def.projectile != NONE && !(def.class is .Siege) && def.damage_kind != DamageKind.Fire { TILE + def.radius } else { w.reach_of(slot) }
+    if d <= max(reach, 1300) {
+        if w.motion[s].going { w.halt(slot) }
+        if w.orders[s].cooldown == 0 { w.strike_building(slot, wall) }
+        return
+    }
+    if w.orders[s].kind == ORDER_HOLD || w.orders[s].kind == ORDER_IDLE { w.orders[s].wall = 0; return }
+    if !w.motion[s].going && (w.tick + slot) % THINK == 0 {
+        if w.motion[s].failed { w.motion[s].failed = false; w.orders[s].wall = 0; w.order_done(slot); return }
+        w.go_to_building(slot, wall)
+    }
+}
+
+// ── Blows ──────────────────────────────────────────────────────────────────────────────────────
+priv fn World.damage_of(w: World, slot: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let def = UNIT[ix(u.kind)]
+    let v = w.vigor[ix(slot)]
+    let percent = 100 + v.level * 8
+    percent += if def.class is .Siege { w.technology(u.owner, E_SIEGE_DAMAGE) } else if def.projectile != NONE { w.technology(u.owner, E_RANGED_DAMAGE) } else { w.technology(u.owner, E_MELEE_DAMAGE) }
+    if u.owner < MAX_PLAYERS && !(def.class is .Siege) && w.players[ix(u.owner)].drilled { percent += 5 }
+    if v.stamina < 20 { percent -= 20 }
+    if v.morale > 85 { percent += 5 } else if v.morale < 40 { percent -= 10 }
+    max(1, def.damage * percent / 100)
+}
+
+priv fn World.strike_unit(mut w: World, slot: i32, foe: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let v = w.units[ix(foe)]
+    let def = UNIT[ix(u.kind)]
+    w.face(slot, v.x, v.y)
+    w.orders[s].cooldown = def.cooldown + w.rng.below(3)
+    w.orders[s].swing = min(14, def.cooldown)
+    w.vigor[s].stamina = max(0, w.vigor[s].stamina - 1)
+    let damage = w.damage_of(slot)
+    if def.projectile != NONE {
+        w.units[s].anim = ANIM_SHOOT
+        w.loose(slot, v.x, v.y, w.unit_z(foe) + 600, w.unit_id(foe), damage)
+        return
+    }
+    w.units[s].anim = ANIM_ATTACK
+    // A charge needs a run-up, and a wall of spears or a square stops it.
+    let run = w.motion[s].run
+    w.motion[s].run = 0
+    if def.charge > 100 && run > 4 * TILE {
+        let braced = w.orders[ix(foe)].formation == FORMATION_SQUARE || UNIT[ix(v.kind)].vs_cavalry >= 200
+        if !braced { damage = damage * (def.charge + if w.orders[s].formation == FORMATION_WEDGE { 30 } else { 0 }) / 100 }
+    }
+    if UNIT[ix(v.kind)].class is .Cavalry { damage = damage * def.vs_cavalry / 100 }
+    if u.top && !v.top { damage = damage * HEIGHT_DAMAGE_PERCENT / 100 }
+    if turn_between(v.facing, heading(u.x - v.x, u.y - v.y)) > 80 { damage = damage * FLANK_DAMAGE_PERCENT / 100 }
+    w.hurt_unit(foe, damage, def.damage_kind, u.owner, slot, false)
+}
+
+priv fn World.strike_building(mut w: World, slot: i32, wall: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let b = w.buildings[ix(wall)]
+    let def = UNIT[ix(u.kind)]
+    let x = clamp(u.x, b.x * TILE + 200, (b.x + b.wide()) * TILE - 200)
+    let y = clamp(u.y, b.y * TILE + 200, (b.y + b.deep()) * TILE - 200)
+    w.face(slot, x, y)
+    w.orders[s].cooldown = def.cooldown + w.rng.below(3)
+    w.orders[s].swing = min(14, def.cooldown)
+    let damage = w.damage_of(slot)
+    if def.projectile != NONE && (def.class is .Siege || def.damage_kind == DamageKind.Fire) {
+        w.units[s].anim = ANIM_SHOOT
+        w.loose(slot, x, y, w.ground_z(w.tile_of(x, y)) + BUILDING[ix(b.kind)].height / 2, 0, damage)
+        return
+    }
+    w.units[s].anim = ANIM_ATTACK
+    w.hurt_building(wall, structure_damage(damage, def.damage_kind, b.kind), u.owner)
+    if (w.tick + slot) % 3 == 0 { w.tell_near(EVENTKIND_IMPACT, u.owner, 1, x, y, 0) }
+}
+
+/// What is left of a blow against a structure.
+pub fn structure_damage(damage: i32, kind: DamageKind, building: i32) -> i32 {
+    let stone = BUILDING[ix(building)].cost[ix(STONE)] > 0 || building == B_KEEP
+    max(1, match kind {
+        .Siege => damage
+        .Blunt => damage * if stone { 30 } else { 45 } / 100
+        .Slash => damage * if stone { 22 } else { 50 } / 100
+        .Fire => damage * if stone { 5 } else { 60 } / 100
+        .Pierce => damage * if stone { 8 } else { 25 } / 100
+    })
+}
+
+/// Damage to a unit, after armor, shields and formation. `slot` of the attacker may be -1.
+pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by: i32, attacker: i32, missile: bool) {
+    let f = ix(foe)
+    let v = w.units[f]
+    if !v.live { return }
+    let def = UNIT[ix(v.kind)]
+    let armor = def.armor + (if def.class is .Civilian { 0 } else { w.technology(v.owner, E_ARMOR) })
+    let formation = w.orders[f].formation
+    let n = damage
+    if missile {
+        n = n * (100 - def.shield) / 100
+        if formation == FORMATION_SHIELD_WALL && def.shield > 0 { n = n * 60 / 100 }
+        if formation == FORMATION_LOOSE { n = n * 75 / 100 }
+        if w.covered(foe) { n = n * 35 / 100 }
+        if v.top { n = n * 70 / 100 }
+    }
+    if formation == FORMATION_DEFENSIVE { armor += 2 }
+    if kind == DamageKind.Pierce { armor = armor * 3 / 4 }
+    n = max(max(1, damage / 10), n - armor)
+    let was_quiet = w.tick - w.vigor[f].hit_at > 12 * SECOND
+    w.units[f].hp -= n
+    w.vigor[f].hit_at = w.tick
+    w.vigor[f].morale = max(0, w.vigor[f].morale - n * 35 / def.hp - 1)
+    if was_quiet { w.alarm(v.owner, v.x, v.y) }
+    if w.units[f].hp <= 0 { w.fall(foe, by, attacker); return }
+    // Strike back at whoever hit, unless there is something better to do.
+    if attacker >= 0 && w.orders[f].foe == 0 && (w.orders[f].kind == ORDER_IDLE || w.orders[f].kind == ORDER_ATTACK_MOVE || w.orders[f].kind == ORDER_GUARD) && !(def.class is .Civilian) && w.may_target(v.owner, attacker) {
+        w.orders[f].foe = w.unit_id(attacker)
+    }
+}
+
+priv fn World.fall(mut w: World, slot: i32, by: i32, attacker: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    w.tell_near(EVENTKIND_UNIT_DIED, u.owner, u.kind | (u.facing << 8), u.x, u.y, w.unit_id(slot))
+    if u.owner < MAX_PLAYERS {
+        if u.kind == U_VILLAGER { w.players[ix(u.owner)].casualties += 2 } else { w.players[ix(u.owner)].losses += 1 }
+    }
+    if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
+    if attacker >= 0 && w.units[ix(attacker)].live {
+        let a = ix(attacker)
+        w.vigor[a].xp += 20 + UNIT[ix(u.kind)].hp / 8
+        if w.vigor[a].level < 3 && w.vigor[a].xp >= VETERAN_EXPERIENCE[ix(w.vigor[a].level + 1)] { w.vigor[a].level += 1 }
+        w.vigor[a].morale = min(100, w.vigor[a].morale + 4)
+    }
+    // Comrades see it.
+    let shock = if UNIT[ix(u.kind)].aura > 0 { 15 } else { 3 }
+    let tx = u.x >> 10
+    let ty = u.y >> 10
+    for y in max(0, ty - 3)..min(w.size, ty + 4) { for x in max(0, tx - 3)..min(w.size, tx + 4) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        while o >= 0 {
+            if w.units[ix(o)].live && w.units[ix(o)].owner == u.owner { w.vigor[ix(o)].morale = max(0, w.vigor[ix(o)].morale - shock) }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    w.remove_unit(slot)
+}
+
+/// Once a second: morale, stamina, burns and the nerve to stay.
+priv fn World.hearten(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let def = UNIT[ix(u.kind)]
+    let v = w.vigor[s]
+    let calm = w.tick - v.hit_at > 8 * SECOND
+    let lead = w.led(slot)
+    let gain = (if calm { 3 } else { 0 }) + if lead { 3 } else { 0 }
+    w.vigor[s].morale = min(100, v.morale + gain)
+    let moving = w.motion[s].going
+    w.vigor[s].stamina = clamp(v.stamina + if moving { if w.motion[s].run > 30 * TILE { -1 } else { 0 } } else { 3 }, 0, 100)
+    if calm && u.hp < def.hp && u.owner < MAX_PLAYERS {
+        let b = w.find_building(w.players[ix(u.owner)].keep)
+        if b >= 0 && w.buildings[ix(b)].distance(u.x, u.y) < 6 * TILE { w.units[s].hp = min(def.hp, u.hp + GROUND_KEEP_HEAL + def.hp / 100) }
+    }
+    if u.burning > 0 {
+        w.units[s].burning -= 1
+        w.hurt_unit(slot, 4, DamageKind.Fire, NEUTRAL, -1, false)
+        if !w.units[s].live { return }
+    }
+    if def.class is .Siege | .Civilian { return }
+    let m = w.vigor[s].morale
+    if !v.broken && m < MORALE_BREAK && !u.top && def.aura == 0 { w.vigor[s].broken = true; w.orders[s].foe = 0; w.orders[s].wall = 0; w.later[s].clear(); w.run_home(slot) }
+    else if v.broken && m >= 50 { w.vigor[s].broken = false; w.order_done(slot) }
+}
+
+/// Is a commander or a standard within reach?
+priv fn World.led(w: World, slot: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let zones = (w.size + ZONE - 1) / ZONE
+    for zy in max(0, (u.y >> 13) - 1)..min(zones, (u.y >> 13) + 2) { for zx in max(0, (u.x >> 13) - 1)..min(zones, (u.x >> 13) + 2) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && v.owner == u.owner { let aura = UNIT[ix(v.kind)].aura; if aura > 0 && length(v.x - u.x, v.y - u.y) < aura { return true } }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    false
+}
+
+/// Is a mobile shield in front of or beside this unit?
+priv fn World.covered(w: World, slot: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let tx = u.x >> 10
+    let ty = u.y >> 10
+    for y in max(0, ty - 3)..min(w.size, ty + 4) { for x in max(0, tx - 3)..min(w.size, tx + 4) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && v.kind == U_MOBILE_SHIELD && o != slot && w.friends(v.owner, u.owner) { return true }
+            o = w.cache.tile_next[ix(o)]
+        }
+    } }
+    false
+}
+
+pub fn World.run_home(mut w: World, slot: i32) {
+    let u = w.units[ix(slot)]
+    if u.owner >= MAX_PLAYERS { return }
+    let keep = w.find_building(w.players[ix(u.owner)].keep)
+    if keep < 0 { return }
+    let b = w.buildings[ix(keep)]
+    if b.distance(u.x, u.y) > 5 * TILE { w.go_to_building(slot, keep) }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────────────────────
+/// Medics look for the worst wounded friend nearby.
+priv fn World.tend(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let zones = (w.size + ZONE - 1) / ZONE
+    let best: i32 = -1
+    let worst: i32 = 95
+    for zy in max(0, (u.y >> 13) - 1)..min(zones, (u.y >> 13) + 2) { for zx in max(0, (u.x >> 13) - 1)..min(zones, (u.x >> 13) + 2) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            let share = v.hp * 100 / UNIT[ix(v.kind)].hp
+            if v.live && o != slot && share < worst && !(UNIT[ix(v.kind)].class is .Siege) && w.friends(u.owner, v.owner) { worst = share; best = o }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    if best < 0 { return }
+    let v = w.units[ix(best)]
+    if length(v.x - u.x, v.y - u.y) > 1600 {
+        if w.orders[s].kind != ORDER_HOLD && w.orders[s].kind != ORDER_MOVE && !w.motion[s].going { w.go_to(slot, v.x, v.y, v.top) }
+        return
+    }
+    if w.orders[s].kind != ORDER_MOVE { w.halt(slot) }
+    w.face(slot, v.x, v.y)
+    w.units[s].anim = ANIM_WORK
+    w.orders[s].swing = THINK
+    w.units[ix(best)].hp = min(UNIT[ix(v.kind)].hp, v.hp + max(1, UNIT[ix(u.kind)].heals * THINK / SECOND))
+    w.units[ix(best)].burning = 0
+}
+
+/// Engineers mend the structure they were sent to, or any damaged one close by.
+priv fn World.patch_up(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let b = w.find_building(w.orders[s].target)
+    if b < 0 || w.orders[s].kind != ORDER_REPAIR {
+        if w.orders[s].kind != ORDER_IDLE || (w.tick + slot) % (2 * SECOND) != 0 { if w.orders[s].kind == ORDER_REPAIR { w.order_done(slot) }; return }
+        for i in 0..w.buildings.len().to_i32() {
+            let o = w.buildings[ix(i)]
+            if o.live && w.friends(u.owner, o.owner) && o.hp < o.max_hp && o.done && o.distance(u.x, u.y) < 9 * TILE { w.give(slot, ORDER_REPAIR, o.center_x(), o.center_y(), false, w.building_id(i), 0, 0, 0); return }
+        }
+        return
+    }
+    if w.motion[s].going { return }
+    if !w.beside(slot, b) { if w.motion[s].failed { w.order_done(slot) } else { w.go_to_building(slot, b) }; return }
+    w.face(slot, w.buildings[ix(b)].center_x(), w.buildings[ix(b)].center_y())
+    w.units[s].anim = ANIM_REPAIR
+    w.orders[s].swing = 2
+    if w.tick % 4 != 0 { return }
+    w.buildings[ix(b)].fire = max(0, w.buildings[ix(b)].fire - 8)
+    if !w.buildings[ix(b)].done { w.craft(b, 6) } else if !w.mend(b, max(1, UNIT[ix(u.kind)].repairs)) { w.order_done(slot) }
+}
+
+// ── Missiles ───────────────────────────────────────────────────────────────────────────────────
+priv fn World.loose(mut w: World, slot: i32, x: i32, y: i32, z: i32, target: i32, damage: i32) {
+    let u = w.units[ix(slot)]
+    let def = UNIT[ix(u.kind)]
+    let d = length(x - u.x, y - u.y)
+    let speed = match def.projectile { PROJECTILEKIND_BOLT => 1100, PROJECTILEKIND_BOULDER => 420, PROJECTILEKIND_JAVELIN => 620, _ => 720 }
+    // Spread grows with distance, and a sandstorm doubles it.
+    let wild = (d / (if def.class is .Siege { 48 } else { 34 })) * if w.weather == WEATHER_SANDSTORM { 2 } else { 1 } + 1
+    let lead: (i32, i32) = if target != 0 { w.lead_of(target, d / speed) } else { (0i32, 0i32) }
+    let tx = clamp(x + lead.0 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)
+    let ty = clamp(y + lead.1 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)
+    w.next_shot = if w.next_shot >= 1000000000 { 1 } else { w.next_shot + 1 }
+    w.shots.push(Shot {
+        id: w.next_shot, kind: def.projectile, owner: u.owner, from_x: u.x, from_y: u.y, from_z: w.unit_z(slot) + 800, to_x: tx, to_y: ty, to_z: z
+        age: 0, flight: max(3, d / speed), damage: if u.top { damage * HEIGHT_DAMAGE_PERCENT / 100 } else { damage }, damage_kind: kind_index(def.damage_kind)
+        splash: def.splash, target, vs_cavalry: def.vs_cavalry, shooter: w.unit_id(slot)
+    })
+}
+
+priv fn kind_index(k: DamageKind) -> i32 { match k { .Blunt => 0, .Pierce => 1, .Slash => 2, .Fire => 3, .Siege => 4 } }
+priv fn kind_from(i: i32) -> DamageKind { match i { 0 => .Blunt, 1 => .Pierce, 2 => .Slash, 3 => .Fire, _ => .Siege } }
+
+/// Where a walking target will be when the missile lands.
+priv fn World.lead_of(w: World, target: i32, ticks: i32) -> (i32, i32) {
+    let t = w.find_unit(target)
+    if t < 0 || !w.motion[ix(t)].going || !w.motion[ix(t)].has_way { return (0, 0) }
+    let u = w.units[ix(t)]
+    let m = w.motion[ix(t)]
+    let d = max(1, length(m.wx - u.x, m.wy - u.y))
+    let go = min(d, UNIT[ix(u.kind)].speed * ticks)
+    ((m.wx - u.x) * go / d, (m.wy - u.y) * go / d)
+}
+
+pub fn World.step_shots(mut w: World) {
+    let i: u64 = 0
+    while i < w.shots.len() {
+        w.shots[i].age += 1
+        if w.shots[i].age < w.shots[i].flight { i += 1; continue }
+        let shot = w.shots[i]
+        let last = w.shots.len() - 1
+        w.shots[i] = w.shots[last]
+        w.shots.truncate(last)
+        w.land(shot)
+    }
+}
+
+priv fn World.land(mut w: World, shot: Shot) {
+    let kind = kind_from(shot.damage_kind)
+    let shooter = w.find_unit(shot.shooter)
+    if shot.kind == PROJECTILEKIND_BOULDER || shot.kind == PROJECTILEKIND_OIL || shot.kind == PROJECTILEKIND_FIRE_ARROW { w.tell_near(EVENTKIND_IMPACT, shot.owner, shot.kind, shot.to_x, shot.to_y, 0) }
+    let t = w.tile_of(shot.to_x, shot.to_y)
+    let b = w.building_at(t)
+    if shot.splash > 0 {
+        w.splash_units(shot.to_x, shot.to_y, shot.splash, shot.damage * 6 / 10, kind, shot.owner)
+        if b >= 0 && w.buildings[ix(b)].owner != shot.owner && !w.friends(w.buildings[ix(b)].owner, shot.owner) { w.hurt_building(b, structure_damage(shot.damage, kind, w.buildings[ix(b)].kind), shot.owner) }
+        return
+    }
+    let foe = w.find_unit(shot.target)
+    if foe >= 0 {
+        let v = w.units[ix(foe)]
+        if length(v.x - shot.to_x, v.y - shot.to_y) < UNIT[ix(v.kind)].radius + 260 {
+            let damage = if UNIT[ix(v.kind)].class is .Cavalry { shot.damage * shot.vs_cavalry / 100 } else { shot.damage }
+            if kind == DamageKind.Fire { w.units[ix(foe)].burning = 4 }
+            w.hurt_unit(foe, damage, kind, shot.owner, shooter, true)
+            return
+        }
+    }
+    if b >= 0 && !w.friends(w.buildings[ix(b)].owner, shot.owner) && w.hostile(shot.owner, w.buildings[ix(b)].owner) {
+        if kind == DamageKind.Fire { w.ignite(b, 35) }
+        if shot.target == 0 { w.hurt_building(b, structure_damage(shot.damage, kind, w.buildings[ix(b)].kind), shot.owner) }
+    }
+}
+
+/// Hurts everyone near a point, friend or foe of the thrower alike except his own side.
+pub fn World.splash_units(mut w: World, x: i32, y: i32, radius: i32, damage: i32, kind: DamageKind, by: i32) {
+    let tx = x >> 10
+    let ty = y >> 10
+    let r = radius / TILE + 1
+    for cy in max(0, ty - r)..min(w.size, ty + r + 1) { for cx in max(0, tx - r)..min(w.size, tx + r + 1) {
+        let o = w.cache.tile_head[ix(w.tile(cx, cy))]
+        while o >= 0 {
+            let u = w.units[ix(o)]
+            let who = o
+            o = w.cache.tile_next[ix(o)]
+            if !u.live || (by != NEUTRAL && !w.hostile(by, u.owner)) { continue }
+            let d = length(u.x - x, u.y - y)
+            if d > radius { continue }
+            if kind == DamageKind.Fire { w.units[ix(who)].burning = 5 }
+            w.hurt_unit(who, damage * (radius * 2 - d) / (radius * 2), kind, by, -1, w.orders[ix(who)].formation == FORMATION_LOOSE)
+        }
+    } }
+}
+
+// ── Oil and siege towers ───────────────────────────────────────────────────────────────────────
+/// Oil stations heat a cauldron in 20 seconds while somebody tends the fire.
+pub fn World.heat_oil(mut w: World, slot: i32) { if w.buildings[ix(slot)].present > 0 && w.buildings[ix(slot)].input < 20 { w.buildings[ix(slot)].input += 1 } }
+
+pub fn World.pour_oil(mut w: World, player: i32, slot: i32) -> i32 {
+    let b = w.buildings[ix(slot)]
+    if !(b.role() is .Oil) || !b.done { return REJECT_NOT_AVAILABLE }
+    if b.input < 20 { return REJECT_NOT_AVAILABLE }
+    let x = b.center_x()
+    let y = b.center_y()
+    // At the thickest group of attackers in reach.
+    let best: i32 = 0
+    let bx: i32 = 0
+    let by: i32 = 0
+    for ty in max(0, b.y - 4)..min(w.size, b.y + b.deep() + 4) { for tx in max(0, b.x - 4)..min(w.size, b.x + b.wide() + 4) {
+        let n: i32 = 0
+        let o = w.cache.tile_head[ix(w.tile(tx, ty))]
+        while o >= 0 { if w.units[ix(o)].live && w.hostile(player, w.units[ix(o)].owner) { n += 1 }; o = w.cache.tile_next[ix(o)] }
+        if n > best { best = n; bx = tx * TILE + 512; by = ty * TILE + 512 }
+    } }
+    if best == 0 { return REJECT_NO_SUCH_TARGET }
+    w.buildings[ix(slot)].input = 0
+    w.next_shot += 1
+    w.shots.push(Shot {
+        id: w.next_shot, kind: PROJECTILEKIND_OIL, owner: player, from_x: x, from_y: y, from_z: w.ground_z(w.tile_of(x, y)) + 3 * TILE, to_x: bx, to_y: by
+        to_z: w.ground_z(w.tile_of(bx, by)), age: 0, flight: 10, damage: 70, damage_kind: 3, splash: 2 * TILE, target: 0, vs_cavalry: 100, shooter: 0
+    })
+    REJECT_OK
+}
+
+/// Siege towers that stand against a wall let their side climb it.
+pub fn World.find_ladders(mut w: World) {
+    let now = Vec.filled<u8>(w.cache.ladder.len(), 0)
+    for slot in 0..w.units.len().to_i32() {
+        let u = w.units[ix(slot)]
+        if !u.live || !UNIT[ix(u.kind)].docks || w.motion[ix(slot)].going { continue }
+        for dy in -1i32..2i32 { for dx in -1i32..2i32 {
+            let x = (u.x >> 10) + dx
+            let y = (u.y >> 10) + dy
+            if !w.inside(x, y) || w.building_at(w.tile(x, y)) >= 0 { continue }
+            for k in 0..4 {
+                if !w.inside(x + STEP_X[k], y + STEP_Y[k]) { continue }
+                let b = w.building_at(w.tile(x + STEP_X[k], y + STEP_Y[k]))
+                if b >= 0 && w.hostile(u.owner, w.buildings[ix(b)].owner) && w.top_cost(w.tile(x + STEP_X[k], y + STEP_Y[k]), MODE_FOOT) > 0 { now[ix(w.tile(x, y))] = (now[ix(w.tile(x, y))].to_i32() | bit(u.owner)).to_u8() }
+            }
+        } }
+    }
+    for t in 0..now.len() {
+        if now[t] != w.cache.ladder[t] {
+            w.cache.ladder[t] = now[t]
+            w.route_changed(t.to_i32() % w.size, t.to_i32() / w.size, 1, 1)
+        }
+    }
+}

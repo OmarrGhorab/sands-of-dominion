@@ -81,7 +81,7 @@ const unitRow = (u) => `        UnitDef {
 const consts = (type, list, prefix = "") => list.map((k, i) => `pub const ${prefix}${upper(k)}: ${type} = ${i}`).join("\n");
 
 const bloodData = `${note("//")}
-namespace sod.data
+namespace sod.sim
 
 @derive(Copy, Eq, Show)
 pub enum Role { ${roles.map(pascal).join(", ")} }
@@ -91,16 +91,16 @@ pub enum Class { ${classes.map(pascal).join(", ")} }
 pub enum DamageKind { ${damageKinds.map(pascal).join(", ")} }
 
 /// Array index of "no good", "no store" and "no projectile".
-pub const NONE: u8 = ${none}
-pub const GOODS: u64 = ${goods.length}
-pub const BUILDINGS: u64 = ${buildings.length}
-pub const UNITS: u64 = ${units.length}
-pub const TECHNOLOGIES: u64 = ${technologies.length}
+pub const NONE: i32 = ${none}
+pub const GOODS: i32 = ${goods.length}
+pub const BUILDINGS: i32 = ${buildings.length}
+pub const UNITS: i32 = ${units.length}
+pub const TECHNOLOGIES: i32 = ${technologies.length}
 
 pub struct BuildingDef {
-    pub role: Role, pub category: u8, pub w: i32, pub h: i32, pub hp: i32, pub build_ticks: i32
-    pub cost: [i32; ${goods.length}], pub uses: [i32; ${goods.length}], pub makes: [u8; 3]
-    pub batch: i32, pub work_ticks: i32, pub workers: i32, pub gathers: u8, pub store: u8, pub capacity: i32
+    pub role: Role, pub category: i32, pub w: i32, pub h: i32, pub hp: i32, pub build_ticks: i32
+    pub cost: [i32; ${goods.length}], pub uses: [i32; ${goods.length}], pub makes: [i32; 3]
+    pub batch: i32, pub work_ticks: i32, pub workers: i32, pub gathers: i32, pub store: i32, pub capacity: i32
     pub housing: i32, pub happiness: i32, pub limit: i32, pub vision: i32, pub top: bool, pub height: i32
     pub drag: bool, pub fertile: bool, pub shore: bool, pub trains: u64
 }
@@ -108,38 +108,38 @@ pub struct BuildingDef {
 pub struct UnitDef {
     pub class: Class, pub hp: i32, pub armor: i32, pub damage: i32, pub damage_kind: DamageKind
     pub cooldown: i32, pub range: i32, pub min_range: i32, pub speed: i32, pub vision: i32, pub train_ticks: i32
-    pub cost: [i32; ${goods.length}], pub upkeep: i32, pub projectile: u8, pub splash: i32, pub radius: i32
+    pub cost: [i32; ${goods.length}], pub upkeep: i32, pub projectile: i32, pub splash: i32, pub radius: i32
     pub vs_cavalry: i32, pub charge: i32, pub shield: i32, pub aura: i32, pub cover: i32, pub heals: i32, pub repairs: i32, pub limit: i32
     pub stealth: bool, pub climbs: bool, pub docks: bool, pub structures_only: bool
 }
 
-pub struct TechnologyDef { pub at: u8, pub cost: [i32; ${goods.length}], pub ticks: i32, pub effect: u8, pub value: i32, pub after: u8 }
+pub struct TechnologyDef { pub at: i32, pub cost: [i32; ${goods.length}], pub ticks: i32, pub effect: i32, pub value: i32, pub after: i32 }
 
 pub struct PersonalityDef {
     pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
-    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub layout: u8, pub army: [i32; ${units.length}]
+    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub layout: i32, pub army: [i32; ${units.length}]
 }
 
 @derive(Copy)
 pub struct DifficultyDef { pub think_ticks: i32, pub income_percent: i32, pub skill: i32 }
 
 // Goods
-${consts("u64", goods.map((g) => g.key))}
+${consts("i32", goods.map((g) => g.key))}
 
-pub const GOOD_STORE: [u8; ${goods.length}] = ${u32s(goods.map((g) => (g.store === "none" ? none : index(schema.stores, g.store, "store"))))}
+pub const GOOD_STORE: [i32; ${goods.length}] = ${u32s(goods.map((g) => (g.store === "none" ? none : index(schema.stores, g.store, "store"))))}
 pub const GOOD_PRICE: [i32; ${goods.length}] = ${u32s(goods.map((g) => g.price))}
 pub const GOOD_FOOD: [bool; ${goods.length}] = ${u32s(goods.map((g) => bool(g.food)))}
 
 // Buildings
-${consts("u8", buildings.map((b) => b.key), "B_")}
+${consts("i32", buildings.map((b) => b.key), "B_")}
 
 // Units
-${consts("u8", units.map((u) => u.key), "U_")}
+${consts("i32", units.map((u) => u.key), "U_")}
 
 // Technologies
-${consts("u8", technologies.map((t) => t.key), "T_")}
-${consts("u8", effects, "E_")}
-${consts("u8", layouts, "LAYOUT_")}
+${consts("i32", technologies.map((t) => t.key), "T_")}
+${consts("i32", effects, "E_")}
+${consts("i32", layouts, "LAYOUT_")}
 
 pub const BUILDING: [BuildingDef; ${buildings.length}] = [
 ${buildings.map(buildingRow).join("\n")}
@@ -165,18 +165,20 @@ ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
-namespace sod.abi
+namespace sod.sim
 
 pub const ABI_VERSION: u32 = ${schema.abi}
 pub const TILE: i32 = ${perTile}
-pub const MAX_PLAYERS: u64 = ${schema.max_players}
-pub const NEUTRAL: u8 = ${schema.neutral}
+pub const MAX_PLAYERS: i32 = ${schema.max_players}
+pub const NEUTRAL: i32 = ${schema.neutral}
 
-${Object.entries(schema.enums).map(([name, list]) => `// ${name}\n${consts(["Command", "Reject", "Event"].includes(name) ? "u32" : "u8", list, `${upper(name)}_`)}`).join("\n\n")}
+${Object.entries(schema.enums).map(([name, list]) => `// ${name}\n${consts("i32", list, `${upper(name)}_`)}`).join("\n\n")}
 
-${Object.entries(schema.flags).map(([name, list]) => list.map((k, i) => `pub const ${upper(name)}_FLAG_${upper(k)}: u32 = ${1 << i}`).join("\n")).join("\n")}
-${consts("u8", schema.weather, "WEATHER_")}
-${consts("u64", schema.happiness_parts, "HAPPY_")}
+${Object.entries(schema.flags).map(([name, list]) => list.map((k, i) => `pub const ${upper(name)}_FLAG_${upper(k)}: i32 = ${1 << i}`).join("\n")).join("\n")}
+${consts("i32", schema.weather, "WEATHER_")}
+${consts("i32", schema.objectives, "GOAL_")}
+${consts("i32", schema.stores, "STORE_")}
+${consts("i32", schema.happiness_parts, "HAPPY_")}
 
 ${Object.entries(records).map(([name, r]) => `pub const ${upper(name)}_WORDS: u64 = ${r.words}\n${r.fields.map((f) => `pub const ${upper(name)}_${upper(f.name)}: u64 = ${f.word}`).join("\n")}`).join("\n\n")}
 `;
@@ -202,6 +204,7 @@ ${Object.entries(schema.enums).map(([n, l]) => tsEnum(n, l)).join("\n\n")}
 ${Object.entries(schema.flags).map(([n, l]) => `export const ${n}Flag = { ${l.map((k, i) => `${camel(k)}: ${1 << i}`).join(", ")} } as const;`).join("\n")}
 export const WEATHER = ${JSON.stringify(schema.weather)} as const;
 export const HAPPINESS_PARTS = ${JSON.stringify(schema.happiness_parts)} as const;
+export const OBJECTIVES = ${JSON.stringify(schema.objectives)} as const;
 export const STORES = ${JSON.stringify(schema.stores)} as const;
 
 /** Readers for packed records: \`UnitRecord.hp(words, offset)\`. */

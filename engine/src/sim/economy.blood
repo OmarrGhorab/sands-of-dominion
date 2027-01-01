@@ -1,0 +1,331 @@
+/// Stores, taxes, food, happiness, market and research. Runs once a second for each player.
+namespace sod.sim
+
+/// Accounts are kept in 1/100 of a unit per day and second.
+priv const PART: i32 = 100 * SECONDS_PER_DAY
+
+pub fn World.capacity(w: World, player: i32, store: i32) -> i32 {
+    let sum: i32 = 0
+    for b in w.buildings {
+        if !b.live || !b.done || b.owner != player { continue }
+        if b.role() is .Keep { sum += KEEP_CAPACITY } else if b.role() is .Store && BUILDING[ix(b.kind)].store == store { sum += BUILDING[ix(b.kind)].capacity }
+    }
+    sum
+}
+
+pub fn World.stored(w: World, player: i32, store: i32) -> i32 {
+    let sum: i32 = 0
+    for g in 0..GOODS { if GOOD_STORE[ix(g)] == store { sum += w.stock(player, g) } }
+    sum
+}
+
+/// Nearest place that takes a good, or -1.
+pub fn World.nearest_store(w: World, player: i32, good: i32, x: i32, y: i32) -> i32 {
+    let best: i32 = -1
+    let best_d: i32 = std.i32.MAX
+    for slot in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(slot)]
+        if !b.live || !b.done || b.owner != player { continue }
+        if !(b.role() is .Keep) && !(b.role() is .Store && BUILDING[ix(b.kind)].store == GOOD_STORE[ix(good)]) { continue }
+        let d = b.distance(x, y)
+        if d < best_d { best_d = d; best = slot }
+    }
+    best
+}
+
+pub fn World.food(w: World, player: i32) -> i32 {
+    let sum: i32 = 0
+    for g in 0..GOODS { if GOOD_FOOD[ix(g)] { sum += w.stock(player, g) } }
+    sum
+}
+
+pub fn World.step_player(mut w: World, player: i32) {
+    let p = ix(player)
+    if !w.players[p].alive { return }
+    w.take_census(player)
+    w.collect_taxes(player)
+    w.feed(player)
+    w.judge_mood(player)
+    w.migrate(player)
+    w.research(player)
+    if w.tick % (10 * SECOND) < SECOND {
+        for g in 0..GOODS {
+            let i = ix(player * GOODS + g)
+            // Ten seconds of change, scaled to a day, blended into the report.
+            w.income[i] = (w.income[i] * 2 + w.flow[i] * SECONDS_PER_DAY / 10) / 3
+            w.flow[i] = 0
+        }
+    }
+}
+
+pub fn World.take_census(mut w: World, player: i32) {
+    let p = ix(player)
+    let housing: i32 = 0
+    let jobs: i32 = 0
+    for b in w.buildings {
+        if !b.live || !b.done || b.owner != player { continue }
+        housing += BUILDING[ix(b.kind)].housing
+        if !b.paused { jobs += BUILDING[ix(b.kind)].workers }
+    }
+    let population: i32 = 0
+    let unemployed: i32 = 0
+    let army: i32 = 0
+    let upkeep: i32 = 0
+    for s in 0..w.units.len() {
+        let u = w.units[s]
+        if !u.live || u.owner != player { continue }
+        if u.kind == U_VILLAGER { population += 1; if w.jobs[s].place == 0 { unemployed += 1 } }
+        else if u.kind != U_CARAVAN { army += 1; upkeep += UNIT[ix(u.kind)].upkeep }
+    }
+    w.players[p].housing = housing
+    w.players[p].drilled = w.count_staffed(player, B_TRAINING_GROUNDS) > 0
+    w.players[p].jobs = jobs
+    w.players[p].population = population
+    w.players[p].unemployed = unemployed
+    w.players[p].army = army
+    w.players[p].upkeep = upkeep
+}
+
+priv fn World.collect_taxes(mut w: World, player: i32) {
+    let p = ix(player)
+    let q = w.players[p]
+    let treasury = if w.count_staffed(player, B_TREASURY) > 0 { 115 } else { 100 }
+    let edge = if q.controller == CONTROLLER_COMPUTER { DIFFICULTY[ix(q.difficulty)].income_percent } else { 100 }
+    let rate = TAX_GOLD_PER_VILLAGER_PER_DAY_PERCENT[ix(q.tax)]
+    let gain = q.population * rate * treasury / 100 * (100 + w.technology(player, E_TAX)) / 100 * edge / 100
+    w.players[p].gold_owed += gain - q.upkeep * 100
+    let whole = w.players[p].gold_owed / PART
+    w.players[p].gold_owed -= whole * PART
+    if whole != 0 { w.earn(player, GOLD, whole) }
+    if q.upkeep > 0 && w.stock(player, GOLD) == 0 {
+        // Unpaid soldiers lose heart.
+        if w.tick % (20 * SECOND) < SECOND { w.tell(bit(player), EVENTKIND_GOLD_LOW, player, 0, 0, 0, 0) }
+        for s in 0..w.units.len() { if w.units[s].live && w.units[s].owner == player && w.units[s].kind != U_VILLAGER { w.vigor[s].morale = max(25, w.vigor[s].morale - 1) } }
+    }
+}
+
+priv fn World.feed(mut w: World, player: i32) {
+    let p = ix(player)
+    let q = w.players[p]
+    let mouths = q.population + q.army
+    w.players[p].food_owed += mouths * FOOD_PER_VILLAGER_PER_DAY_PERCENT * RATION_FOOD_PERCENT[ix(q.ration)] / 100
+    w.players[p].water_owed += mouths * WATER_PER_VILLAGER_PER_DAY_PERCENT
+    while w.players[p].food_owed >= PART {
+        w.players[p].food_owed -= PART
+        // From the fullest shelf, so that variety lasts.
+        let best: i32 = -1
+        for g in 0..GOODS { if GOOD_FOOD[ix(g)] && w.stock(player, g) > 0 && (best < 0 || w.stock(player, g) > w.stock(player, best)) { best = g } }
+        if best < 0 { w.players[p].starving = true; break }
+        w.earn(player, best, -1)
+        w.players[p].starving = false
+    }
+    while w.players[p].water_owed >= PART {
+        w.players[p].water_owed -= PART
+        if w.stock(player, WATER) <= 0 { w.players[p].thirsty = true; break }
+        w.earn(player, WATER, -1)
+        w.players[p].thirsty = false
+    }
+    if w.tick % (30 * SECOND) < SECOND && w.tick > DAY / 2 {
+        if w.food(player) < mouths / 2 + 4 { w.tell(bit(player), EVENTKIND_FOOD_LOW, player, 0, 0, 0, 0) }
+        if w.stock(player, WATER) < mouths / 5 + 2 { w.tell(bit(player), EVENTKIND_WATER_LOW, player, 0, 0, 0, 0) }
+    }
+}
+
+/// Finished buildings of a kind that have at least one worker at work, or need none.
+pub fn World.count_staffed(w: World, player: i32, kind: i32) -> i32 {
+    let n: i32 = 0
+    for b in w.buildings { if b.live && b.done && b.owner == player && b.kind == kind && !b.paused && (BUILDING[ix(kind)].workers == 0 || b.present > 0) { n += 1 } }
+    n
+}
+
+priv fn World.judge_mood(mut w: World, player: i32) {
+    let p = ix(player)
+    let q = w.players[p]
+    let part: [i32; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    part[ix(HAPPY_TAX)] = TAX_HAPPINESS[ix(q.tax)]
+    part[ix(HAPPY_RATION)] = if q.starving { RATION_HAPPINESS[0] } else { RATION_HAPPINESS[ix(q.ration)] }
+    let kinds: i32 = 0
+    for g in 0..GOODS { if GOOD_FOOD[ix(g)] && w.stock(player, g) > 0 { kinds += 1 } }
+    part[ix(HAPPY_VARIETY)] = max(0, kinds - 1) * FOOD_VARIETY_HAPPINESS
+    part[ix(HAPPY_HOUSING)] = if q.population > q.housing { CROWDING_HAPPINESS } else { 2 }
+    part[ix(HAPPY_WATER)] = if q.thirsty { NO_WATER_HAPPINESS } else { 2 }
+    let comfort: i32 = 0
+    let care: i32 = 0
+    let guards: i32 = 0
+    for b in w.buildings {
+        if !b.live || !b.done || b.owner != player { continue }
+        let def = BUILDING[ix(b.kind)].happiness
+        let open = !b.paused && (BUILDING[ix(b.kind)].workers == 0 || b.present > 0) && !b.no_input
+        if open { comfort += def }
+        if open && b.role() is .Hospital { care += 60 }
+        if b.role() is .Tower { guards += 2 }
+    }
+    part[ix(HAPPY_SERVICES)] = min(24, comfort)
+    let needed = max(1, q.population / 4)
+    w.players[p].security = clamp((q.army + guards) * 100 / needed, 0, 100)
+    part[ix(HAPPY_SAFETY)] = (if w.players[p].security >= 50 { 4 } else { 0 }) - (if w.tick - q.warned_at < 20 * SECOND && q.warned_at > 0 { 8 } else { 0 })
+    part[ix(HAPPY_JOBS)] = if q.unemployed * 3 > q.population && q.population > 12 { UNEMPLOYMENT_HAPPINESS } else { 0 }
+    part[ix(HAPPY_CASUALTIES)] = max(-20, q.casualties * CASUALTY_HAPPINESS)
+    if w.tick % (6 * SECOND) < SECOND && q.casualties > 0 { w.players[p].casualties = min(18, q.casualties - 1) }
+    // Disease starts in crowded, thirsty towns and ends with hospitals.
+    if q.sick > 0 { w.players[p].sick = max(0, q.sick - 1 - care / 30) }
+    else if q.population > 30 && (q.thirsty || q.population > q.housing) && w.rng.below(900) == 0 {
+        w.players[p].sick = 90
+        w.tell(bit(player), EVENTKIND_DISEASE, player, 0, 0, 0, 0)
+    }
+    part[ix(HAPPY_HEALTH)] = if q.sick > 0 { -10 } else if care > 0 && q.population < care * 2 { 3 } else { 0 }
+    w.players[p].health = clamp((if q.starving { 40 } else { 85 }) - (if q.thirsty { 25 } else { 0 }) - (if q.sick > 0 { 30 } else { 0 }) + care / 4, 0, 100)
+    let target: i32 = 50
+    for i in 0..10 {
+        w.happy[ix(player * 10) + i] = part[i]
+        target += part[i]
+    }
+    target = clamp(target, 0, 100)
+    w.players[p].mood_timer += 1
+    if w.players[p].mood_timer >= 2 {
+        w.players[p].mood_timer = 0
+        w.players[p].happiness += if target > q.happiness { 1 } else if target < q.happiness { -1 } else { 0 }
+    }
+    let mood = w.players[p].happiness
+    w.players[p].productivity = clamp((if mood < 25 { 60 } else if mood < 50 { 80 } else if mood < 75 { 100 } else { 110 }) - (if q.sick > 0 { 20 } else { 0 }) + (if w.count_staffed(player, B_SCHOOL) > 0 { 5 } else { 0 }), 30, 130)
+}
+
+/// People come to a happy castle with room and leave an unhappy one.
+priv fn World.migrate(mut w: World, player: i32) {
+    let p = ix(player)
+    let q = w.players[p]
+    w.players[p].arrival += 1
+    let keep = w.find_building(q.keep)
+    if keep < 0 { return }
+    if q.happiness >= HAPPINESS_ARRIVE && q.population < q.housing {
+        let wait = if q.happiness > 80 { max(1, VILLAGER_ARRIVAL_SECONDS * 2 / 3) } else { VILLAGER_ARRIVAL_SECONDS }
+        if w.players[p].arrival < wait { return }
+        w.players[p].arrival = 0
+        let _ = w.arrive(player, U_VILLAGER, keep)
+    } else if q.happiness < HAPPINESS_LEAVE && q.population > 4 {
+        if w.players[p].arrival < VILLAGER_LEAVE_SECONDS { return }
+        w.players[p].arrival = 0
+        // The newest without work go first.
+        let pick: i32 = -1
+        for s in 0..w.units.len().to_i32() {
+            let u = w.units[ix(s)]
+            if u.live && u.owner == player && u.kind == U_VILLAGER && (pick < 0 || w.jobs[ix(s)].place == 0) { pick = s }
+        }
+        if pick >= 0 {
+            w.tell(bit(player), EVENTKIND_VILLAGER_LEFT, player, 0, w.units[ix(pick)].x, w.units[ix(pick)].y, 0)
+            w.remove_unit(pick)
+        }
+    }
+}
+
+/// Spawns a unit at the door of a building.
+pub fn World.arrive(mut w: World, player: i32, kind: i32, building: i32) -> i32 {
+    let b = w.buildings[ix(building)]
+    let side = w.rng.below(max(1, b.wide()))
+    let t = w.open_tile(b.x + side, b.y + b.deep(), 12, player, mode_of(kind))
+    if t < 0 { return -1 }
+    w.spawn(kind, player, (t % w.size) * TILE + 200 + w.rng.below(624), (t / w.size) * TILE + 200 + w.rng.below(624))
+}
+
+// ── Market ─────────────────────────────────────────────────────────────────────────────────────
+/// Gold for ten units, after the merchants' share.
+pub fn World.quote(w: World, good: i32, buying: bool) -> i32 {
+    let base = GOOD_PRICE[ix(good)] * w.price[ix(good)] / 100
+    max(1, if buying { base * (100 + MARKET_SPREAD_PERCENT / 2) / 100 + 1 } else { base * (100 - MARKET_SPREAD_PERCENT / 2) / 100 })
+}
+
+/// `amount` is negative to sell.
+pub fn World.trade(mut w: World, player: i32, good: i32, amount: i32) -> i32 {
+    if good <= GOLD || good >= GOODS || amount == 0 || amount.abs() > 500 { return REJECT_NOT_AVAILABLE }
+    if w.count_staffed(player, B_MARKET) == 0 { return REJECT_NEEDS_BUILDING }
+    let n = amount.abs()
+    let value = max(1, w.quote(good, amount > 0) * n / 10)
+    if amount > 0 {
+        if w.stock(player, GOLD) < value { return REJECT_TOO_EXPENSIVE }
+        let store = GOOD_STORE[ix(good)]
+        if w.stored(player, store) + n > w.capacity(player, store) { return REJECT_LIMIT_REACHED }
+        w.earn(player, GOLD, -value)
+        w.earn(player, good, n)
+    } else {
+        if w.stock(player, good) < n { return REJECT_TOO_EXPENSIVE }
+        w.earn(player, good, -n)
+        w.earn(player, GOLD, value)
+    }
+    w.price[ix(good)] = clamp(w.price[ix(good)] + (if amount > 0 { 1 } else { -1 }) * max(1, n * MARKET_PRICE_STEP_PERCENT / 10), 30, 400)
+    w.tell(bit(player), EVENTKIND_TRADE_DONE, player, good, 0, 0, amount)
+    REJECT_OK
+}
+
+/// Prices drift back, and a little at random, once per quarter day.
+pub fn World.step_market(mut w: World) {
+    if w.tick % (DAY / 4) != 0 { return }
+    for g in 1..GOODS {
+        let off = 100 - w.price[ix(g)]
+        w.price[ix(g)] = clamp(w.price[ix(g)] + off * MARKET_RECOVERY_PERCENT_PER_DAY / 400 + w.rng.below(5) - 2 + (if off > 0 { 1 } else if off < 0 { -1 } else { 0 }), 30, 400)
+    }
+}
+
+// ── Research ───────────────────────────────────────────────────────────────────────────────────
+pub fn World.start_research(mut w: World, player: i32, technology: i32) -> i32 {
+    if technology < 0 || technology >= TECHNOLOGIES { return REJECT_NOT_AVAILABLE }
+    let p = ix(player)
+    let after = TECHNOLOGY[ix(technology)].after
+    if w.has_technology(player, technology) { return REJECT_ALREADY_DONE }
+    if w.players[p].researching >= 0 { return REJECT_QUEUE_FULL }
+    if after != NONE && !w.has_technology(player, after) { return REJECT_NOT_AVAILABLE }
+    let place = TECHNOLOGY[ix(technology)].at
+    if w.count_staffed(player, place) == 0 { return REJECT_NEEDS_BUILDING }
+    if !w.can_pay(player, TECHNOLOGY[ix(technology)].cost, 1) { return REJECT_TOO_EXPENSIVE }
+    w.pay(player, TECHNOLOGY[ix(technology)].cost, 1)
+    w.players[p].researching = technology
+    w.players[p].research_left = TECHNOLOGY[ix(technology)].ticks
+    REJECT_OK
+}
+
+priv fn World.research(mut w: World, player: i32) {
+    let p = ix(player)
+    let t = w.players[p].researching
+    if t < 0 || w.count_staffed(player, TECHNOLOGY[ix(t)].at) == 0 { return }
+    w.players[p].research_left -= SECOND
+    if w.players[p].research_left > 0 { return }
+    w.players[p].researching = -1
+    w.players[p].technologies |= 1 << t
+    w.tell(bit(player), EVENTKIND_RESEARCH_DONE, player, t, 0, 0, 0)
+    if TECHNOLOGY[ix(t)].effect == E_BUILDING_HP {
+        for s in 0..w.buildings.len() {
+            let b = w.buildings[s]
+            if b.live && b.owner == player {
+                let more = BUILDING[ix(b.kind)].hp * TECHNOLOGY[ix(t)].value / 100
+                w.buildings[s].max_hp += more
+                w.buildings[s].hp += more
+            }
+        }
+    }
+}
+
+// ── Seasons ────────────────────────────────────────────────────────────────────────────────────
+pub fn World.day(w: World) -> i32 { w.tick / DAY + 1 }
+
+pub fn World.step_weather(mut w: World) {
+    if w.tick % SECOND != 0 { return }
+    let season = (w.tick / DAY / DAYS_PER_SEASON) % 4
+    if season != w.season {
+        w.season = season
+        w.tell(EVERYONE, EVENTKIND_SEASON_CHANGED, NEUTRAL, season, 0, 0, 0)
+    }
+    if w.tick < w.weather_until { return }
+    if w.weather != WEATHER_CLEAR {
+        w.weather = WEATHER_CLEAR
+        w.weather_until = w.tick + DAY + w.rng.below(2 * DAY)
+        return
+    }
+    let roll = w.rng.below(100)
+    w.weather = match season {
+        SEASON_SUMMER => if roll < 35 { WEATHER_SANDSTORM } else if roll < 65 { WEATHER_DROUGHT } else { WEATHER_CLEAR }
+        SEASON_AUTUMN => if roll < 30 { WEATHER_SANDSTORM } else if roll < 50 { WEATHER_RAIN } else { WEATHER_CLEAR }
+        SEASON_WINTER => if roll < 60 { WEATHER_RAIN } else { WEATHER_CLEAR }
+        _ => if roll < 40 { WEATHER_RAIN } else { WEATHER_CLEAR }
+    }
+    w.weather_until = w.tick + DAY / 2 + w.rng.below(DAY)
+    if w.weather == WEATHER_DROUGHT { w.tell(EVERYONE, EVENTKIND_DROUGHT, NEUTRAL, 0, 0, 0, 0) }
+}

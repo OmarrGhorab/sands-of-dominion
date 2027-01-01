@@ -1,0 +1,293 @@
+/// Walking: following fields, keeping apart, arriving in formation.
+namespace sod.sim
+
+/// Side of the coarse blocks used to look for enemies.
+pub const ZONE: i32 = 8
+
+/// Lists the live units of every tile and block. Runs once per tick.
+pub fn World.index_units(mut w: World) {
+    for h in mut w.cache.tile_head { h = -1 }
+    for h in mut w.cache.zone_head { h = -1 }
+    let zones = (w.size + ZONE - 1) / ZONE
+    for s in 0..w.units.len() {
+        let u = w.units[s]
+        if !u.live { continue }
+        let t = ix(w.tile_of(u.x, u.y))
+        w.cache.tile_next[s] = w.cache.tile_head[t]
+        w.cache.tile_head[t] = s.to_i32()
+        let z = ix((u.y >> 13) * zones + (u.x >> 13))
+        w.cache.zone_next[s] = w.cache.zone_head[z]
+        w.cache.zone_head[z] = s.to_i32()
+    }
+}
+
+pub fn World.halt(mut w: World, slot: i32) {
+    let m = ix(slot)
+    w.motion[m].going = false
+    w.motion[m].has_way = false
+    w.motion[m].run = 0
+}
+
+/// Sends a unit to a point. Units sent together share the field to (fx, fy).
+pub fn World.go_with(mut w: World, slot: i32, x: i32, y: i32, top: bool, fx: i32, fy: i32, pace: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let gx = clamp(x, 0, w.size * TILE - 1)
+    let gy = clamp(y, 0, w.size * TILE - 1)
+    let tile = w.tile_of(clamp(fx, 0, w.size * TILE - 1), clamp(fy, 0, w.size * TILE - 1))
+    let field = w.field_to(tile, top, 0, u.owner, mode_of(u.kind))
+    w.motion[s] = Motion { going: true, failed: false, field, goal: tile, gx, gy, gtop: top, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace, stuck: 0, run: w.motion[s].run }
+}
+pub fn World.go_to(mut w: World, slot: i32, x: i32, y: i32, top: bool) { w.go_with(slot, x, y, top, x, y, 0) }
+pub fn World.go_to_tile(mut w: World, slot: i32, tile: i32) { w.go_to(slot, (tile % w.size) * TILE + TILE / 2, (tile / w.size) * TILE + TILE / 2, false) }
+
+/// Sends a unit to the edge of a building.
+pub fn World.go_to_building(mut w: World, slot: i32, building: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let b = w.buildings[ix(building)]
+    let id = w.building_id(building)
+    if w.motion[s].going && w.motion[s].building == id { return }
+    let field = w.field_to(0, false, id, u.owner, mode_of(u.kind))
+    w.motion[s] = Motion {
+        going: true, failed: false, field, goal: 0, gx: (b.x * 2 + b.wide()) * TILE / 2, gy: (b.y * 2 + b.deep()) * TILE / 2, gtop: false, building: id
+        has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: w.motion[s].run
+    }
+}
+
+/// Is a unit on or next to a building?
+pub fn World.beside(w: World, slot: i32, building: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let b = w.buildings[ix(building)]
+    let tx = u.x >> 10
+    let ty = u.y >> 10
+    tx >= b.x - 1 && ty >= b.y - 1 && tx <= b.x + b.wide() && ty <= b.y + b.deep()
+}
+
+/// Full walking speed per tick, before terrain.
+priv fn World.speed_of(w: World, slot: i32) -> i32 {
+    let s = ix(slot)
+    let u = w.units[s]
+    let def = UNIT[ix(u.kind)]
+    let v = def.speed
+    if def.class is .Cavalry { v = v * (100 + w.technology(u.owner, E_CAVALRY_SPEED)) / 100 }
+    if w.vigor[s].broken { return v * 115 / 100 }
+    if w.orders[s].formation == FORMATION_SHIELD_WALL { v = v * 60 / 100 }
+    if w.vigor[s].stamina < 15 { v = v * 75 / 100 }
+    if u.kind == U_VILLAGER && w.jobs[s].amount > 0 { v = v * 85 / 100 }
+    let pace = w.motion[s].pace
+    if pace > 0 && pace < v { pace } else { v }
+}
+
+/// Moves one unit by one tick.
+pub fn World.walk(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let m = w.motion[s]
+    let mode = mode_of(u.kind)
+    let civil = mode == MODE_CIVIL
+    let vx: i32 = 0
+    let vy: i32 = 0
+    if m.going {
+        if m.building != 0 {
+            let b = w.find_building(m.building)
+            if b < 0 { w.halt(slot); w.motion[s].failed = true; return }
+            if !u.top && w.beside(slot, b) { w.halt(slot); w.face(slot, m.gx, m.gy); return }
+        } else if u.top == m.gtop {
+            let left = length(m.gx - u.x, m.gy - u.y)
+            if left < 120 || (left < 2200 && m.stuck > 3) || (left < 5000 && m.stuck > 10) { w.halt(slot); return }
+        }
+        if !m.has_way { if !w.find_way(slot) { return } }
+        let way = w.motion[s]
+        if !way.going { return }
+        let dx = way.wx - u.x
+        let dy = way.wy - u.y
+        let d = length(dx, dy)
+        let v = w.speed_of(slot)
+        match w.ground(w.tile_of(u.x, u.y)) {
+            TERRAIN_SHALLOW => v = v * 55 / 100
+            TERRAIN_DUNE => v = v * 80 / 100
+            TERRAIN_ROAD => v = v * 110 / 100
+            _ => {}
+        }
+        if d <= v + 40 {
+            vx = dx
+            vy = dy
+            w.motion[s].has_way = false
+            if u.top != way.wtop { w.units[s].top = way.wtop }
+        } else {
+            vx = dx * v / d
+            vy = dy * v / d
+            let want = heading(dx, dy)
+            let off = ((want - u.facing + 128) & 255) - 128
+            w.units[s].facing = (u.facing + clamp(off, -14, 14)) & 255
+        }
+    }
+    // Villagers pass through crowds: their lanes are narrow, and a jam would starve the castle.
+    if !civil {
+        let push = w.crowd(slot)
+        vx += push.0
+        vy += push.1
+    }
+    if vx == 0 && vy == 0 { return }
+    let top = w.units[s].top
+    let moved = true
+    if w.may_stand(u.x + vx, u.y + vy, top, u, mode) { w.units[s].x = u.x + vx; w.units[s].y = u.y + vy }
+    else if vx != 0 && w.may_stand(u.x + vx, u.y, top, u, mode) { w.units[s].x = u.x + vx }
+    else if vy != 0 && w.may_stand(u.x, u.y + vy, top, u, mode) { w.units[s].y = u.y + vy }
+    else { moved = false }
+    if !m.going { return }
+    if moved { w.motion[s].run = min(w.motion[s].run + length(vx, vy), 1000000) }
+    // Twice a second, compare progress with what the speed allows.
+    if (w.tick + slot) % 10 == 0 {
+        let now = w.units[s]
+        let gain = length(now.x - u.x, now.y - u.y)
+        if gain * 4 < w.speed_of(slot) { w.motion[s].stuck += 1; w.motion[s].has_way = false; if w.motion[s].stuck > 60 { w.halt(slot); w.motion[s].failed = true } } else if w.motion[s].stuck > 0 { w.motion[s].stuck -= 1 }
+    }
+}
+
+priv fn World.may_stand(w: World, x: i32, y: i32, top: bool, u: Unit, mode: i32) -> bool {
+    if x < 0 || y < 0 || x >> 10 >= w.size || y >> 10 >= w.size { return false }
+    let t = w.tile_of(x, y)
+    // Somebody already inside a blocked tile may always leave it.
+    if t == w.tile_of(u.x, u.y) && top == u.top { return true }
+    if top != u.top { return true }
+    let c = w.cost(t, top, u.owner, mode)
+    c > 0 && c < BREAK
+}
+
+/// Chooses the next point to walk to. False if the unit has to wait or has given up.
+priv fn World.find_way(mut w: World, slot: i32) -> bool {
+    let s = ix(slot)
+    let u = w.units[s]
+    let m = w.motion[s]
+    let mode = mode_of(u.kind)
+    let near = length(m.gx - u.x, m.gy - u.y)
+    if m.building == 0 && u.top == m.gtop && near < 9 * TILE && w.clear_line(u.x, u.y, m.gx, m.gy, u.top, u.owner, mode) {
+        w.set_way(slot, m.gx, m.gy, u.top)
+        return true
+    }
+    let f = w.fields[ix(m.field)]
+    if !f.live || f.owner != u.owner || f.building != m.building || f.tile != m.goal || f.top != m.gtop || f.mode != mode {
+        // The field was given to somebody else while this unit was busy.
+        w.motion[s].field = w.field_to(m.goal, m.gtop, m.building, u.owner, mode)
+        return false
+    }
+    let tile = w.tile_of(u.x, u.y)
+    let first = w.next_step(m.field, tile, u.top)
+    if !first.known { return false }
+    if first.stuck { w.halt(slot); w.motion[s].failed = true; return false }
+    if first.breaks {
+        // Siege engines and soldiers strike the structure in the way; see `engage`.
+        w.orders[s].wall = w.building_id(w.building_at(first.tile))
+        return false
+    }
+    if first.tile == tile && first.top == u.top {
+        // At the shared goal, with something between it and this unit's own place.
+        w.halt(slot)
+        return false
+    }
+    // Look ahead for the farthest step in a straight line, so that paths don't follow the grid.
+    let way = first
+    let at = first
+    if first.top == u.top {
+        for _ in 0..6 {
+            let next = w.next_step(m.field, at.tile, at.top)
+            if !next.known || next.stuck || next.breaks || next.top != u.top || next.tile == at.tile { break }
+            let x = (next.tile % w.size) * TILE + TILE / 2
+            let y = (next.tile / w.size) * TILE + TILE / 2
+            if !w.clear_line(u.x, u.y, x, y, u.top, u.owner, mode) { break }
+            way = next
+            at = next
+        }
+    }
+    let spread = if u.top || way.top { 180 } else { 420 }
+    // A fixed place in the lane for each unit keeps columns wide without random jitter.
+    let lane = m.stuck * 37 + slot
+    let x = (way.tile % w.size) * TILE + TILE / 2 + (lane * 7919 % (spread * 2)) - spread
+    let y = (way.tile / w.size) * TILE + TILE / 2 + (lane * 104729 % (spread * 2)) - spread
+    if way.top != u.top || !w.clear_line(u.x, u.y, x, y, u.top, u.owner, mode) {
+        x = (way.tile % w.size) * TILE + TILE / 2
+        y = (way.tile / w.size) * TILE + TILE / 2
+    }
+    w.set_way(slot, x, y, way.top)
+    true
+}
+
+priv fn World.set_way(mut w: World, slot: i32, x: i32, y: i32, top: bool) {
+    let s = ix(slot)
+    w.motion[s].has_way = true
+    w.motion[s].wx = x
+    w.motion[s].wy = y
+    w.motion[s].wtop = top
+}
+
+pub fn World.face(mut w: World, slot: i32, x: i32, y: i32) {
+    let u = w.units[ix(slot)]
+    if x != u.x || y != u.y { w.units[ix(slot)].facing = heading(x - u.x, y - u.y) }
+}
+
+/// Push from neighbours standing too close.
+priv fn World.crowd(w: World, slot: i32) -> (i32, i32) {
+    let u = w.units[ix(slot)]
+    let radius = UNIT[ix(u.kind)].radius
+    let tx = u.x >> 10
+    let ty = u.y >> 10
+    let px: i32 = 0
+    let py: i32 = 0
+    let reach = if radius > 600 { 2 } else { 1 }
+    for y in max(0, ty - reach)..min(w.size, ty + reach + 1) { for x in max(0, tx - reach)..min(w.size, tx + reach + 1) {
+        let o = w.cache.tile_head[ix(w.tile(x, y))]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            let other = o
+            o = w.cache.tile_next[ix(o)]
+            if other == slot || !v.live || v.top != u.top || v.kind == U_VILLAGER { continue }
+            let room = radius + UNIT[ix(v.kind)].radius
+            let dx = u.x - v.x
+            let dy = u.y - v.y
+            let d = length(dx, dy)
+            if d >= room { continue }
+            let push = (room - d) / 5 + 1
+            if d == 0 { px += if slot > other { push } else { -push }; continue }
+            px += dx * push / d
+            py += dy * push / d
+        }
+    } }
+    (clamp(px, -70, 70), clamp(py, -70, 70))
+}
+
+/// Offset of place `i` of `n` in a formation that faces +y, in position units.
+pub fn formation_place(formation: i32, i: i32, n: i32, gap: i32) -> (i32, i32) {
+    let root: i32 = 1
+    while root * root < n { root += 1 }
+    match formation {
+        FORMATION_COLUMN => { let wide = min(3, n); ((i % wide * 2 - wide + 1) * gap / 2, -(i / wide) * gap) }
+        FORMATION_SQUARE => ((i % root * 2 - root + 1) * gap / 2, -(i / root) * gap + root * gap / 2)
+        FORMATION_WEDGE => {
+            let row: i32 = 0
+            let first: i32 = 0
+            while first + row * 2 + 1 <= i { first += row * 2 + 1; row += 1 }
+            ((i - first - row) * gap, -row * gap)
+        }
+        FORMATION_LOOSE => { let wide = min(n, root * 2); ((i % wide * 2 - wide + 1) * gap, -(i / wide) * gap * 2) }
+        FORMATION_DEFENSIVE => {
+            // Rings around the center.
+            let ring: i32 = 0
+            let first: i32 = 0
+            while i >= first + max(1, ring * 6) { first += max(1, ring * 6); ring += 1 }
+            let a = (i - first) * 256 / max(1, ring * 6)
+            (cosine(a) * ring * gap / 1024, cosine(a - 64) * ring * gap / 1024)
+        }
+        _ => { let wide = clamp(root * 2, 1, max(1, n)); ((i % wide * 2 - wide + 1) * gap / 2, -(i / wide) * gap) }
+    }
+}
+
+/// Cosine of a heading, times 1024 (Bhaskara's approximation).
+pub fn cosine(a: i32) -> i32 {
+    let t = a & 255
+    let sign: i32 = 1
+    if t > 128 { t = 256 - t }
+    if t > 64 { t = 128 - t; sign = -1 }
+    sign * 1024 * (16384 - 4 * t * t) / (16384 + t * t)
+}

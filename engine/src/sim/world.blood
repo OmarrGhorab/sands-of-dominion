@@ -1,0 +1,344 @@
+/// State of a match. Entities are slots; components are parallel tables indexed by slot; systems are functions.
+/// Everything in `World` except `cache` is saved and hashed.
+namespace sod.sim
+
+pub const SAVE_VERSION: i32 = 3
+pub const SECOND: i32 = TICKS_PER_SECOND
+pub const DAY: i32 = SECONDS_PER_DAY * TICKS_PER_SECOND
+
+// What a unit has been told to do.
+pub const ORDER_IDLE: i32 = 0
+pub const ORDER_MOVE: i32 = 1
+pub const ORDER_ATTACK_MOVE: i32 = 2
+pub const ORDER_ATTACK_UNIT: i32 = 3
+pub const ORDER_ATTACK_BUILDING: i32 = 4
+pub const ORDER_PATROL: i32 = 5
+pub const ORDER_HOLD: i32 = 6
+pub const ORDER_FOLLOW: i32 = 7
+pub const ORDER_GUARD: i32 = 8
+pub const ORDER_RETREAT: i32 = 9
+pub const ORDER_REPAIR: i32 = 10
+
+/// Who and where.
+@derive(Copy, std.Json)
+pub struct Unit {
+    pub gen: i32, pub live: bool, pub kind: i32, pub owner: i32, pub x: i32, pub y: i32, pub top: bool
+    pub hp: i32, pub facing: i32, pub anim: i32, pub burning: i32
+}
+
+/// Travel. `field` leads to the shared goal tile, `gx, gy` is this unit's own place there.
+@derive(Copy, std.Json)
+pub struct Motion {
+    pub going: bool, pub failed: bool, pub field: i32, pub goal: i32, pub gx: i32, pub gy: i32, pub gtop: bool, pub building: i32
+    pub has_way: bool, pub wx: i32, pub wy: i32, pub wtop: bool, pub pace: i32, pub stuck: i32, pub run: i32
+}
+
+@derive(Copy, std.Json)
+pub struct Order {
+    pub kind: i32, pub x: i32, pub y: i32, pub top: bool, pub bx: i32, pub by: i32, pub target: i32
+    pub foe: i32, pub wall: i32, pub formation: i32, pub cooldown: i32, pub swing: i32, pub anchored: bool
+}
+
+@derive(Copy, std.Json)
+pub struct Vigor { pub morale: i32, pub stamina: i32, pub xp: i32, pub level: i32, pub broken: bool, pub hit_at: i32 }
+
+/// A villager's work.
+@derive(Copy, std.Json)
+pub struct Job {
+    pub place: i32, pub state: i32, pub timer: i32, pub good: i32, pub amount: i32, pub tile: i32, pub rest: i32
+}
+
+/// An order waiting behind the current one.
+@derive(Copy, std.Json)
+pub struct Later { pub kind: i32, pub x: i32, pub y: i32, pub top: bool, pub target: i32 }
+
+@derive(Copy, std.Json)
+pub struct Building {
+    pub gen: i32, pub live: bool, pub kind: i32, pub owner: i32, pub x: i32, pub y: i32, pub rotation: i32
+    pub hp: i32, pub max_hp: i32, pub built: i32, pub done: bool, pub paused: bool, pub shut: bool, pub fire: i32
+    pub product: i32, pub input: i32, pub output: i32, pub timer: i32, pub assigned: i32, pub present: i32, pub level: i32
+    pub rally: bool, pub rally_x: i32, pub rally_y: i32, pub hit_at: i32, pub training: i32, pub seen: i32, pub no_input: bool
+    pub no_resource: bool, pub store_full: bool, pub capture: i32, pub capturer: i32, pub repairing: bool, pub open_until: i32
+}
+
+@derive(Copy, std.Json)
+pub struct Shot {
+    pub id: i32, pub kind: i32, pub owner: i32, pub from_x: i32, pub from_y: i32, pub from_z: i32, pub to_x: i32, pub to_y: i32
+    pub to_z: i32, pub age: i32, pub flight: i32, pub damage: i32, pub damage_kind: i32, pub splash: i32, pub target: i32
+    pub vs_cavalry: i32, pub shooter: i32
+}
+
+/// A building as `player` last saw it, after it was destroyed out of sight.
+@derive(Copy, std.Json)
+pub struct Ghost { pub player: i32, pub id: i32, pub word1: i32, pub x: i32, pub y: i32, pub word3: i32 }
+
+/// `audience` has one bit per player who hears of it.
+@derive(Copy, std.Json)
+pub struct Happening { pub tick: i32, pub kind: i32, pub player: i32, pub a: i32, pub x: i32, pub y: i32, pub b: i32, pub audience: i32 }
+
+@derive(Copy, std.Json)
+pub struct Player {
+    pub controller: i32, pub team: i32, pub personality: i32, pub difficulty: i32, pub alive: bool, pub keep: i32
+    pub start_x: i32, pub start_y: i32, pub tax: i32, pub ration: i32, pub happiness: i32, pub mood_timer: i32
+    pub kills: i32, pub losses: i32, pub buildings_lost: i32, pub technologies: i32, pub researching: i32, pub research_left: i32
+    pub gold_owed: i32, pub food_owed: i32, pub water_owed: i32, pub upkeep_owed: i32
+    pub population: i32, pub housing: i32, pub jobs: i32, pub unemployed: i32, pub army: i32, pub upkeep: i32
+    pub health: i32, pub security: i32, pub productivity: i32, pub casualties: i32, pub arrival: i32, pub sick: i32
+    pub starving: bool, pub thirsty: bool, pub objectives: i32, pub warned_at: i32, pub steward: bool, pub drilled: bool
+}
+
+/// What a computer player remembers between decisions.
+@derive(Copy, std.Json)
+pub struct Mind {
+    pub think_at: i32, pub plan_step: i32, pub wall_step: i32, pub attacking: bool, pub attack_at: i32, pub enemy: i32
+    pub raid_at: i32, pub scout_at: i32, pub defend_until: i32, pub wave: i32
+}
+
+@derive(Copy, std.Json)
+pub struct Goal { pub kind: i32, pub what: i32, pub amount: i32 }
+
+/// A shared route. Its distances live in the cache and are rebuilt from `expanded`.
+@derive(Copy, std.Json)
+pub struct Field {
+    pub live: bool, pub tile: i32, pub top: bool, pub building: i32, pub owner: i32, pub mode: i32
+    pub used: i32, pub expanded: i32, pub wanted: bool
+}
+
+@derive(std.Json)
+pub struct World {
+    pub version: i32, pub tick: i32, pub rng: Rng, pub size: i32, pub map: i32, pub no_fog: bool, pub editing: bool
+    pub weather: i32, pub weather_until: i32, pub season: i32, pub winner: i32, pub next_shot: i32
+    pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>
+    /// Tables of GOODS per player.
+    pub goods: Vec<i32>, pub income: Vec<i32>, pub flow: Vec<i32>
+    /// Market price of each good in percent of its base price.
+    pub price: Vec<i32>
+    /// MAX_PLAYERS squared.
+    pub relation: Vec<i32>, pub offer: Vec<i32>
+    pub happy: Vec<i32>
+    pub terrain: Vec<u8>, pub height: Vec<u8>, pub feature: Vec<u8>, pub amount: Vec<u8>
+    /// One bit per player.
+    pub explored: Vec<u8>, pub visible: Vec<u8>
+    pub units: Vec<Unit>, pub motion: Vec<Motion>, pub orders: Vec<Order>, pub vigor: Vec<Vigor>, pub jobs: Vec<Job>
+    pub later: Vec<Vec<Later>>, pub free_units: Vec<i32>
+    pub buildings: Vec<Building>, pub queues: Vec<Vec<i32>>, pub free_buildings: Vec<i32>
+    /// Word 3 of the building record as each player last saw it.
+    pub remembered: Vec<i32>
+    pub shots: Vec<Shot>, pub ghosts: Vec<Ghost>, pub fields: Vec<Field>
+    pub cache: Cache
+}
+
+/// Derived data. Never saved, never hashed, always rebuilt by `World.rebuild`.
+pub struct Cache {
+    /// Building slot + 1 on each tile.
+    at: Vec<i32>
+    watered: Vec<bool>
+    /// Units by tile, and by blocks of ZONE tiles, as linked lists.
+    tile_head: Vec<i32>, tile_next: Vec<i32>, zone_head: Vec<i32>, zone_next: Vec<i32>
+    flows: Vec<Flow>
+    /// Ground tiles where a siege tower reaches the wall, by team bit.
+    ladder: Vec<u8>
+    stamp: Vec<i32>
+    happenings: Vec<Happening>, happenings_base: u64
+    changed: Vec<i32>, changed_base: u64
+    /// Per viewer: the next happening and the next changed tile to send.
+    heard: Vec<u64>, sent: Vec<u64>
+    save: Vec<u8>
+}
+
+pub fn Cache.new() -> Cache {
+    Cache {
+        at: [], watered: [], tile_head: [], tile_next: [], zone_head: [], zone_next: [], flows: [], ladder: [], stamp: []
+        happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(9, 0), sent: Vec.filled<u64>(9, 0), save: []
+    }
+}
+
+/// The cache is written as `0` and read back empty.
+impl std.Json for Cache {
+    fn to_json(_x: Self, mut out: [u8], mut at: u64) { let zero: u8 = 0; zero.to_json(mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Cache fails { std.json.Bad } { std.json.skip_value_at(bytes, mut at, 0)?; Cache.new() }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Cache fails { std.json.Bad } { std.json.skip_value_at(bytes, mut at, depth)?; Cache.new() }
+    fn absent() -> Cache fails { std.json.Bad } { Cache.new() }
+}
+
+// ── Tiles ──────────────────────────────────────────────────────────────────────────────────────
+@inline
+pub fn World.tile(w: World, tx: i32, ty: i32) -> i32 { ty * w.size + tx }
+@inline
+pub fn World.inside(w: World, tx: i32, ty: i32) -> bool { tx >= 0 && ty >= 0 && tx < w.size && ty < w.size }
+@inline
+pub fn World.tile_of(w: World, x: i32, y: i32) -> i32 { (y >> 10) * w.size + (x >> 10) }
+/// Building slot on a tile, or -1.
+@inline
+pub fn World.building_at(w: World, tile: i32) -> i32 { w.cache.at[ix(tile)] - 1 }
+pub fn World.ground(w: World, tile: i32) -> i32 { w.terrain[ix(tile)].to_i32() }
+/// Height of the ground in 1/1024 tile.
+pub fn World.ground_z(w: World, tile: i32) -> i32 { w.height[ix(tile)].to_i32() * (TILE / 4) }
+
+pub fn World.tile_changed(mut w: World, tile: i32) {
+    if w.cache.changed.len() > 20000 {
+        w.cache.changed_base += w.cache.changed.len()
+        w.cache.changed.clear()
+    }
+    w.cache.changed.push(tile)
+}
+
+pub fn World.set_feature(mut w: World, tile: i32, feature: i32, amount: i32) {
+    w.feature[ix(tile)] = (if amount > 0 { feature } else { FEATURE_NONE }).to_u8()
+    w.amount[ix(tile)] = clamp(amount, 0, 255).to_u8()
+    w.tile_changed(tile)
+}
+
+// ── Entities ───────────────────────────────────────────────────────────────────────────────────
+@inline
+pub fn World.unit_id(w: World, slot: i32) -> i32 { slot + (w.units[ix(slot)].gen << 16) }
+@inline
+pub fn World.building_id(w: World, slot: i32) -> i32 { slot + (w.buildings[ix(slot)].gen << 16) }
+
+/// Slot of a live unit, or -1.
+pub fn World.find_unit(w: World, id: i32) -> i32 {
+    let slot = id & 0xffff
+    if id <= 0 || slot >= w.units.len().to_i32() { return -1 }
+    let u = w.units[ix(slot)]
+    if u.live && u.gen == id >> 16 { slot } else { -1 }
+}
+
+pub fn World.find_building(w: World, id: i32) -> i32 {
+    let slot = id & 0xffff
+    if id <= 0 || slot >= w.buildings.len().to_i32() { return -1 }
+    let b = w.buildings[ix(slot)]
+    if b.live && b.gen == id >> 16 { slot } else { -1 }
+}
+
+priv const STILL: Motion = Motion {
+    going: false, failed: false, field: -1, goal: 0, gx: 0, gy: 0, gtop: false, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: 0
+}
+priv const NO_ORDER: Order = Order {
+    kind: 0, x: 0, y: 0, top: false, bx: 0, by: 0, target: 0, foe: 0, wall: 0, formation: 0, cooldown: 0, swing: 0, anchored: false
+}
+pub const NO_JOB: Job = Job { place: 0, state: 0, timer: 0, good: 0, amount: 0, tile: 0, rest: 0 }
+
+/// Most entities of one kind. Ids keep the slot in 16 bits, and a busy match must stay within its time budget.
+pub const MAX_UNITS: i32 = 6000
+pub const MAX_BUILDINGS: i32 = 8000
+
+/// Returns the slot, or -1 when the world is full.
+pub fn World.spawn(mut w: World, kind: i32, owner: i32, x: i32, y: i32) -> i32 {
+    let slot = w.free_units.len().to_i32() - 1
+    if slot >= 0 {
+        let last = ix(slot)
+        slot = w.free_units[last]
+        w.free_units.truncate(last)
+    } else {
+        slot = w.units.len().to_i32()
+        if slot >= MAX_UNITS { return -1 }
+        w.units.push(Unit { gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, top: false, hp: 0, facing: 0, anim: 0, burning: 0 })
+        w.motion.push(STILL)
+        w.orders.push(NO_ORDER)
+        w.vigor.push(Vigor { morale: 0, stamina: 0, xp: 0, level: 0, broken: false, hit_at: 0 })
+        w.jobs.push(NO_JOB)
+        w.later.push([])
+        w.cache.tile_next.push(-1)
+        w.cache.zone_next.push(-1)
+    }
+    let s = ix(slot)
+    let gen = if w.units[s].gen >= 32767 { 1 } else { w.units[s].gen + 1 }
+    w.units[s] = Unit { gen, live: true, kind, owner, x, y, top: false, hp: w.unit_max_hp(kind), facing: 32, anim: ANIM_IDLE, burning: 0 }
+    w.motion[s] = STILL
+    w.orders[s] = Order { bx: x, by: y, x, y, formation: FORMATION_LINE, ..NO_ORDER }
+    w.vigor[s] = Vigor { morale: 100, stamina: 100, xp: 0, level: 0, broken: false, hit_at: -DAY }
+    w.jobs[s] = NO_JOB
+    w.later[s].clear()
+    slot
+}
+
+pub fn World.remove_unit(mut w: World, slot: i32) {
+    let s = ix(slot)
+    w.release_job(slot)
+    w.units[s].live = false
+    w.later[s].clear()
+    w.free_units.push(slot)
+}
+
+pub fn World.unit_max_hp(w: World, kind: i32) -> i32 { UNIT[ix(kind)].hp }
+
+// ── Players and goods ──────────────────────────────────────────────────────────────────────────
+@inline
+pub fn World.stock(w: World, player: i32, good: i32) -> i32 { w.goods[ix(player * GOODS + good)] }
+@inline
+pub fn World.add_stock(mut w: World, player: i32, good: i32, n: i32) { w.goods[ix(player * GOODS + good)] = max(0, w.goods[ix(player * GOODS + good)] + n) }
+/// Changes stock and counts it in the income report.
+pub fn World.earn(mut w: World, player: i32, good: i32, n: i32) {
+    w.add_stock(player, good, n)
+    w.flow[ix(player * GOODS + good)] += n
+}
+
+pub fn World.can_pay(w: World, player: i32, cost: [i32; 21], times: i32) -> bool {
+    for g in 0..GOODS { if cost[ix(g)] > 0 && w.stock(player, g) < cost[ix(g)] * times { return false } }
+    true
+}
+pub fn World.pay(mut w: World, player: i32, cost: [i32; 21], times: i32) { for g in 0..GOODS { if cost[ix(g)] != 0 { w.add_stock(player, g, -cost[ix(g)] * times) } } }
+
+pub fn World.has_technology(w: World, player: i32, technology: i32) -> bool { (w.players[ix(player)].technologies >> technology.to_u32().to_i32()) & 1 == 1 }
+/// Sum of the values of a player's finished technologies with this effect.
+pub fn World.technology(w: World, player: i32, effect: i32) -> i32 {
+    if player >= MAX_PLAYERS || w.players[ix(player)].technologies == 0 { return 0 }
+    let sum: i32 = 0
+    for t in 0..TECHNOLOGIES { if TECHNOLOGY[ix(t)].effect == effect && w.has_technology(player, t) { sum += TECHNOLOGY[ix(t)].value } }
+    sum
+}
+
+pub fn World.relation_of(w: World, a: i32, b: i32) -> i32 {
+    if a == b { return RELATION_ALLIED }
+    if a >= MAX_PLAYERS || b >= MAX_PLAYERS { return RELATION_PEACE }
+    w.relation[ix(a * MAX_PLAYERS + b)]
+}
+@inline
+pub fn World.hostile(w: World, a: i32, b: i32) -> bool { w.relation_of(a, b) == RELATION_WAR }
+@inline
+pub fn World.friends(w: World, a: i32, b: i32) -> bool { w.relation_of(a, b) == RELATION_ALLIED }
+pub fn bit(player: i32) -> i32 { if player >= MAX_PLAYERS { 0 } else { 1 << player } }
+
+/// Bits of the players who share sight with `player`.
+pub fn World.allies(w: World, player: i32) -> i32 {
+    let bits: i32 = 0
+    for p in 0..MAX_PLAYERS { if w.friends(player, p) { bits |= bit(p) } }
+    bits
+}
+pub fn World.sees(w: World, player: i32, tile: i32) -> bool { w.no_fog || w.visible[ix(tile)].to_i32() & w.allies(player) != 0 }
+pub fn World.knows(w: World, player: i32, tile: i32) -> bool { w.no_fog || w.explored[ix(tile)].to_i32() & w.allies(player) != 0 }
+
+// ── Happenings ─────────────────────────────────────────────────────────────────────────────────
+pub const EVERYONE: i32 = 255
+
+pub fn World.tell(mut w: World, audience: i32, kind: i32, player: i32, a: i32, x: i32, y: i32, b: i32) {
+    if w.cache.happenings.len() > 2000 {
+        w.cache.happenings_base += 1000
+        w.cache.happenings.drop_front(1000)
+    }
+    w.cache.happenings.push(Happening { tick: w.tick, kind, player, a, x, y, b, audience })
+}
+/// Something that happened in the world, for everyone who can see the place.
+pub fn World.tell_near(mut w: World, kind: i32, player: i32, a: i32, x: i32, y: i32, b: i32) {
+    let seen = if w.no_fog { EVERYONE } else { w.visible[ix(w.tile_of(x, y))].to_i32() }
+    w.tell(seen | bit(player), kind, player, a, x, y, b)
+}
+
+/// Rebuilds everything in the cache from the saved state.
+pub fn World.rebuild(mut w: World) {
+    let tiles = ix(w.size * w.size)
+    let zones = (w.size + ZONE - 1) / ZONE
+    w.cache.at = Vec.filled<i32>(tiles, 0)
+    w.cache.watered = Vec.filled<bool>(tiles, false)
+    w.cache.ladder = Vec.filled<u8>(tiles, 0)
+    w.cache.stamp = Vec.filled<i32>(tiles, 0)
+    w.cache.tile_head = Vec.filled<i32>(tiles, -1)
+    w.cache.zone_head = Vec.filled<i32>(ix(zones * zones), -1)
+    w.cache.tile_next = Vec.filled<i32>(w.units.len(), -1)
+    w.cache.zone_next = Vec.filled<i32>(w.units.len(), -1)
+    for slot in 0..w.buildings.len().to_i32() { if w.buildings[ix(slot)].live { w.stamp_building(slot, true) } }
+    w.water_fields()
+    w.index_units()
+    w.find_ladders()
+    w.restore_flows()
+}

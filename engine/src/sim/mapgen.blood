@@ -1,0 +1,212 @@
+/// Maps from a seed. Every start gets the same ground and the same resources at the same distances.
+namespace sod.sim
+
+/// Radius around a start that is flat and dry.
+priv const HOME: i32 = 15
+
+priv fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
+    if map == MAPKIND_SHOWCASE {
+        // The castle stands in the middle by the river, and rivals in the corners far from it.
+        let near = HOME + 3
+        let far = size - HOME - 4
+        return match i { 0 => (size / 2 - 4, size / 2 - 4), 1 => (near, near), 2 => (near, far), _ => (far, if i % 2 == 1 { near } else { far }) }
+    }
+    // Starts lie on a ring, turned so that two players face each other across the river or the pass.
+    let a = i * 256 / max(1, n) + if map == MAPKIND_MOUNTAIN_PASS || map == MAPKIND_RIVER_VALLEY { 0 } else { 32 }
+    let r = size * 34 / 100
+    (clamp(size / 2 + cosine(a) * r / 1024, HOME + 3, size - HOME - 4), clamp(size / 2 + cosine(a - 64) * r / 1024, HOME + 3, size - HOME - 4))
+}
+
+/// How deep into water a tile lies: below 0 is land, and every step is one tile.
+priv fn water_depth(seed: u64, size: i32, map: i32, x: i32, y: i32) -> i32 {
+    let sway = (noise(seed + 11, x + 64, y + 64, 34) - 128) * 10 / 128 + (noise(seed + 12, x + 64, y + 64, 11) - 128) * 3 / 128
+    match map {
+        MAPKIND_OASIS => size / 9 + sway - length(x - size / 2, y - size / 2)
+        MAPKIND_RIVER_VALLEY => 5 - (x - size / 2 + sway + cosine(y * 256 / size) * size / 12 / 1024).abs()
+        MAPKIND_COAST => x - size * 80 / 100 + sway
+        MAPKIND_PLAINS => 3 - (y - size / 2 + sway * 2 + cosine(x * 200 / size) * size / 10 / 1024).abs()
+        MAPKIND_SHOWCASE => 7 - (x - size * 68 / 100 + sway + cosine(y * 200 / size) * size / 22 / 1024).abs()
+        _ => -size
+    }
+}
+
+pub fn World.generate(mut w: World, seed: u64, players: i32) {
+    let size = w.size
+    let green = match w.map { MAPKIND_PLAINS => 70, MAPKIND_RIVER_VALLEY => 30, MAPKIND_COAST => 30, MAPKIND_SHOWCASE => 0, MAPKIND_OASIS => 5, _ => -25 }
+    let crags = match w.map { MAPKIND_MOUNTAIN_PASS => 52, MAPKIND_DESERT => 26, MAPKIND_SHOWCASE => 0, MAPKIND_PLAINS => 8, _ => 18 }
+    for y in 0..size { for x in 0..size {
+        let t = w.tile(x, y)
+        let home: i32 = size
+        for p in 0..players {
+            let s = start_of(size, w.map, p, players)
+            home = min(home, length(x - s.0, y - s.1))
+        }
+        let hill = noise(seed + 1, x, y, 30) * 2 / 3 + noise(seed + 2, x, y, 13) / 3
+        let wet = water_depth(seed, size, w.map, x, y)
+        if home <= HOME { wet = min(wet, home - HOME - 1) }
+        let height = clamp((hill - 96) / 12, 0, 9)
+        let terrain = TERRAIN_SAND
+        if hill > 168 { terrain = TERRAIN_DUNE }
+        if wet > 2 { terrain = TERRAIN_DEEP } else if wet > 0 { terrain = TERRAIN_WATER } else if wet > -1 { terrain = TERRAIN_SHALLOW }
+        else if wet > -7 { terrain = TERRAIN_FERTILE }
+        else if wet > -12 || noise(seed + 3, x, y, 22) + green > 200 { terrain = TERRAIN_GRASS }
+        if wet > -3 { height = 0 } else if wet > -12 { height = min(height, 1) }
+        // Crags: broken ground at the rim, a cliff inside.
+        let crag = noise(seed + 4, x, y, 24) + noise(seed + 5, x, y, 9) / 6 + crags - 210
+        if w.map == MAPKIND_MOUNTAIN_PASS {
+            // A ridge across the middle with a few gaps.
+            let ridge = 24 - (x - size / 2 + (noise(seed + 6, x, y, 26) - 128) / 9).abs() * 3
+            let gap = (y + size / 12) % (size / 4)
+            crag = max(crag, if gap < size / 18 { -20 } else { ridge })
+        }
+        if crag > 0 && wet < -4 && home > HOME + 4 {
+            terrain = if crag > 12 { TERRAIN_CLIFF } else { TERRAIN_ROCK }
+            height = if crag > 12 { min(12 + crag / 3, 24) } else { min(height + 1 + crag / 4, 10) }
+        }
+        if home <= HOME { height = 2; if terrain == TERRAIN_DUNE { terrain = TERRAIN_SAND } }
+        else if home <= HOME + 5 && terrain != TERRAIN_CLIFF && wet <= -3 { height = (height * (home - HOME) + 2 * (HOME + 6 - home)) / 6 }
+        w.terrain[ix(t)] = terrain.to_u8()
+        w.height[ix(t)] = height.to_u8()
+        // Plants and loose stone.
+        let roll = w.rng.below(1000)
+        let feature = FEATURE_NONE
+        let amount: i32 = 0
+        let grove = noise(seed + 7, x, y, 10)
+        if home > HOME {
+            match terrain {
+                TERRAIN_FERTILE => if roll < 30 + max(0, grove - 130) * 2 { feature = FEATURE_PALM; amount = 24 } else if roll > 975 { feature = FEATURE_BUSH; amount = 1 }
+                TERRAIN_GRASS => if roll < max(8, (grove - 140) * 4) { feature = if green > 20 { FEATURE_TREE } else { FEATURE_PALM }; amount = 30 } else if roll > 985 { feature = FEATURE_BUSH; amount = 1 } else if roll > 981 { feature = FEATURE_GAME; amount = 60 }
+                TERRAIN_ROCK => if roll < 60 { feature = FEATURE_STONE; amount = 120 } else if roll < 78 { feature = FEATURE_IRON; amount = 90 }
+                TERRAIN_SAND => if roll < 4 { feature = FEATURE_BUSH; amount = 1 } else if roll < 5 + max(0, grove - 200) { feature = FEATURE_PALM; amount = 20 } else if roll == 999 { feature = FEATURE_RUIN; amount = 1 }
+                _ => {}
+            }
+        }
+        w.feature[ix(t)] = feature.to_u8()
+        w.amount[ix(t)] = amount.to_u8()
+    } }
+    let taken: Vec<i32> = []
+    for p in 0..players {
+        let s = start_of(size, w.map, p, players)
+        w.players[ix(p)].start_x = s.0
+        w.players[ix(p)].start_y = s.1
+        w.provide_for(mut taken, s.0, s.1, p * 256 / max(1, players))
+    }
+    for p in 1..players { w.connect(w.players[0].start_x, w.players[0].start_y, w.players[ix(p)].start_x, w.players[ix(p)].start_y) }
+}
+
+/// A patch of one feature around a point.
+pub fn World.patch(mut w: World, cx: i32, cy: i32, r: i32, terrain: i32, feature: i32, amount: i32, percent: i32) {
+    for y in cy - r..cy + r + 1 { for x in cx - r..cx + r + 1 {
+        if !w.inside(x, y) || length(x - cx, y - cy) > r { continue }
+        let t = ix(w.tile(x, y))
+        let old = w.terrain[t].to_i32()
+        if old == TERRAIN_WATER || old == TERRAIN_DEEP || old == TERRAIN_SHALLOW { continue }
+        w.terrain[t] = terrain.to_u8()
+        w.height[t] = min(w.height[t].to_i32(), 3).to_u8()
+        let here = w.rng.chance(percent)
+        w.feature[t] = (if here { feature } else { FEATURE_NONE }).to_u8()
+        w.amount[t] = (if here { amount } else { 0 }).to_u8()
+    } }
+}
+
+/// The resources every start can count on. `taken` lists the spots of earlier starts, which stay untouched.
+priv fn World.provide_for(mut w: World, mut taken: Vec<i32>, sx: i32, sy: i32, turn: i32) {
+    // Angle, distance and radius of: stone, iron, fields, two palm groves, game.
+    let places: [(i32, i32, i32); 6] = [(20, 18, 4), (44, 19, 3), (100, 15, 7), (150, 19, 6), (205, 17, 5), (236, 20, 3)]
+    let spots: Vec<(i32, i32)> = []
+    for at in places {
+        let spot = w.dry_spot(taken, sx, sy, turn + at.0, at.1, at.2)
+        spots.push(spot)
+        taken.push(w.tile(spot.0, spot.1) | (at.2 << 20))
+    }
+    w.patch(spots[0].0, spots[0].1, 4, TERRAIN_ROCK, FEATURE_STONE, 220, 60)
+    w.patch(spots[1].0, spots[1].1, 3, TERRAIN_ROCK, FEATURE_IRON, 200, 55)
+    w.patch(spots[2].0, spots[2].1, 7, TERRAIN_FERTILE, FEATURE_NONE, 0, 0)
+    w.patch(spots[3].0, spots[3].1, 6, TERRAIN_GRASS, FEATURE_PALM, 60, 45)
+    w.patch(spots[4].0, spots[4].1, 5, TERRAIN_GRASS, FEATURE_PALM, 60, 40)
+    w.patch(spots[5].0, spots[5].1, 3, TERRAIN_GRASS, FEATURE_GAME, 90, 18)
+}
+
+/// The place nearest to the wanted angle where a patch lies dry, on the map, and clear of the others.
+priv fn World.dry_spot(w: World, taken: Vec<i32>, sx: i32, sy: i32, angle: i32, distance: i32, r: i32) -> (i32, i32) {
+    let best = (sx, sy)
+    let least: i32 = 1 << 20
+    for k in 0..32i32 {
+        let a = angle + (if k % 2 == 0 { 1 } else { -1 }) * ((k + 1) / 2) * 8
+        let x = sx + cosine(a) * distance / 1024
+        let y = sy + cosine(a - 64) * distance / 1024
+        // Lower is better: wet or missing tiles, then tiles of others, then the turn away from the plan.
+        let bad = k
+        for dy in -r..r + 1 { for dx in -r..r + 1 {
+            if length(dx, dy) > r { continue }
+            if !w.inside(x + dx, y + dy) { bad += 40; continue }
+            let ground = w.terrain[ix(w.tile(x + dx, y + dy))].to_i32()
+            if ground == TERRAIN_WATER || ground == TERRAIN_DEEP || ground == TERRAIN_SHALLOW { bad += 20 }
+        } }
+        for t in taken {
+            let at = t & 0xFFFFF
+            let gap = r + (t >> 20) - length(at % w.size - x, at / w.size - y)
+            if gap > 0 { bad += gap * 100 }
+        }
+        if bad < least && w.inside(x, y) { least = bad; best = (x, y) }
+    }
+    best
+}
+
+/// Makes sure that an army can walk between two starts: where nothing leads through, a ford or a pass is opened.
+priv fn World.connect(mut w: World, ax: i32, ay: i32, bx: i32, by: i32) {
+    let reached = Vec.filled<bool>(w.terrain.len(), false)
+    let queue: Vec<i32> = [w.tile(ax, ay)]
+    reached[ix(queue[0])] = true
+    let head: u64 = 0
+    while head < queue.len() {
+        let t = queue[head]
+        head += 1
+        for k in 0..4 {
+            let x = t % w.size + STEP_X[k]
+            let y = t / w.size + STEP_Y[k]
+            if !w.inside(x, y) { continue }
+            let n = w.tile(x, y)
+            if reached[ix(n)] || terrain_cost(w.terrain[ix(n)].to_i32()) == 0 { continue }
+            reached[ix(n)] = true
+            queue.push(n)
+        }
+    }
+    if reached[ix(w.tile(bx, by))] && w.map != MAPKIND_RIVER_VALLEY && w.map != MAPKIND_PLAINS { return }
+    let steps = length(bx - ax, by - ay) + 1
+    for i in 0..steps + 1 {
+        let cx = ax + (bx - ax) * i / steps
+        let cy = ay + (by - ay) * i / steps
+        for y in cy - 2..cy + 3 { for x in cx - 2..cx + 3 {
+            if !w.inside(x, y) { continue }
+            let t = ix(w.tile(x, y))
+            match w.terrain[t].to_i32() {
+                TERRAIN_WATER | TERRAIN_DEEP => { w.terrain[t] = TERRAIN_SHALLOW.to_u8() }
+                TERRAIN_CLIFF => { w.terrain[t] = TERRAIN_ROCK.to_u8(); w.height[t] = 4; w.feature[t] = 0 }
+                _ => {}
+            }
+        } }
+    }
+}
+
+/// Watchtowers and small villages that belong to nobody until soldiers take them.
+pub fn World.place_neutrals(mut w: World, players: i32) {
+    if w.map == MAPKIND_SHOWCASE { return }
+    let n = max(2, min(players, 4))
+    for i in 0..n {
+        let a = i * 256 / n + 256 / n / 2 + 32
+        let x = w.size / 2 + cosine(a) * w.size * 26 / 100 / 1024
+        let y = w.size / 2 + cosine(a - 64) * w.size * 26 / 100 / 1024
+        let _ = w.place_free(B_WATCHTOWER, NEUTRAL, x, y, 0, 8)
+        if w.size >= 160 {
+            let vx = w.size / 2 + cosine(a + 20) * w.size * 40 / 100 / 1024
+            let vy = w.size / 2 + cosine(a - 44) * w.size * 40 / 100 / 1024
+            if w.place_free(B_PUBLIC_SQUARE, NEUTRAL, vx, vy, 0, 6) >= 0 {
+                let _ = w.place_free(B_HOUSE, NEUTRAL, vx - 4, vy - 2, 0, 3)
+                let _ = w.place_free(B_HOUSE, NEUTRAL, vx + 4, vy + 1, 1, 3)
+                let _ = w.place_free(B_HOUSE, NEUTRAL, vx, vy + 5, 2, 3)
+                let _ = w.place_free(B_WELL, NEUTRAL, vx + 1, vy - 4, 0, 3)
+            }
+        }
+    }
+}

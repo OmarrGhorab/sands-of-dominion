@@ -19,7 +19,9 @@ import { BuildMenu, CATEGORIES, categoryIcon } from "./BuildMenu";
 import { HudContext, useHud, useMe, type Hud, type HudOptions, type PanelName } from "./context";
 import { Notices, PING_MS } from "./notices";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Subtitles, Toasts } from "./Overlays";
+import { MatchStatus } from "./MatchStatus";
 import { PanelWindow } from "./Panels";
+import { Timeline } from "./Timeline";
 import { TopBar } from "./TopBar";
 import { UnitPanel } from "./UnitPanel";
 
@@ -88,7 +90,7 @@ function HudRoot({ hud }: { hud: Hud }): JSX.Element {
     <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
       <TopBar />
       <div class="sod-upper"><Goal /><Hints /></div>
-      <ModeBanner /><OverlayLegend /><Subtitles /><Toasts /><MatchChat /><Console /><PanelWindow /><DragBox /><Performance />
+      <ModeBanner /><OverlayLegend /><Subtitles /><Toasts /><MatchChat /><Console /><PanelWindow /><DragBox /><Performance /><Timeline /><MatchStatus />
       {hud.online && <OnlineBanner online={hud.online} />}
       <PauseMenu /><Results />
     </main>
