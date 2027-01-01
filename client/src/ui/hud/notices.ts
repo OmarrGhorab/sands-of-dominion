@@ -2,8 +2,8 @@ import { signal } from "@preact/signals";
 import type { AudioEngine } from "../../audio/engine";
 import type { Sound } from "../../audio/synth";
 import { BUILDINGS } from "../../generated/data";
-import { EventKind, type Reject } from "../../generated/interface";
-import type { GameEvent, MatchModel } from "../../input/model";
+import { EventKind, NEUTRAL, type Reject } from "../../generated/interface";
+import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
 import type { Localization, MessageKey } from "../../localization";
 import type { ToastTone } from "../components/Toast";
 import { buildingIcon, goodIcon, technologyIcon, type IconName } from "../icons";
@@ -22,11 +22,11 @@ export interface Notice {
 
 interface Rule {
   tone: ToastTone;
-  title: MessageKey;
+  title: MessageKey | ((event: GameEvent) => MessageKey);
   detail?: MessageKey;
   icon: IconName | ((event: GameEvent) => IconName);
   /** Values for `{name}` and friends. */
-  params?: (event: GameEvent, text: Localization) => Record<string, string | number>;
+  params?: (event: GameEvent, text: Localization, name: (player: number) => string) => Record<string, string | number>;
   /** Worth jumping to with Space, and a ring on the minimap. */
   urgent?: boolean;
   /** Shown whichever player the event belongs to. */
@@ -36,6 +36,7 @@ interface Rule {
 }
 
 // In building and technology events `a` is the kind; in trade `a` is the good and `b` the amount; in diplomacy `a` is the other player.
+// When a ruler falls `a` is the one who broke the keep, or NEUTRAL, and `b` is set if the reckoning took the realm.
 const building = (event: GameEvent, text: Localization): Record<string, string> => ({ name: BUILDINGS[event.a] ? text.building(event.a) : "" });
 const RULES: Partial<Record<number, Rule>> = {
   [EventKind.underAttack]: { tone: "danger", title: "event.underAttack", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
@@ -56,7 +57,11 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "warning", params: (e) => ({ n: e.a, limit: e.b }) },
   [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
-  [EventKind.playerDefeated]: { tone: "info", title: "event.defeated", icon: "skull", everyone: true, sound: "notify" },
+  [EventKind.playerDefeated]: {
+    tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "skull", everyone: true, sound: "notify",
+    params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }),
+  },
+  [EventKind.reckoning]: { tone: "warning", title: "event.reckoning", detail: "event.reckoning.info", icon: "hourglass", everyone: true, sound: "bell" },
   [EventKind.seasonChanged]: { tone: "info", title: "event.season", icon: "hourglass", params: (e, text) => ({ name: text.t((["season.spring", "season.summer", "season.autumn", "season.winter"] as const)[e.a & 3]!) }), everyone: true },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
 };
@@ -73,7 +78,7 @@ export class Notices {
   readonly #stop: () => void;
   readonly #timer: number;
 
-  constructor(private readonly model: MatchModel, private readonly text: Localization, private readonly audio: AudioEngine) {
+  constructor(private readonly model: MatchModel, private readonly text: Localization, private readonly audio: AudioEngine, private readonly nameOf: (player: PlayerInfo) => string) {
     this.#stop = model.onEvents((events) => events.forEach((event) => this.receive(event)));
     this.#timer = window.setInterval(() => this.#expire(), 500);
   }
@@ -90,9 +95,10 @@ export class Notices {
       this.#latest = place;
       this.pings.push({ ...place, at: performance.now() });
     }
+    const name = (id: number): string => { const player = this.model.players().find((one) => one.id === id); return player ? this.nameOf(player) : ""; };
     const fresh = this.add({
-      group: `${event.kind}:${rule.params ? event.a : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
-      title: () => this.text.t(rule.title, rule.params?.(event, this.text)), detail: rule.detail && ((key) => () => this.text.t(key))(rule.detail),
+      group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
+      title: () => this.text.t(typeof rule.title === "function" ? rule.title(event) : rule.title, rule.params?.(event, this.text, name)), detail: rule.detail && ((key) => () => this.text.t(key))(rule.detail),
     });
     if (fresh && rule.sound) this.audio.play(rule.sound);
   }

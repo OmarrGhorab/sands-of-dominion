@@ -32,7 +32,7 @@ priv fn World.raid(mut w: World, p: i32) {
         if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 && !w.vigor[ix(s)].broken { camp.push(s) }
     }
     let waves = RAID.len().to_i32()
-    if wave >= waves && men == 0 { w.defeat(p, NEUTRAL); return }
+    if wave >= waves && men == 0 { w.defeat(p, false); return }
     if wave < waves && w.day() >= RAID_FIRST_DAY + wave * RAID_EVERY_DAYS {
         let people: i32 = 0
         for o in w.players { if o.alive && o.controller == CONTROLLER_HUMAN && o.team != q.team { people += 1 } }
@@ -541,6 +541,7 @@ priv fn World.choose_enemy(w: World, p: i32) -> i32 {
 
 // ── Diplomacy ──────────────────────────────────────────────────────────────────────────────────
 priv fn World.talk(mut w: World, p: i32) {
+    if w.reckoning > 0 { return }
     let q = w.players[ix(p)]
     let me = PERSONALITY[ix(q.personality)]
     for o in 0..MAX_PLAYERS {

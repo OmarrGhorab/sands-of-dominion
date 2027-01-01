@@ -50,8 +50,26 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
-`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. Mode 1 creates a world for editing: it stands still and
-accepts `edit` commands until `play`.
+`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. The mode is a set of bits:
+
+| Bit | Effect |
+|---|---|
+| 1 | A world for editing: it stands still and accepts `edit` commands until `play` |
+| 2 | The reckoning, see below |
+
+### The reckoning
+
+From the dawn of day `reckoning_first_day`, and every `reckoning_every_days` after it, the side with the lowest score falls,
+until one is left. `ViewHeader.reckoning` is the tick of the next one, 0 in other matches. One day ahead every player gets
+the event `reckoning`, whose `b` counts the ticks left. All `diplomacy` is refused, and half the gold of a fallen realm goes
+to whoever brought it down. See [the decision](decisions/0060-the-reckoning.md).
+
+### Places
+
+Every match ranks its sides. `Player.place` is 0 while a side stands. When its last member falls it becomes the number of
+sides still standing plus one, and the winners get 1. `Player.conquests` counts the realms a player brought down: whoever
+struck the keep last, if that was within two minutes of the fall. The event `player_defeated` names that player in `a`, or 255,
+and has `b` = 1 if the reckoning took the realm.
 
 ### Commands
 

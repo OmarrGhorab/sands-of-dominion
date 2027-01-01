@@ -41,9 +41,9 @@ export function materialTables(): { colors: Vector4[]; details: Vector4[] } {
   };
 }
 
-const TEAMS = ["#B0302A", "#2E5E9E", "#3F7D3A", "#C98A1E", "#6E3F8F", "#1E8A86", "#D8D0BC", "#2B2A30"];
+const TEAMS = ["#B0302A", "#2E5E9E", "#3F7D3A", "#C98A1E", "#6E3F8F", "#1E8A86", "#D8D0BC", "#2B2A30", "#D77FA1", "#A7BF3F"];
 /** Okabe and Ito's set, ordered so that neighbours differ in lightness as well as in hue. */
-const SAFE_TEAMS = ["#D55E00", "#0072B2", "#F0E442", "#1B1B1B", "#56B4E9", "#CC79A7", "#F2F2F2", "#009E73"];
+const SAFE_TEAMS = ["#D55E00", "#0072B2", "#F0E442", "#1B1B1B", "#56B4E9", "#CC79A7", "#F2F2F2", "#009E73", "#6B3F1D", "#E69F00"];
 const NEUTRAL_TEAM = "#9A8A6C";
 
 export function teamColor(owner: number, colorblind: boolean, out = new Color()): Color {

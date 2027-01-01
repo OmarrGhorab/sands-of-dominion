@@ -82,7 +82,7 @@ pub fn World.command(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_TRADE => w.trade(player, a, b)
         COMMAND_DIPLOMACY => w.diplomacy(player, a, b, c)
         COMMAND_RESEARCH => w.start_research(player, a)
-        COMMAND_SURRENDER => { w.defeat(player, NEUTRAL); REJECT_OK }
+        COMMAND_SURRENDER => { w.defeat(player, false); REJECT_OK }
         COMMAND_AUTOPILOT => w.autopilot(player, a, b)
         _ => REJECT_UNKNOWN_COMMAND
     }
@@ -404,7 +404,8 @@ pub fn World.set_relation(mut w: World, a: i32, b: i32, relation: i32) {
 
 pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold: i32) -> i32 {
     if other < 0 || other >= MAX_PLAYERS || other == player || !w.players[ix(other)].alive { return REJECT_NO_SUCH_TARGET }
-    if w.nomad(other) { return REJECT_NOT_AVAILABLE }
+    // Under the reckoning everybody stands alone: friends who share out the places would spoil it for the rest.
+    if w.nomad(other) || w.reckoning > 0 { return REJECT_NOT_AVAILABLE }
     let now = w.relation_of(player, other)
     // Teams chosen before the match stay teams.
     let sworn = w.players[ix(player)].team == w.players[ix(other)].team

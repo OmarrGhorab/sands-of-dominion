@@ -4,14 +4,14 @@ import type { PersonalityKey } from "../../generated/data";
  * Player colours and the device each ruler carries. Colours are paired with a distinct device everywhere they appear,
  * so a player is never told apart by hue alone.
  */
-export const PLAYER_COLORS = ["#9F3030", "#2F5F9E", "#3F7D4E", "#C98A2B", "#6E4A93", "#2E8C8C", "#B9B2A0", "#4A4038"] as const;
-/** Okabe-Ito based set for the colourblind setting. */
-export const PLAYER_COLORS_COLORBLIND = ["#D55E00", "#0072B2", "#009E73", "#F0E442", "#CC79A7", "#56B4E9", "#E8E2D4", "#4D4D4D"] as const;
+export const PLAYER_COLORS = ["#9F3030", "#2F5F9E", "#3F7D4E", "#C98A2B", "#6E4A93", "#2E8C8C", "#B9B2A0", "#4A4038", "#C7698F", "#93A83B"] as const;
+/** Okabe-Ito based set for the colourblind setting, in the order in which the renderer dresses the realms. */
+export const PLAYER_COLORS_COLORBLIND = ["#D55E00", "#0072B2", "#F0E442", "#4D4D4D", "#56B4E9", "#CC79A7", "#E8E2D4", "#009E73", "#6B3F1D", "#E69F00"] as const;
 export const NEUTRAL_COLOR = "#8C7F6A";
 
-export type Device = PersonalityKey | "crescent" | "gate" | "palm" | "star" | "horse" | "well" | "sabres" | "sun";
+export type Device = PersonalityKey | "crescent" | "gate" | "palm" | "star" | "horse" | "well" | "sabres" | "sun" | "dhow" | "lantern";
 /** Device of a human player, by seat. */
-export const SEAT_DEVICES: readonly Device[] = ["sun", "crescent", "palm", "star", "horse", "well", "sabres", "gate"];
+export const SEAT_DEVICES: readonly Device[] = ["sun", "crescent", "palm", "star", "horse", "well", "sabres", "gate", "dhow", "lantern"];
 
 // Each device is drawn on a 100 x 100 field in one metal, with `h` for lines cut back to the field.
 const DEVICES: Record<Device, string> = {
@@ -30,6 +30,8 @@ const DEVICES: Record<Device, string> = {
   well: `<path d="M50 10c14 18 24 30 24 46 0 15-10 26-24 26S26 71 26 56c0-16 10-28 24-46Z"/><path class="c" d="M36 56c1 9 6 14 13 15" stroke-width="5"/><path class="l" d="M14 90c8-5 14-5 20 0s12 5 18 0 12-5 18 0 12 4 16 0" stroke-width="5"/>`,
   sabres: `<path d="M20 14c20 10 36 30 46 52l-8 6C46 52 32 34 20 14Z"/><path d="M80 14C60 24 44 44 34 66l8 6C54 52 68 34 80 14Z"/><path class="l" d="M54 78l18-14M66 72l8 14M46 78L28 64M34 72l-8 14" stroke-width="6"/>`,
   gate: `<path d="M16 88V24h12v8h10v-8h24v8h10v-8h12v64Z"/><path class="h" d="M36 88V64q0-12 14-18q14 6 14 18v24Z"/><path class="l" d="M43 88V60M50 88V56M57 88V60M36 72h28" stroke-width="3"/>`,
+  dhow: `<path d="M10 66h80c-4 14-13 22-24 22H34c-11 0-20-8-24-22Z"/><path d="M52 8C74 20 86 38 88 60H52Z"/><path d="M45 24v36H20c2-15 11-28 25-36Z"/><path class="c" d="M64 24c6 10 9 22 9 36M20 75h60"/>`,
+  lantern: `<path class="l" d="M50 6V20" stroke-width="6"/><circle class="l" cx="50" cy="12" r="6" fill="none" stroke-width="4"/><path d="M32 36L50 17l18 19ZM28 39h44v7H28ZM31 49h38l7 27H24ZM22 79h56v10H22Z"/><path class="h" d="M50 52c7 8 9 11 9 15a9 9 0 0 1-18 0c0-4 2-7 9-15Z"/>`,
 };
 
 function shade(color: string, amount: number): string {

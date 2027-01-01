@@ -33,5 +33,5 @@ on start. The hash of the module identifies the rules. Replays and interrupted m
 ## Known limits
 
 - Blood is pre-alpha. We pin the version, and CI installs exactly that one.
-- At most 6,000 units and eight realms in a world.
+- At most 6,000 units and ten realms in a world.
 - Growth of the server means a larger machine or separate regions, not more processes behind one queue.

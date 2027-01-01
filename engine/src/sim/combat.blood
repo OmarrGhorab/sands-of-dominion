@@ -697,7 +697,7 @@ pub fn World.pour_oil(mut w: World, player: i32, slot: i32) -> i32 {
 
 /// Siege towers that stand against a wall let their side climb it.
 pub fn World.find_ladders(mut w: World) {
-    let now = Vec.filled<u8>(w.cache.ladder.len(), 0)
+    let now = Vec.filled<u16>(w.cache.ladder.len(), 0)
     for slot in 0..w.units.len().to_i32() {
         let u = w.units[ix(slot)]
         if !u.live || !UNIT[ix(u.kind)].docks || w.motion[ix(slot)].going { continue }
@@ -708,7 +708,7 @@ pub fn World.find_ladders(mut w: World) {
             for k in 0..4 {
                 if !w.inside(x + STEP_X[k], y + STEP_Y[k]) { continue }
                 let b = w.building_at(w.tile(x + STEP_X[k], y + STEP_Y[k]))
-                if b >= 0 && w.hostile(u.owner, w.buildings[ix(b)].owner) && w.top_cost(w.tile(x + STEP_X[k], y + STEP_Y[k]), MODE_FOOT) > 0 { now[ix(w.tile(x, y))] = (now[ix(w.tile(x, y))].to_i32() | bit(u.owner)).to_u8() }
+                if b >= 0 && w.hostile(u.owner, w.buildings[ix(b)].owner) && w.top_cost(w.tile(x + STEP_X[k], y + STEP_Y[k]), MODE_FOOT) > 0 { now[ix(w.tile(x, y))] = (now[ix(w.tile(x, y))].to_i32() | bit(u.owner)).to_u16() }
             }
         } }
     }

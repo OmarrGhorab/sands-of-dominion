@@ -2,7 +2,8 @@ import { useSignal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BUILDINGS } from "../../generated/data";
-import { Controller, Reject, ViewHeaderRecord } from "../../generated/interface";
+import { Controller, Reject } from "../../generated/interface";
+import type { PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
@@ -140,33 +141,33 @@ export function PauseMenu(): JSX.Element | null {
   );
 }
 
-/** No winner yet is 255, like every other "nobody" in the contract. */
-const NO_TEAM = 255;
-
 export function Results(): JSX.Element | null {
   const { model, audio, online, objectives, onQuit, onRestart, onReplay, localization: text, nameOf } = useHud();
   const me = useMe();
   const closed = useSignal(false);
-  const winner = model.view ? ViewHeaderRecord.winnerTeam(model.view.words, 0) : NO_TEAM;
-  const decided = winner >= 0 && winner < NO_TEAM;
+  const decided = model.winner !== undefined;
   // The server also ends matches that nobody won in the world itself, by time or because everybody left.
   const result = online?.matchOver.value?.result;
   const mine = result?.players.find(({ slot }) => slot === model.viewer);
-  const won = mine ? mine.outcome === "victory" : decided && me?.team === winner;
+  const won = mine ? mine.outcome === "victory" : decided && me?.team === model.winner;
   const over = !!me && (decided || result !== undefined || (!me.alive && !model.spectating));
   useEffect(() => { if (over && !model.spectating) audio.setMood(won ? "victory" : "defeat"); }, [over]);
   if (!over || closed.value) return null;
+  const standings = model.standings();
+  const sides = sidesOf(standings);
+  const many = sides > 2 && me.place > 0;
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
     <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
-      <p class="sod-results-lead">{text.t(won && objectives ? "results.goals" : `${title}.info`)}</p>
+      <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : `${title}.info`)}</p>
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
-          <thead><tr><th scope="col">{text.t("results.player")}</th>{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
+          <thead><tr><th scope="col">{text.t("results.player")}</th>{sides > 2 && <><th scope="col">{text.t("standing.column")}</th><th scope="col">{text.t("standing.conquests")}</th></>}{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
           <tbody>
-            {model.players().sort((a, b) => b.score - a.score).map((player) => (
+            {standings.map(({ player, place }) => (
               <tr key={player.id} class={player.id === me.id ? "is-me" : ""}>
                 <th scope="row"><Emblem seat={player.id} personality={player.controller === 2 ? player.personality : undefined} /><span>{nameOf(player)}</span></th>
+                {sides > 2 && <><td>{text.number(place)}</td><td>{text.number(player.conquests)}</td></>}
                 {[player.score, player.visible || player.id === me.id ? player.population : undefined, player.visible || player.id === me.id ? player.army : undefined, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{value === undefined ? "–" : text.number(value)}</td>)}
               </tr>
             ))}
@@ -202,9 +203,28 @@ export function MatchChat(): JSX.Element | null {
   );
 }
 
+/** Where the player stands and when the weakest falls. */
+function Standing({ seconds }: { seconds: number }): JSX.Element | null {
+  const { model, panel, localization: text } = useHud();
+  const standings = model.standings();
+  const mine = standings.find(({ player }) => player.id === model.me()?.id);
+  if (!mine) return null;
+  const last = mine.player.alive && standings.every(({ player, place }) => !player.alive || place <= mine.place);
+  const time = text.duration(seconds);
+  return (
+    <button type="button" class={`sod-goal${last ? " is-last" : ""}`} onClick={() => { panel.value = "diplomacy"; }}>
+      <Icon name={last ? "warning" : "hourglass"} /><span>{text.t(last ? "standing.weakest" : "standing.next", { time })}</span>
+      <small class="sod-number">{text.t("standing.place", { place: mine.place, count: sidesOf(standings) })}</small>
+    </button>
+  );
+}
+const sidesOf = (standings: readonly { player: PlayerInfo }[]): number => new Set(standings.map(({ player }) => player.team)).size;
+
 export function Goal(): JSX.Element | null {
-  const { panel, localization: text } = useHud();
+  const { panel, model, localization: text } = useHud();
   const goals = useObjectives();
+  const reckoning = model.reckoning;
+  if (reckoning !== undefined && model.winner === undefined) return <Standing seconds={reckoning} />;
   const next = goals.find((goal) => !goal.done && !goal.failed);
   if (!next) return null;
   return <button type="button" class="sod-goal" onClick={() => { panel.value = "objectives"; }}><Icon name="objectives" /><span class="sod-hidden">{text.t("panel.objectives")} </span><span>{next.text}</span><small class="sod-number">{text.t("resource.of", { have: goals.filter((goal) => goal.done).length, limit: goals.length })}</small></button>;

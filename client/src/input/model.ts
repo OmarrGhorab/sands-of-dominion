@@ -11,6 +11,8 @@ export const SPECTATOR = 255;
 /** Full health, morale, stamina, fire, work and progress. The packed records hold each as a share of one byte. */
 export const FULL = 255;
 const FRAME_MS = 200;
+/** No winner yet is 255, like every other "nobody" in the contract. */
+const NO_TEAM = 255;
 
 export interface Selection { readonly units: ReadonlySet<number>; readonly building: number | undefined }
 const NOTHING: Selection = { units: new Set(), building: undefined };
@@ -21,6 +23,10 @@ export interface PlayerInfo {
   population: number; housing: number; unemployed: number; jobs: number; army: number; upkeep: number;
   happiness: number; happinessParts: readonly number[]; tax: number; ration: number; foodDays: number; health: number; security: number; productivity: number;
   technologies: number; researching: number; researchProgress: number; kills: number; losses: number; buildingsLost: number;
+  /** Where the player's side finished, 1 for the winner. 0 while it stands. */
+  place: number;
+  /** Realms this player brought down. */
+  conquests: number;
 }
 export interface UnitInfo { id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number }
 export interface BuildingInfo {
@@ -40,6 +46,7 @@ function readPlayer(words: Int32Array, at: number): PlayerInfo {
     happiness: r.happiness(words, at), happinessParts: [...r.happinessParts(words, at)], tax: r.tax(words, at), ration: r.ration(words, at), foodDays: r.foodDays(words, at),
     health: r.health(words, at), security: r.security(words, at), productivity: r.productivity(words, at), technologies: r.technologies(words, at),
     researching: r.researching(words, at), researchProgress: r.researchProgress(words, at), kills: r.kills(words, at), losses: r.losses(words, at), buildingsLost: r.buildingsLost(words, at),
+    place: r.place(words, at), conquests: r.conquests(words, at),
   };
 }
 function readUnit(words: Int32Array, at: number): UnitInfo {
@@ -100,6 +107,24 @@ export class MatchModel {
   players(): PlayerInfo[] {
     const view = this.view;
     return view ? [...records(view.players)].map((at) => readPlayer(view.words, at)).filter((player) => player.controller !== Controller.none) : [];
+  }
+  /** The team that won, or undefined while the match is open. */
+  get winner(): number | undefined {
+    const team = this.view ? ViewHeaderRecord.winnerTeam(this.view.words, 0) : NO_TEAM;
+    return team === NO_TEAM ? undefined : team;
+  }
+  /** Seconds until the weakest realm falls, or undefined in a match without the reckoning. */
+  get reckoning(): number | undefined {
+    const at = this.view ? ViewHeaderRecord.reckoning(this.view.words, 0) : 0;
+    return at > 0 ? Math.max(0, at / TICKS_PER_SECOND - this.seconds) : undefined;
+  }
+  /** Everybody in the order in which they would finish if the match ended now. Members of a side share its place. */
+  standings(): { player: PlayerInfo; place: number }[] {
+    const players = this.players();
+    const sides = new Map<number, number>();
+    for (const { team, alive, score } of players) if (alive) sides.set(team, (sides.get(team) ?? 0) + score);
+    const placeOf = (player: PlayerInfo): number => player.place || 1 + [...sides.values()].filter((score) => score > (sides.get(player.team) ?? 0)).length;
+    return players.map((player) => ({ player, place: placeOf(player) })).sort((a, b) => a.place - b.place || b.player.score - a.player.score);
   }
   /** The viewer's own player, or the watched one for a spectator. */
   me(): PlayerInfo | undefined {

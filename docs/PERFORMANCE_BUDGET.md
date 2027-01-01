@@ -43,9 +43,10 @@ release WebAssembly module. Milliseconds per tick over at least 200 ticks; memor
 | Battle, 1,000 against 1,000 | 2.80 | 4.03 | 4.79 | 13 MB |
 | Demonstration settlement | 0.25 | 2.06 | 2.87 | 3 MB |
 | Eight realms on 256×256, days 10 to 12 | 3.15 | 5.14 | 10.91 | 7 MB |
+| Ten realms on 320×320 under the reckoning, days 10 to 12 | 3.49 | 6.04 | 14.53 | 10 MB |
 | Four realms on 192×192, days 30 to 32 | 1.03 | 2.80 | 4.56 | 6 MB |
 
-The worst tick of any scene is under half of the 25 ms target, on a machine slower than the reference.
+The worst tick of any scene is under two thirds of the 25 ms target, on a machine slower than the reference.
 
 ## Measured: network
 

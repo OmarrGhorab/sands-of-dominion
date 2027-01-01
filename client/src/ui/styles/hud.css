@@ -126,6 +126,8 @@
 .sod-goal { --sod-icon-cut: var(--sod-panel); display: flex; align-items: center; gap: 0.6em; max-inline-size: 23em; min-block-size: 2.75em; padding: 0.35em 0.9em; pointer-events: auto; background: rgb(41 35 26 / 0.94); border: 1px solid var(--sod-border); box-shadow: 0 3px 12px rgb(0 0 0 / 0.4); }
 .sod-goal:hover { border-color: var(--sod-highlight); }
 .sod-goal .sod-icon { color: var(--sod-highlight); }
+.sod-goal.is-last { border-color: var(--sod-danger-text); }
+.sod-goal.is-last .sod-icon { color: var(--sod-danger-text); }
 .sod-goal small { color: var(--sod-text-second); white-space: nowrap; }
 .sod-hint { inline-size: 23em; padding: 0.9em 1.2em; background: var(--sod-panel); border-width: 2px; }
 .sod-hint header { display: flex; align-items: center; gap: 0.5em; margin-block-end: 0.4em; color: var(--sod-highlight); }
@@ -212,6 +214,12 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 .sod-neighbour { --sod-icon-cut: var(--sod-sunken); display: grid; grid-template-columns: auto minmax(10em, 1fr) auto; align-items: center; gap: 0.5em 1.2em; padding: 0.8em 1.1em; background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
 .sod-neighbour > .sod-emblem { inline-size: 3.6em; block-size: 4.2em; }
 .sod-neighbour .sod-stat { background: none; border: 0; }
+.is-ranking { gap: 0.4em; }
+.is-ranking .sod-neighbour { padding-block: 0.35em; }
+.is-ranking .sod-emblem { inline-size: 2.4em; block-size: 2.8em; }
+.is-ranking .sod-stat { min-inline-size: 7em; padding-block: 0; }
+.sod-neighbour.is-me { border-color: var(--sod-highlight); }
+.sod-neighbour-figures { display: flex; gap: 0.5em; }
 .sod-neighbour.is-defeated { opacity: 0.75; }
 .sod-relation { display: flex; align-items: center; gap: 0.4em; font-weight: 700; }
 .sod-relation .sod-icon { inline-size: 1.15em; block-size: 1.15em; }

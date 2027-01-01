@@ -113,7 +113,8 @@ export interface HudHandle { readonly model: MatchModel; readonly input: InputCo
 export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const { link, renderer, settings, localization: text, audio, saves, clock } = options;
   const model = new MatchModel(link);
-  const notices = new Notices(model, text, audio);
+  const nameOf = (player: PlayerInfo): string => options.names?.(player.id) ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
+  const notices = new Notices(model, text, audio, nameOf);
   const orders = new Orders(link, (reason) => notices.refused(reason));
   const placement = new PlacementController(link, renderer, orders);
   const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR);
@@ -150,7 +151,6 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     const speeds = [1, 2, 4];
     clock.setSpeed(speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(clock.speed.peek()) + by))]!);
   };
-  const nameOf = (player: PlayerInfo): string => options.names?.(player.id) ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
   const input = new InputController({
     model, renderer, orders, placement, settings: () => settings.value, ordered: (kind) => audio.play(kind === "select" ? "select" : kind === "move" ? "order" : "orderAttack"),
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },

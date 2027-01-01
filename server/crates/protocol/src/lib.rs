@@ -8,4 +8,4 @@ pub mod view;
 pub mod wire;
 
 /// Raised whenever a frame or message changes shape. Client and server must agree exactly.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;

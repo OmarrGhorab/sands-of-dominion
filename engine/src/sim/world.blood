@@ -2,7 +2,7 @@
 /// Everything in `World` except `cache` is saved and hashed.
 namespace sod.sim
 
-pub const SAVE_VERSION: i32 = 3
+pub const SAVE_VERSION: i32 = 4
 pub const SECOND: i32 = TICKS_PER_SECOND
 pub const DAY: i32 = SECONDS_PER_DAY * TICKS_PER_SECOND
 
@@ -87,6 +87,8 @@ pub struct Player {
     pub population: i32, pub housing: i32, pub jobs: i32, pub unemployed: i32, pub army: i32, pub upkeep: i32
     pub health: i32, pub security: i32, pub productivity: i32, pub casualties: i32, pub arrival: i32, pub sick: i32
     pub starving: bool, pub thirsty: bool, pub objectives: i32, pub warned_at: i32, pub steward: bool, pub drilled: bool
+    /// Who last struck the keep, and when. Then the final place, 0 while the side still stands, and keeps brought down.
+    pub besieger: i32, pub besieged_at: i32, pub place: i32, pub conquests: i32
 }
 
 /// What a computer player remembers between decisions.
@@ -110,6 +112,8 @@ pub struct Field {
 pub struct World {
     pub version: i32, pub tick: i32, pub rng: Rng, pub size: i32, pub map: i32, pub no_fog: bool, pub editing: bool
     pub weather: i32, pub weather_until: i32, pub season: i32, pub winner: i32, pub next_shot: i32
+    /// The tick at which the weakest side falls next, 0 in matches without the reckoning.
+    pub reckoning: i32
     pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>
     /// Tables of GOODS per player.
     pub goods: Vec<i32>, pub income: Vec<i32>, pub flow: Vec<i32>
@@ -120,7 +124,7 @@ pub struct World {
     pub happy: Vec<i32>
     pub terrain: Vec<u8>, pub height: Vec<u8>, pub feature: Vec<u8>, pub amount: Vec<u8>
     /// One bit per player.
-    pub explored: Vec<u8>, pub visible: Vec<u8>
+    pub explored: Vec<u16>, pub visible: Vec<u16>
     pub units: Vec<Unit>, pub motion: Vec<Motion>, pub orders: Vec<Order>, pub vigor: Vec<Vigor>, pub jobs: Vec<Job>
     pub later: Vec<Vec<Later>>, pub free_units: Vec<i32>
     pub buildings: Vec<Building>, pub queues: Vec<Vec<i32>>, pub free_buildings: Vec<i32>
@@ -139,11 +143,11 @@ pub struct Cache {
     tile_head: Vec<i32>, tile_next: Vec<i32>, zone_head: Vec<i32>, zone_next: Vec<i32>
     flows: Vec<Flow>
     /// Ground tiles where a siege tower reaches the wall, by team bit.
-    ladder: Vec<u8>
+    ladder: Vec<u16>
     stamp: Vec<i32>
     happenings: Vec<Happening>, happenings_base: u64
     changed: Vec<i32>, changed_base: u64
-    /// Per viewer: the next happening and the next changed tile to send.
+    /// Per viewer, the spectator last: the next happening and the next changed tile to send.
     heard: Vec<u64>, sent: Vec<u64>
     save: Vec<u8>
 }
@@ -151,7 +155,7 @@ pub struct Cache {
 pub fn Cache.new() -> Cache {
     Cache {
         at: [], watered: [], tile_head: [], tile_next: [], zone_head: [], zone_next: [], flows: [], ladder: [], stamp: []
-        happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(9, 0), sent: Vec.filled<u64>(9, 0), save: []
+        happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), sent: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), save: []
     }
 }
 
@@ -311,7 +315,7 @@ pub fn World.sees(w: World, player: i32, tile: i32) -> bool { w.no_fog || w.visi
 pub fn World.knows(w: World, player: i32, tile: i32) -> bool { w.no_fog || w.explored[ix(tile)].to_i32() & w.allies(player) != 0 }
 
 // ── Happenings ─────────────────────────────────────────────────────────────────────────────────
-pub const EVERYONE: i32 = 255
+pub const EVERYONE: i32 = (1 << MAX_PLAYERS) - 1
 
 pub fn World.tell(mut w: World, audience: i32, kind: i32, player: i32, a: i32, x: i32, y: i32, b: i32) {
     if w.cache.happenings.len() > 2000 {
@@ -332,7 +336,7 @@ pub fn World.rebuild(mut w: World) {
     let zones = (w.size + ZONE - 1) / ZONE
     w.cache.at = Vec.filled<i32>(tiles, 0)
     w.cache.watered = Vec.filled<bool>(tiles, false)
-    w.cache.ladder = Vec.filled<u8>(tiles, 0)
+    w.cache.ladder = Vec.filled<u16>(tiles, 0)
     w.cache.stamp = Vec.filled<i32>(tiles, 0)
     w.cache.tile_head = Vec.filled<i32>(tiles, -1)
     w.cache.zone_head = Vec.filled<i32>(ix(zones * zones), -1)

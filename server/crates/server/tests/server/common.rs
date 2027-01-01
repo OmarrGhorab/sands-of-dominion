@@ -210,6 +210,7 @@ pub fn settings() -> RoomSettings {
         seed: Some(7),
         start_scale: 20,
         no_fog: false,
+        reckoning: false,
         spectators: true,
     }
 }

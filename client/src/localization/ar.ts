@@ -64,7 +64,9 @@ export const ar: Record<MessageKey, Message> = {
 
   "overlay.fertility": "خصوبة التربة", "overlay.water": "وفرة الماء", "overlay.happiness": "الرضا", "overlay.height": "الارتفاع", "overlay.defense": "الدفاع", "overlay.scale": "من الأدنى إلى الأعلى",
 
-  "panel.economy": "الاقتصاد", "panel.goods": "البضائع", "panel.people": "الأهالي", "panel.trade": "السوق", "panel.military": "الجيش", "panel.diplomacy": "الدبلوماسية", "panel.research": "الأبحاث", "panel.objectives": "الأهداف",
+  "panel.economy": "الاقتصاد", "panel.goods": "البضائع", "panel.people": "الأهالي", "panel.trade": "السوق", "panel.military": "الجيش", "panel.diplomacy": "الدبلوماسية", "panel.research": "الأبحاث", "panel.objectives": "الأهداف", "panel.standings": "الترتيب",
+  "reckoning.title": "التصفية", "reckoning.info": "ابتداءً من اليوم {day} تسقط أضعف مملكة كل {count} أيام حتى تبقى واحدة، ولا صلح بين الحكّام.",
+  "standing.place": "المركز {place} من {count}", "standing.next": "تسقط أضعف مملكة بعد {time}", "standing.weakest": "أنت الأضعف، وتسقط بعد {time}", "standing.conquests": "ممالك أسقطها", "standing.column": "المركز",
   "economy.idle": "لا تعمل الآن",
   "store.treasury": "بيت المال", "store.warehouse": "المستودعات", "store.granary": "مخازن الطعام", "store.cistern": "الصهاريج", "store.armory": "مخازن السلاح",
   "tax.label": "الضرائب", "tax.0": "معفاة", "tax.1": "منخفضة", "tax.2": "معتدلة", "tax.3": "مرتفعة", "tax.4": "قاسية",
@@ -96,7 +98,7 @@ export const ar: Record<MessageKey, Message> = {
   "event.disease": "المرض ينتشر", "event.disease.info": "البيمارستان يساعد على احتوائه",
   "event.villagerLeft": "الأهالي يرحلون", "event.villagerLeft.info": "افتح صفحة الأهالي لمعرفة السبب",
   "event.trade": "تمّت الصفقة: {name}، {count}", "event.caravan": "وصلت قافلة", "event.village": "سيطرنا على قرية", "event.research": "اكتمل البحث: {name}",
-  "event.offer": "وصل مبعوث", "event.offer.info": "افتح الدبلوماسية للرد عليه", "event.relation": "تغيّرت العلاقات", "event.defeated": "سقط أحد الحكّام", "event.season": "حلّ {name}",
+  "event.offer": "وصل مبعوث", "event.offer.info": "افتح الدبلوماسية للرد عليه", "event.relation": "تغيّرت العلاقات", "event.defeated": "سقطت مملكة {name}", "event.broken": "سقطت مملكة {name} على يد {other}", "event.struck": "كانت مملكة {name} الأضعف فسقطت", "event.reckoning": "التصفية غدًا", "event.reckoning.info": "ستسقط أضعف مملكة", "event.season": "حلّ {name}",
   "event.drought": "جفاف", "event.drought.info": "يقلّ عطاء الآبار والمزارع حتى يهطل المطر",
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",
@@ -122,13 +124,13 @@ export const ar: Record<MessageKey, Message> = {
 
   "menu.title": "القائمة", "menu.paused": "اللعبة متوقفة", "menu.resume": "متابعة", "menu.save": "حفظ اللعبة", "menu.load": "تحميل لعبة", "menu.settings": "الإعدادات", "menu.restart": "البدء من جديد", "menu.restart.info": "ستخسر كل ما جرى منذ آخر حفظ.", "menu.surrender": "الاستسلام", "menu.surrender.info": "ستخسر المباراة، ويمكنك متابعة المشاهدة.", "menu.quit": "مغادرة المباراة", "menu.quit.info": "سيضيع كل ما لم تحفظه.",
   "results.victory": "النصر", "results.victory.info": "سقطت آخر رايات العدو، والرمال لك.", "results.defeat": "الهزيمة", "results.defeat.info": "سقط حصنك، والصحراء تذكر من ينهض من جديد.", "results.over": "انتهت المباراة", "results.over.info": "لم يبقَ إلا طرف واحد.",
-  "results.goals": "تحقّقت كل الأهداف، والمملكة لك.", "results.player": "الحاكم", "results.table": "جدول النتائج", "results.watch": "ألقِ نظرة", "results.leave": "القائمة الرئيسية",
+  "results.goals": "تحقّقت كل الأهداف، والمملكة لك.", "results.player": "الحاكم", "results.place": "أنهيت المباراة في المركز {place} من {count}.", "results.table": "جدول النتائج", "results.watch": "ألقِ نظرة", "results.leave": "القائمة الرئيسية",
   "spectate.watching": "تشاهد", "spectate.hint": "حدّد وحدة أو مبنى لتطّلع عليه.",
   "chat.title": "المحادثة", "chat.write": "اكتب رسالة", "chat.send": "إرسال",
 
   "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.showcase": "القلعة على النهر", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
   "map.oasis": "واحة", "map.river": "وادي النهر", "map.desert": "صحراء مفتوحة", "map.pass": "ممر جبلي", "map.coast": "ساحل", "map.plains": "سهول خضراء", "map.showcase": "خريطة العرض",
-  "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة",
+  "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة", "size.giant": "شاسعة",
   "goods.50": "قليلة", "goods.100": "عادية", "goods.200": "وفيرة", "goods.400": "غنية",
   "difficulty.beginner": "مبتدئ", "difficulty.easy": "سهل", "difficulty.normal": "عادي", "difficulty.hard": "صعب", "difficulty.expert": "خبير", "difficulty.legendary": "أسطوري",
   "skirmish.title": "معركة جديدة", "skirmish.map": "الخريطة", "skirmish.size": "حجم الخريطة", "skirmish.goods": "بضائع البداية", "skirmish.goods.info": "الذهب {gold} والخشب {wood} والحجر {stone} في البداية.", "skirmish.seed": "بذرة الخريطة", "skirmish.newSeed": "بذرة جديدة", "skirmish.fog": "ضباب الحرب", "skirmish.fog.info": "لا ترى إلا ما يراه أهلك وجنودك.",

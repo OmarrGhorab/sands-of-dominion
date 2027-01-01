@@ -213,6 +213,61 @@ test "the houses of a fallen realm stand still, even those under repair" {
     assert w.buildings[ix(house)].owner == NEUTRAL && w.buildings[ix(house)].hp == 20
 }
 
+/// Rulers who do nothing, each for himself or in the given teams.
+priv fn contest(teams: [i32], mode: i32) -> World {
+    let config: Vec<i32> = [128, 3, 0, MAPKIND_DESERT, teams.len().to_i32(), 100, 0, mode]
+    for team in teams { let words: [i32; 4] = [CONTROLLER_HUMAN, team, 0, 0]; for word in words { config.push(word) } }
+    let .Some(w) = move World.create(config) else { return contest(teams, mode) }
+    w
+}
+priv fn World.places(w: World) -> Vec<i32> { let out: Vec<i32> = []; for q in w.players { if q.controller != CONTROLLER_NONE { out.push(q.place) } }; out }
+
+test "realms take their places in the order they fall" {
+    let w = contest([0, 1, 2, 3], 0)
+    for p in [2i32, 0, 3] { assert w.ask(p, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK }
+    assert w.winner == 1 && w.places() == [3, 1, 4, 2]
+}
+
+test "a team keeps its place open until the last of it falls" {
+    let w = contest([0, 0, 1, 1, 2], 0)
+    for p in [0i32, 2, 1] { assert w.ask(p, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK }
+    assert w.winner == 255 && w.places() == [3, 3, 0, 0, 0]
+    assert w.ask(4, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK
+    assert w.winner == 1 && w.places() == [3, 3, 1, 1, 2]
+}
+
+test "the reckoning takes the weakest, with a warning, until one is left" {
+    let w = contest([0, 1, 2], MODE_RECKONING)
+    assert w.reckoning == (RECKONING_FIRST_DAY - 1) * DAY
+    w.reckoning = DAY + 5 * SECOND
+    for p in 0..3i32 { w.goods[ix(p * GOODS + GOLD)] = (p + 1) * 20000 }
+    w.run(6)
+    let warnings: i32 = 0
+    for e in w.cache.happenings { if e.kind == EVENTKIND_RECKONING { warnings += 1 } }
+    assert warnings == 1 && w.players[0].alive
+    w.run(60)
+    assert w.places() == [3, 0, 0] && w.reckoning == DAY + 5 * SECOND + RECKONING_EVERY_DAYS * DAY
+    w.reckoning = w.tick + SECOND
+    w.run(3)
+    assert w.winner == 2 && w.places() == [3, 2, 1]
+}
+
+test "under the reckoning there are no friends" {
+    let w = contest([0, 1, 2], MODE_RECKONING)
+    for action in [DIPLOMACY_OFFER_PEACE, DIPLOMACY_OFFER_CEASEFIRE, DIPLOMACY_SEND_TRIBUTE] { assert w.ask(0, COMMAND_DIPLOMACY, 1, action, 100, 0) == REJECT_NOT_AVAILABLE }
+}
+
+test "the besieger takes the spoils even if the ruler gives up first" {
+    let w = contest([0, 1, 2], MODE_RECKONING)
+    let gold = w.stock(0, GOLD)
+    w.hurt_building(w.find_building(w.players[2].keep), 10, 0)
+    assert w.ask(2, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK
+    assert w.players[0].conquests == 1 && w.stock(0, GOLD) == gold + START_GOODS[ix(GOLD)] * SPOILS_PERCENT / 100
+    // Nobody had touched this one.
+    assert w.ask(1, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK
+    assert w.players[0].conquests == 1
+}
+
 test "offers that meet make peace, and peace stops the fighting" {
     let w = arena(12)
     assert w.ask(0, COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_PEACE, 0, 0) == REJECT_OK
@@ -273,11 +328,15 @@ test "a loaded match goes on exactly like the original" (seed: u64) {
     assert World.load(std.bytes.of_str(text[0..text.len() / 2])).is_none()
 }
 
-test "starts are connected and supplied on every map" (seed: u64) {
+test "starts are connected and supplied on every map" (seed: u64) { supplied(seed, 128, 4) }
+test "ten realms find room and supplies on every map" { supplied(5, 320, 10) }
+
+priv fn supplied(seed: u64, size: i32, players: i32) {
     for map in 0..MAPKIND_SHOWCASE {
-        let config: [i32; 24] = [128, seed.to_i32(), 0, map, 4, 100, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 2, 0, 0, 1, 3, 0, 0]
+        let config: Vec<i32> = [size, seed.to_i32(), 0, map, players, 100, 0, 0]
+        for p in 0..players { let words: [i32; 4] = [CONTROLLER_HUMAN, p, 0, 0]; for word in words { config.push(word) } }
         let .Some(w) = move World.create(config) else { assert false; return }
-        for p in 0..4i32 {
+        for p in 0..players {
             let q = w.players[ix(p)]
             assert q.alive
             assert w.find_feature(FEATURE_STONE, q.start_x, q.start_y, 30) >= 0
@@ -288,8 +347,8 @@ test "starts are connected and supplied on every map" (seed: u64) {
         let a = w.players[0]
         let goal = w.open_tile(a.start_x, a.start_y + 6, 6, 0, MODE_FOOT)
         let f = w.field_to(goal, false, 0, 0, MODE_FOOT)
-        for _ in 0..40 { w.fields[ix(f)].wanted = true; w.step_navigation() }
-        for p in 1..4i32 {
+        for _ in 0..size / 3 { w.fields[ix(f)].wanted = true; w.step_navigation() }
+        for p in 1..players {
             let q = w.players[ix(p)]
             let t = w.open_tile(q.start_x, q.start_y + 6, 6, p, MODE_FOOT)
             let step = w.next_step(f, t, false)

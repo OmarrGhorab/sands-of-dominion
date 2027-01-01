@@ -36,7 +36,7 @@ fn check_settings(settings: &mut RoomSettings) -> Result<()> {
 pub fn open(host: Player, mut settings: RoomSettings, players: u8, code: String) -> Result<Room> {
     check_settings(&mut settings)?;
     if !(2..=MAX_SLOTS as u8).contains(&players) {
-        return Err(Failure::invalid("a room has 2 to 8 players"));
+        return Err(Failure::invalid(format!("a room has 2 to {MAX_SLOTS} players")));
     }
     let slot = |i: u8| Slot {
         occupant: if i < players { Occupant::Open } else { Occupant::Closed },
@@ -255,6 +255,9 @@ pub fn set_connected(room: &mut Room, user: Uuid, value: bool) {
     }
 }
 
+/// The bit of the mode word that turns the reckoning on.
+const MODE_RECKONING: i32 = 2;
+
 /// Words for `sod_world_new`.
 fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
     let seed = settings.seed.unwrap_or_else(rand::random);
@@ -267,7 +270,7 @@ fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
         players.len() as i32,
         scale,
         settings.no_fog.into(),
-        0,
+        if settings.reckoning { MODE_RECKONING } else { 0 },
     ];
     for player in players {
         let control = if player.user.is_some() {
@@ -374,11 +377,14 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
         size: match count {
             ..=2 => 128,
             3..=4 => 192,
-            _ => 256,
+            5..=8 => 256,
+            _ => 320,
         },
         seed: None,
         start_scale: 100,
         no_fog: false,
+        // Without friends and with an end in sight, a place is earned and not arranged.
+        reckoning: mode == Mode::FreeForAll,
         spectators: true,
     };
     Setup {
@@ -429,6 +435,7 @@ pub mod tests {
             seed: Some(7),
             start_scale: 100,
             no_fog: false,
+            reckoning: false,
             spectators: true,
         }
     }
@@ -529,6 +536,14 @@ pub mod tests {
         let teams: Vec<u8> = setup.info.players.iter().map(|p| p.team).collect();
         assert_eq!(teams, [0, 1, 1, 0]);
         assert_eq!(setup.config.len(), 8 + 4 * 4);
+    }
+
+    #[test]
+    fn everyone_for_themselves_means_no_friends_and_an_end() {
+        let setup = |mode, count| matchmade(mode, true, (0..count).map(person).collect());
+        let ten = setup(Mode::FreeForAll, 10);
+        assert_eq!((ten.info.size, ten.config[4], ten.config[7]), (320, 10, MODE_RECKONING));
+        assert_eq!(setup(Mode::OneVsOne, 2).config[7], 0);
     }
 
     #[test]

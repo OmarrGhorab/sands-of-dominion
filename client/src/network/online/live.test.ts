@@ -33,7 +33,7 @@ async function player(): Promise<{ online: Online; links: GameLink[]; views: Vie
   return { online, links, views };
 }
 
-const settings = { name: "Live test", mode: "duel", map: 0, size: 128, seats: 2, isPrivate: true, startGoods: 100, spectators: true } as const;
+const settings = { name: "Live test", mode: "duel", map: 0, size: 128, seats: 2, isPrivate: true, startGoods: 100, reckoning: false, spectators: true } as const;
 
 describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
   beforeEach(() => { sockets.length = 0; vi.stubGlobal("WebSocket", Recorded); });

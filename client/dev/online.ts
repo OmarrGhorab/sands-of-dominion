@@ -34,7 +34,7 @@ export class FixtureOnline implements OnlineApi {
 
   async rooms(): Promise<readonly RoomSummary[]> { return this.#rooms; }
   async createRoom(settings: RoomSettings): Promise<void> { this.#enter({ ...settings, id: "mine", host: this.#name, players: 1, started: false }, "me"); }
-  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, players: found.players + 1 }, "host"); }
+  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, reckoning: found.mode === "free_for_all", players: found.players + 1 }, "host"); }
   async leaveRoom(): Promise<void> { this.room.value = undefined; this.chat.value = []; }
   async setReady(ready: boolean): Promise<void> { this.#seats((seat) => (seat.player?.id === "me" ? { ...seat, ready } : seat)); }
   async setTeam(seat: number, team: number): Promise<void> { this.#seats((one) => (one.seat === seat ? { ...one, team } : one)); }
@@ -63,7 +63,7 @@ export class FixtureOnline implements OnlineApi {
   async history(): ReturnType<OnlineApi["history"]> { return [0, 1, 2].map((i) => ({ id: `m${i}`, playedAt: Date.UTC(2026, 10, 12 + i, 18, 20), map: i, mode: "duel" as const, seconds: 1500 + i * 420, won: i !== 1, ratingChange: i === 1 ? -14 : 17, opponents: [["Nura", "Qamar", "Ibex"][i]!], hasReplay: false })); }
 
   get #name(): string { return this.account.peek()?.name ?? "Guest"; }
-  #enter(summary: RoomSummary, hostId: string): void {
+  #enter(summary: RoomSummary & RoomSettings, hostId: string): void {
     const names = hostId === "me" ? [this.#name] : [...["Nura", "سالم", "Ibex"].slice(0, summary.players - 1), this.#name];
     this.room.value = {
       ...summary, code: "K7QX4M", seed: "481516", hostId,

@@ -4,6 +4,9 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Up to ten realms in a match, on maps of up to 320×320 tiles, with two more player colours. The Reckoning, an option for
+  skirmishes and rooms: every three days the weakest realm falls and nobody makes peace. Every match now has places, not only
+  a winner, and counts the realms each ruler broke.
 - Realistic people, riders and animals: skinned figures with real faces, simulated cloth and recorded movement, made in
   Blender from code. Six kinds of soldiers come in two looks. Burning arrows carry flames from our own gas solver.
 - Wild gazelles walk about and graze, and so do horses and goats on a farm.
