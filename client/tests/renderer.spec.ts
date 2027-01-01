@@ -1,4 +1,5 @@
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { createServer, type ViteDevServer } from "vite";
 import type { World } from "../src/renderer";
@@ -21,11 +22,11 @@ test.afterAll(() => server.close());
 
 const frames = (page: Page) => page.evaluate(() => Number(document.body.dataset["frames"]));
 
-/** Share of the picture that is sand and that is river, and how many shades it has. */
-async function look(page: Page): Promise<{ sand: number; river: number; shades: number }> {
-  const shot = (await page.screenshot()).toString("base64");
+/** Share of the picture that is sand and that is river, how far down the river lies, and how many shades there are. */
+async function look(page: Page, picture?: string): Promise<{ sand: number; river: number; down: number; shades: number }> {
+  const shot = picture ?? `data:image/png;base64,${(await page.screenshot()).toString("base64")}`;
   return page.evaluate(async (png) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const bitmap = await createImageBitmap(await (await fetch(png)).blob());
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
@@ -33,15 +34,15 @@ async function look(page: Page): Promise<{ sand: number; river: number; shades: 
     context.drawImage(bitmap, 0, 0);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     const shades = new Set<number>();
-    let [sand, river] = [0, 0];
+    let [sand, river, down] = [0, 0, 0];
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
       shades.add(((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
       if (r > 120 && r > g && g > b + 20) sand++;
-      if (b > 70 && g > r + 25 && b > r + 25) river++;
+      if (b > 70 && g > r + 25 && b > r + 25) { river++; down += Math.floor(i / 4 / canvas.width); }
     }
     const pixels = data.length / 4;
-    return { sand: sand / pixels, river: river / pixels, shades: shades.size };
+    return { sand: sand / pixels, river: river / pixels, down: down / river / canvas.height, shades: shades.size };
   }, shot);
 }
 
@@ -66,6 +67,18 @@ for (const backend of ["webgpu", "webgl2"] as const) {
       expect(stats.units).toBeGreaterThan(50);
       expect(stats.buildings).toBeGreaterThan(50);
       expect(stats.drawCalls).toBeLessThan(250);
+
+      // The photo for the map shows the whole land from above, with the river that runs through its north at the top.
+      await page.waitForFunction(() => window.world.aerial, null, { timeout: 60_000 });
+      const photo = await page.evaluate(() => window.world.aerial!.image.toDataURL());
+      await writeFile(info.outputPath(`${backend}-photo.png`), photo.split(",")[1]!, "base64");
+      const land = await look(page, photo);
+      expect(land.sand).toBeGreaterThan(0.4);
+      expect(land.river).toBeGreaterThan(0.04);
+      expect(land.down).toBeLessThan(0.45);
+      // And the world on screen goes on.
+      const still = await page.screenshot();
+      await expect.poll(async () => still.equals(await page.screenshot()), { timeout: 30_000 }).toBe(false);
 
       // The middle of the screen is the middle of the view, and a zoom keeps the ground under the pointer.
       const [center, before, after] = await page.evaluate(async () => {

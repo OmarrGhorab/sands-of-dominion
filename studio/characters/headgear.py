@@ -163,6 +163,29 @@ def mask(frame, metal, trim=None):
     return [rigid(m, frame, "head") for m in (piping(plate, trim or metal, 0.0016), finish(plate, metal, 0.002))]
 
 
+def gem(at, stone, gold, size=1.0):
+    """A polished stone in a gold setting, with beads around it. It faces ahead."""
+    oval = ball((0, 0, 0), 0.0095 * size, stone, 20)
+    oval.data.transform(Matrix.Translation(at) @ Matrix.Diagonal((1, 0.55, 1.35, 1)))
+    plate = ball((0, 0, 0), 0.014 * size, gold, 20)
+    plate.data.transform(Matrix.Translation(at + [0, 0.002, 0]) @ Matrix.Diagonal((1, 0.3, 1.3, 1)))
+    return [oval, plate] + [ball(at + np.array([math.sin(a) * 0.0145, 0.002, math.cos(a) * 0.0188]) * size, 0.0026 * size, gold, 8) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+
+
+def circlet(frame, metal, z, rise, out=0.016, name="circlet"):
+    """A band of metal around the head at height `z`. `rise(angle)` is how far it stands up in that direction, 0 is the
+    front. Returns its parts and the place of its middle in front."""
+    c, rx, ry, _ = skull(frame)
+    around, verts = 288, []
+    for j in range(around):
+        a = 2 * math.pi * j / around
+        high = rise((a + math.pi) % (2 * math.pi) - math.pi)
+        for r, up in ((0.0, 0.0), (0.0026, 0.0), (0.0026, high), (0.0, high)):
+            verts.append((c[0] + math.sin(a) * (rx + out + r), c[1] - math.cos(a) * (ry + out + r), z + up))
+    faces = [(j * 4 + i, (j + 1) % around * 4 + i, (j + 1) % around * 4 + (i + 1) % 4, j * 4 + (i + 1) % 4) for j in range(around) for i in range(4)]
+    return [rigid(finish(mesh_object(name, verts, faces), metal, 0, smooth=False), frame, "head")], np.array([c[0], c[1] - ry - out - 0.004, z])
+
+
 def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, tail=True, size=1.0, jewel=None, feather=None):
     """A long cloth wound around the head: overlapping rolls, each at its own tilt, pressed flat and creased."""
     rng = np.random.default_rng(seed)
@@ -207,13 +230,7 @@ def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, 
     front = np.array([0.0, 0.0, c[2] + 0.06 * size + 0.02])
     front[1] = places[(np.abs(places[:, 0]) < 0.02) & (np.abs(places[:, 2] - front[2]) < 0.02)][:, 1].min()
     if jewel:
-        # A polished stone in a gold setting, with beads around it.
-        stone, gold = jewel
-        gem = ball((0, 0, 0), 0.0095, stone, 20)
-        gem.data.transform(Matrix.Translation(front) @ Matrix.Diagonal((1, 0.55, 1.35, 1)))
-        plate = ball((0, 0, 0), 0.014, gold, 20)
-        plate.data.transform(Matrix.Translation(front + [0, 0.002, 0]) @ Matrix.Diagonal((1, 0.3, 1.3, 1)))
-        made += [gem, plate] + [ball(front + [math.sin(a) * 0.0145, 0.002, math.cos(a) * 0.0188], 0.0026, gold, 8) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+        made += gem(front, *jewel)
     if feather:
         rows, blade, webs = 22, [], []
         for i in range(rows):

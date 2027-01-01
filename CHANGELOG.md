@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
+- Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
+  edge of the screen points to it and goes there.
+- The rulers are realistic people, made like the soldiers.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

@@ -24,6 +24,8 @@ export class Atmosphere {
   /** 1 for the ground to show green, less in a dry season. */
   readonly lushness = uniform(1);
   readonly wetness = uniform(0);
+  /** 1 while the map is photographed from above: no clouds, haze or fog of war, and no overlay on the ground. */
+  readonly aloft = uniform(0);
   /** The camera's axes, for everything that turns to face it. */
   readonly right = uniform(new Vector3(1, 0, 0));
   readonly up = uniform(new Vector3(0, 1, 0));
@@ -85,7 +87,7 @@ export class Atmosphere {
     let color = output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
     const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
-    return vec4(this.veil(color), output.a) as unknown as Node<"vec4">;
+    return vec4(mix(this.veil(color), output.rgb.mul(this.grade), this.aloft), output.a) as unknown as Node<"vec4">;
   }
 
   /** What polished metal shows of the world: sand below, haze at the horizon, blue above and the glare around the sun. */

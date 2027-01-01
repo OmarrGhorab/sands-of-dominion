@@ -70,6 +70,7 @@ export const SYSTEM_ICONS = {
   lock: solid("M8 21H40V45H8Z") + line("M14 21V14A10 10 0 0 1 34 14V21", 4.4) + holeDisc(24, 31, 3.6) + cut("M24 32V39", 3),
   check, cross: line("M10 10L38 38M38 10L10 38", 6),
   missing: ring(24, 24, 19, 4) + line("M16 16L32 32M32 16L16 32", 4),
+  fire: flame(24, 25, 1.6),
   warning: solid("M24 3L46 43H2Z") + cut("M24 17V29", 4.4) + holeDisc(24, 36, 2.6),
   alarm: solid("M24 5C33 9 33 20 37 33H11C15 20 15 9 24 5Z") + solid("M8 35H40V39H8Z") + disc(24, 42, 3.4) + softLine("M7 12C3 17 3 24 5 29M41 12C45 17 45 24 43 29", 3),
   info: disc(24, 24, 20) + holeDisc(24, 14, 3.2) + cut("M24 22V36", 5.4),

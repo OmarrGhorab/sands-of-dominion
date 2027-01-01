@@ -13,6 +13,7 @@ export class Stage implements WorldRenderer {
   readonly canvas = document.createElement("canvas");
   readonly stats: RenderStats = { backend: "webgl2", fps: 60, frameMs: 4, drawCalls: 3, triangles: 0, units: 0, buildings: 0 };
   readonly loading = false;
+  readonly aerial = undefined;
   readonly camera: CameraRig;
   #x = 46 * UNITS_PER_TILE;
   #y = 52 * UNITS_PER_TILE;

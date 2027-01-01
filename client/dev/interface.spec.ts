@@ -96,6 +96,21 @@ test("leaves the world free, and says only what runs short", async ({ page, open
   await expect(page.getByRole("tab", { name: text.t("panel.goods") })).toHaveAttribute("aria-selected", "true");
 });
 
+test("marks a fight on the map, and leads to it", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const beacon = button(page, text.t("beacon.go", { name: text.t("event.battle") }));
+  // The lumber camp is on fire from the start.
+  await expect(page.locator(".sod-minimap.is-alarmed .sod-mark.is-danger")).toHaveCount(1);
+  await expect(beacon).toHaveCount(0);
+  await page.evaluate((kind) => window.workbench.match.raise(kind, 14, 84), EventKind.underAttack);
+  await expect(page.locator(".sod-mark.is-danger")).toHaveCount(2);
+  await beacon.click();
+  // In sight, the world itself shows it.
+  await expect(beacon).toBeHidden();
+  const { x, y } = await page.evaluate(() => { const { x, y } = window.workbench.stage.camera; return { x, y }; });
+  expect(Math.hypot(x / 1024 - 14, y / 1024 - 84)).toBeLessThan(1);
+});
+
 test("walks through the bag by keyboard", async ({ page, open, text }) => {
   await open("screen=hud");
   const tab = (key: MessageKey) => page.getByRole("tab", { name: text.t(key), exact: true });

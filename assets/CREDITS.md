@@ -23,13 +23,13 @@ license text of each font lies next to its files.
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`.
+Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
 
 ## Made for the game
 
 | What | Where |
 | --- | --- |
-| Icons, emblems, portraits, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
+| Icons, emblems, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
 | App icon | `client/public/icons` |
 | Every sound effect and background sound, synthesized when the game starts using it | `client/src/audio/synth.ts` |
 | Music, composed while playing from the modes Rast, Hijaz, Ajam and Saba | `client/src/audio/music.ts` |

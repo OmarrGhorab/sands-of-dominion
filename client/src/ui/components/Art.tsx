@@ -1,9 +1,8 @@
 import type { JSX } from "preact";
 import { useId } from "preact/hooks";
-import { PERSONALITIES, UNITS } from "../../generated/data";
+import { PERSONALITIES, UNITS, type PersonalityKey } from "../../generated/data";
 import { emblem, NEUTRAL_COLOR, PLAYER_COLORS, PLAYER_COLORS_COLORBLIND, SEAT_DEVICES } from "../art/heraldry";
 import { cloth, medal } from "../art/honours";
-import { portrait, type Ruler } from "../art/portrait";
 import { BANNERS } from "../../generated/progression";
 import type { Rank } from "../../network/progress";
 import { useServices } from "../context";
@@ -20,9 +19,9 @@ export function Emblem({ seat, personality }: { seat: number; personality?: numb
   return <svg class="sod-emblem" viewBox="0 0 120 140" aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblem(device, color) }} />;
 }
 
-export function Portrait({ ruler }: { ruler: Ruler }): JSX.Element {
-  const id = useId();
-  return <svg class="sod-portrait" viewBox="0 0 124 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: portrait(ruler, id) }} />;
+/** The face of a ruler. */
+export function Portrait({ ruler }: { ruler: PersonalityKey | "player" }): JSX.Element {
+  return <img class="sod-portrait" src={`/rulers/${ruler}.webp`} alt="" width={480} height={620} decoding="async" draggable={false} />;
 }
 
 /** The face of a soldier, or the engine itself. */

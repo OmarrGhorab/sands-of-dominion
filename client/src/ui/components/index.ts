@@ -5,7 +5,7 @@ export { Dialog } from "./Dialog";
 export { Icon } from "./Icon";
 export { KeyCap } from "./KeyCap";
 export { Loading } from "./Loading";
-export { Minimap, MinimapPainter } from "./Minimap";
+export { Minimap, MinimapPainter, type MapMark } from "./Minimap";
 export { Panel, PanelTitle } from "./Panel";
 export { ProgressBar, toneOf } from "./ProgressBar";
 export { ScrollArea } from "./ScrollArea";

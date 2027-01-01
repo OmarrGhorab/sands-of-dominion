@@ -13,6 +13,7 @@ import type { OnlineApi } from "../../network/contract";
 import type { Person } from "../../network/online/messages";
 import type { Services } from "../context";
 import type { BuildCategory } from "./BuildMenu";
+import type { Happenings } from "./happenings";
 import type { Notices } from "./notices";
 
 export interface Objective { id: string; text: string; done: boolean; failed?: boolean; /** Optional goals do not decide the match. */ optional?: boolean }
@@ -69,6 +70,7 @@ export interface Hud extends HudOptions {
   input: InputController;
   placement: PlacementController;
   notices: Notices;
+  happenings: Happenings;
   /** The open section of the bag, or undefined while it is closed. */
   panel: Signal<PanelName | undefined>;
   menu: Signal<"closed" | "pause" | "save" | "load" | "settings">;
