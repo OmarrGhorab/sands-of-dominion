@@ -8,6 +8,7 @@ import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, Panel, ScrollArea, Segmented, TextField, Toast } from "../components";
+import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
 import { useObjectives } from "./Panels";
@@ -142,31 +143,36 @@ export function PauseMenu(): JSX.Element | null {
 }
 
 export function Results(): JSX.Element | null {
-  const { model, audio, online, objectives, onQuit, onRestart, onReplay, localization: text, nameOf } = useHud();
+  const { model, audio, online, objectives, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
   const me = useMe();
-  const closed = useSignal(false);
+  const closed = useSignal<"fallen" | "ended" | undefined>(undefined);
   const decided = model.winner !== undefined;
   // The server also ends matches that nobody won in the world itself, by time or because everybody left.
   const result = online?.matchOver.value?.result;
-  const mine = result?.players.find(({ slot }) => slot === model.viewer);
+  // Whoever falls early learns at once what the match brought, while the others fight on.
+  const settled = online?.settled.value;
+  const mine = result?.players.find(({ slot }) => slot === model.viewer) ?? settled?.result;
   const won = mine ? mine.outcome === "victory" : decided && me?.team === model.winner;
   const over = !!me && (decided || result !== undefined || (!me.alive && !model.spectating));
   useEffect(() => { if (over && !model.spectating) audio.setMood(won ? "victory" : "defeat"); }, [over]);
-  if (!over || closed.value) return null;
+  const phase = decided || result ? "ended" : "fallen";
+  if (!over || closed.value === phase) return null;
   const standings = model.standings();
   const sides = sidesOf(standings);
   const many = sides > 2 && me.place > 0;
+  const allies = standings.some(({ player }) => player.alive && player.team === me.team && player.id !== me.id);
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
-    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="command.attack" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
       <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : `${title}.info`)}</p>
+      {settled ? <Rewards settled={settled} /> : online && !model.spectating && !result && <p class="sod-second" role="status">{text.t(allies ? "reward.allies" : "reward.wait")}</p>}
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
           <thead><tr><th scope="col">{text.t("results.player")}</th>{sides > 2 && <><th scope="col">{text.t("standing.column")}</th><th scope="col">{text.t("standing.conquests")}</th></>}{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
           <tbody>
             {standings.map(({ player, place }) => (
               <tr key={player.id} class={player.id === me.id ? "is-me" : ""}>
-                <th scope="row"><Emblem seat={player.id} personality={player.controller === 2 ? player.personality : undefined} /><span>{nameOf(player)}</span></th>
+                <th scope="row"><Emblem seat={player.id} personality={player.controller === 2 ? player.personality : undefined} /><span>{nameOf(player)}{player.controller === Controller.human && <small>{titleOf(player)}</small>}</span></th>
                 {sides > 2 && <><td>{text.number(place)}</td><td>{text.number(player.conquests)}</td></>}
                 {[player.score, player.visible || player.id === me.id ? player.population : undefined, player.visible || player.id === me.id ? player.army : undefined, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{value === undefined ? "–" : text.number(value)}</td>)}
               </tr>
@@ -174,7 +180,6 @@ export function Results(): JSX.Element | null {
           </tbody>
         </table>
       </div>
-      {mine?.rating && <p>{text.t("results.rating", { before: mine.rating.before, after: mine.rating.after })}</p>}
       <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>
     </Dialog>
   );

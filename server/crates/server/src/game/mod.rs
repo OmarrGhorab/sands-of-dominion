@@ -3,14 +3,16 @@ mod pace;
 pub mod record;
 mod reel;
 mod runner;
+pub mod settlement;
 
 pub use record::Setup;
 pub use runner::Input;
 
 use crate::App;
 use anyhow::{Context, Result};
-use record::{Ending, Recorder, Resume};
+use record::{Recorder, Resume};
 use runner::Runner;
+use settlement::Ending;
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
@@ -135,9 +137,9 @@ async fn start(app: &Arc<App>, setup: Setup, resume: Option<Resume>) -> Result<(
     app.hub.match_started(&setup, handle);
     let app = app.clone();
     app.tasks.clone().spawn(async move {
-        if let Some((result, earned)) = record::write(&app, &setup, parts, writer).await {
+        if let Some((result, settled)) = record::write(&app, &setup, parts, writer).await {
             metrics::counter!("sod_matches_ended_total", "reason" => format!("{:?}", result.reason)).increment(1);
-            app.hub.match_ended(id, result, &earned);
+            app.hub.match_ended(id, result, settled);
         }
     });
     Ok(())

@@ -19,7 +19,7 @@ const LOCALE: Record<Language, string> = { en: "en-US", ar: "ar-u-nu-latn" };
 /** Text, numbers and direction for the current language. Reading it inside a component re-renders on a language change. */
 export class Localization {
   readonly direction: ReadonlySignal<"ltr" | "rtl">;
-  readonly #formats: ReadonlySignal<{ number: Intl.NumberFormat; signed: Intl.NumberFormat; plural: Intl.PluralRules; date: Intl.DateTimeFormat }>;
+  readonly #formats: ReadonlySignal<{ number: Intl.NumberFormat; signed: Intl.NumberFormat; plural: Intl.PluralRules; date: Intl.DateTimeFormat; day: Intl.DateTimeFormat }>;
 
   constructor(readonly language: ReadonlySignal<Language>) {
     this.direction = computed(() => (language.value === "ar" ? "rtl" : "ltr"));
@@ -30,6 +30,7 @@ export class Localization {
         signed: new Intl.NumberFormat(locale, { signDisplay: "exceptZero", maximumFractionDigits: 1 }),
         plural: new Intl.PluralRules(locale),
         date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
+        day: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
       };
     });
   }
@@ -50,6 +51,7 @@ export class Localization {
   signed = (value: number): string => `\u2066${this.#formats.value.signed.format(value).replace(/[\u200e\u200f\u061c]/g, "")}\u2069`;
   percent = (value: number): string => `\u2066${this.number(value)}%\u2069`;
   date = (time: number): string => this.#formats.value.date.format(time);
+  day = (time: number): string => this.#formats.value.day.format(time);
   /** Minutes and seconds, or hours when long. */
   duration = (seconds: number): string => {
     const two = (value: number): string => String(Math.floor(value)).padStart(2, "0");

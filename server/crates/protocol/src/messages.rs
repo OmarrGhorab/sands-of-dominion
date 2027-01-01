@@ -52,13 +52,14 @@ impl Mode {
             .find(|mode| mode.name() == name)
     }
 
-    /// Players in a queued match, 0 for custom rooms.
+    /// Players in a full queued match, 0 for custom rooms.
     pub fn players(self) -> usize {
         match self {
             Self::OneVsOne => 2,
-            Self::TwoVsTwo | Self::FreeForAll => 4,
+            Self::TwoVsTwo => 4,
             Self::ThreeVsThree => 6,
             Self::FourVsFour => 8,
+            Self::FreeForAll => MAX_SLOTS,
             Self::Custom => 0,
         }
     }
@@ -97,6 +98,16 @@ pub struct RoomSettings {
     pub spectators: bool,
 }
 
+/// What a player has earned and shows to others.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Look {
+    /// Index of a banner.
+    pub banner: i16,
+    /// Empty for none.
+    pub title: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export_to = "messages.ts")]
@@ -106,6 +117,7 @@ pub enum Occupant {
     Human {
         user: Uuid,
         name: String,
+        look: Look,
         ready: bool,
         connected: bool,
         /// In ranked duels.
@@ -132,6 +144,7 @@ pub struct Slot {
 pub struct Person {
     pub id: Uuid,
     pub name: String,
+    pub look: Look,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -154,6 +167,7 @@ pub struct MatchPlayer {
     /// Empty for computer lords.
     pub user: Option<Uuid>,
     pub name: String,
+    pub look: Look,
     pub team: u8,
     pub color: u8,
     pub personality: u8,
@@ -201,13 +215,47 @@ pub enum EndReason {
 #[ts(export_to = "messages.ts")]
 pub struct PlayerResult {
     pub slot: u8,
+    /// 1 for the winners. 0 if the match ended before the place was decided.
+    pub place: u8,
     pub outcome: Outcome,
     pub score: i32,
     pub kills: i32,
     pub losses: i32,
     pub buildings_lost: i32,
+    /// Realms brought down.
+    pub conquests: i32,
     /// Only in ranked matches.
     pub rating: Option<RatingChange>,
+}
+
+/// What a match adds to a player's own progress.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Reward {
+    /// For the match alone, without missions.
+    pub experience: i32,
+    /// All experience before and after.
+    pub before: i32,
+    pub after: i32,
+    /// Rated matches in this mode and season, with this one. 0 after an unranked match.
+    pub ranked_games: i32,
+    /// Weekly missions that moved.
+    pub missions: Vec<MissionProgress>,
+    /// Every mission of the week is done, with this match.
+    pub full_week: bool,
+    /// What the player may use from now on.
+    pub banners: Vec<i16>,
+    pub titles: Vec<String>,
+    pub achievements: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct MissionProgress {
+    pub mission: String,
+    /// Stops at the goal.
+    pub progress: i32,
+    pub done: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -388,6 +436,8 @@ pub enum ServerMessage {
         waiting: u32,
         /// People in this queue, you included.
         players: u32,
+        /// People it takes to start. Goes down while somebody waits for a free-for-all.
+        needed: u32,
     },
     QueueLeft,
     MatchFound {
@@ -408,8 +458,11 @@ pub enum ServerMessage {
         id: Uuid,
         result: MatchResult,
     },
-    AchievementEarned {
-        id: String,
+    /// Your part in a match is decided, which may be long before the match ends. You are free to start another.
+    Settled {
+        id: Uuid,
+        result: PlayerResult,
+        reward: Reward,
     },
     /// The server restarts. Running matches continue after reconnecting.
     Restarting,

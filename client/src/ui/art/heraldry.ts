@@ -34,7 +34,7 @@ const DEVICES: Record<Device, string> = {
   lantern: `<path class="l" d="M50 6V20" stroke-width="6"/><circle class="l" cx="50" cy="12" r="6" fill="none" stroke-width="4"/><path d="M32 36L50 17l18 19ZM28 39h44v7H28ZM31 49h38l7 27H24ZM22 79h56v10H22Z"/><path class="h" d="M50 52c7 8 9 11 9 15a9 9 0 0 1-18 0c0-4 2-7 9-15Z"/>`,
 };
 
-function shade(color: string, amount: number): string {
+export function shade(color: string, amount: number): string {
   const value = parseInt(color.slice(1), 16);
   const channel = (shift: number): number => {
     const c = (value >> shift) & 255;
@@ -47,6 +47,10 @@ const isLight = (color: string): boolean => {
   return 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255) > 140;
 };
 
+/** A device in one metal, within the 100 x 100 field of its drawing. `cut` shows through its engraved lines. */
+export const engraved = (device: Device, metal: string, cut: string, transform: string): string =>
+  `<g transform="${transform}" fill="${metal}" color="${metal}" style="--sod-icon-cut:${cut}" class="sod-art">${DEVICES[device]}</g>`;
+
 /** A shield with a brass rim, parted field and engraved device. Returns the content of a 120 x 140 SVG. */
 export function emblem(device: Device, color: string): string {
   const field = "M60 6C78 14 94 16 112 16C113 70 98 108 60 134C22 108 7 70 8 16C26 16 42 14 60 6Z";
@@ -54,6 +58,6 @@ export function emblem(device: Device, color: string): string {
   return `<path d="${field}" fill="${color}"/>`
     + `<path d="M60 6C78 14 94 16 112 16C113 70 98 108 60 134Z" fill="${shade(color, -0.24)}"/>`
     + `<path d="M14 22C30 22 46 19 60 13C74 19 90 22 106 22" fill="none" stroke="${shade(color, 0.3)}" stroke-width="1.5" opacity=".7"/>`
-    + `<g transform="translate(21 25) scale(.78)" fill="${metal}" color="${metal}" style="--sod-icon-cut:${shade(color, -0.12)}" class="sod-art">${DEVICES[device]}</g>`
+    + engraved(device, metal, shade(color, -0.12), "translate(21 25) scale(.78)")
     + `<path d="${field}" fill="none" stroke="#5E4526" stroke-width="7"/><path d="${field}" fill="none" stroke="#C4934D" stroke-width="4"/><path d="${field}" fill="none" stroke="#F0CE85" stroke-width="1" opacity=".8"/>`;
 }

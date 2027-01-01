@@ -6,21 +6,21 @@ pub mod room;
 
 use crate::{
     error::{ErrorCode, Failure, Result},
-    game::{Handle, Input, Setup},
+    game::{Handle, Input, Setup, settlement::Settlement},
     outbox::{CLOSE_REFUSED, CLOSE_RESTART, Outbox},
     social::Circle,
 };
 use protocol::{
     api::{FriendState, LiveMatch, RoomSummary},
     messages::{
-        Channel, ClientMessage, LeftReason, MatchInfo, MatchResult, Mode, Occupant, Person, Presence, Room, ServerMessage,
+        Channel, ClientMessage, LeftReason, Look, MatchInfo, MatchResult, Mode, Occupant, Person, Presence, Room, ServerMessage,
     },
     wire::ClientFrame,
 };
 use queue::{Queue, Waiting};
 use room::Player;
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, VecDeque},
     sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -216,6 +216,14 @@ impl Hub {
         let mut state = self.lock();
         if let Some(person) = state.people.get_mut(&user) {
             person.circle = circle;
+        }
+    }
+
+    /// Others see the change in the next room or match.
+    pub fn set_look(&self, user: Uuid, look: &Look) {
+        let mut state = self.lock();
+        if let Some(person) = state.people.get_mut(&user) {
+            person.person.look = look.clone();
         }
     }
 
@@ -532,29 +540,35 @@ impl Hub {
         }
     }
 
-    pub fn match_ended(&self, id: Uuid, result: MatchResult, earned: &[(Uuid, String)]) {
+    /// The players in these slots are done with a match that goes on. They may watch, or play elsewhere.
+    pub fn settled(&self, id: Uuid, slots: &[u8], settlements: Vec<Settlement>) {
+        let mut state = self.lock();
+        let Some(live) = state.matches.get(&id) else { return };
+        let setup = live.setup.clone();
+        let players = setup.info.players.iter().filter(|player| slots.contains(&player.slot));
+        for user in players.filter_map(|player| player.user) {
+            state.release(user, id);
+        }
+        state.tell_settled(&setup, settlements);
+    }
+
+    pub fn match_ended(&self, id: Uuid, result: MatchResult, settlements: Vec<Settlement>) {
         let mut state = self.lock();
         let Some(live) = state.matches.remove(&id) else { return };
+        state.tell_settled(&live.setup, settlements);
         let message = ServerMessage::MatchEnded { id, result };
-        let players: HashSet<Uuid> = live.setup.info.players.iter().filter_map(|player| player.user).collect();
-        for (user, person) in &mut state.people {
+        let State { people, match_of, .. } = &mut *state;
+        for (user, person) in people {
             let attached = person.attached == Some(id);
-            if attached || players.contains(user) {
+            if attached || match_of.get(user) == Some(&id) {
                 person.out.json(&message);
             }
             if attached {
                 person.attached = None;
             }
         }
-        for (user, achievement) in earned {
-            state.tell(*user, &ServerMessage::AchievementEarned { id: achievement.clone() });
-        }
-        for user in players {
-            // Someone who resigned may already fight elsewhere.
-            if state.match_of.get(&user) == Some(&id) {
-                state.match_of.remove(&user);
-            }
-            state.refresh_presence(user);
+        for user in live.setup.info.players.iter().filter_map(|player| player.user) {
+            state.release(user, id);
         }
         if let Some(code) = &live.setup.room {
             state.change_room(code, |room| {
@@ -623,6 +637,24 @@ impl State {
         let live = self.match_of.get(&user).and_then(|id| self.matches.get(id));
         live.and_then(|live| Some((live.slot(user)?, live)))
             .ok_or_else(|| Failure::not_found("match"))
+    }
+
+    /// Ends a player's part in a match, unless they already fight elsewhere.
+    fn release(&mut self, user: Uuid, id: Uuid) {
+        if self.match_of.get(&user) == Some(&id) {
+            self.match_of.remove(&user);
+        }
+        self.refresh_presence(user);
+    }
+
+    fn tell_settled(&mut self, setup: &Setup, settlements: Vec<Settlement>) {
+        let (id, duel) = (setup.info.id, setup.info.mode == Mode::OneVsOne);
+        for Settlement { user, result, reward } in settlements {
+            if let (Some(person), Some(change), true) = (self.people.get_mut(&user), result.rating, duel) {
+                person.rating = change.after;
+            }
+            self.tell(user, &ServerMessage::Settled { id, result, reward });
+        }
     }
 
     /// Not in a match and not waiting for one.
@@ -764,16 +796,14 @@ impl State {
     }
 
     fn report_queue(&self, now: Instant) {
-        let mut players: HashMap<(Mode, bool), u32> = HashMap::new();
-        self.queue
-            .iter()
-            .for_each(|entry| *players.entry((entry.mode, entry.ranked)).or_default() += 1);
         for entry in self.queue.iter() {
+            let (players, needed) = self.queue.outlook(entry, now);
             let message = ServerMessage::Queue {
                 mode: entry.mode,
                 ranked: entry.ranked,
                 waiting: now.duration_since(entry.since).as_secs() as u32,
-                players: players[&(entry.mode, entry.ranked)],
+                players: players as u32,
+                needed: needed as u32,
             };
             self.tell(entry.person.id, &message);
         }

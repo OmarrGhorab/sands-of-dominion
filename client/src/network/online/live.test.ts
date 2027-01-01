@@ -1,6 +1,7 @@
 /** Plays against a real server: `server/scripts/client-test.sh` starts one and sets its address. */
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Command, Reject, ViewHeaderRecord } from "../../generated/interface";
+import { BANNERS, MISSIONS } from "../../generated/progression";
 import type { GameLink } from "../../game/contract";
 import type { View } from "../../game/view";
 import { OnlineError } from "../contract";
@@ -42,7 +43,7 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     const online = new Online(server!);
     const name = `Reg${Date.now() % 1e9}`;
     await online.register(name, "a long password 1");
-    expect(online.account.value).toMatchObject({ name, guest: false, rating: 1500 });
+    expect(online.account.value).toMatchObject({ name, guest: false, portrait: 0, look: { banner: 0, title: "" }, experience: 0 });
     await online.signOut();
     expect(online.connection.value).toBe("offline");
     await expect(online.signIn(name, "something else 1")).rejects.toMatchObject({ code: "wrong_password" });
@@ -54,6 +55,29 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     expect((await online.api.saves())[0]).toMatchObject({ slot: "one", bytes: 5000, details: { day: 3 } });
     expect(await online.api.downloadSave("one")).toEqual(save);
     await online.signOut();
+  });
+
+  it("shows a profile, and changes it only to what was earned", async () => {
+    const { online } = await player();
+    await online.dress({ portrait: 3, banner: 2 });
+    expect(online.account.value).toMatchObject({ portrait: 3, look: { banner: 2, title: "" } });
+    await expect(online.dress({ banner: BANNERS.length - 1 })).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(online.dress({ title: "sultan" })).rejects.toMatchObject({ code: "not_allowed" });
+    const page = await online.player(online.account.value!.id);
+    expect(page).toMatchObject({ profile: { avatar: 3, look: { banner: 2 } }, peak: null, full_weeks: 0 });
+    const week = await online.week();
+    expect(week.missions.map(({ mission }) => MISSIONS.some(({ key }) => key === mission))).toEqual([true, true, true]);
+    expect(week.renews).toBeGreaterThan(Date.now());
+    expect((await online.leaderboard("ffa")).ends).toBeGreaterThan(Date.now());
+  });
+
+  it("waits in a queue and leaves it", async () => {
+    const { online } = await player();
+    await expect(online.findMatch("ffa", true)).rejects.toMatchObject({ code: "not_allowed" });
+    await online.findMatch("ffa", false);
+    expect(await until("queue", () => online.queue.value)).toMatchObject({ mode: "ffa", ranked: false, needed: 10 });
+    await online.stopSearching();
+    await until("no queue", () => !online.queue.value);
   });
 
   it("plays a room match, survives a lost connection and gives up", async () => {
@@ -95,8 +119,10 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     expect(await guest.links[0]!.send([Command.surrender, 0, 0, 0, 0, 0])).toBe(Reject.ok);
     const over = await until("end", () => host.online.matchOver.value);
     expect(over.result.players[0]!.outcome).toBe("victory");
+    // Too short to earn anything.
+    expect(host.online.settled.value).toMatchObject({ id: over.id, result: { place: 1, rating: null }, reward: { experience: 0, ranked_games: 0 } });
     host.links[0]!.close();
     await until("history", async () => (await host.online.history()).length === 1);
-    expect((await host.online.history())[0]).toMatchObject({ won: true, hasReplay: true });
+    expect((await host.online.history())[0]).toMatchObject({ won: true, place: 1, sides: 2, ratingChange: undefined, hasReplay: true });
   });
 });

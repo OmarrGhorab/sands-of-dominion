@@ -20,6 +20,7 @@ use axum::{
 };
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use protocol::api::{self, Guest, Profile, Register, SessionSummary, SignIn};
+use protocol::messages::Look;
 use rand::Rng;
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row, postgres::PgRow};
@@ -387,7 +388,7 @@ pub async fn identify(db: &PgPool, token: &str) -> Result<User> {
 
 pub async fn profile(db: &PgPool, user: Uuid, own: bool) -> Result<Profile> {
     let row = sqlx::query(
-        "SELECT u.id, u.name::text, u.guest, u.moderator, u.email::text, p.avatar, p.banner,
+        "SELECT u.id, u.name::text, u.guest, u.moderator, u.email::text, p.avatar, p.banner, p.title, p.experience,
             (extract(epoch FROM u.created_at) * 1000)::bigint AS created
          FROM users u JOIN player_profiles p ON p.user_id = u.id WHERE u.id = $1",
     )
@@ -402,7 +403,11 @@ pub async fn profile(db: &PgPool, user: Uuid, own: bool) -> Result<Profile> {
         moderator: row.try_get("moderator")?,
         email: if own { row.try_get("email")? } else { None },
         avatar: row.try_get("avatar")?,
-        banner: row.try_get("banner")?,
+        look: Look {
+            banner: row.try_get("banner")?,
+            title: row.try_get("title")?,
+        },
+        experience: row.try_get("experience")?,
         created: row.try_get("created")?,
     })
 }

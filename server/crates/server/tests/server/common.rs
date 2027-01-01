@@ -2,7 +2,7 @@
 use loadtest::Client;
 use protocol::{
     api::Session,
-    messages::{ClientMessage, MatchInfo, Room, RoomSettings, ServerMessage, Style},
+    messages::{ClientMessage, MatchInfo, PlayerResult, Reward, Room, RoomSettings, ServerMessage, Style},
 };
 use server::config::{Config, MatchConfig};
 use simulation_host::{Engine, fake::FakeEngine};
@@ -226,6 +226,15 @@ pub async fn room(client: &mut Client, test: impl Fn(&Room) -> bool) -> Room {
 pub async fn found(client: &mut Client) -> MatchInfo {
     let pick = |message: &ServerMessage| match message {
         ServerMessage::MatchFound { info } => Some(info.clone()),
+        _ => None,
+    };
+    client.expect(pick).await.unwrap()
+}
+
+/// What a match changed for this player.
+pub async fn settled(client: &mut Client) -> (PlayerResult, Reward) {
+    let pick = |message: &ServerMessage| match message {
+        ServerMessage::Settled { result, reward, .. } => Some((result.clone(), reward.clone())),
         _ => None,
     };
     client.expect(pick).await.unwrap()

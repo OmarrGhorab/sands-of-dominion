@@ -4,6 +4,8 @@ use crate::{
     auth::{self, clean_name, taken},
     error::{ErrorCode, Failure, Result},
     extract::{Json, User},
+    generated::{PORTRAITS, RANKED_PLACEMENT_MATCHES},
+    progression::Merit,
 };
 use axum::{
     extract::{Path, State},
@@ -25,9 +27,12 @@ pub async fn me(State(app): State<Arc<App>>, user: User) -> Result<axum::Json<Pr
 }
 
 pub async fn update_me(State(app): State<Arc<App>>, user: User, Json(body): Json<UpdateProfile>) -> Result<axum::Json<Profile>> {
-    let valid = |n: Option<i16>| n.is_none_or(|n| (0..=255).contains(&n));
-    if !valid(body.avatar) || !valid(body.banner) {
-        return Err(Failure::invalid("no such portrait or banner"));
+    if body.avatar.is_some_and(|avatar| !(0..PORTRAITS as i16).contains(&avatar)) {
+        return Err(Failure::invalid("no such portrait"));
+    }
+    let merit = Merit::of(&app.db, user.id).await?;
+    if body.banner.is_some_and(|banner| !merit.may_fly(banner)) || body.title.as_deref().is_some_and(|t| !merit.may_bear(t)) {
+        return Err(Failure::new(ErrorCode::Forbidden, "this banner or title has not been earned"));
     }
     let name = body.name.as_deref().map(clean_name).transpose()?;
     sqlx::query("UPDATE users SET name = coalesce($2, name) WHERE id = $1")
@@ -36,13 +41,19 @@ pub async fn update_me(State(app): State<Arc<App>>, user: User, Json(body): Json
         .execute(&app.db)
         .await
         .map_err(taken)?;
-    sqlx::query("UPDATE player_profiles SET avatar = coalesce($2, avatar), banner = coalesce($3, banner) WHERE user_id = $1")
-        .bind(user.id)
-        .bind(body.avatar)
-        .bind(body.banner)
-        .execute(&app.db)
-        .await?;
-    auth::profile(&app.db, user.id, true).await.map(axum::Json)
+    sqlx::query(
+        "UPDATE player_profiles SET avatar = coalesce($2, avatar), banner = coalesce($3, banner), title = coalesce($4, title)
+         WHERE user_id = $1",
+    )
+    .bind(user.id)
+    .bind(body.avatar)
+    .bind(body.banner)
+    .bind(body.title)
+    .execute(&app.db)
+    .await?;
+    let profile = auth::profile(&app.db, user.id, true).await?;
+    app.hub.set_look(user.id, &profile.look);
+    Ok(axum::Json(profile))
 }
 
 pub async fn delete_me(State(app): State<Arc<App>>, user: User, Json(body): Json<DeleteAccount>) -> Result<StatusCode> {
@@ -188,11 +199,15 @@ pub async fn player(State(app): State<Arc<App>>, _user: User, Path(id): Path<Uui
     .bind(id)
     .fetch_all(&app.db)
     .await?;
+    let profile = auth::profile(&app.db, id, false).await?;
+    let merit = Merit::of(&app.db, id).await?;
     Ok(axum::Json(PlayerPage {
-        profile: auth::profile(&app.db, id, false).await?,
+        profile,
         statistics: statistics(&app.db, id).await?,
         ratings: ratings(&app.db, id).await?,
         achievements: earned.into_iter().map(|(id, at)| Earned { id, at }).collect(),
+        peak: merit.peak.map(|peak| peak.round() as i32),
+        full_weeks: merit.full_weeks,
     }))
 }
 
@@ -215,20 +230,25 @@ async fn statistics(db: &PgPool, user: Uuid) -> Result<Statistics> {
 }
 
 async fn ratings(db: &PgPool, user: Uuid) -> Result<Vec<Rating>> {
-    let rows: Vec<(String, f64, f64, i32, i32)> = sqlx::query_as(
-        "SELECT mode, rating, deviation, games, victories FROM rankings
-         WHERE user_id = $1 AND season_id = (SELECT max(id) FROM seasons) ORDER BY mode",
+    type Row = (String, f64, f64, i32, i32, Option<i64>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT mode, rating, deviation, games, victories, CASE WHEN games >= $2 THEN
+            (SELECT 1 + count(*) FROM rankings o WHERE o.season_id = r.season_id AND o.mode = r.mode AND o.games >= $2
+                AND o.rating > r.rating) END
+         FROM rankings r WHERE user_id = $1 AND season_id = (SELECT max(id) FROM seasons) ORDER BY mode",
     )
     .bind(user)
+    .bind(RANKED_PLACEMENT_MATCHES)
     .fetch_all(db)
     .await?;
-    let rating = |(mode, rating, deviation, games, victories): (String, f64, f64, i32, i32)| {
+    let rating = |(mode, rating, deviation, games, victories, rank): Row| {
         Some(Rating {
             mode: Mode::from_name(&mode)?,
             rating: rating.round() as i32,
             deviation: deviation.round() as i32,
             games,
             victories,
+            rank: rank.map(|rank| rank as i32),
         })
     };
     Ok(rows.into_iter().filter_map(rating).collect())

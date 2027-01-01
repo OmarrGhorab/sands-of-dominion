@@ -19,7 +19,7 @@ use futures_util::{SinkExt, StreamExt, stream::SplitStream};
 use protocol::{
     PROTOCOL_VERSION,
     generated::{ABI_VERSION, command, reject},
-    messages::{ClientMessage, MAX_CHAT_CHARS, Mode, ServerMessage},
+    messages::{ClientMessage, MAX_CHAT_CHARS, Mode, Person, ServerMessage},
     wire::{ClientFrame, MAX_CLIENT_FRAME, ServerFrame, THROTTLED},
 };
 use std::{
@@ -114,11 +114,17 @@ async fn hello(app: &App, incoming: &mut SplitStream<WebSocket>, out: &Outbox) -
     }
     let user = auth::identify(&app.db, &token).await?;
     let circle = Circle::load(&app.db, user.id).await?;
-    let rating = game::record::current_rating(&app.db, user.id, Mode::OneVsOne)
+    let rating = game::settlement::current_rating(&app.db, user.id, Mode::OneVsOne)
         .await?
         .rating
         .round() as i32;
-    let conn = app.hub.connect(user.person(), rating, circle, out.clone())?;
+    let profile = auth::profile(&app.db, user.id, false).await?;
+    let person = Person {
+        id: user.id,
+        name: user.name.clone(),
+        look: profile.look,
+    };
+    let conn = app.hub.connect(person, rating, circle, out.clone())?;
     Ok((user, conn))
 }
 
@@ -287,7 +293,7 @@ async fn answer(app: &Arc<App>, user: &User, message: ClientMessage) -> Result<(
             if ranked && user.guest {
                 return Err(Failure::new(ErrorCode::Forbidden, "ranked matches need an account"));
             }
-            let rating = game::record::current_rating(&app.db, user.id, mode).await?;
+            let rating = game::settlement::current_rating(&app.db, user.id, mode).await?;
             app.hub.join_queue(user.id, mode, ranked, rating.rating)
         }
         message => {
