@@ -46,3 +46,428 @@ pub fn well(mut k: Kit) {
     k.pot(0.85, 0.14, 1.4, 0.34)
     k.trough("stone", -0.7, 0.14, 1.4, 1.3, "water", 0.0)
 }
+
+pub fn cistern(mut k: Kit) {
+    // A sunken round pool under a low dome carried on columns.
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 1.5, [ring(5.8, 5.8, 0.0), ring(5.7, 5.7, 0.3), ring(5.3, 5.3, 0.3), ring(5.25, 5.25, 0.55)])
+    k.tone(0.9)
+    k.turn("stone", 0.0, 0.5, 0.0, [pr(2.35, 0.0), pr(2.35, 0.55), pr(2.45, 0.6), pr(2.45, 0.75), pr(2.0, 0.75), pr(2.0, 0.3)], 20u32)
+    k.turn("water", 0.0, 0.9, 0.0, [pr(2.02, 0.0), pr(0.0, 0.01)], 20u32)
+    for i in 0..8u64 {
+        let a = rad(45.0 * i.to_f32() + 22.5)
+        k.column("stone", std.f32.sin(a) * 2.2, 1.2, std.f32.cos(a) * 2.2, 0.16, 1.75)
+    }
+    k.turn("plaster", 0.0, 2.95, 0.0, [pr(1.95, 0.0), pr(2.5, 0.0), pr(2.55, 0.35), pr(2.4, 0.42), pr(2.35, 0.6), pr(2.0, 1.15), pr(1.35, 1.6), pr(0.6, 1.85), pr(0.55, 2.1), pr(0.0, 2.2)], 20u32)
+    for i in 0..6u64 {
+        k.enter(turned(0.0, 0.0, 0.0, 60.0 * i.to_f32() + 30.0))
+        k.enter(bloodshot.Transform3D.at(v(0.0, 4.05, 1.78)).compose(about(v(1.0, 0.0, 0.0), -48.0)))
+        k.surround("stone", 0.26, 0.36, 4, 0.08, 0.1, true)
+        k.dark(0.26, 0.36, 4, 0.03)
+        k.leave()
+        k.leave()
+    }
+    for i in 0..3u64 { k.box("stone", 0.0, 0.3, 2.55 + 0.22 * (2 - i).to_f32() - 0.1, 1.5, 0.22 + 0.24 * i.to_f32(), 0.24) }
+    for (x, z, s) in [(-2.1f32, 2.1f32, 0.5f32), (2.1, 2.05, 0.46), (2.35, 1.6, 0.38)] { k.pot(x, 0.5, z, s) }
+}
+
+/// A tile of aqueduct: a water channel on an arched wall, 4 m high.
+pub fn aqueduct(mut k: Kit) {
+    k.vary = 0.0
+    for s in [-1.0f32, 1.0] { for t in [-1.0f32, 1.0] { k.stack("stone", s * 0.72, 0.0, t * 0.72, 0.0, [ring(0.56, 0.56, 0.0), ring(0.56, 0.56, 2.9)]) } }
+    k.open_box("stone", 0.0, 2.85, 0.0, 2.0, 0.65, 2.0)
+    k.open_box("water", 0.0, 3.5, 0.0, 2.0, 0.12, 2.0)
+}
+/// Its open side: a round arch below, and the channel's wall above.
+pub fn aqueduct_edge(mut k: Kit) {
+    k.vary = 0.0
+    k.enter(turned(1.02, 0.0, 0.0, 90.0))
+    k.arcade("stone", 1, 2.0, 1.3, 2.75, 3.5, 0.3)
+    k.surround("stone_dark", 1.3, 2.75, 6, 0.2, 0.05, false)
+    k.box("stone", 0.0, 3.0, 0.03, 2.0, 0.18, 0.1)
+    k.box("stone", 0.0, 3.5, -0.14, 2.0, 0.42, 0.34)
+    k.box("stone", 0.0, 3.92, -0.13, 2.0, 0.1, 0.44)
+    k.leave()
+}
+
+/// Leafy clumps of overlapping pointed leaves around a centre.
+pub fn Kit.leaves(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, n: u64) {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..n {
+        let a = std.f32.TAU * 0.618 * i.to_f32()
+        let out = if i % 3 == 0 { 0.55 } else { 1.0 }
+        let dir = v(std.f32.sin(a), 0.0, std.f32.cos(a))
+        let side = v(dir.z, 0.0, -dir.x).mul(r * 0.30)
+        let mid = dir.mul(r * 0.6 * out).add(v(0.0, h * (1.15 - 0.35 * out), 0.0))
+        let tip = dir.mul(r * out * 1.1).add(v(0.0, h * (1.1 - 0.75 * out), 0.0))
+        let base = m.positions.len()
+        let up = dir.add(v(0.0, 1.0, 0.0)).unit()
+        m.vertex(v(0.0, 0.0, 0.0), up, 0.0, 0.0)
+        m.vertex(mid.add(side), up, 1.0, 0.5)
+        m.vertex(tip, up, 0.5, 1.0)
+        m.vertex(mid.sub(side), up, 0.0, 0.5)
+        m.triangle(base, base + 1, base + 3)
+        m.triangle(base + 1, base + 2, base + 3)
+    }
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)))
+    k.put("foliage", m)
+    k.leave()
+}
+
+pub fn garden(mut k: Kit) {
+    // Four planted beds around a star-shaped fountain.
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(3.9, 3.9, 0.0), ring(3.85, 3.85, 0.1)])
+    k.tone(0.9)
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] {
+        let x = sx * 1.2
+        let z = sz * 1.2
+        k.rim("stone", x, 0.1, z, 1.35, 1.35, 0.14, 0.26)
+        k.tone(0.7)
+        k.open_box("dirt", x, 0.1, z, 1.1, 0.16, 1.1)
+        k.tone(0.95)
+        k.leaves(x - 0.25, 0.25, z - 0.2, 0.4, 0.5, 11)
+        k.color(0.8, 0.95, 0.7)
+        k.leaves(x + 0.25, 0.25, z + 0.22, 0.34, 0.42, 9)
+        for i in 0..6u64 {
+            if i % 2 == 0 { k.dye(196u8, 52u8, 66u8) } else { k.dye(238u8, 190u8, 84u8) }
+            k.ball("cloth", v(x + k.spread(-0.45, 0.45), 0.25 + k.spread(0.38, 0.55), z + k.spread(-0.45, 0.45)), v(0.085, 0.07, 0.085), 0u32)
+        }
+        k.tone(0.9)
+        // A cypress in each bed.
+        k.pole("trunk", v(x + sx * 0.3, 0.2, z + sz * 0.3), v(x + sx * 0.3, 0.6, z + sz * 0.3), 0.07, 0.06, 5)
+        k.color(0.62, 0.72, 0.62)
+        k.turn("foliage", x + sx * 0.3, 0.45, z + sz * 0.3, [pr(0.12, 0.0), pr(0.3, 0.35), pr(0.27, 1.0), pr(0.14, 1.75), pr(0.0, 2.2)], 7u32)
+        k.tone(0.9)
+    } }
+    k.turn("stone", 0.0, 0.1, 0.0, [pr(0.66, 0.0), pr(0.7, 0.38), pr(0.56, 0.38), pr(0.54, 0.2)], 8u32)
+    k.turn("water", 0.0, 0.34, 0.0, [pr(0.58, 0.0), pr(0.0, 0.01)], 8u32)
+    k.turn("stone", 0.0, 0.3, 0.0, [pr(0.12, 0.0), pr(0.09, 0.55), pr(0.3, 0.68), pr(0.26, 0.7), pr(0.0, 0.66)], 8u32)
+    k.turn("water", 0.0, 0.98, 0.0, [pr(0.25, 0.0), pr(0.05, 0.06), pr(0.0, 0.22)], 7u32)
+}
+
+pub fn public_square(mut k: Kit) {
+    k.tone(0.97)
+    k.stack("stone", 0.0, 0.0, 0.0, 1.0, [ring(5.9, 5.9, 0.0), ring(5.8, 5.8, 0.12)])
+    k.tone(0.78)
+    k.stack("stone_dark", 0.0, 0.1, 0.0, 1.25, [ring(4.5, 4.5, 0.0), ring(4.5, 4.5, 0.04)])
+    k.tone(0.97)
+    k.stack("stone", 0.0, 0.1, 0.0, 1.15, [ring(4.1, 4.1, 0.0), ring(4.1, 4.1, 0.06)])
+    k.tone(0.9)
+    // A two-tier fountain.
+    k.turn("stone", 0.0, 0.14, 0.0, [pr(1.35, 0.0), pr(1.3, 0.1), pr(1.25, 0.5), pr(1.38, 0.55), pr(1.38, 0.66), pr(1.12, 0.66), pr(1.1, 0.35)], 16u32)
+    k.turn("water", 0.0, 0.62, 0.0, [pr(1.14, 0.0), pr(0.0, 0.01)], 16u32)
+    k.turn("stone", 0.0, 0.5, 0.0, [pr(0.26, 0.0), pr(0.16, 0.25), pr(0.16, 0.95), pr(0.68, 1.2), pr(0.72, 1.3), pr(0.6, 1.3), pr(0.5, 1.2)], 12u32)
+    k.turn("water", 0.0, 1.74, 0.0, [pr(0.6, 0.0), pr(0.12, 0.05), pr(0.0, 0.5)], 10u32)
+    for i in 0..4u64 {
+        k.enter(turned(0.0, 0.0, 0.0, 90.0 * i.to_f32() + 45.0))
+        // Benches and lamp posts at the corners.
+        k.box("stone", 0.0, 0.12, 2.45, 1.5, 0.36, 0.42)
+        k.pole("wood_dark", v(1.25, 0.12, 2.15), v(1.25, 2.5, 2.15), 0.06, 0.05, 6)
+        k.turn("brass", 1.25, 2.45, 2.15, [pr(0.06, 0.0), pr(0.18, 0.05), pr(0.14, 0.05)], 6u32)
+        k.turn("glow", 1.25, 2.5, 2.15, [pr(0.12, 0.0), pr(0.14, 0.22), pr(0.0, 0.24)], 6u32)
+        k.turn("brass", 1.25, 2.72, 2.15, [pr(0.18, 0.0), pr(0.05, 0.16), pr(0.0, 0.3)], 6u32)
+        k.leave()
+        k.enter(turned(0.0, 0.0, 0.0, 90.0 * i.to_f32()))
+        k.block("stone", 2.05, 0.12, 2.05, 0.6, 0.55, 0.6, 0.06)
+        k.tone(0.95)
+        k.leaves(2.05, 0.6, 2.05, 0.5, 0.65, 12)
+        k.tone(0.9)
+        k.leave()
+    }
+}
+
+pub fn hospital(mut k: Kit) {
+    // A white court with an arcade, a domed hall and beds of herbs.
+    k.open_box("stone", 0.0, 0.0, 0.0, 5.8, 0.15, 5.8)
+    k.tone(0.98)
+    k.room("plaster", 0.0, 0.1, -1.35, 5.3, 2.8, 3.1, 0.35)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.12, 1.0)))
+    k.arcade("plaster", 4, 1.3, 0.95, 2.1, 2.7, 0.28)
+    k.leave()
+    for s in [-1.0f32, 1.0] { k.box("plaster", s * 2.47, 0.12, 0.45, 0.26, 2.7, 0.9) }
+    k.tone(0.9)
+    k.open_box("dirt", 0.0, 2.78, 0.5, 5.15, 0.1, 1.15)
+    k.box("plaster", 0.0, 2.8, 0.92, 5.2, 0.24, 0.16)
+    k.door("stone", 0.0, 0.12, 0.05, 1.05, 2.0, 0.0)
+    for x in [-1.75f32, 1.75] { k.window("stone", x, 1.0, 0.05, 0.6, 1.0, 0.0) }
+    for z in [-2.0f32, -0.8] { for s in [-1.0f32, 1.0] { k.window("stone", s * 2.63, 1.3, z, 0.6, 1.05, 90.0 * s) } }
+    for x in [-1.6f32, 0.0, 1.6] { k.window("stone", x, 1.3, -2.74, 0.6, 1.05, 180.0) }
+    k.turn("plaster", 0.0, 3.1, -1.35, [pr(1.2, 0.0), pr(1.2, 0.75), pr(1.3, 0.82), pr(1.3, 0.95), pr(1.1, 0.96)], 14u32)
+    for i in 0..6u64 { k.enter(turned(0.0, 3.3, -1.35, 60.0 * i.to_f32())); k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, 1.17))); k.dark(0.3, 0.45, 3, 0.02); k.leave(); k.leave() }
+    k.dye(222u8, 214u8, 196u8)
+    k.dome("plaster", 0.0, 4.05, -1.35, 1.15, 14u32)
+    // A green awning marks the healers' house.
+    k.dye(86u8, 140u8, 104u8)
+    k.awning(0.0, 2.75, 1.0, 1.7, 1.0, 0.45, 0.0, false)
+    for s in [-1.0f32, 1.0] { k.sheet("cloth", v(s * 1.95 - 0.35, 2.55, 1.06), v(s * 1.95 + 0.35, 2.55, 1.06), v(s * 1.95 - 0.35, 0.95, 1.06), v(s * 1.95 + 0.35, 0.95, 1.06), 0.0, 1, 1, false) }
+    k.tone(0.9)
+    for s in [-1.0f32, 1.0] {
+        k.rim("stone", s * 1.85, 0.15, 2.05, 1.7, 1.0, 0.13, 0.22)
+        k.tone(0.7); k.open_box("dirt", s * 1.85, 0.15, 2.05, 1.5, 0.14, 0.8); k.tone(0.95)
+        for i in 0..3u64 { k.leaves(s * 1.85 - 0.5 + 0.5 * i.to_f32(), 0.28, 2.05, 0.27, 0.36, 7) }
+        k.tone(0.9)
+        k.pot(s * 0.75, 0.15, 1.35, 0.4)
+    }
+}
+
+pub fn mosque(mut k: Kit) {
+    let base = 0.35
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(7.9, 7.9, 0.0), ring(7.8, 7.8, 0.3), ring(7.7, 7.7, base)])
+    k.tone(0.95)
+    // The prayer hall: a cube with a great dome and four small ones.
+    k.stack("plaster", 0.0, base, -1.55, 0.0, [ring(7.3, 4.5, 0.0), ring(7.25, 4.45, 0.4), ring(7.05, 4.25, 0.5), ring(7.0, 4.2, 4.1), ring(7.25, 4.45, 4.25), ring(7.25, 4.45, 4.5), ring(6.7, 3.9, 4.5), ring(6.7, 3.9, 4.35)])
+    stepped_crest(mut k, 0.0, base + 4.5, -1.55, 7.2, 4.4)
+    for x in [-2.6f32, 2.6] { for z in [-2.65f32, -0.45] {
+        k.turn("plaster", x, base + 4.35, z, [pr(0.66, 0.0), pr(0.66, 0.45), pr(0.72, 0.5), pr(0.72, 0.58), pr(0.6, 0.6)], 12u32)
+        k.dye(92u8, 150u8, 206u8)
+        k.dome("plaster", x, base + 4.9, z, 0.62, 12u32)
+        k.tone(0.95)
+    } }
+    k.stack("plaster", 0.0, base + 4.35, -1.55, 0.9, [ring(3.9, 3.7, 0.0), ring(3.85, 3.65, 0.8), ring(4.0, 3.8, 0.9), ring(4.0, 3.8, 1.02), ring(3.7, 3.5, 1.05)])
+    k.turn("plaster", 0.0, base + 5.35, -1.55, [pr(1.72, 0.0), pr(1.72, 1.0), pr(1.84, 1.1), pr(1.84, 1.25), pr(1.62, 1.28)], 20u32)
+    for i in 0..10u64 {
+        k.enter(turned(0.0, base + 5.5, -1.55, 36.0 * i.to_f32()))
+        k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, 1.70)))
+        k.surround("stone", 0.4, 0.72, 4, 0.08, 0.08, true)
+        k.dark(0.4, 0.72, 4, 0.02)
+        k.leave()
+        k.leave()
+    }
+    k.dye(92u8, 150u8, 206u8)
+    k.dome("plaster", 0.0, base + 6.6, -1.55, 1.72, 20u32)
+    k.tone(0.95)
+    for s in [-1.0f32, 1.0] { for i in 0..3u64 {
+        let z = -2.9 + 1.35 * i.to_f32()
+        k.window("stone", s * 3.52, base + 1.3, z, 0.65, 1.7, 90.0 * s)
+    } }
+    for i in 0..5u64 { k.window("stone", -2.6 + 1.3 * i.to_f32(), base + 1.3, -3.66, 0.6, 1.7, 180.0) }
+    // The portal: a tall iwan with a blue frame.
+    k.enter(turned(0.0, base, 1.15, 0.0))
+    k.arcade("plaster", 1, 3.0, 1.9, 4.1, 5.5, 0.75)
+    k.surround("stone", 1.9, 4.1, 8, 0.24, 0.08, false)
+    k.dye(92u8, 150u8, 206u8)
+    for x in [-1.32f32, 1.32] { k.box("plaster", x, 0.0, 0.0, 0.18, 5.1, 0.09) }
+    k.box("plaster", 0.0, 4.75, 0.0, 2.8, 0.38, 0.09)
+    k.tone(0.95)
+    k.stack("plaster", 0.0, 5.5, -0.37, 0.0, [ring(3.0, 0.75, 0.0), ring(3.25, 1.0, 0.12), ring(3.25, 1.0, 0.3)])
+    for i in 0..5u64 { step_merlon(mut k, "plaster", -1.3 + 0.65 * i.to_f32(), 5.8, -0.1, 0.5, 0.0) }
+    k.leave()
+    k.door("stone", 0.0, base, 0.62, 1.4, 2.7, 0.0)
+    // The court, closed by arcades.
+    for s in [-1.0f32, 1.0] {
+        k.enter(turned(s * 3.55, base, 2.1, 90.0 * s))
+        k.arcade("plaster", 3, 1.05, 0.72, 1.9, 2.5, 0.28)
+        k.box("plaster", 0.0, 2.5, -0.14, 3.3, 0.16, 0.42)
+        k.leave()
+        k.enter(turned(s * 2.35, base, 3.68, 0.0))
+        k.arcade("plaster", 2, 1.15, 0.78, 1.9, 2.5, 0.28)
+        k.box("plaster", 0.0, 2.5, -0.14, 2.45, 0.16, 0.42)
+        k.leave()
+    }
+    for x in [-1.05f32, 1.05] { k.stack("plaster", x, base, 3.54, 0.0, [ring(0.5, 0.5, 0.0), ring(0.5, 0.5, 2.9), ring(0.62, 0.62, 3.0), ring(0.62, 0.62, 3.15), ring(0.1, 0.1, 3.55)]) }
+    // Washing fountain.
+    k.turn("stone", 0.9, base, 2.3, [pr(0.62, 0.0), pr(0.62, 0.45), pr(0.48, 0.45), pr(0.46, 0.3)], 8u32)
+    k.turn("water", 0.9, base + 0.36, 2.3, [pr(0.5, 0.0), pr(0.0, 0.01)], 8u32)
+    k.column("stone", 0.9, base, 2.3, 0.09, 0.95)
+    for i in 0..3u64 { k.box("stone", 0.0, 0.0, 3.94 - 0.16 * (2 - i).to_f32() - 0.02, 1.7, 0.12, 0.16) }
+    // The minaret stands at the corner of the hall and the court.
+    k.stack("plaster", -3.05, base, 0.75, 0.0, [ring(1.5, 1.5, 0.0), ring(1.45, 1.45, 0.6), ring(1.3, 1.3, 0.8), ring(1.2, 1.2, 7.2), ring(1.65, 1.65, 7.7), ring(1.65, 1.65, 7.85), ring(1.0, 1.0, 7.85)])
+    k.rim("plaster", -3.05, base + 7.85, 0.75, 1.65, 1.65, 0.1, 0.5)
+    k.turn("plaster", -3.05, base + 7.85, 0.75, [pr(0.46, 0.0), pr(0.42, 2.6), pr(0.66, 2.95), pr(0.66, 3.3), pr(0.56, 3.3), pr(0.56, 3.05)], 10u32)
+    for i in 0..4u64 { k.column("plaster", -3.05 + 0.34 * std.f32.sin(rad(90.0 * i.to_f32() + 45.0)), base + 10.9, 0.75 + 0.34 * std.f32.cos(rad(90.0 * i.to_f32() + 45.0)), 0.06, 0.85) }
+    k.turn("plaster", -3.05, base + 11.75, 0.75, [pr(0.3, 0.0), pr(0.52, 0.0), pr(0.52, 0.12), pr(0.4, 0.14)], 10u32)
+    k.dye(92u8, 150u8, 206u8)
+    k.dome("plaster", -3.05, base + 11.87, 0.75, 0.42, 10u32)
+    k.enter(bloodshot.Transform3D.at(v(-3.05, base, 0.75)))
+    for y in [2.4f32, 5.9] { k.stack("plaster", 0.0, y, 0.0, 0.0, [ring(1.3, 1.3, 0.0), ring(1.33, 1.33, 0.0), ring(1.3, 1.3, 0.45), ring(1.1, 1.1, 0.45)]) }
+    k.tone(0.95)
+    for s in 0..4u64 { k.enter(turned(0.0, 0.0, 0.0, 90.0 * s.to_f32())); k.window("stone", 0.0, 3.6, 0.64, 0.42, 1.3, 0.0); k.leave() }
+    k.leave()
+    k.tone(0.95)
+    for (x, z) in [(-1.6f32, 2.9f32), (2.6, 1.5)] {
+        k.block("stone", x, base, z, 0.6, 0.35, 0.6, 0.05)
+        k.color(0.62, 0.72, 0.62)
+        k.turn("foliage", x, base + 0.3, z, [pr(0.1, 0.0), pr(0.28, 0.35), pr(0.25, 1.0), pr(0.13, 1.7), pr(0.0, 2.1)], 7u32)
+        k.tone(0.95)
+    }
+}
+/// Stepped merlons, the crest of the region's civic buildings.
+priv fn step_merlon(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    let s = w / 5.0
+    k.plate_at(mat, [bloodshot.pt2(-w / 2.0, 0.0), bloodshot.pt2(w / 2.0, 0.0), bloodshot.pt2(w / 2.0, s * 1.4), bloodshot.pt2(s * 1.5, s * 1.4), bloodshot.pt2(s * 1.5, s * 2.8), bloodshot.pt2(s * 0.5, s * 2.8), bloodshot.pt2(s * 0.5, s * 4.2)
+        bloodshot.pt2(-s * 0.5, s * 4.2), bloodshot.pt2(-s * 0.5, s * 2.8), bloodshot.pt2(-s * 1.5, s * 2.8), bloodshot.pt2(-s * 1.5, s * 1.4), bloodshot.pt2(-w / 2.0, s * 1.4)], 0.16, 0.08)
+    k.leave()
+}
+pub fn stepped_crest(mut k: Kit, x: f32, y: f32, z: f32, w: f32, d: f32) {
+    let nw = (w / 0.72).to_u64()
+    let nd = (d / 0.72).to_u64()
+    for s in [-1.0f32, 1.0] {
+        for i in 0..nw { step_merlon(mut k, "plaster", x - w / 2.0 + w * (i.to_f32() + 0.5) / nw.to_f32(), y, z + s * (d / 2.0 - 0.14), 0.52, 0.0) }
+        for i in 0..nd { step_merlon(mut k, "plaster", x + s * (w / 2.0 - 0.14), y, z - d / 2.0 + d * (i.to_f32() + 0.5) / nd.to_f32(), 0.52, 90.0) }
+    }
+}
+
+pub fn shrine(mut k: Kit) {
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(3.8, 3.8, 0.0), ring(3.7, 3.7, 0.25), ring(3.2, 3.2, 0.25), ring(3.15, 3.15, 0.45)])
+    k.tone(0.97)
+    for s in 0..4u64 {
+        k.enter(turned(0.0, 0.45, 0.0, 90.0 * s.to_f32()))
+        k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, 1.3)))
+        k.arcade("plaster", 1, 2.6, 1.5, 2.0, 2.7, 0.34)
+        k.surround("stone", 1.5, 2.0, 7, 0.16, 0.06, false)
+        k.leave()
+        k.leave()
+    }
+    k.stack("plaster", 0.0, 3.1, 0.0, 0.0, [ring(2.65, 2.65, 0.0), ring(2.95, 2.95, 0.15), ring(2.95, 2.95, 0.4), ring(2.2, 2.2, 0.45)])
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.stack("plaster", sx * 1.28, 3.5, sz * 1.28, 0.0, [ring(0.36, 0.36, 0.0), ring(0.36, 0.36, 0.3), ring(0.05, 0.05, 0.65)]) } }
+    k.turn("plaster", 0.0, 3.5, 0.0, [pr(1.05, 0.0), pr(1.05, 0.5), pr(1.14, 0.56), pr(1.14, 0.68), pr(0.98, 0.7)], 14u32)
+    k.dye(70u8, 148u8, 132u8)
+    k.dome("plaster", 0.0, 4.2, 0.0, 1.06, 14u32)
+    k.tone(0.9)
+    // A lamp burns over a draped stone.
+    k.block("stone_dark", 0.0, 0.45, 0.0, 0.8, 0.65, 1.3, 0.06)
+    k.dye(70u8, 128u8, 112u8)
+    k.block("cloth", 0.0, 1.05, 0.0, 0.9, 0.14, 1.4, 0.04)
+    k.tone(0.9)
+    k.brazier(1.45, 0.25, 1.62)
+    k.brazier(-1.45, 0.25, 1.62)
+}
+
+pub fn tavern(mut k: Kit) {
+    k.room("plaster", -0.95, 0.0, -0.55, 3.8, 2.7, 2.7, 0.3)
+    k.room("plaster", -1.75, 2.7, -0.85, 2.1, 2.0, 2.0, 0.25)
+    k.raised("stone", -0.95, 0.0, 0.79, 3.5, 2.2, 4, 0.0)
+    k.door("stone", -0.35, 0.0, 0.8, 1.0, 2.0, 0.0)
+    k.window("stone", -1.85, 1.0, 0.78, 0.75, 1.0, 0.0)
+    k.mashrabiya(-1.75, 3.15, 0.1, 1.1, 0.95, 0.0)
+    k.window("stone", -2.82, 1.1, -0.6, 0.65, 0.95, -90.0)
+    k.window("stone", -0.95, 1.1, -1.87, 0.65, 0.95, 180.0)
+    k.chimney("stone", -2.4, 2.7, -1.5, 0.5, 3.0)
+    // A shaded terrace with tables, and a vine on the trellis.
+    k.open_box("stone", 1.95, 0.0, 0.0, 1.9, 0.12, 3.7)
+    for (x, z) in [(1.2f32, -1.7f32), (2.75, -1.7), (1.2, 1.7), (2.75, 1.7)] { k.box("wood_dark", x, 0.1, z, 0.15, 2.5, 0.15) }
+    for x in [1.2f32, 2.75] { k.box("wood_dark", x, 2.55, 0.0, 0.14, 0.15, 3.75) }
+    for i in 0..7u64 { k.box("wood", 1.97, 2.7, -1.68 + 0.56 * i.to_f32(), 1.9, 0.08, 0.1) }
+    k.tone(0.95)
+    for (x, z) in [(1.4f32, -1.3f32), (1.9, -0.8), (2.5, -1.25), (2.3, -0.3), (1.5, -0.2)] { k.leaves(x, 2.65, z, 0.5, 0.25, 9) }
+    for (x, z) in [(1.7f32, -0.9f32), (2.3, -0.5)] { k.dye(104u8, 56u8, 104u8); k.ball("cloth", v(x, 2.5, z), v(0.11, 0.18, 0.11), 0u32) }
+    k.dye(190u8, 110u8, 56u8)
+    k.sheet("cloth", v(1.1, 2.86, 0.35), v(2.85, 2.86, 0.35), v(1.1, 2.8, 1.75), v(2.85, 2.8, 1.75), 0.1, 4, 2, true)
+    k.tone(0.9)
+    for (x, z) in [(1.9f32, -0.75f32), (2.0, 0.95)] {
+        k.pole("wood", v(x, 0.12, z), v(x, 0.68, z), 0.09, 0.08, 6)
+        k.turn("wood", x, 0.66, z, [pr(0.45, 0.0), pr(0.45, 0.08), pr(0.0, 0.08)], 9u32)
+        k.turn("brass", x + 0.1, 0.74, z, [pr(0.08, 0.0), pr(0.11, 0.12), pr(0.05, 0.22), pr(0.0, 0.22)], 6u32)
+        for a in [0.4f32, 2.5, 4.6] { k.turn("leather", x + 0.62 * std.f32.sin(a), 0.12, z + 0.62 * std.f32.cos(a), [pr(0.2, 0.0), pr(0.22, 0.16), pr(0.17, 0.25), pr(0.0, 0.25)], 7u32) }
+    }
+    k.barrel(0.65, 0.0, 1.35, 0.34, 0.9)
+    k.barrel(-1.1, 0.0, 1.3, 0.3, 0.8)
+    // The sign.
+    k.beam("wood_dark", v(0.45, 2.35, 0.75), v(0.45, 2.35, 1.65), 0.09, 0.09)
+    k.enter(turned(0.45, 1.55, 1.3, 90.0)); k.box("wood", 0.0, 0.0, 0.0, 0.66, 0.66, 0.07); k.box("brass", 0.0, 0.15, 0.03, 0.26, 0.32, 0.04); k.leave()
+}
+
+pub fn school(mut k: Kit) {
+    // A madrasa: a court with arcades on three sides, a domed lecture hall and a tall gate.
+    k.tone(0.95)
+    k.open_box("stone", 0.0, 0.0, 0.0, 5.8, 0.18, 5.8)
+    k.room("plaster", 0.0, 0.15, -1.95, 5.5, 1.7, 3.3, 0.3)
+    for s in [-1.0f32, 1.0] {
+        k.room("plaster", s * 2.3, 0.15, 0.55, 0.95, 3.5, 2.6, 0.25)
+        k.enter(turned(s * 1.78, 0.18, 0.55, -90.0 * s))
+        for i in 0..3u64 { k.enter(bloodshot.Transform3D.at(v(-1.05 + 1.05 * i.to_f32(), 0.0, 0.0))); k.surround("stone", 0.62, 1.7, 5, 0.12, 0.08, false); k.dark(0.62, 1.7, 5, 0.02); k.leave() }
+        k.leave()
+        for i in 0..3u64 { k.window("stone", s * 2.74, 1.0, -0.5 + 1.05 * i.to_f32(), 0.42, 0.95, 90.0 * s) }
+    }
+    k.enter(turned(0.0, 0.18, -1.1, 0.0))
+    k.surround("stone", 1.3, 2.5, 7, 0.2, 0.14, false)
+    k.dark(1.3, 2.5, 7, 0.02)
+    k.leave()
+    for x in [-1.45f32, 1.45] { k.window("stone", x, 1.3, -1.1, 0.5, 1.1, 0.0) }
+    for x in [-1.8f32, 0.0, 1.8] { k.window("stone", x, 1.3, -2.78, 0.55, 1.2, 180.0) }
+    k.turn("plaster", 0.0, 3.4, -1.95, [pr(0.82, 0.0), pr(0.82, 0.55), pr(0.9, 0.6), pr(0.9, 0.72), pr(0.76, 0.74)], 12u32)
+    k.dye(92u8, 150u8, 206u8)
+    k.dome("plaster", 0.0, 4.12, -1.95, 0.8, 12u32)
+    k.tone(0.95)
+    k.enter(turned(0.0, 0.15, 2.72, 0.0))
+    k.arcade("plaster", 1, 2.3, 1.25, 2.6, 3.7, 0.55)
+    k.surround("stone", 1.25, 2.6, 7, 0.18, 0.06, false)
+    k.dye(92u8, 150u8, 206u8)
+    k.box("plaster", 0.0, 3.1, 0.0, 2.1, 0.34, 0.07)
+    k.tone(0.95)
+    for i in 0..4u64 { step_merlon(mut k, "plaster", -0.83 + 0.555 * i.to_f32(), 3.7, -0.26, 0.46, 0.0) }
+    k.leave()
+    for s in [-1.0f32, 1.0] { k.stack("plaster", s * 1.95, 0.15, 2.5, 0.0, [ring(1.6, 0.34, 0.0), ring(1.6, 0.28, 2.0), ring(1.6, 0.4, 2.1), ring(1.6, 0.4, 2.25)]) }
+    // Court: a small pool and a shade tree in a pot.
+    k.stack("stone", 0.0, 0.18, 0.7, 0.3, [ring(1.3, 1.3, 0.0), ring(1.3, 1.3, 0.28), ring(1.0, 1.0, 0.28), ring(1.0, 1.0, 0.16)])
+    k.stack("water", 0.0, 0.3, 0.7, 0.25, [ring(1.02, 1.02, 0.0), ring(1.02, 1.02, 0.08)])
+    k.leaves(-1.2, 0.18, 1.85, 0.42, 0.75, 11)
+    k.leaves(1.2, 0.18, 1.85, 0.42, 0.75, 11)
+}
+
+pub fn monument(mut k: Kit) {
+    // An obelisk with a golden sun, which reads at once from far away.
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(3.9, 3.9, 0.0), ring(3.9, 3.9, 0.25), ring(3.3, 3.3, 0.25), ring(3.3, 3.3, 0.5), ring(2.7, 2.7, 0.5), ring(2.7, 2.7, 0.75)])
+    k.stack("stone_dark", 0.0, 0.75, 0.0, 0.0, [ring(1.9, 1.9, 0.0), ring(1.9, 1.9, 0.2), ring(1.65, 1.65, 0.3), ring(1.6, 1.6, 1.5), ring(1.9, 1.9, 1.7), ring(1.9, 1.9, 1.9)])
+    k.tone(0.97)
+    k.stack("plaster", 0.0, 2.65, 0.0, 0.14, [ring(1.15, 1.15, 0.0), ring(0.72, 0.72, 5.6)])
+    k.stack("brass", 0.0, 8.25, 0.0, 0.0, [ring(0.86, 0.86, 0.0), ring(0.86, 0.86, 0.12), ring(0.66, 0.66, 0.14), ring(0.04, 0.04, 0.85)])
+    for y in [3.6f32, 5.6] { let w = 1.15 - 0.43 * (y - 2.65) / 5.6; k.stack("brass", 0.0, y, 0.0, 0.14, [ring(w + 0.02, w + 0.02, 0.0), ring(w + 0.08, w + 0.08, 0.05), ring(w + 0.06, w + 0.06, 0.25), ring(w - 0.05, w - 0.05, 0.27)]) }
+    for s in 0..4u64 {
+        k.enter(turned(0.0, 0.0, 0.0, 90.0 * s.to_f32()))
+        k.roundel("brass", 0.0, 1.75, 0.82, 0.42, 0.0)
+        for i in 0..8u64 {
+            let a = rad(45.0 * i.to_f32())
+            k.beam("brass", v(0.46 * std.f32.cos(a), 1.75 + 0.46 * std.f32.sin(a), 0.84), v(0.62 * std.f32.cos(a), 1.75 + 0.62 * std.f32.sin(a), 0.84), 0.07, 0.05)
+        }
+        k.hanging(0.0, 5.2, 0.47, 0.5, 1.3, 0.0)
+        // Lions lie at the corners.
+        k.enter(turned(1.45, 0.5, 1.45, 45.0))
+        k.block("stone", 0.0, 0.0, 0.0, 0.5, 0.3, 0.9, 0.05)
+        k.limb("stone", [(v(0.0, 0.48, -0.36), 0.15, 0.16), (v(0.0, 0.5, 0.08), 0.17, 0.2), (v(0.0, 0.78, 0.26), 0.16, 0.17), (v(0.0, 0.92, 0.36), 0.1, 0.1)], 7)
+        for x in [-0.13f32, 0.13] { k.box("stone", x, 0.3, 0.3, 0.12, 0.12, 0.3) }
+        k.leave()
+        k.leave()
+    }
+}
+
+pub fn embassy(mut k: Kit) {
+    // A palace with a pillared porch, balconies and flags of several powers.
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(5.8, 5.8, 0.0), ring(5.7, 5.7, 0.35)])
+    k.stack("plaster", 0.0, 0.35, -0.75, 0.0, [ring(5.2, 3.9, 0.0), ring(5.15, 3.85, 0.3), ring(5.0, 3.7, 0.4), ring(4.95, 3.65, 2.9), ring(5.1, 3.8, 3.0), ring(5.1, 3.8, 3.2), ring(4.9, 3.6, 3.3), ring(4.85, 3.55, 5.6), ring(5.15, 3.85, 5.8), ring(5.15, 3.85, 6.1), ring(4.6, 3.3, 6.1), ring(4.6, 3.3, 5.9)])
+    stepped_crest(mut k, 0.0, 6.1, -0.75, 5.1, 3.8)
+    k.turn("plaster", 0.0, 5.9, -0.75, [pr(1.1, 0.0), pr(1.1, 0.6), pr(1.2, 0.68), pr(1.2, 0.8), pr(1.0, 0.82)], 14u32)
+    k.dome("brass", 0.0, 6.7, -0.75, 1.06, 14u32)
+    // Porch.
+    for x in [-1.8f32, -0.6, 0.6, 1.8] { k.column("stone", x, 0.35, 2.3, 0.15, 2.7) }
+    k.stack("stone", 0.0, 3.05, 1.75, 0.0, [ring(4.3, 1.6, 0.0), ring(4.5, 1.8, 0.1), ring(4.5, 1.8, 0.3)])
+    k.rim("stone", 0.0, 3.35, 1.78, 4.4, 1.7, 0.12, 0.5)
+    k.door("stone", 0.0, 0.35, 1.13, 1.3, 2.4, 0.0)
+    for x in [-1.65f32, 1.65] { k.window("stone", x, 1.3, 1.12, 0.65, 1.3, 0.0); k.window("stone", x, 3.9, 1.07, 0.65, 1.4, 0.0) }
+    k.doorway("stone", 0.0, 3.35, 1.08, 0.9, 1.9, 0.0)
+    for s in [-1.0f32, 1.0] {
+        k.mashrabiya(s * 2.44, 3.7, -0.75, 1.4, 1.5, 90.0 * s)
+        for z in [-1.7f32, 0.2] { k.window("stone", s * 2.49, 1.3, z, 0.6, 1.25, 90.0 * s) }
+    }
+    for x in [-1.5f32, 0.0, 1.5] { k.window("stone", x, 1.3, -2.59, 0.6, 1.25, 180.0); k.window("stone", x, 3.9, -2.54, 0.6, 1.25, 180.0) }
+    for i in 0..2u64 { k.box("stone", 0.0, 0.0, 2.82 - 0.16 * (1 - i).to_f32() + 0.02, 2.2, 0.17, 0.2) }
+    k.dye(176u8, 62u8, 48u8)
+    k.open_box("cloth", 0.0, 0.35, 2.0, 1.0, 0.03, 1.5)
+    k.tone(0.9)
+    k.flag("flag", 0.0, 3.85, 2.55, 2.6, 1.0)
+    for (part, x, r, g, b) in [("flag_b", -1.95f32, 62u8, 92u8, 142u8), ("flag_c", 1.95, 224u8, 176u8, 84u8)] {
+        k.pole("wood_dark", v(x, 3.85, 2.5), v(x, 6.1, 2.5), 0.06, 0.045, 6)
+        k.ball("brass", v(x, 6.17, 2.5), v(0.09, 0.11, 0.09), 0u32)
+        k.begin(part, "", v(x, 6.05, 2.5))
+        k.dye(r, g, b)
+        k.sheet_wave("cloth", x + 0.05, 6.05, 2.5, 1.3, 0.85)
+        k.tone(0.9)
+        k.end()
+    }
+}

@@ -409,3 +409,35 @@ pub fn Kit.wheel(mut k: Kit, at: bloodshot.V3, r: f32, w: f32) {
     }
     k.leave()
 }
+
+/// A wall pierced by `n` arches, centred on X, its front at z = 0 and `depth` thick.
+pub fn Kit.arcade(mut k: Kit, mat: str, n: u64, pitch: f32, w: f32, h: f32, top: f32, depth: f32) {
+    let half = pitch * n.to_f32() / 2.0
+    let outline: Vec<bloodshot.Point2> = [bloodshot.pt2(half, top), bloodshot.pt2(-half, top), bloodshot.pt2(-half, 0.0)]
+    let hole = arch(w, h, 6)
+    for i in 0..n {
+        let x = -half + pitch * (i.to_f32() + 0.5)
+        for j in 0..hole.len() {
+            let p = hole[hole.len() - 1 - j]
+            outline.push(bloodshot.pt2(x + p.x, p.y))
+        }
+    }
+    outline.push(bloodshot.pt2(half, 0.0))
+    k.plate(mat, outline, depth)
+}
+/// A round column with a base and a capital.
+pub fn Kit.column(mut k: Kit, mat: str, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    k.turn(mat, x, y, z, [pr(r * 1.5, 0.0), pr(r * 1.5, 0.12), pr(r, 0.2), pr(r * 0.88, h - 0.25), pr(r * 1.5, h - 0.05), pr(r * 1.5, h), pr(0.0, h)], 8u32)
+}
+/// A tapering chimney with a cap; smoke leaves its top.
+pub fn Kit.chimney(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.stack(mat, x, y, z, 0.0, [ring(w * 1.3, w * 1.3, 0.0), ring(w, w, h - 0.3), ring(w * 1.25, w * 1.25, h - 0.22), ring(w * 1.25, w * 1.25, h), ring(w * 0.7, w * 0.7, h), ring(w * 0.7, w * 0.7, h - 0.25)])
+    k.anchor("smoke", x, y + h, z)
+}
+/// A simple round shield or sign hanging flat on a wall.
+pub fn Kit.roundel(mut k: Kit, mat: str, x: f32, y: f32, z: f32, r: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg).compose(about(v(1.0, 0.0, 0.0), 90.0)))
+    k.turn(mat, 0.0, 0.0, 0.0, [pr(r, 0.0), pr(r, 0.05), pr(r * 0.5, 0.1), pr(0.0, 0.12)], 10u32)
+    k.turn("brass", 0.0, 0.10, 0.0, [pr(r * 0.25, 0.0), pr(r * 0.16, 0.06), pr(0.0, 0.07)], 6u32)
+    k.leave()
+}

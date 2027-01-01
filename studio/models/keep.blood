@@ -4,7 +4,10 @@ namespace bloodshot.sod_models
 /// A ribbed dome on a drum, with a brass finial.
 pub fn Kit.dome(mut k: Kit, mat: str, x: f32, y: f32, z: f32, r: f32, sides: u32) {
     k.turn(mat, x, y, z, [pr(r, 0.0), pr(r * 1.07, r * 0.28), pr(r * 0.99, r * 0.62), pr(r * 0.74, r * 0.96), pr(r * 0.38, r * 1.2), pr(r * 0.08, r * 1.36), pr(0.0, r * 1.42)], sides)
+    let keep = k.tint
+    k.tone(0.95)
     k.turn("brass", x, y + r * 1.34, z, [pr(r * 0.05, 0.0), pr(r * 0.13, r * 0.14), pr(r * 0.04, r * 0.24), pr(r * 0.08, r * 0.32), pr(0.0, r * 0.62)], 6u32)
+    k.tint = keep
 }
 
 /// A blind arcade or window bay: a tall arched recess with a window in it.
