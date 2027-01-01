@@ -5,7 +5,7 @@ import { BUILDINGS } from "../generated/data";
 import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag } from "../generated/interface";
 import { View } from "../game/view";
 import { Ground } from "./ground";
-import { ModelBuilder } from "./model";
+import { ModelBuilder, STRIDE } from "./model";
 import { Motion, motionOf } from "./motion";
 import { hitBox, hitGround } from "./picking";
 import { HEIGHT_STEP, yawOfFacing, yawOfRotation } from "./scale";
@@ -151,7 +151,7 @@ test("rays meet hills and boxes where they should", () => {
 test("model parts carry their material, motion and pivots", () => {
   const model = new ModelBuilder({ parts: { body: { pivot: [0, 1, 0] }, arm_r: { pivot: [0.2, 1.4, 0], parent: "body" } } })
     .add(new BoxGeometry(1, 1, 1), "team", "arm_r", new Matrix4().makeTranslation(0, 2, 0)).build();
-  expect(model.vertices.length).toBe(24 * 16);
+  expect(model.vertices.length).toBe(24 * STRIDE);
   expect([...model.vertices.slice(7, 9)]).toEqual([Motion.armRight, Motion.torso]);
   expect(model.vertices[11]).toBeCloseTo(1.4);
   expect(model.height).toBeCloseTo(2.5);

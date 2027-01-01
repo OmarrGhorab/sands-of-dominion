@@ -44,6 +44,12 @@ def studio(size, samples=48, floor=(0.16, 0.125, 0.085)):
     ground.data.materials.append(material)
 
 
+def shown():
+    """Everything that will be in the picture, posed, without floor and lights."""
+    graph = bpy.context.evaluated_depsgraph_get()
+    return [ob.evaluated_get(graph) for ob in bpy.data.objects if ob.type == "MESH" and not ob.hide_render and ob.name != "floor"]
+
+
 def kindle():
     """Lamps where wicks burn. The flames themselves are drawn into the finished pictures, by `shoot`."""
     graph = bpy.context.evaluated_depsgraph_get()

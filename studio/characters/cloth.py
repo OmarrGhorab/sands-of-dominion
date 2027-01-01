@@ -5,7 +5,7 @@ import math
 import bmesh
 import bpy
 import numpy as np
-from mathutils import noise
+from mathutils import Matrix, noise
 from mathutils.bvhtree import BVHTree
 from scipy import ndimage, sparse
 
@@ -79,12 +79,16 @@ def piece(frame, name, group="helper-tights", levels=1):
     bm.to_mesh(made.data)
     bm.free()
     if levels:
-        m = made.modifiers.new("finer", "SUBSURF")
-        m.levels = m.render_levels = levels
-        active(made)
-        bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
-        bpy.ops.object.modifier_apply(modifier=m.name)
+        finer(made, levels)
     return made
+
+
+def finer(ob, levels=1):
+    m = ob.modifiers.new("finer", "SUBSURF")
+    m.levels = m.render_levels = levels
+    active(ob)
+    bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=m.name)
 
 
 def cut(ob, field):
@@ -640,16 +644,17 @@ def skirt(frame, material, top, hem, flare=0.12, pleats=9, trim=0.05, name="skir
     return [finish(made, material, 0.003), extra]
 
 
-def drape(frame, material, begin, spread_, length, name="drape", layers=(), slack=0.5, taut=1.0, arms=True, flare=0.0, pleats=7, seed=1, gap=0.012, head=True, edge=None, trim=0.0, bones=None, free=None, full=0.3):
+def drape(frame, material, begin, spread_, length, name="drape", layers=(), slack=0.5, taut=1.0, arms=True, flare=0.0, pleats=7, seed=1, gap=0.012, head=True, edge=None, trim=0.0, bones=None, free=None, full=0.3, sheet=0.0):
     """Cloth that hangs from a line and lies over whatever is below: headcloths, veils, capes, mail curtains.
     `begin(angle)` gives a start point; `spread_` are the first and last angle, 0 is the front, in degrees. The cloth is a
     string from the line over the body in each direction, and then falls; `taut` is how far it spans hollows. `length` may differ per angle.
-    Below the height `free` nothing holds it and it falls as real cloth does, `full` wider at the end than what it covers."""
+    Below the height `free` nothing holds it and it falls as real cloth does, `full` wider at the end than what it covers.
+    A `sheet` is one flat piece instead, gathered along the line: that much wider than the line itself."""
     tree = under([frame.body, *layers], arms)
     first, last = (math.radians(a) for a in spread_)
     closed = last - first > 6.28
     reach = length if callable(length) else lambda a: length
-    cols, rows = max(40, int((last - first) / math.radians(2.0))), 64
+    cols, rows = max(40, int((last - first) / math.radians(1.5 if sheet else 2.0))), 80 if sheet else 64
     rng = np.random.default_rng(seed)
     verts = np.zeros((rows, cols, 3))
     hang = np.zeros((rows, cols))
@@ -713,22 +718,28 @@ def drape(frame, material, begin, spread_, length, name="drape", layers=(), slac
         def bones(co):
             low = smoothstep(frame.neck + 0.1, frame.neck - 0.03, co[:, 2])
             return {"head": 1 - low, "spine_03": low}
+    sat = frame.seat or (seat.Seat(frame, seat.AT_EASE) if sheet else None)
     if free is not None:
         # The last column of a closed cloth is its first.
         grid = verts[:, :-1] if closed else verts
         across, down = np.linalg.norm(np.roll(grid, -1, 1) - grid, axis=2), np.linalg.norm(np.diff(grid, axis=0), axis=2)
         held = (np.arange(rows)[:, None] < 2) | (hang[:, :grid.shape[1]] < hang[-1, :grid.shape[1]].max() * 0.12) | (grid[..., 2] > free)
         across = across * (1 + full * smoothstep(0, 0.6, np.linspace(0, 1, rows)))[:, None]
+        if sheet:
+            # Cut flat: neighbours are as far apart as they are on the table.
+            along = np.linalg.norm(np.roll(grid[0], -1, 0) - grid[0], axis=1) * sheet
+            flat = hang[:, :grid.shape[1]]
+            across, down = np.hypot(along, np.roll(flat, -1, 1) - flat), np.diff(flat, axis=0)
         points = grid.reshape(-1, 3)
-        if frame.seat:
+        if sat:
             weights = bones(points)
-            points = frame.seat.there(points, weights)
-            solid = frame.seat.solid(points.min(0) - 0.1, points.max(0) + [0.1, 0.3, 0.05])
+            points = sat.there(points, weights)
+            solid = sat.solid(points.min(0) - 0.1, points.max(0) + [0.1, 0.3, 0.05])
         else:
             solid = seat.standing(frame.body, layers, points.min(0) - 0.12, points.max(0) + 0.05, arms)
-        grid = fall(frame, points.reshape(grid.shape), across, down, held, seam=None if closed else 0, soft=2.0, seed=seed, solid=solid)
-        if frame.seat:
-            grid = frame.seat.back(grid.reshape(-1, 3), weights).reshape(grid.shape)
+        grid = fall(frame, points.reshape(grid.shape), across, down, held, seam=None if closed else 0, soft=40.0 if sheet else 2.0, seed=seed, solid=solid)
+        if sat:
+            grid = sat.back(grid.reshape(-1, 3), weights).reshape(grid.shape)
             if closed:
                 weights = {b: np.c_[w.reshape(rows, -1), w.reshape(rows, -1)[:, :1]].ravel() for b, w in weights.items()}
         verts = np.concatenate([grid, grid[:, :1]], 1) if closed else grid
@@ -736,7 +747,7 @@ def drape(frame, material, begin, spread_, length, name="drape", layers=(), slac
     made = new_object(name, flat, [(i * cols + j, (i + 1) * cols + j, (i + 1) * cols + j + 1, i * cols + j + 1) for i in range(rows - 1) for j in range(cols - 1)])
     relax(made, 2, 0.4)
     co = coordinates(made.data)
-    if free is not None and frame.seat:
+    if free is not None and sat:
         weigh(made, weights)
     elif bones:
         weigh(made, bones(co))
@@ -753,12 +764,14 @@ def drape(frame, material, begin, spread_, length, name="drape", layers=(), slac
     return [finish(made, material, 0.0025), extra]
 
 
-def trousers(frame, material, ease=0.034, tuck=None, name="trousers", seed=1):
-    """Wide at the thigh, sagging in rolls over the place where they are tied or tucked in."""
-    tuck = tuck or frame.ankle + 0.19
+def trousers(frame, material, ease=0.034, name="trousers", seed=1, greaves=False):
+    """Wide at the thigh, sagging in rolls over the place where they are tied or tucked in. Under `greaves` they are bound
+    close from the knee down."""
+    low = frame.ankle + 0.17
+    tuck = frame.knee + 0.01 if greaves else low + 0.02
     made = piece(frame, name, levels=2)
     arm, _ = limb(made)
-    cut(made, lambda co: np.minimum.reduce([frame.waist + 0.02 - co[:, 2], co[:, 2] - tuck + 0.02, 0.5 - arm]))
+    cut(made, lambda co: np.minimum.reduce([frame.waist + 0.02 - co[:, 2], co[:, 2] - low, 0.5 - arm]))
     relax(made, 26)
     co = coordinates(made.data)
     z = co[:, 2]
@@ -775,20 +788,33 @@ def trousers(frame, material, ease=0.034, tuck=None, name="trousers", seed=1):
         level = way[:, 2] ** 2
         slack = smoothstep(tuck - 0.01, tuck + 0.06, p[:, 2]) * smoothstep(frame.waist, frame.hip - 0.02, p[:, 2]) * smoothstep(0.01, 0.05, np.abs(p[:, 0]))
         return 1 + slack * (ease / 0.034) * (0.26 * (1 - level) + level * (0.07 + 0.16 * smoothstep(tuck + 0.28, tuck + 0.08, p[:, 2])))
-    settle(made, skin, out, longer, 1 - smoothstep(0, 0.02, np.minimum(z - tuck, frame.waist - z)), seed=seed, slide=0.03)
+    settle(made, skin, out, longer, 1 - smoothstep(0, 0.02, np.minimum(z - (tuck if greaves else low + 0.02), frame.waist - z)), seed=seed, slide=0.03)
+    finer(made)
+    co = coordinates(made.data)
+    # Finer creases below the hem of a tunic, where they show.
+    seen = co[:, 2] < tuck + 0.34
+    z, fine = co[seen, 2], np.zeros(len(co))
+    fine[seen] = (folds(co[seen], seed + 20, 0.03, (0.45, 0.45, 1.1)) * 0.007 + folds(co[seen], seed + 21, 0.017, (0.5, 0.5, 1.0)) * 0.003) * smoothstep(tuck + 0.34, tuck + 0.12, z) * smoothstep(0, 0.05, z - (tuck if greaves else low))
+    inflate(made, fine)
     attribute(made, "edge", np.full(len(co), 2.0))
     wrap(made, frame)
     return [finish(made, material, 0.003)]
 
 
 def boots(frame, material, high=0.24, name="boots", sole=None, straps=None):
-    made = piece(frame, name, levels=2)
+    """Two pieces of leather sewn at heel and instep, on a welted sole: with `straps`, or with the top turned down."""
+    made = piece(frame, name)
+    cut(made, lambda co: frame.ankle + high + 0.05 - co[:, 2])
+    finer(made, 2)
     cut(made, lambda co: frame.ankle + high - co[:, 2])
-    relax(made, 40, 0.5)
+    relax(made, 130, 0.5)
     co = coordinates(made.data)
     z = co[:, 2]
     creases = folds(co, 3, 0.04, (0.35, 0.35, 1.2)) * np.exp(-((z - frame.ankle - 0.035) / 0.055) ** 2)
-    inflate(made, 0.011 + 0.007 * smoothstep(frame.ankle + 0.05, frame.ankle + high, z) + creases * 0.009)
+    shaft = smoothstep(frame.ankle + 0.03, frame.ankle + 0.08, z)
+    slump = folds(co, 11, 0.045, (0.3, 0.3, 1.3)) * 0.007 * shaft + folds(co, 12, 0.02, (0.3, 0.3, 1.2)) * 0.003 * smoothstep(frame.ankle - 0.03, frame.ankle + 0.02, z)
+    cuff = 0 if straps or high < 0.2 else 0.006 * smoothstep(frame.ankle + high - 0.046, frame.ankle + high - 0.042, z)
+    inflate(made, 0.01 + 0.005 * shaft + creases * 0.009 + slump * (1 if np.ndim(cuff) == 0 else cuff == 0) + cuff)
     co = coordinates(made.data)
     bottom = 0.004
     co[:, 2] = np.maximum(co[:, 2], bottom)
@@ -797,6 +823,7 @@ def boots(frame, material, high=0.24, name="boots", sole=None, straps=None):
     wrap(made, frame)
     # Slimmer than the bare foot with its spread toes, and drawn to a blunt point.
     co = coordinates(made.data)
+    seam = np.zeros(len(co))
     for side in (1, -1):
         mine = (co[:, 0] * side > 0) & (co[:, 2] < frame.ankle + 0.04)
         foot = co[mine]
@@ -809,8 +836,15 @@ def boots(frame, material, high=0.24, name="boots", sole=None, straps=None):
         slim = 1 - low * (0.1 + 0.16 * smoothstep(0.72, 1.0, ahead))
         foot[:, 0] = middle + (foot[:, 0] - middle) * slim
         foot[:, 2] *= 1 - 0.12 * low * smoothstep(0.55, 0.9, ahead)
+        # Where the toes bend, the leather has creases.
+        foot[:, 2] -= 0.0028 * sum(np.exp(-((ahead - at - 0.35 * np.abs(foot[:, 0] - middle)) / 0.011) ** 2) for at in (0.61, 0.655, 0.7)) * smoothstep(0.02, 0.035, foot[:, 2])
         co[mine] = foot
+        half = co[:, 0] * side > 0
+        instep = np.abs(co[:, 1] - heel + 0.46 * (heel - toe) + 0.6 * (co[:, 2] - frame.ankle))
+        back = np.where(co[:, 1] > frame.bone("foot_l")[1] + 0.02, np.abs(co[:, 0] - middle[np.argmin(ahead)]), 1)
+        seam[half] = np.maximum(0, 0.02 - np.minimum(np.where(co[:, 2] < frame.ankle + 0.035, instep, 1), back))[half]
     set_coordinates(made.data, co)
+    attribute(made, "seam", seam)
     out = [made]
     for side in "lr":
         # A welted sole that follows the outline of the foot.
@@ -834,24 +868,43 @@ def boots(frame, material, high=0.24, name="boots", sole=None, straps=None):
     out.append(dressed(piping(made, straps or material, 0.005), frame))
     finish(made, material, 0.003)
     if straps:
-        for lift in (0.04, high * 0.55, high * 0.85):
+        for lift in (0.5, 0.82) if high > 0.15 else (0.72,):
             for side in "lr":
-                out.append(ring_on(frame, straps, side, frame.ankle + lift))
+                out += ring_on(frame, straps, side, frame.ankle + lift * high, co)
     return out
 
 
-def ring_on(frame, material, side, z, wide=0.016, out=0.02):
-    """A strap around one lower leg."""
-    skin = frame.skin[(np.abs(frame.skin[:, 2] - z) < 0.034) & ((frame.skin[:, 0] > 0) == (side == "l"))][:, :2]
+def gloves(frame, material, name="gloves"):
+    """Leather on the hands, creased where they bend."""
+    made = piece(frame, name, "body", 1)
+    field = lambda co: np.where(np.abs(co[:, 0]) > 0.3, arm_place(frame, co)[0] - 0.9, -1) * 0.5
+    cut(made, field)
+    relax(made, 2, 0.4)
+    co = coordinates(made.data)
+    open_ = smoothstep(0.05, 0.0, field(co))
+    inflate(made, 0.0032 + 0.004 * open_ + folds(co, 31, 0.012, (1.3, 0.5, 0.5)) * 0.0012 + folds(co, 32, 0.03, (1.4, 0.5, 0.5)) * 0.003 * open_, 2)
+    attribute(made, "edge", np.full(len(co), 2.0))
+    wrap(made, frame)
+    return [dressed(piping(made, material, 0.0032), frame), finish(made, material, 0.0015)]
+
+
+def ring_on(frame, material, side, z, boot, wide=0.017):
+    """A strap around a boot, drawn tight, with its loose end through a buckle."""
+    skin = boot[(np.abs(boot[:, 2] - z) < 0.012) & ((boot[:, 0] > 0) == (side == "l"))][:, :2]
     middle = (skin.min(0) + skin.max(0)) / 2
-    angles = np.linspace(0, 2 * math.pi, 36, endpoint=False)
+    angles = np.linspace(0, 2 * math.pi, 48, endpoint=False)
     way = np.stack([np.cos(angles), np.sin(angles)], 1)
-    r = ((skin - middle) @ way.T).max(0) + out
-    for _ in range(3):
+    r = ((skin - middle) @ way.T).max(0)
+    for _ in range(2):
         r = (np.roll(r, 1) + r + np.roll(r, -1)) / 3
-    verts = [(*(middle + way[j] * (r[j] + o)), z + h) for h, o in ((-wide / 2, 0), (0, 0.003), (wide / 2, 0)) for j in range(36)]
-    faces = [(i * 36 + j, i * 36 + (j + 1) % 36, (i + 1) * 36 + (j + 1) % 36, (i + 1) * 36 + j) for i in range(2) for j in range(36)]
-    return rigid(finish(new_object("strap", verts, faces), material, 0.002), frame, f"calf_{side}")
+    verts = [(*(middle + way[j] * (r[j] + o)), z + h) for h, o in ((-wide / 2, -0.002), (-wide / 2, 0.0015), (0, 0.0025), (wide / 2, 0.0015), (wide / 2, -0.002)) for j in range(48)]
+    faces = [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(4) for j in range(48)]
+    # The buckle sits at the outer side.
+    j = 0 if side == "l" else 24
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.0125, minor_radius=0.0018, major_segments=4, minor_segments=6)
+    bow = bpy.context.object
+    bow.data.transform(Matrix.Translation((*(middle + way[j] * (r[j] + 0.004)), z)) @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Rotation(math.pi / 4, 4, "Z"))
+    return [rigid(finish(made, stuff, 0), frame, f"calf_{side}") for made, stuff in ((new_object("strap", verts, faces), material), (bow, bpy.data.materials["brass"]))]
 
 
 def belt(frame, material, z=None, wide=0.045, out=0.005, name="belt", buckle=None, wound=0, tail=0.0, seed=1):

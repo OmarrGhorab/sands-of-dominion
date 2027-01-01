@@ -11,9 +11,13 @@ onto a mesh. Realistic people need all of these. The project brief allows Blende
 
 - Bodies start from the MakeHuman base mesh (CC0). Clothes, armor and weapons are computed over the body; horses, camels,
   goats and gazelles are modelled from scratch, all in code.
+- Faces (`face.py`) are MakeHuman's shape targets in our own mix. Creases are lines in space, snapped to the skin and painted
+  into a height picture over the body's texture layout; redness, oil and stubble are attributes of the mesh. Hairs start on
+  the skin, and the ones that would cross cloth or mail are removed after dressing.
 - Cloth is simulated with our own solver (`cloth.fall`, `cloth.settle`): a few seconds per garment from fixed seeds, so the
   same code always gives the same folds. Blender's cloth let robes slip through legs and took minutes. A rider's robe falls
-  over saddle and animal first and is then taken back to the standing body it was sewn on (`seat.py`).
+  over saddle and animal first and is then taken back to the standing body it was sewn on (`seat.py`). Headcloths are
+  cut as one flat piece, gathered under the cords, and fall the same way over somebody whose arms hang down.
 - People walk, run, stand and fall as recorded people did (CMU Graphics Lab Motion Capture Database). Blows are staged as
   moments that arms and legs reach for. Gaits of animals are built from the order their feet land in.
 - Small flames come from `fire.py`, a gas solver of our own: fuel leaves a wick, burns where it meets air, and its soot glows by

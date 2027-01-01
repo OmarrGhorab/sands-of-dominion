@@ -1,5 +1,5 @@
 // Checks the skinned figures against the data: every person, rider and animal of the house has one, inside its budget, with the clips its
-// kind needs and whole weights. Usage: node check_figures.mjs [--write], which also renews the catalogue the game reads.
+// kind needs and whole weights, and every unit a picture for the panels. Usage: node check_figures.mjs [--write], which also renews the catalogue the game reads.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 
 const root = new URL("../../", import.meta.url), dir = new URL("client/public/figures/", root);
@@ -9,7 +9,8 @@ const VERTEX = 20, PICTURES = ["color", "surface", "normal"];
 const BUDGET = [[6200, 11000], [1900, 3400], [620, 1050]];
 
 /** Units with a second look. */
-const SECOND = ["villager", "militia", "spearman", "swordsman", "shieldman", "archer", "crossbowman"];
+const SECOND = ["villager", "militia", "spearman", "swordsman", "shieldman", "archer", "crossbowman", "longbowman", "fire_archer", "javelin_thrower",
+  "heavy_infantry", "halberdier", "engineer", "mercenary"];
 
 const wanted = new Map();
 for (const key of ["horse", "goat", "gazelle"]) wanted.set(key, ["work"]);
@@ -33,7 +34,7 @@ for (const [key, clips] of wanted) {
   const head = JSON.parse(file.subarray(4, 4 + length).toString());
   for (const clip of ["idle", "walk", "run", ...clips]) if (!head.clips[clip]) say(`no ${clip} clip`);
   for (const clip of ["walk", "run"]) if (!(head.clips[clip]?.stride > 0.5)) say(`${clip} covers no ground`);
-  if (burning.has(key) !== (head.wick?.bone < head.bones)) say("fire in the wrong hands");
+  if (burning.has(key.replace(/_b$/, "")) !== (head.wick?.bone < head.bones)) say("fire in the wrong hands");
   const rows = Object.values(head.clips).reduce((most, clip) => Math.max(most, clip.first + clip.count), 0);
   if (head.poses[1] !== rows * head.bones * 24) say(`${head.poses[1]} bytes of poses for ${rows} moments of ${head.bones} bones`);
   const triangles = head.levels.map(({ vertices: [first, count], indices: [start, size] }, level) => {
@@ -50,6 +51,10 @@ for (const [key, clips] of wanted) {
   catalogue[key] = { triangles, bytes };
 }
 for (const name of existsSync(dir) ? readdirSync(dir) : []) if (name !== "figures.json" && !wanted.has(name.split(".")[0])) problems.push(`${name}: belongs to nobody`);
+
+const pictures = new URL("client/public/units/", root), shown = existsSync(pictures) ? readdirSync(pictures) : [];
+for (const { key } of units) if (!shown.includes(`${key}.webp`)) problems.push(`${key}: no picture for the panels`);
+for (const name of shown) if (!units.some(({ key }) => name === `${key}.webp`)) problems.push(`units/${name}: belongs to nobody`);
 
 const text = `{\n${Object.entries(catalogue).map(([key, entry]) => `  ${JSON.stringify(key)}: ${JSON.stringify(entry)}`).join(",\n")}\n}\n`;
 const list = new URL("figures.json", dir);

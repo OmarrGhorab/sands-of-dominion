@@ -447,12 +447,13 @@ def fists(rig, skeleton, grip):
 
 
 def hair_to_mesh(ob):
-    """Beards are curves; baking wants triangles."""
-    n = len(ob.data.points)
-    co = np.empty(n * 3, np.float32); ob.data.points.foreach_get("position", co)
-    co = co.reshape(-1, 3, 3)[::3]
+    """Hairs are curves; baking wants triangles, of fewer and wider hairs."""
+    brow = ob.name.endswith(".brows")
+    steps = len(ob.data.points) // len(ob.data.curves)
+    co = np.empty(len(ob.data.points) * 3, np.float32); ob.data.points.foreach_get("position", co)
+    co = co.reshape(-1, steps, 3)[::1 if brow else 3, [0, steps // 2, -1]]
     side = np.cross(co[:, 2] - co[:, 0], [0.3, 0.9, 0.2]); side /= np.linalg.norm(side, axis=1, keepdims=True).clip(1e-6)
-    wide = side[:, None] * np.array([0.0011, 0.001, 0.0004])[None, :, None]
+    wide = side[:, None] * np.array([0.0011, 0.001, 0.0004])[None, :, None] * (0.5 if brow else 1)
     verts = np.stack([co - wide, co + wide], 2).reshape(-1, 3)
     faces = [(b + 2 * i, b + 2 * i + 1, b + 2 * i + 3, b + 2 * i + 2) for b in range(0, len(verts), 6) for i in range(2)]
     made = to_object(f"{ob.name}.mesh", verts, np.array(faces))
@@ -486,7 +487,7 @@ def bake(folder, out, name, triangles=5200):
     for ob in list(bpy.data.objects):
         if ob.type == "CURVES":
             hair_to_mesh(ob)
-        elif ob.name.split(".")[0] == "eyelashes":
+        elif ob.name.endswith(".eyelashes"):
             bpy.data.objects.remove(ob)
     bpy.context.view_layer.update()
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]

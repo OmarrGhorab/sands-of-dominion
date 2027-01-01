@@ -11,7 +11,7 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { MessageKey } from "../../localization";
-import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Loading, Minimap, MinimapPainter, Panel, ScrollArea, Segmented, Select, Tabs } from "../components";
+import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Loading, Minimap, MinimapPainter, Panel, ScrollArea, Segmented, Select, Tabs, UnitArt } from "../components";
 import { NEUTRAL_COLOR, PLAYER_COLORS } from "../art/heraldry";
 import { useText, type Services } from "../context";
 import { CATEGORIES, categoryIcon } from "../hud/BuildMenu";
@@ -82,7 +82,7 @@ function Palette({ state }: { state: State }): JSX.Element {
     );
     case "units": return (
       <ScrollArea horizontal class="sod-cards">
-        {UNITS.map((def, unit) => <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><Icon name={`unit.${def.key}`} /></Card>)}
+        {UNITS.map((def, unit) => <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><UnitArt kind={unit} /></Card>)}
       </ScrollArea>
     );
   }

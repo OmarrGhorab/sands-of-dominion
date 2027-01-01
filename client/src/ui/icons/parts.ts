@@ -69,21 +69,9 @@ export const pickaxe = line("M0 20V-12", 3) + solid("M-16 -6C-10 -15 10 -15 16 -
 export const shield = solid("M0 -13C5 -10 9 -9.5 12 -9.5C12 3 8 11 0 15C-8 11 -12 3 -12 -9.5C-9 -9.5 -5 -10 0 -13Z") + cut("M0 -9V11M-9 0H9", 1.8);
 export const crossbow = line("M0 20V-14", 3.6) + line("M-15 -4C-10 -13 10 -13 15 -4", 3.2) + line("M-15 -4L0 3L15 -4", 1.3);
 
-/** Head and shoulders, the base of every foot soldier. */
+/** Head and shoulders. */
 export const shoulders = solid("M6 46C6 36 12 32.5 19 31L24 34L29 31C36 32.5 42 36 42 46Z") + cut("M19 32.5L24 46L29 32.5", 1.6);
 export const face = softDisc(24, 21, 7.5);
-export const headgear = {
-  cap: solid("M15.5 20C15.5 12 19 9 24 9S32.5 12 32.5 20Z"),
-  cone: solid("M15 21C15 13 21 11 24 3C27 11 33 13 33 21Z") + cut("M15.5 17.5h17", 1.5),
-  nasal: solid("M15 21C15 11 19 8 24 8S33 11 33 21H25.8V28H22.2V21Z"),
-  great: solid("M15 10C18 7 30 7 33 10V27L24 32L15 27Z") + hole("M17 17.5h5.6v2.6H17ZM25.4 17.5H31v2.6h-5.6Z") + cut("M24 21v8M19.5 23v3M28.5 23v3", 1.3),
-  kettle: solid("M11 20C15 17 15 9 24 9S33 17 37 20Z") + cut("M15.5 17h17", 1.4),
-  hood: solid("M12.5 31C12.5 15 17 9 25 6C31 11 35.5 17 35.5 31L30.5 29C31 20 28 16 24 16S17 20 17.5 29Z"),
-  turban: solid("M14 19C12 11 18 7 24 7S36 11 34 19C29 15.5 19 15.5 14 19Z") + cut("M15 15C21 9 27 9 33.5 14", 1.5) + solid("M31 16C36 19 36 27 34 32L30 27C31 23 31 20 30 17Z"),
-  veil: solid("M12.5 33C11 15 17 7 24 7S37 15 35.5 33C31 36 17 36 12.5 33Z") + hole("M16.5 18.5C21 16.5 27 16.5 31.5 18.5V22.5C27 21 21 21 16.5 22.5Z") + disc(21, 20, 1.3) + disc(27, 20, 1.3),
-  crown: solid("M15 21V9L19.5 14L24 6L28.5 14L33 9V21Z") + cut("M15.5 17.4h17", 1.5),
-  band: solid("M16 18C16 11 19 9 24 9S32 11 32 18Z") + cut("M16 16h16", 2) + line("M32 16l5 5", 2.4),
-};
 
 /** Horse head facing left. `armor` adds a plated face. */
 export function horse(armor = false): string {

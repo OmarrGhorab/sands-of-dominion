@@ -2,7 +2,7 @@ import {
   DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, Mesh,
   type BufferAttribute, type Material, type Scene,
 } from "three/webgpu";
-import type { Model } from "./model";
+import { STRIDE, type Model } from "./model";
 import { clamp } from "./scale";
 
 /** Floats per instance: five vectors, read by the shaders in `materials.ts`. */
@@ -119,13 +119,14 @@ export class Batch {
       this.attach(geometry);
       return geometry;
     }
-    const vertices = new InterleavedBuffer(model.vertices, 16);
+    const vertices = new InterleavedBuffer(model.vertices, STRIDE);
     const field = (name: string, size: number, offset: number) => geometry.setAttribute(name, new InterleavedBufferAttribute(vertices, size, offset));
     field("position", 3, 0);
     field("normal", 3, 3);
     field("part", 4, 6);
     field("pivot", 3, 10);
     field("parentPivot", 3, 13);
+    field("tint", 1, 16);
     geometry.setIndex(model.index);
     this.attach(geometry);
     return geometry;

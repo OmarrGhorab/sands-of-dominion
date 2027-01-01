@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Matrix
 
 from cloth import (CENTRE, attribute, bind, borrow, cut, dressed, finish, inflate, outside, piece, piping, relax,
-                   rigid, smoothstep, trunk_only, weave, weigh)
+                   rigid, smoothstep, trunk_only, under, weave, weigh)
 from headgear import ball, mesh_object
 from people import coordinates
 
@@ -540,7 +540,40 @@ def cuirass(frame, metal, out=0.03, low=None, name="cuirass", ridge=0.014, trim=
     return [finish(made, metal, 0.003), rim]
 
 
-def plates_on(frame, metal, bone, tip, side, share=(0.1, 0.9), radius=(0.062, 0.05), cover=250, name="greave", trim=None):
+def mirror(frame, metal, trim, layers, size=0.1, drop=0.185):
+    """A round polished plate on the breast and one on the back, with a raised star: worn over mail or a breastplate."""
+    tree = under([frame.body, *layers], arms=False)
+    n, rings = 64, 18
+    made = []
+    for ahead in (-1, 1):
+        middle = frame.shoulder - (drop if ahead < 0 else drop - 0.03)
+        face = [tree.ray_cast((x, ahead, middle + z), (0, -ahead, 0))[0].y * ahead for x, z in ((0, 0), (0, 0.06), (0, -0.06), (0.06, 0), (-0.06, 0))]
+        lean = (face[1] - face[2]) / 0.12
+        # It rests on the highest of these points.
+        rest = max(y - lean * z for y, z in zip(face, (0, 0.06, -0.06, 0, 0)))
+        def at(x, z, up):
+            r = math.hypot(x, z) / size
+            high = 0.011 * (1 - r * r) + 0.004 * math.exp(-((r - 0.93) / 0.05) ** 2) + 0.002 * math.exp(-((r - 0.68) / 0.03) ** 2) + 0.007 * math.exp(-(r / 0.16) ** 4)
+            return (x, ahead * (rest + lean * z + high + up), middle + z)
+        place = lambda a, r, up=0.0: at(math.sin(a) * r * size, math.cos(a) * r * size, up)
+        verts = [place(0, 0)] + [place(2 * math.pi * j / n, i / rings) for i in range(1, rings + 1) for j in range(n)]
+        faces = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)] + [(1 + (i - 1) * n + j, 1 + (i - 1) * n + (j + 1) % n, 1 + i * n + (j + 1) % n, 1 + i * n + j) for i in range(1, rings) for j in range(n)]
+        plate = mesh_object("mirror", verts, faces if ahead > 0 else [f[::-1] for f in faces])
+        attribute(plate, "edge", np.full(len(verts), 2.0))
+        made.append(finish(plate, metal, 0.002))
+        made.append(finish(sweep("rim", [place(2 * math.pi * j / n, 1) for j in range(n + 1)], [0.0045] * (n + 1), 6), trim, 0))
+        for turned in (0, 1):
+            corners = [(math.sin(a) * 0.63 * size, math.cos(a) * 0.63 * size) for a in (math.pi * (k / 2 + turned / 4) for k in range(5))]
+            line = [at(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.0012) for (x0, z0), (x1, z1) in zip(corners, corners[1:]) for t in np.linspace(0, 1, 7)[:-1]]
+            made.append(finish(sweep("star", [*line, line[0]], [0.0028] * (len(line) + 1), 6), trim, 0))
+        for k in range(8):
+            made.append(ball(place(math.pi * (k + 0.5) / 4, 0.81), 0.0034, trim, 8))
+    for ob in made:
+        rigid(ob, frame, "spine_03")
+    return made
+
+
+def plates_on(frame, metal, bone, tip, side, share, lift, cover=250, name="greave", trim=None):
     """A plate around part of a limb: bracers and greaves, shaped to the limb itself."""
     a, b = frame.bone(f"{bone}_{side}"), frame.bone(f"{tip}_{side}")
     long = np.linalg.norm(b - a)
@@ -550,6 +583,9 @@ def plates_on(frame, metal, bone, tip, side, share=(0.1, 0.9), radius=(0.062, 0.
     out -= way * (out @ way); out /= np.linalg.norm(out)
     across = np.cross(way, out)
     near = frame.skin[np.abs(np.sign(frame.skin[:, 0]) - sign) < 0.5]
+    if bone == "calf":
+        # Over boots and trousers.
+        near = np.vstack([near] + [worn[worn[:, 0] * sign > 0] for worn in (coordinates(bpy.data.objects[key].data) for key in ("boots", "trousers"))])
     rows, cols, verts = 16, 30, []
     for i in range(rows):
         t = i / (rows - 1)
@@ -560,8 +596,8 @@ def plates_on(frame, metal, bone, tip, side, share=(0.1, 0.9), radius=(0.062, 0.
         for j in range(cols):
             g = (j / (cols - 1) - 0.5) * math.radians(cover)
             d = out * math.cos(g) + across * math.sin(g)
-            reach = (flat @ d).max() if len(flat) else radius[0]
-            verts.append(at + d * (reach + radius[1] + 0.005 * math.exp(-(g / 0.16) ** 2)))
+            reach = (flat @ d).max() if len(flat) else 0.06
+            verts.append(at + d * (reach + lift + (0.01 if bone == "calf" else 0.005) * math.exp(-(g / 0.13) ** 2)))
     ob = mesh_object(name, verts, [(i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j) for i in range(rows - 1) for j in range(cols - 1)])
     relax(ob, 2)
     made = [piping(ob, trim or metal, 0.0026), finish(ob, metal, 0.0025)]

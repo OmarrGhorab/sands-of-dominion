@@ -1,7 +1,7 @@
-import type { BuildingKey, GoodKey, UnitKey } from "../../generated/data";
+import type { BuildingKey, GoodKey } from "../../generated/data";
 import {
-  arch, arrow, axe, battlement, bow, box, coin, courses, crescent, crossbow, cut, disc, face, flame, ground, hammer, headgear, hole, holeDisc,
-  horse, house, line, palm, pickaxe, place, ring, sabre, shield, shoulders, soft, softDisc, softLine, solid, spear, starHole, sword, wheel,
+  arch, arrow, axe, battlement, bow, box, courses, crescent, crossbow, cut, disc, face, flame, ground, hammer, hole, holeDisc,
+  horse, house, line, palm, pickaxe, place, ring, shield, shoulders, soft, softDisc, softLine, solid, spear, sword, wheel,
 } from "./parts";
 
 const ear = (x: number, y: number, scale: number, turn = 0): string => place(
@@ -34,45 +34,13 @@ export const GOOD_ICONS: Record<GoodKey, string> = {
 };
 
 const wagon = (y: number): string => wheel(11, y, 5) + wheel(36, y, 5);
-const rider = (weapon: string, armor = false): string => weapon + place(horse(armor), 8, 7, 0.86);
-const soldier = (head: string, weapon: string, front = ""): string => weapon + place(shoulders + face + head, 0, 2, 0.95) + front;
 
-export const UNIT_ICONS: Record<UnitKey, string> = {
-  villager: place(shoulders + face + headgear.turban, 4, 0) + softLine("M7 45V12", 3) + solid("M3 6C8 4 13 7 14 13L3 11Z"),
-  militia: soldier(headgear.cap, place(line("M0 20V0", 3) + solid("M-3 2L-5 -16C-4 -21 4 -21 5 -16L3 2Z"), 41, 24, 0.95, 8)),
-  spearman: soldier(headgear.cone, place(spear, 42, 24, 1.05)),
-  swordsman: soldier(headgear.nasal, place(sword, 41, 22, 0.95, 6)),
-  shieldman: soldier(headgear.nasal, "", place(hole("M0 -16C6 -12.5 11 -12 14.5 -12C14.5 4 10 14 0 19C-10 14 -14.5 4 -14.5 -12C-11 -12 -6 -12.5 0 -16Z") + shield, 31, 32, 0.98)),
-  heavy_infantry: soldier(headgear.great, place(sword, 42, 22, 0.95, 6), place(hole("M0 -16C6 -12.5 11 -12 14.5 -12C14.5 4 10 14 0 19C-10 14 -14.5 4 -14.5 -12C-11 -12 -6 -12.5 0 -16Z") + shield, 11, 35, 0.72)),
-  halberdier: soldier(headgear.kettle, place(line("M0 22V-20", 2.6) + solid("M0 -24L2.5 -16H-2.5Z") + solid("M1 -15L9 -18C11 -12 11 -8 9 -3L1 -6Z") + solid("M-1 -13L-7 -10L-1 -8Z"), 38, 25, 1)),
-  royal_guard: place(sabre, 7, 22, 0.9, -8, true) + place(sabre, 40, 22, 0.9, 8) + place(shoulders + face + headgear.nasal + solid("M24 9C21 4 26 0 31 1C28 3 28 6 26 9Z"), 1.5, 2, 0.94) + starHole(24.5, 41, 5),
-  archer: soldier(headgear.hood, place(bow, 41, 24, 1)),
-  longbowman: soldier(headgear.hood, place(bow, 42, 24, 1.25) + place(arrow, 6, 24, 1)),
-  crossbowman: soldier(headgear.kettle, "", place(hole("M-18 -3C-12 -17 12 -17 18 -3L3 8V20H-3V8Z") + crossbow, 24, 34, 0.9, 28)),
-  fire_archer: soldier(headgear.hood, place(arrow, 42, 30, 0.9) + flame(41, 9, 0.62)),
-  javelin_thrower: soldier(headgear.band, place(spear, 39, 24, 1, 12) + place(spear, 45, 27, 0.9, 12)),
-  scout: rider(line("M40 45V5", 2.4) + solid("M40 4L24 8L40 15Z")),
-  light_cavalry: rider(place(sabre, 40, 20, 0.95, 12)),
-  heavy_cavalry: rider(place(sword, 41, 20, 0.95, 10), true),
-  desert_rider: crescent(35, 12, 9) + place(horse(), 2, 7, 0.86) + cut("M17 31l6 -4M15 27l6 -4", 1.7),
-  lancer: place(line("M0 26V-16", 2.8) + solid("M0 -24L3.5 -13H-3.5Z") + solid("M1 -12L12 -8L1 -4Z"), 38, 26, 1, 10) + place(horse(), 0, 7, 0.86),
-  mounted_archer: rider(place(bow, 39, 18, 0.95, 20)),
-  mounted_commander: rider(place(solid("M-9 6V-5L-4.5 -1L0 -8L4.5 -1L9 -5V6Z"), 36, 10, 1.05), true),
-  engineer: soldier(headgear.cap, place(hammer, 40, 24, 0.95, 8)),
-  medic: soldier(
-    solid("M13 32C12 15 17 8 24 8S36 15 35 32L30 29C31 20 28 16 24 16S17 20 18 29Z"), "",
-    hole("M29 25H45V46H25V39Z") + solid("M33 26h8v5c4 3 5 6 5 9c0 4-3 6-9 6s-9-2-9-6c0-3 1-6 5-9Z") + cut("M37 35v8M33 39h8", 2.4),
-  ),
-  mercenary: soldier(headgear.turban, place(sabre, 41, 20, 0.95, 6), holeDisc(11, 37, 9.5) + coin(11, 37, 8)),
-  infiltrator: soldier(headgear.veil, place(solid("M-2.6 4L0 -15L2.6 4ZM-6 4H6V7H-6ZM-1.6 7H1.6V14H-1.6Z"), 42, 30, 1)),
-  standard_bearer: line("M38 46V3", 2.8) + solid("M36 5H12L17 12L12 19H36Z") + place(shoulders + softDisc(24, 21, 7.5) + headgear.cap, 1, 17, 0.64),
-  commander: soldier(headgear.crown, place(sword, 42, 22, 0.95, 6), starHole(23, 41.5, 5)),
+/** Signs for what these units stand for. The units themselves are shown with pictures. */
+export const UNIT_ICONS = {
+  medic: place(shoulders + face + solid("M13 32C12 15 17 8 24 8S36 15 35 32L30 29C31 20 28 16 24 16S17 20 18 29Z"), 0, 2, 0.95)
+    + hole("M29 25H45V46H25V39Z") + solid("M33 26h8v5c4 3 5 6 5 9c0 4-3 6-9 6s-9-2-9-6c0-3 1-6 5-9Z") + cut("M37 35v8M33 39h8", 2.4),
   catapult: wagon(40) + solid("M4 31H43V36H4Z") + line("M30 31L13 9", 4) + solid("M4 9C5 3 14 1 18 6L11 14C7 14 4 12 4 9Z") + softLine("M30 31V17L38 31", 3),
   trebuchet: softLine("M14 43L24 17L34 43M18 34H30", 3.2) + line("M7 31L41 7", 3.6) + solid("M3 28H13V39H3Z") + line("M41 7C46 12 45 17 42 21", 1.8) + disc(41, 24, 3.6) + solid("M8 42h32v4H8Z"),
-  battering_ram: wagon(41) + solid("M4 16L24 5L44 16V20H4Z") + cut("M12 12v8M20 8v12M28 8v12M36 12v8", 1.5) + softLine("M9 20V35M39 20V35M18 20v6M30 20v6", 2.4) + solid("M4 26H39V33H4L0 29.5Z") + cut("M8 26v7", 1.8),
-  siege_tower: solid("M12 9H36V39H12Z") + solid(battlement(10, 3, 28, 11, 4, 3)) + cut("M12 19H36M12 29H36", 1.8) + hole(box(20, 12, 8, 7)) + hole(box(20, 22, 8, 5)) + line("M36 13L46 19", 3) + wheel(15, 41, 4.5) + wheel(33, 41, 4.5),
-  ballista: line("M4 12C12 20 12 20 20 20M44 12C36 20 36 20 28 20", 3.6) + line("M4 12L24 33L44 12", 1.4) + place(arrow, 24, 22, 1.05) + softLine("M24 32L12 45M24 32L36 45M24 30V45", 3) ,
-  mobile_shield: solid("M7 6H41V36H7Z") + cut("M15.5 6V36M24 6V36M32.5 6V36", 1.7) + cut("M7 14H41M7 28H41", 1.7) + hole(box(19, 18, 10, 4)) + wagon(41),
   caravan: solid("M4 15C4 10 9 9 12 11L14 17C16 22 18 20 20 15C22 9 27 9 30 15C32 11 37 11 40 17L43 26V33H39L38 44H34L33 33H20L19 44H15L14 31C8 28 8 22 8 18L4 18Z") + hole("M21 14H31L33 24H19Z") + solid("M22.5 15.5H29.5L31 22.5H21Z") + softLine("M43 26l2 8", 2),
 };
 const workshop = (sign: string): string => house(4, 21, 26, 21) + hole(arch(12, 42, 9, 13)) + hole(box(21, 27, 5, 5)) + sign + ground;

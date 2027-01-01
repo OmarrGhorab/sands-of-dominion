@@ -181,14 +181,14 @@ test("a map is drawn, saved and played", async ({ page }) => {
   await page.mouse.move(560, 260, { steps: 5 });
   await page.mouse.up();
   await expect.poll(water).toBeGreaterThan(before + 5);
-  // A slow machine draws the last tiles of the stroke after the pointer is up.
-  let drawn = 0;
-  await expect.poll(async () => { const last = drawn; return (drawn = await water()) - last; }, { intervals: [1000] }).toBe(0);
   await button("Name and goals").click();
   await page.getByLabel("Name", { exact: true }).fill("Two lakes");
   await button("Done").click();
   await button("Save and play").click();
   await page.waitForFunction(() => window.sod?.match.tick > 5, undefined, { timeout: 45_000 });
+  // Counted here and not in the editor, where a slow machine still draws the end of the stroke long after the pointer is up.
+  const drawn = await water();
+  expect(drawn).toBeGreaterThan(before + 5);
   await page.keyboard.press("Escape");
   await button("Leave match").click();
   await page.getByRole("dialog").last().getByRole("button", { name: "Leave match", exact: true }).click();
