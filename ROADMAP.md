@@ -9,5 +9,5 @@
 | 4 | Castle siege battle | Done |
 | 5 | Single-player skirmish with computer opponents | Playable; balance continues |
 | 6 | Online 1v1 | Done, tested with two browsers against a local server; not hosted |
-| 7 | Campaign, diplomacy, water, trade, map editor, spectating | Done; spectating and shared maps still lack a browser test against the real server |
+| 7 | Campaign, diplomacy, water, trade, map editor, spectating | Done, with a survival mode |
 | 8 | Polish and release | |

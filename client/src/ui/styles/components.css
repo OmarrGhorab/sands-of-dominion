@@ -86,7 +86,7 @@
 .sod-select > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sod-select .sod-emblem, .sod-option .sod-emblem { inline-size: 1.5em; block-size: 1.75em; }
 .sod-select-arrow { inline-size: 0.8em; block-size: 0.8em; transform: rotate(180deg); color: var(--sod-highlight); }
-.sod-listbox { position: fixed; pointer-events: auto; max-block-size: 50vh; overflow-y: auto; scrollbar-width: none; padding: 4px; background: var(--sod-panel); border: 2px solid var(--sod-trim); border-radius: 4px; box-shadow: var(--sod-shadow); }
+.sod-listbox { position: fixed; z-index: 20; pointer-events: auto; max-block-size: 50vh; overflow-y: auto; scrollbar-width: none; padding: 4px; background: var(--sod-panel); border: 2px solid var(--sod-trim); border-radius: 4px; box-shadow: var(--sod-shadow); }
 .sod-option { --sod-icon-cut: var(--sod-panel); display: flex; align-items: center; gap: 0.6em; min-block-size: 2.5em; padding: 0.25em 0.7em; border-radius: 2px; cursor: pointer; }
 .sod-option > span { flex: 1; }
 .sod-option > .sod-icon { inline-size: 1em; block-size: 1em; color: var(--sod-highlight); }

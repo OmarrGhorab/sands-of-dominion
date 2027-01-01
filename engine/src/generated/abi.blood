@@ -171,6 +171,7 @@ pub const EVENTKIND_CARAVAN_ARRIVED: i32 = 23
 pub const EVENTKIND_VILLAGE_CAPTURED: i32 = 24
 pub const EVENTKIND_GOLD_LOW: i32 = 25
 pub const EVENTKIND_DISEASE: i32 = 26
+pub const EVENTKIND_RAID: i32 = 27
 
 // Diplomacy
 pub const DIPLOMACY_DECLARE_WAR: i32 = 0

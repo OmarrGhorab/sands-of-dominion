@@ -9,7 +9,7 @@ const { goods } = await json("data/goods.json");
 const { buildings } = await json("data/buildings.json");
 const { units } = await json("data/units.json");
 const { technologies } = await json("data/technologies.json");
-const { personalities, difficulties } = await json("data/personalities.json");
+const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
@@ -57,7 +57,7 @@ const perTile = schema.units_per_tile;
 const unitMask = (list = []) => list.reduce((mask, key) => mask | (1n << BigInt(index(units, key, "unit"))), 0n);
 const bool = (v) => (v ? "true" : "false");
 const none = 255;
-for (const p of personalities) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
+for (const p of [...personalities, ...raids.waves.map((army) => ({ army }))]) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
 
 const buildingRow = (b) => `        BuildingDef {
             role: .${pascal(b.role)}, category: ${index([...new Set(buildings.map((x) => x.category))], b.category, "category")}
@@ -117,7 +117,7 @@ pub struct TechnologyDef { pub at: i32, pub cost: [i32; ${goods.length}], pub ti
 
 pub struct PersonalityDef {
     pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
-    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub layout: i32, pub army: [i32; ${units.length}]
+    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; ${units.length}]
 }
 
 @derive(Copy)
@@ -154,7 +154,12 @@ ${technologies.map((t) => `    TechnologyDef { at: ${index(buildings, t.at, "bui
 ]
 
 pub const PERSONALITY: [PersonalityDef; ${personalities.length}] = [
-${personalities.map((p) => `    PersonalityDef { aggression: ${p.aggression}, economy: ${p.economy}, defense: ${p.defense}, expansion: ${p.expansion}, trade: ${p.trade}, first_attack_day: ${p.first_attack_day}, attack_size: ${p.attack_size}, raids: ${bool(p.raids)}, layout: ${layouts.indexOf(p.layout)}, army: ${u32s(units.map((u) => p.army[u.key] ?? 0))} }`).join("\n")}
+${personalities.map((p) => `    PersonalityDef { aggression: ${p.aggression}, economy: ${p.economy}, defense: ${p.defense}, expansion: ${p.expansion}, trade: ${p.trade}, first_attack_day: ${p.first_attack_day}, attack_size: ${p.attack_size}, raids: ${bool(p.raids)}, nomad: ${bool(p.nomad)}, layout: ${layouts.indexOf(p.layout)}, army: ${u32s(units.map((u) => p.army[u.key] ?? 0))} }`).join("\n")}
+]
+pub const RAID_FIRST_DAY: i32 = ${raids.first_day}
+pub const RAID_EVERY_DAYS: i32 = ${raids.every_days}
+pub const RAID: [[i32; ${units.length}]; ${raids.waves.length}] = [
+${raids.waves.map((wave) => `    ${u32s(units.map((u) => wave[u.key] ?? 0))}`).join("\n")}
 ]
 pub const DIFFICULTY: [DifficultyDef; ${difficulties.length}] = [
 ${difficulties.map((d) => `    DifficultyDef { think_ticks: ${d.think_seconds * tps}, income_percent: ${d.income_percent}, skill: ${d.skill} }`).join("\n")}
@@ -245,6 +250,9 @@ export const UNITS: readonly UnitDef[] = ${JSON.stringify(strip(units), null, 0)
 export const TECHNOLOGIES: readonly TechnologyDef[] = ${JSON.stringify(strip(technologies))};
 export const PERSONALITIES: readonly PersonalityKey[] = ${JSON.stringify(personalities.map((p) => p.key))};
 export const DIFFICULTIES: readonly DifficultyKey[] = ${JSON.stringify(difficulties.map((d) => d.key))};
+/** What a nomad realm sends. Waves grow with the difficulty and with the number of people against them. */
+export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: raids.every_days, waves: raids.waves.length })} as const;
+export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
 export const BALANCE = ${JSON.stringify(balance)} as const;
 `;
 

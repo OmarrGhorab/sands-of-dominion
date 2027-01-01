@@ -297,6 +297,7 @@ pub fn World.set_relation(mut w: World, a: i32, b: i32, relation: i32) {
 
 pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold: i32) -> i32 {
     if other < 0 || other >= MAX_PLAYERS || other == player || !w.players[ix(other)].alive { return REJECT_NO_SUCH_TARGET }
+    if w.nomad(other) { return REJECT_NOT_AVAILABLE }
     let now = w.relation_of(player, other)
     // Teams chosen before the match stay teams.
     let sworn = w.players[ix(player)].team == w.players[ix(other)].team
@@ -341,7 +342,7 @@ pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold:
 priv fn World.autopilot(mut w: World, player: i32, lord: i32, difficulty: i32) -> i32 {
     let p = ix(player)
     if lord == 0 { w.players[p].steward = false; return REJECT_OK }
-    if lord < 0 || lord > PERSONALITY.len().to_i32() || difficulty < 0 || difficulty >= DIFFICULTY.len().to_i32() { return REJECT_NOT_AVAILABLE }
+    if lord < 0 || lord > PERSONALITY.len().to_i32() || difficulty < 0 || difficulty >= DIFFICULTY.len().to_i32() || PERSONALITY[ix(lord - 1)].nomad { return REJECT_NOT_AVAILABLE }
     w.players[p].steward = true
     w.players[p].personality = lord - 1
     w.players[p].difficulty = difficulty

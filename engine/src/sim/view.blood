@@ -162,6 +162,7 @@ priv fn World.work_share(w: World, slot: i32) -> i32 {
 
 pub fn World.score(w: World, p: i32) -> i32 {
     let q = w.players[ix(p)]
+    if w.nomad(p) { return w.raids_sent(p) }
     q.population * 10 + q.army * 15 + q.kills * 20 + w.stock(p, GOLD) / 20 + q.happiness * 2
 }
 

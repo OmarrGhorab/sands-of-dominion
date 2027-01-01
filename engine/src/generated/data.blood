@@ -35,7 +35,7 @@ pub struct TechnologyDef { pub at: i32, pub cost: [i32; 21], pub ticks: i32, pub
 
 pub struct PersonalityDef {
     pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
-    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub layout: i32, pub army: [i32; 33]
+    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; 33]
 }
 
 @derive(Copy)
@@ -1062,13 +1062,28 @@ pub const TECHNOLOGY: [TechnologyDef; 10] = [
     TechnologyDef { at: 54, cost: [500, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ticks: 1800, effect: 9, value: 25, after: 5 }
 ]
 
-pub const PERSONALITY: [PersonalityDef; 6] = [
-    PersonalityDef { aggression: 90, economy: 45, defense: 25, expansion: 80, trade: 20, first_attack_day: 6, attack_size: 14, raids: true, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 35, 0, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 70, economy: 50, defense: 40, expansion: 45, trade: 30, first_attack_day: 8, attack_size: 9, raids: true, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 35, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
-    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+pub const PERSONALITY: [PersonalityDef; 7] = [
+    PersonalityDef { aggression: 90, economy: 45, defense: 25, expansion: 80, trade: 20, first_attack_day: 6, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 35, 0, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 70, economy: 50, defense: 40, expansion: 45, trade: 30, first_attack_day: 8, attack_size: 9, raids: true, nomad: false, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 35, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
+    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+]
+pub const RAID_FIRST_DAY: i32 = 4
+pub const RAID_EVERY_DAYS: i32 = 2
+pub const RAID: [[i32; 33]; 10] = [
+    [0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 8, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 10, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+    [0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 10, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 16, 10, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0]
 ]
 pub const DIFFICULTY: [DifficultyDef; 6] = [
     DifficultyDef { think_ticks: 160, income_percent: 100, skill: 10 }

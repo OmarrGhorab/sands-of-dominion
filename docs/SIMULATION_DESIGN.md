@@ -94,6 +94,13 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
 
+### Nomads
+
+A computer player with a `nomad` personality (`raiders`) has no keep, economy or diplomacy. From day `raids.first_day` of
+`data/personalities.json` it sends a wave every `every_days` days from its start towards the nearest enemy. A wave is its
+row in the file times (50 + the difficulty's skill) percent, times the number of people who play against it. It is defeated
+when its last wave has come and nobody of it is left. Its `score` in the view is the number of waves sent.
+
 A mission is a config plus a list of these commands (`client/src/campaign/missions.ts`). With objectives set, a human's
 team wins when one of its players has met all of them; `Player.objectives` holds one bit for each.
 

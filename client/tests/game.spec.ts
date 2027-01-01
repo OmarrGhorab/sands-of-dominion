@@ -192,3 +192,17 @@ test("a map is drawn, saved and played", async ({ page }) => {
   await expect.poll(water).toBe(drawn);
   expect(errors).toEqual([]);
 });
+
+test("survival sets raiders against the castle", async ({ page }) => {
+  const errors = await open(page, "/?sharpness=0.25");
+  await page.getByRole("button", { name: "New skirmish", exact: true }).click();
+  await page.getByRole("radio", { name: "Survival", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Beat back the last one to win");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await ready(page);
+  await expect(page.locator(".sod-goal")).toContainText("Beat back every raid: 0 of 10 so far");
+  await page.evaluate(() => window.sod.match.setSpeed(4));
+  await expect(page.locator(".sod-toasts")).toContainText("Raid 1 of 10", { timeout: 90_000 });
+  await expect(page.locator(".sod-goal")).toContainText("1 of 10");
+  expect(errors).toEqual([]);
+});

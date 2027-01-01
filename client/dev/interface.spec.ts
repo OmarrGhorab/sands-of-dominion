@@ -165,6 +165,13 @@ test("changes language, keys and sliders from the keyboard", async ({ page, open
   await expect(page.locator("#interface")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
 });
 
+test("opens a list above its window", async ({ page, open, text }) => {
+  await open("screen=skirmish");
+  await page.getByRole("combobox", { name: text.t("skirmish.lord") }).click();
+  await page.getByRole("option", { name: text.lord(6) }).click();
+  await expect(page.getByRole("combobox", { name: text.t("skirmish.lord") })).toContainText(text.lord(6));
+});
+
 test("signs in, opens a room, chats and starts an online match", async ({ page, open, text }) => {
   await open("screen=online");
   await page.getByLabel(text.t("online.name")).fill("Amira");

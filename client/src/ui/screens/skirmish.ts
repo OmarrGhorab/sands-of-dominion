@@ -1,4 +1,4 @@
-import { DIFFICULTIES, PERSONALITIES } from "../../generated/data";
+import { DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data";
 import { Controller, MapKind, MAX_PLAYERS } from "../../generated/interface";
 
 export interface Opponent { personality: number; difficulty: number; team: number }
@@ -45,6 +45,10 @@ export function configWords(setup: SkirmishSetup, mode = 0): number[] {
     ...setup.opponents.flatMap((one) => [Controller.computer, one.team, one.personality, one.difficulty]),
   ];
 }
+
+export const isRaider = (personality: number): boolean => NOMADS.includes(PERSONALITIES[personality]!);
+/** Survival is a match in which nobody but raiders stands on the other side. */
+export const isSurvival = ({ opponents }: SkirmishSetup): boolean => opponents.length > 0 && opponents.every((one) => isRaider(one.personality));
 
 export function defaultSetup(): SkirmishSetup {
   return { map: MapKind.riverValley, size: 128, seed: randomSeed(), startGoods: 100, fog: true, team: 0, opponents: [{ personality: PERSONALITIES.indexOf("falcon"), difficulty: DIFFICULTIES.indexOf("normal"), team: 1 }] };

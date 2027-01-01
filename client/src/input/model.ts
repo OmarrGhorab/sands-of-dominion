@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
 import { records, type View } from "../game/view";
-import { UNITS } from "../generated/data";
+import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
 import {
   BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../generated/interface";
@@ -26,6 +26,8 @@ export interface UnitInfo { id: number; kind: number; owner: number; anim: numbe
 export interface BuildingInfo {
   id: number; kind: number; owner: number; rotation: number; flags: number; x: number; y: number; hp: number; progress: number; workers: number; fire: number; stock: number; good: number; work: number;
 }
+/** A realm without a castle. Its score is the number of raids it has sent. */
+export const isNomad = ({ controller, personality }: Pick<PlayerInfo, "controller" | "personality">): boolean => controller === Controller.computer && NOMADS.includes(PERSONALITIES[personality]!);
 export interface GameEvent { tick: number; kind: number; player: number; a: number; b: number; x: number; y: number }
 
 function readPlayer(words: Int32Array, at: number): PlayerInfo {

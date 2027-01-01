@@ -49,7 +49,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
     w.generate(seed, n)
     w.rebuild()
     w.place_neutrals(n)
-    for p in 0..n { if w.players[ix(p)].alive { w.settle(p, percent) } }
+    for p in 0..n { if w.players[ix(p)].alive && !w.nomad(p) { w.settle(p, percent) } }
     if map == MAPKIND_SHOWCASE { w.showcase() }
     w.rebuild()
     for p in 0..MAX_PLAYERS { w.look(p); w.take_census(p) }
@@ -174,7 +174,7 @@ pub fn World.defeat(mut w: World, p: i32, by: i32) {
 }
 
 pub fn World.judge_victory(mut w: World) {
-    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && w.find_building(w.players[ix(p)].keep) < 0 { w.defeat(p, NEUTRAL); return } }
+    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && !w.nomad(p) && w.find_building(w.players[ix(p)].keep) < 0 { w.defeat(p, NEUTRAL); return } }
     if w.winner != 255 { return }
     let sides: i32 = 0
     let started: i32 = 0

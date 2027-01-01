@@ -1,20 +1,28 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /** Two players, each in a browser of their own, and the real server: `server/scripts/play-test.sh` starts it. */
 test.skip(!process.env["SOD_SERVER"], "needs the server");
 
+const suffix = Date.now().toString(36).slice(-5);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const match = (page: Page) => page.evaluate(() => { const { model } = window.sod.hud; return { viewer: model.viewer, tick: model.view?.tick ?? 0 }; });
 
-async function guest(browser: Browser, name: string, errors: string[]): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width: 1100, height: 660 } })).newPage();
+const contexts: BrowserContext[] = [];
+// A page left open keeps drawing its world and slows the next test down.
+test.afterEach(async () => { await Promise.all(contexts.splice(0).map((context) => context.close())); });
+
+async function arrive(browser: Browser, name: string, errors: string[], registers = false): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 660 } });
+  contexts.push(context);
+  const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
   page.on("console", (message) => { if (message.type() === "error") errors.push(`${name}: ${message.text()}`); });
   await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
   await page.goto("/?sharpness=0.25");
   await button(page, "Multiplayer").click();
-  await page.getByRole("radio", { name: "Play as guest" }).click();
+  await page.getByRole("radio", { name: registers ? "Create account" : "Play as guest" }).click();
   await page.getByLabel("Player name").fill(name);
+  if (registers) await page.getByLabel("Password").fill("four camels in the rain");
   await page.keyboard.press("Enter");
   await expect(button(page, "Create room")).toBeVisible();
   return page;
@@ -23,8 +31,7 @@ async function guest(browser: Browser, name: string, errors: string[]): Promise<
 test("two players meet, play, pause, chat, and watch the match again", async ({ browser }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
-  const suffix = Date.now().toString(36).slice(-5);
-  const [host, rival] = await Promise.all([guest(browser, `Amira${suffix}`, errors), guest(browser, `Nura${suffix}`, errors)]);
+  const [host, rival] = await Promise.all([arrive(browser, `Amira${suffix}`, errors), arrive(browser, `Nura${suffix}`, errors)]);
 
   await button(host, "Create room").click();
   await host.getByRole("dialog").last().getByRole("button", { name: "Create room", exact: true }).click();
@@ -67,5 +74,53 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   await host.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 10, undefined, { timeout: 60_000 });
   await host.getByRole("slider", { name: "Moment of the match" }).press("End");
   await expect(host.getByRole("dialog", { name: "The match is over" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a friend watches a castle hold out against the raiders", async ({ browser }) => {
+  const errors: string[] = [];
+  const [host, friend] = await Promise.all([arrive(browser, `Salma${suffix}`, errors), arrive(browser, `Tariq${suffix}`, errors)]);
+  await button(host, "Create room").click();
+  await host.getByRole("dialog").last().getByRole("button", { name: "Create room", exact: true }).click();
+  await host.getByRole("combobox", { name: "Place 2" }).click();
+  await host.getByRole("option", { name: "The Raiders" }).click();
+  await button(host, "Start match").click();
+  await host.waitForFunction(() => (window.sod?.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 60_000 });
+  await expect(host.locator(".sod-goal")).toContainText("Beat back every raid");
+
+  await friend.getByRole("checkbox", { name: "Only rooms I can join" }).click();
+  await friend.getByRole("listitem").filter({ hasText: `Salma${suffix}` }).getByRole("button", { name: "Watch" }).click();
+  await friend.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 60_000 });
+  // Watching shows every realm and commands none.
+  await expect(friend.locator(".sod-center")).toContainText("Select a unit or a building to look at it.");
+  await expect(friend.locator(".sod-cards")).toHaveCount(0);
+  const seen = (await match(friend)).tick;
+  await expect.poll(async () => (await match(friend)).tick).toBeGreaterThan(seen + 20);
+  expect(errors).toEqual([]);
+});
+
+test("a map is shared and played by somebody else", async ({ browser }) => {
+  const errors: string[] = [];
+  const title = `Oasis ${suffix}`;
+  const author = await arrive(browser, `Karim${suffix}`, errors, true);
+  await button(author, "Close").click();
+  await button(author, "Map editor").click();
+  await button(author, "New map").click();
+  await button(author, "Open the editor").click();
+  await author.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined, undefined, { timeout: 60_000 });
+  await button(author, "Name and goals").click();
+  await author.getByLabel("Name", { exact: true }).fill(title);
+  await button(author, "Done").click();
+  await button(author, "Save").click();
+  await button(author, "Leave").click();
+  await button(author, "Share with everyone").click();
+  await expect(button(author, "Shared")).toBeVisible();
+
+  const player = await arrive(browser, `Layla${suffix}`, errors);
+  await button(player, "Close").click();
+  await button(player, "Map editor").click();
+  await player.getByRole("tab", { name: "Shared maps" }).click();
+  await player.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Play", exact: true }).click();
+  await player.waitForFunction(() => (window.sod?.match.tick ?? 0) > 5, undefined, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });

@@ -10,8 +10,54 @@ pub fn World.step_lords(mut w: World) {
         if !q.alive || (q.controller != CONTROLLER_COMPUTER && !q.steward) || w.tick < w.minds[ix(p)].think_at { continue }
         let d = DIFFICULTY[ix(q.difficulty)].think_ticks
         w.minds[ix(p)].think_at = w.tick + d + w.rng.below(d / 4 + 1)
-        w.rule(p)
+        if w.nomad(p) { w.raid(p) } else { w.rule(p) }
     }
+}
+
+// ── Nomads ─────────────────────────────────────────────────────────────────────────────────────
+/// A realm without a castle: no economy, only waves of raiders. It falls with the last of the last wave.
+pub fn World.nomad(w: World, p: i32) -> bool { w.players[ix(p)].controller == CONTROLLER_COMPUTER && PERSONALITY[ix(w.players[ix(p)].personality)].nomad }
+
+pub fn World.raids_sent(w: World, p: i32) -> i32 { w.minds[ix(p)].wave }
+
+priv fn World.raid(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let wave = w.minds[ix(p)].wave
+    let camp: Vec<i32> = []
+    let men: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != p { continue }
+        men += 1
+        if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 && !w.vigor[ix(s)].broken { camp.push(s) }
+    }
+    let waves = RAID.len().to_i32()
+    if wave >= waves && men == 0 { w.defeat(p, NEUTRAL); return }
+    if wave < waves && w.day() >= RAID_FIRST_DAY + wave * RAID_EVERY_DAYS {
+        let people: i32 = 0
+        for o in w.players { if o.alive && o.controller == CONTROLLER_HUMAN && o.team != q.team { people += 1 } }
+        let percent = (50 + DIFFICULTY[ix(q.difficulty)].skill) * max(1, people)
+        let n: i32 = 0
+        for kind in 0..UNITS { for _ in 0..(RAID[ix(wave)][ix(kind)] * percent + 99) / 100 {
+            let place = formation_place(FORMATION_SQUARE, n, 64, 900)
+            let t = w.open_tile(q.start_x + place.0 / TILE, q.start_y + place.1 / TILE, 10, p, mode_of(kind))
+            if t >= 0 { let s = w.spawn(kind, p, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512); if s >= 0 { camp.push(s) } }
+            n += 1
+        } }
+        w.minds[ix(p)].wave += 1
+        w.tell(EVERYONE, EVENTKIND_RAID, p, wave + 1, q.start_x * TILE, q.start_y * TILE, waves)
+    }
+    let enemy = w.choose_enemy(p)
+    if enemy < 0 || camp.is_empty() { return }
+    w.charge_keep(p, enemy, camp)
+}
+
+/// On to the keep: at its walls once it is known, otherwise towards where it must be.
+priv fn World.charge_keep(mut w: World, p: i32, enemy: i32, units: Vec<i32>) {
+    let keep = w.players[ix(enemy)].keep
+    let slot = w.find_building(keep)
+    if slot >= 0 && w.buildings[ix(slot)].seen & bit(p) != 0 { w.order_units(p, COMMAND_ATTACK_BUILDING, keep, 0, 0, units) }
+    else { w.order_units(p, COMMAND_ATTACK_MOVE, w.players[ix(enemy)].start_x * TILE, w.players[ix(enemy)].start_y * TILE, -1, units) }
 }
 
 priv fn World.rule(mut w: World, p: i32) {
@@ -415,10 +461,7 @@ priv fn World.press_attack(mut w: World, p: i32, away: Vec<i32>, kx: i32, ky: i3
     }
     let idle: Vec<i32> = []
     for s in away { if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 { idle.push(s) } }
-    let keep = w.players[ix(enemy)].keep
-    let slot = w.find_building(keep)
-    if slot >= 0 && w.buildings[ix(slot)].seen & bit(p) != 0 { w.order_units(p, COMMAND_ATTACK_BUILDING, keep, 0, 0, idle) }
-    else { w.order_units(p, COMMAND_ATTACK_MOVE, w.players[ix(enemy)].start_x * TILE, w.players[ix(enemy)].start_y * TILE, -1, idle) }
+    w.charge_keep(p, enemy, idle)
 }
 
 /// Closest visible enemy near the castle, or -1.
@@ -501,7 +544,7 @@ priv fn World.talk(mut w: World, p: i32) {
     let q = w.players[ix(p)]
     let me = PERSONALITY[ix(q.personality)]
     for o in 0..MAX_PLAYERS {
-        if o == p || !w.players[ix(o)].alive { continue }
+        if o == p || !w.players[ix(o)].alive || w.nomad(o) { continue }
         let offer = w.offer[ix(o * MAX_PLAYERS + p)]
         let other = w.players[ix(o)]
         // Traders and the weaker side like peace; the aggressive like it only when they are losing.

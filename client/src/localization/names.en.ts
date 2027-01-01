@@ -127,5 +127,6 @@ export const names: Names = {
     scorpion: ["Nahar", "The Black Scorpion", "Small, sudden attacks from where you aren't looking."],
     iron_regent: ["Aldric of Kaldmark", "The Iron Regent", "Heavy infantry, siege engines and patience."],
     sand_queen: ["Queen Tamira", "The Sand Queen", "Spreads across the map behind a screen of mounted archers."],
+    raiders: ["The Raiders", "Riders of the Empty Quarter", "No castle, only growing raids. Beat back the last one to win."],
   },
 };

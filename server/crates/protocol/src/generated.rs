@@ -91,6 +91,7 @@ pub mod event_kind {
     pub const VILLAGE_CAPTURED: i32 = 24;
     pub const GOLD_LOW: i32 = 25;
     pub const DISEASE: i32 = 26;
+    pub const RAID: i32 = 27;
 }
 
 pub mod map_kind {
