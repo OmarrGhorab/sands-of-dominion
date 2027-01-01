@@ -1,0 +1,118 @@
+# The whole game on one machine. See docs/DEPLOYMENT.md.
+name: sod
+
+services:
+  web:
+    image: ${CLIENT_IMAGE:-sod-client}
+    build: { context: .., dockerfile: deployment/client.Dockerfile }
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes: [certificates:/data]
+    networks: [front, back]
+    depends_on: { server: { condition: service_healthy } }
+
+  server:
+    image: ${SERVER_IMAGE:-sod-server}
+    build: { context: .., dockerfile: deployment/server.Dockerfile }
+    restart: unless-stopped
+    # Matches are saved on the way out.
+    stop_grace_period: 60s
+    environment:
+      DATABASE_URL: postgres://sod:${POSTGRES_PASSWORD:?copy .env.example to .env and choose passwords}@postgres:5432/sod
+      REDIS_URL: redis://redis:6379
+      STORAGE_URL: ${STORAGE_URL:-file:///data}
+      METRICS_LISTEN: 0.0.0.0:9100
+      CLIENT_ORIGINS: ${CLIENT_ORIGINS:-http://localhost:8080}
+      PROXY_HOPS: "1"
+      SECURE_COOKIES:
+      MAX_MATCHES:
+      VIEW_RATE:
+      RECONNECT_SECONDS:
+      SPECTATOR_DELAY_SECONDS:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+      PUBLIC_URL:
+      SENTRY_DSN:
+      RUST_LOG:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_ENDPOINT:
+      AWS_REGION:
+    volumes: [objects:/data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Outgoing connections, for Sentry, Google and object storage, need the front network.
+    networks: [front, back]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sod
+      POSTGRES_DB: sod
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and choose passwords}
+    volumes: [database:/var/lib/postgresql]
+    networks: [back]
+    healthcheck:
+      test: [CMD, pg_isready, -U, sod, -h, 127.0.0.1]
+      interval: 5s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # Request limits and open rooms. Losing them is a nuisance, not a loss, so one snapshot a minute is enough.
+    command: [redis-server, --save, "60 1", --maxmemory, 128mb, --maxmemory-policy, volatile-lru]
+    volumes: [redis:/data]
+    networks: [back]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 12
+
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    restart: unless-stopped
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=30d]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    networks: [back]
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    restart: unless-stopped
+    # Reach it through an SSH tunnel: ssh -L 3000:localhost:3000 host
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?copy .env.example to .env and choose passwords}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/server.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    networks: [front, back]
+    depends_on: [prometheus]
+
+networks:
+  front:
+  # No way in or out, so the databases cannot be reached from outside even by mistake.
+  back: { internal: true }
+
+volumes:
+  certificates:
+  objects:
+  database:
+  redis:
+  prometheus:
+  grafana:

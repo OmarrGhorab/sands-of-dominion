@@ -4,7 +4,7 @@
 # Needs the PostgreSQL server programs (PG_BIN) and redis-server. CI uses service containers instead.
 set -euo pipefail
 
-pg_bin=${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}
+pg_bin=${PG_BIN:-$(printf '%s\n' /usr/lib/postgresql/*/bin | sort -V | tail -1)}
 work=$(mktemp -d)
 chmod 755 "$work"
 free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }

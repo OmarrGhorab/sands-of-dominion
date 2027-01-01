@@ -49,8 +49,8 @@ export class Online implements OnlineApi {
   #countdown: ReturnType<typeof setInterval> | undefined;
   #chatPlace = "lobby";
 
-  /** `server` is an origin such as `https://play.example`. */
-  constructor(server: string) {
+  /** `server` is an origin such as `https://api.example`. Without `VITE_SERVER_URL` it is the one that served the page. */
+  constructor(server: string = (import.meta.env.VITE_SERVER_URL as string | undefined) || location.origin) {
     this.api = new Api(server);
     this.#socket = new Socket(server, () => this.api.token(), {
       state: (state) => this.#connection(state),

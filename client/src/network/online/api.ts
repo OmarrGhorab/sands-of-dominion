@@ -90,6 +90,8 @@ export class Api {
   campaign(): Promise<CampaignMission[]> { return this.#json("GET", "/me/campaign"); }
   saveMission(mission: CampaignMission): Promise<void> { return this.#send("PUT", "/me/campaign", mission); }
   achievements(): Promise<Achievement[]> { return this.#json("GET", "/me/achievements"); }
+  /** For achievements of single player. The server itself gives the online ones. */
+  claimAchievement(id: string): Promise<void> { return this.#send("PUT", `/me/achievements/${id}`); }
 
   saves(): Promise<CloudSave[]> { return this.#json("GET", "/me/saves"); }
   async uploadSave(slot: string, file: Uint8Array<ArrayBuffer>, details: unknown): Promise<void> {

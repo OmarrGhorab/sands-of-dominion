@@ -74,6 +74,21 @@ jobs:
     needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      # Every test creates its own database on this server.
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: server
@@ -90,5 +105,33 @@ jobs:
         with:
           workspaces: server
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo test --workspace --all-features --locked
+      - name: The generated message types are current
+        run: git diff --exit-code -- ../client/src/network/online/messages.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - name: The browser's network client works with the server
+        run: scripts/client-test.sh
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - name: No known vulnerabilities in the dependencies
+        run: cargo audit
+
+  deployment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: unused
+      GRAFANA_PASSWORD: unused
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose -f deployment/docker-compose.yml config --quiet
+      - run: docker run --rm -v "$PWD/deployment/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.9.1 check config /etc/prometheus/prometheus.yml
+      - run: docker run --rm -v "$PWD/deployment/caddy:/etc/caddy:ro" caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
+      - run: shellcheck deployment/scripts/*.sh server/scripts/*.sh

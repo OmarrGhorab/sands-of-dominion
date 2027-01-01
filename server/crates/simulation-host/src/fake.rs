@@ -257,7 +257,13 @@ impl Simulation for FakeWorld {
             if far <= SPEED {
                 walker.at = walker.to;
             } else {
-                walker.at = [walker.at[0] + dx * SPEED / far, walker.at[1] + dy * SPEED / far];
+                // Real units swerve around each other. Without that, views would compress far better than in the game.
+                let noise = (walker.id as u32 ^ (self.tick as u32) << 12).wrapping_mul(0x9E37_79B9);
+                let swerve = |shift: u32| (noise >> shift & 31) as i32 - 16;
+                walker.at = [
+                    (walker.at[0] + dx * SPEED / far + swerve(16)).max(0),
+                    (walker.at[1] + dy * SPEED / far + swerve(24)).max(0),
+                ];
                 walker.facing = (dx.signum() + 1) * 3 + dy.signum() + 1;
             }
         }

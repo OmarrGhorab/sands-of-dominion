@@ -1,0 +1,12 @@
+# Only what the two Dockerfiles copy.
+*
+!build/sod.wasm
+!client
+!server
+!deployment/caddy
+**/node_modules
+**/dist
+**/target
+**/test-results
+**/playwright-report
+**/.env
