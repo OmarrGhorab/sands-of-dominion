@@ -1,8 +1,8 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import { BUILDINGS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
+import { BUILDINGS, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
 import { Controller, Diplomacy, Relation } from "../../generated/interface";
-import { FULL, type PlayerInfo } from "../../input/model";
+import { FULL, isNomad, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, CostList, Dialog, Emblem, Icon, missing, ProgressBar, Segmented, Tooltip } from "../components";
@@ -55,8 +55,8 @@ function Neighbour({ player, me, gift }: { player: PlayerInfo; me: PlayerInfo; g
         <h3>{nameOf(player)}</h3><p class="sod-second">{computer ? text.lordTitle(player.personality) : text.t("diplomacy.human")}</p>
         <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "skull"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>
       </div>
-      <div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div>
-      {player.alive && !ally && !model.spectating && (
+      {!isNomad(player) && <div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div>}
+      {player.alive && !ally && !isNomad(player) && !model.spectating && (
         <div class="sod-neighbour-actions">
           {offer && <div class="sod-offer"><span>{text.t(offer)}</span><Button size="small" variant="primary" onClick={say(Diplomacy.accept)}>{text.t("diplomacy.accept")}</Button><Button size="small" onClick={say(Diplomacy.reject)}>{text.t("diplomacy.reject")}</Button></div>}
           {player.relation === Relation.war && <Button size="small" onClick={say(Diplomacy.offerCeasefire)}>{text.t("diplomacy.ceasefire")}</Button>}
@@ -124,7 +124,7 @@ export function useObjectives(): readonly Objective[] {
   const { model, objectives, localization: text, nameOf } = useHud();
   const me = useMe();
   if (objectives) return objectives.value;
-  return model.players().filter((player) => me && player.team !== me.team).map((player) => ({ id: String(player.id), text: text.t("objective.defeat", { name: nameOf(player) }), done: !player.alive }));
+  return model.players().filter((player) => me && player.team !== me.team).map((player) => ({ id: String(player.id), text: isNomad(player) ? text.t("objective.raids", { n: player.score, limit: RAIDS.waves }) : text.t("objective.defeat", { name: nameOf(player) }), done: !player.alive }));
 }
 function ObjectivesPanel(): JSX.Element {
   const { localization: text } = useHud();

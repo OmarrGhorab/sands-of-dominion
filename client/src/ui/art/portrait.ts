@@ -82,6 +82,11 @@ const SITTERS: Record<Ruler, Sitter> = {
       + `<path d="M39 52C48 43 78 43 87 52" fill="none" stroke="#F0CE85" stroke-width="4"/>` + inked("M63 44L55 30L63 14L71 30Z", "#D9AA49") + `<circle cx="63" cy="31" r="3.4" fill="#2E8C8C"/>` + inked("M50 43L45 32L54 36ZM76 43L81 32L72 36Z", "#D9AA49", 1)
       + `<path d="M40 80v10M85 80v10" stroke="#F0CE85" stroke-width="2"/><circle cx="40" cy="93" r="3.4" fill="#D9AA49"/><circle cx="85" cy="93" r="3.4" fill="#D9AA49"/>`,
   },
+  raiders: {
+    sky: ["#7A3A22", "#1C0E0A"], skin: "#8A5836", shade: "#573421", cloak: "#3A3430", cloakDark: "#201C1A", trim: "#8C7F6A", brow: "#0F0905", eyes: "#6B3A12",
+    front: turban("#6E2F22", "#431A14", "#A85840") + inked("M40 74C50 79 74 79 84 74C86 92 82 108 74 120L62 132L50 120C42 108 38 92 40 74Z", "#54241B") + ink("M44 82C56 88 70 88 81 81M45 92C56 99 70 99 79 91M49 104C58 110 68 110 75 103", 1, 0.6)
+      + ink("M72 62L82 72", 1.6, 0.7),
+  },
 };
 
 const FACE = "M42 66C41 50 50 42 62 42C75 42 84 50 83 66C83 84 76 98 69 103C65 106 60 106 56 103C48 98 42 84 42 66Z";
@@ -89,7 +94,7 @@ const FACE = "M42 66C41 50 50 42 62 42C75 42 84 50 83 66C83 84 76 98 69 103C65 1
 /** A framed half-length portrait in the manner of a hand-coloured woodcut. Returns the content of a 124 x 160 SVG. */
 export function portrait(ruler: Ruler, id: string): string {
   const s = SITTERS[ruler];
-  const masked = ruler === "scorpion";
+  const masked = ruler === "scorpion" || ruler === "raiders";
   return `<defs><radialGradient id="${id}-sky" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset="1" stop-color="${s.sky[1]}"/></radialGradient><clipPath id="${id}-face"><path d="${FACE}"/></clipPath></defs>`
     + `<rect width="124" height="160" fill="url(#${id}-sky)"/>`
     + `<path d="M8 160V58C8 26 34 12 62 4C90 12 116 26 116 58V160" fill="none" stroke="#F0CE85" stroke-opacity=".16" stroke-width="2"/>`

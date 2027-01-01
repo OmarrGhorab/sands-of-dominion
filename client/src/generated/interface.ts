@@ -42,7 +42,7 @@ export type Command = (typeof Command)[keyof typeof Command];
 export const Reject = { ok: 0, unknownCommand: 1, notYours: 2, noSuchTarget: 3, offMap: 4, blockedTerrain: 5, occupied: 6, tooExpensive: 7, limitReached: 8, needsFertileGround: 9, needsShore: 10, needsResourceNearby: 11, noPopulation: 12, missingEquipment: 13, queueFull: 14, notAvailable: 15, underAttack: 16, notConnected: 17, defeated: 18, needsBuilding: 19, alreadyDone: 20 } as const;
 export type Reject = (typeof Reject)[keyof typeof Reject];
 
-export const EventKind = { none: 0, buildingPlaced: 1, buildingCompleted: 2, buildingDestroyed: 3, unitRecruited: 4, unitDied: 5, underAttack: 6, wallBreached: 7, fireStarted: 8, storageFull: 9, foodLow: 10, waterLow: 11, villagerArrived: 12, villagerLeft: 13, tradeDone: 14, diplomacyOffer: 15, diplomacyChanged: 16, playerDefeated: 17, victory: 18, seasonChanged: 19, drought: 20, impact: 21, researchDone: 22, caravanArrived: 23, villageCaptured: 24, goldLow: 25, disease: 26 } as const;
+export const EventKind = { none: 0, buildingPlaced: 1, buildingCompleted: 2, buildingDestroyed: 3, unitRecruited: 4, unitDied: 5, underAttack: 6, wallBreached: 7, fireStarted: 8, storageFull: 9, foodLow: 10, waterLow: 11, villagerArrived: 12, villagerLeft: 13, tradeDone: 14, diplomacyOffer: 15, diplomacyChanged: 16, playerDefeated: 17, victory: 18, seasonChanged: 19, drought: 20, impact: 21, researchDone: 22, caravanArrived: 23, villageCaptured: 24, goldLow: 25, disease: 26, raid: 27 } as const;
 export type EventKind = (typeof EventKind)[keyof typeof EventKind];
 
 export const Diplomacy = { declareWar: 0, offerCeasefire: 1, offerPeace: 2, offerAlliance: 3, accept: 4, reject: 5, sendTribute: 6 } as const;

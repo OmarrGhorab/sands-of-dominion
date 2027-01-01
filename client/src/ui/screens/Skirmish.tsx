@@ -5,7 +5,7 @@ import { mapScene } from "../art/maps";
 import { Button, Dialog, Emblem, IconButton, Portrait, Segmented, Select, TextField, Toggle } from "../components";
 import { useText } from "../context";
 import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "./names";
-import { defaultSetup, MAPS, MAX_OPPONENTS, randomSeed, SIZES, START_GOODS, type Opponent, type SkirmishSetup } from "./skirmish";
+import { defaultSetup, isRaider, isSurvival, MAPS, MAX_OPPONENTS, randomSeed, SIZES, START_GOODS, type Opponent, type SkirmishSetup } from "./skirmish";
 
 const TEAMS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -46,7 +46,7 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
   const { opponents } = setup;
   const allied = opponents.length > 0 && opponents.every((one) => one.team === setup.team);
   const add = (): void => {
-    const free = PERSONALITIES.findIndex((_, id) => !opponents.some((one) => one.personality === id));
+    const free = PERSONALITIES.findIndex((_, id) => !isRaider(id) && !opponents.some((one) => one.personality === id));
     change({ opponents: [...opponents, { personality: Math.max(0, free), difficulty: opponents.at(-1)?.difficulty ?? 2, team: opponents.length + 1 }] });
   };
   return (
@@ -62,6 +62,8 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
           <Toggle label={text.t("skirmish.fog")} info={text.t("skirmish.fog.info")} checked={setup.fog} onChange={(fog) => change({ fog })} />
         </section>
         <section>
+          {!editor && <Segmented label={text.t("skirmish.kind")} value={isSurvival(setup) ? "survival" : "lords"} options={[{ value: "lords", label: text.t("skirmish.kind.lords") }, { value: "survival", label: text.t("skirmish.kind.survival") }]}
+            onChange={(kind) => change({ opponents: kind === "lords" ? defaultSetup().opponents : [{ personality: PERSONALITIES.findIndex((_, id) => isRaider(id)), difficulty: opponents[0]?.difficulty ?? 2, team: setup.team + 1 }] })} />}
           <h3>{text.t("skirmish.opponents")}<small class="sod-number">{text.t("resource.of", { have: opponents.length, limit: MAX_OPPONENTS })}</small></h3>
           <div class="sod-self"><Emblem seat={0} /><strong>{text.t("lord.player")}</strong><Select label={text.t("skirmish.team")} value={setup.team} options={TEAMS.map((team) => ({ value: team as number, label: text.number(team + 1) }))} onChange={(team) => change({ team })} /></div>
           <ul class="sod-opponents">{opponents.map((one, i) => <OpponentRow key={i} one={one} seat={i + 1} onChange={(next) => change({ opponents: opponents.map((old, j) => (j === i ? next : old)) })} onRemove={() => change({ opponents: opponents.filter((_, j) => j !== i) })} />)}</ul>

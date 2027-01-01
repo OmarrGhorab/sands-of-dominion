@@ -6,8 +6,25 @@
     { "key": "merchant", "aggression": 40, "economy": 95, "defense": 50, "expansion": 50, "trade": 95, "first_attack_day": 14, "attack_size": 26, "raids": false, "layout": "walled", "army": { "mercenary": 50, "crossbowman": 30, "lancer": 20 } },
     { "key": "scorpion", "aggression": 70, "economy": 50, "defense": 40, "expansion": 45, "trade": 30, "first_attack_day": 8, "attack_size": 9, "raids": true, "layout": "walled", "army": { "infiltrator": 15, "javelin_thrower": 35, "desert_rider": 25, "archer": 25 } },
     { "key": "iron_regent", "aggression": 60, "economy": 65, "defense": 80, "expansion": 45, "trade": 25, "first_attack_day": 15, "attack_size": 40, "raids": false, "layout": "layered", "army": { "heavy_infantry": 35, "swordsman": 20, "crossbowman": 20, "catapult": 10, "battering_ram": 10, "siege_tower": 5 } },
-    { "key": "sand_queen", "aggression": 55, "economy": 70, "defense": 45, "expansion": 95, "trade": 60, "first_attack_day": 11, "attack_size": 22, "raids": true, "layout": "open", "army": { "mounted_archer": 45, "lancer": 20, "archer": 20, "spearman": 15 } }
+    { "key": "sand_queen", "aggression": 55, "economy": 70, "defense": 45, "expansion": 95, "trade": 60, "first_attack_day": 11, "attack_size": 22, "raids": true, "layout": "open", "army": { "mounted_archer": 45, "lancer": 20, "archer": 20, "spearman": 15 } },
+    { "key": "raiders", "nomad": true, "aggression": 100, "economy": 0, "defense": 0, "expansion": 0, "trade": 0, "first_attack_day": 4, "attack_size": 10, "raids": true, "layout": "open", "army": { "militia": 50, "javelin_thrower": 20, "desert_rider": 30 } }
   ],
+  "raids": {
+    "first_day": 4,
+    "every_days": 2,
+    "waves": [
+      { "militia": 6 },
+      { "militia": 8, "archer": 3 },
+      { "spearman": 8, "javelin_thrower": 4 },
+      { "desert_rider": 8, "scout": 2 },
+      { "spearman": 10, "archer": 8, "battering_ram": 1 },
+      { "swordsman": 10, "javelin_thrower": 8, "desert_rider": 4 },
+      { "shieldman": 10, "archer": 12, "battering_ram": 2 },
+      { "desert_rider": 12, "mounted_archer": 8 },
+      { "swordsman": 16, "crossbowman": 12, "battering_ram": 2, "catapult": 1 },
+      { "heavy_infantry": 16, "halberdier": 10, "crossbowman": 14, "lancer": 8, "catapult": 2, "commander": 1 }
+    ]
+  },
   "difficulties": [
     { "key": "beginner", "think_seconds": 8, "income_percent": 100, "skill": 10 },
     { "key": "easy", "think_seconds": 5, "income_percent": 100, "skill": 30 },
