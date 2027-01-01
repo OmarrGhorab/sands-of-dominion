@@ -1,5 +1,6 @@
 import { Feature, Terrain } from "../generated/interface";
 import { INSTANCE, instance, writeInstance, type Instance } from "./batch";
+import { coarse, COARSE_ZOOM } from "./coarse";
 import { clamp, hash, TILE } from "./scale";
 import { Batches, type Stage } from "./stage";
 
@@ -8,6 +9,7 @@ const CHUNK = 16;
 /** Plants, rocks, deposits and ruins. Each chunk keeps its instances packed; moving the camera only joins lists. */
 export class Scenery {
   private readonly solid: Batches;
+  private readonly far: Batches;
   /** Small things that would cost a shadow draw without anyone missing it. */
   private readonly small: Batches;
   private readonly chunks: number;
@@ -19,6 +21,7 @@ export class Scenery {
 
   constructor(private readonly stage: Stage, private readonly occupied: (x: number, y: number) => boolean) {
     this.solid = new Batches(stage, stage.stillSurface);
+    this.far = new Batches(stage, stage.stillSurface, true, 0, coarse);
     this.small = new Batches(stage, stage.stillSurface, false);
     this.chunks = Math.ceil(stage.ground.size / CHUNK);
   }
@@ -36,7 +39,7 @@ export class Scenery {
 
   update(): void {
     // From high up pebbles and tufts are less than a pixel.
-    const far = this.stage.rig.currentZoom < 0.5;
+    const far = this.stage.rig.currentZoom < COARSE_ZOOM;
     if (!this.stage.rig.moved && this.dirty.size === 0 && this.shown) return;
     for (const chunk of this.dirty) this.packed.delete(chunk);
     const metres = CHUNK * TILE;
@@ -49,23 +52,20 @@ export class Scenery {
     this.dirty.clear();
     if (same) return;
     this.shown = shown;
-    this.solid.begin();
-    this.small.begin();
+    for (const batches of [this.solid, this.far, this.small]) batches.begin();
     for (const chunk of visible) {
       let lists = this.packed.get(chunk);
       if (!lists) this.packed.set(chunk, (lists = this.pack(chunk)));
       for (const [key, list] of lists) {
-        if (key[0] !== "~") this.solid.get(key).append(list);
+        if (key[0] !== "~") (far ? this.far : this.solid).get(key).append(list);
         else if (!far) this.small.get(key.slice(1)).append(list);
       }
     }
-    this.solid.end();
-    this.small.end();
+    for (const batches of [this.solid, this.far, this.small]) batches.end();
   }
 
   dispose(): void {
-    this.solid.dispose();
-    this.small.dispose();
+    for (const batches of [this.solid, this.far, this.small]) batches.dispose();
   }
 
   private pack(chunk: number): Map<string, Float32Array> {

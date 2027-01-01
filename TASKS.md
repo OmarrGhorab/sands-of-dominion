@@ -5,7 +5,6 @@ Open work, most useful first. Finished work is in [CHANGELOG.md](CHANGELOG.md), 
 ## Look
 
 - [ ] A second look for the riders.
-- [ ] Less detail on buildings far away.
 
 ## Game
 
