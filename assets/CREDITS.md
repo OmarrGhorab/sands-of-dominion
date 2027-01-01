@@ -1,0 +1,27 @@
+# Credits
+
+Everything not listed here was made for this game and falls under the license of the repository.
+
+## Fonts
+
+Self-hosted in `client/public/fonts`, subset to the scripts the game uses. All under the SIL Open Font License 1.1; the
+license text of each font lies next to its files.
+
+| Font | Used for | Authors |
+| --- | --- | --- |
+| Almendra | Latin titles | Ana Sanfelippo |
+| Alegreya Sans | Latin text, Latin letters inside Arabic | Juan Pablo del Peral, Huerta Tipográfica |
+| Aref Ruqaa | Arabic titles | Abdullah Aref, Khaled Hosny |
+| Almarai | Arabic text, digits inside Arabic | Boutros International |
+
+## Made for the game
+
+| What | Where |
+| --- | --- |
+| Icons, emblems, portraits, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
+| App icon | `client/public/icons` |
+| Wood grain behind the bars | `client/src/ui/styles/cedar.svg` |
+| Every sound effect and background sound, synthesized when the game starts using it | `client/src/audio/synth.ts` |
+| Music, composed while playing from the modes Rast, Hijaz, Ajam and Saba | `client/src/audio/music.ts` |
+
+No recordings of people or instruments are used. "Order signals" are synthesized tones, not voices.

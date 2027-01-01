@@ -5,6 +5,7 @@ import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, 
 import {
   ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
+import { FULL } from "../src/input/model";
 import type { MatchClock } from "../src/ui/hud";
 
 /**
@@ -17,6 +18,9 @@ const good = (key: GoodKey): number => GOODS.findIndex((def) => def.key === key)
 const goods = (values: Partial<Record<GoodKey, number>>): number[] => GOODS.map(({ key }) => values[key] ?? 0);
 const buildingKind = (key: BuildingKey): number => BUILDINGS.findIndex((def) => def.key === key);
 const unitKind = (key: UnitKey): number => UNITS.findIndex((def) => def.key === key);
+
+/** The fixture counts in percent, the records in shares of a byte. */
+const share = (percent: number): number => Math.round((percent / 100) * FULL);
 
 interface Unit { id: number; kind: number; owner: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number; anim: number; flags: number; goal?: { x: number; y: number } | undefined }
 interface Building { id: number; kind: number; owner: number; x: number; y: number; rotation: number; hp: number; progress: number; workers: number; flags: number; fire: number; stock: number; good: number; work: number; queue: number[]; queueProgress: number; rally: [number, number] }
@@ -83,7 +87,7 @@ export class FixtureMatch implements GameLink, MatchClock {
     if (!one) return undefined;
     const def = BUILDINGS[one.kind]!;
     const stock = def.stores ? GOODS.map(({ store }, i) => (store === def.stores ? Math.round(this.#stock()[i]! / 3) : 0)) : GOODS.map((_, i) => (i === one.good ? one.stock : 0));
-    const record = Int32Array.from([one.id, one.kind, one.owner, one.hp * 10, 1000, one.workers, def.workers ?? 0, one.good, one.flags & BuildingFlag.paused ? 1 : 0, one.progress, one.queue.length, one.queue[0] ?? 0, one.queueProgress, ...one.rally, 1, ...stock, def.top ? 6 : 0, 0]);
+    const record = Int32Array.from([one.id, one.kind, one.owner, one.hp * 10, 1000, one.workers, def.workers ?? 0, one.good, one.flags & BuildingFlag.paused ? 1 : 0, share(one.progress), one.queue.length, one.queue[0] ?? 0, share(one.queueProgress), ...one.rally, 1, ...stock, def.top ? 6 : 0, 0]);
     if (record.length !== InspectRecord.words) throw new Error("The fixture's inspect record has the wrong length");
     return record;
   }
@@ -227,8 +231,8 @@ export class FixtureMatch implements GameLink, MatchClock {
   #study(): void {
     const me = this.#players[ME]!;
     if (me[94]! < 0) return;
-    me[95]! += 5;
-    if (me[95]! < 100) return;
+    me[95]! += share(5);
+    if (me[95]! < FULL) return;
     me[93]! |= 1 << me[94]!;
     this.raise(EventKind.researchDone, 48, 48, me[94]);
     me[94] = -1;
@@ -246,8 +250,8 @@ export class FixtureMatch implements GameLink, MatchClock {
     }
     const words = [
       ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), 0, this.#winner, 0,
-      ...this.#units.flatMap((u) => [u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, 0, u.hp | (u.morale << 8) | (u.stamina << 16) | (u.level << 24)]),
-      ...this.#buildings.flatMap((b) => [b.id, b.kind | (b.owner << 8) | (b.rotation << 16) | (b.flags << 24), b.x | (b.y << 16), b.hp | (b.progress << 8) | (b.workers << 16) | (b.fire << 24), b.stock | (b.good << 16) | (b.work << 24)]),
+      ...this.#units.flatMap((u) => [u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, 0, share(u.hp) | (share(u.morale) << 8) | (share(u.stamina) << 16) | (u.level << 24)]),
+      ...this.#buildings.flatMap((b) => [b.id, b.kind | (b.owner << 8) | (b.rotation << 16) | (b.flags << 24), b.x | (b.y << 16), share(b.hp) | (share(b.progress) << 8) | (b.workers << 16) | (share(b.fire) << 24), b.stock | (b.good << 16) | (share(b.work) << 24)]),
       ...this.#events.flatMap((e) => [this.#tick, e.kind | (e.player << 8) | (e.a << 16), e.x, e.y, e.b]),
       ...tiles.flat(), ...fog, ...this.#players.flat(),
     ];

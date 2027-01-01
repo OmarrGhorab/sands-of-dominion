@@ -8,8 +8,8 @@ import {
 
 /** Viewer id of the unrestricted spectator. */
 export const SPECTATOR = 255;
-/** Full health, morale, stamina and progress in the packed view records, which hold percentages. */
-export const FULL = 100;
+/** Full health, morale, stamina, fire, work and progress. The packed records hold each as a share of one byte. */
+export const FULL = 255;
 const FRAME_MS = 200;
 
 export interface Selection { readonly units: ReadonlySet<number>; readonly building: number | undefined }

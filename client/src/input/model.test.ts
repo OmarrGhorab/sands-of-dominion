@@ -3,7 +3,7 @@ import type { GameLink } from "../game/contract";
 import { View } from "../game/view";
 import { BUILDINGS, UNITS } from "../generated/data";
 import { ABI_VERSION, BuildingRecord, Command, Controller, NEUTRAL, PlayerRecord, Relation, UnitRecord, ViewHeaderRecord } from "../generated/interface";
-import { MatchModel } from "./model";
+import { FULL, MatchModel } from "./model";
 import { ON_WALLS, QUEUE, smartOrder } from "./orders";
 
 const unitKind = (key: string): number => UNITS.findIndex((def) => def.key === key);
@@ -16,8 +16,8 @@ function viewOf({ units = [], buildings = [], relations = [Relation.allied, Rela
   const pad = (words: number[], size: number): number[] => [...words, ...new Array<number>(size - words.length).fill(0)];
   return new View(Int32Array.from([
     ...header,
-    ...units.flatMap(([id, kind, owner]) => pad([id, unitKind(kind) | (owner << 8), 0, 0, 0, 100], UnitRecord.words)),
-    ...buildings.flatMap(([id, kind, owner, hp = 100]) => pad([id, buildingKind(kind) | (owner << 8), 0, hp | (100 << 8), 0], BuildingRecord.words)),
+    ...units.flatMap(([id, kind, owner]) => pad([id, unitKind(kind) | (owner << 8), 0, 0, 0, FULL], UnitRecord.words)),
+    ...buildings.flatMap(([id, kind, owner, hp = FULL]) => pad([id, buildingKind(kind) | (owner << 8), 0, hp | (FULL << 8), 0], BuildingRecord.words)),
     ...new Array<number>(16).fill(0),
     ...relations.flatMap((relation, id) => pad([id | (id << 8) | (Controller.human << 16) | (1 << 24), relation << 8], PlayerRecord.words)),
   ]));

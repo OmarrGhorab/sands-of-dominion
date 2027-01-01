@@ -53,7 +53,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
   const other = text.language.value === "en" ? "ar" : "en";
   return (
     <main class="sod-main">
-      <div class="sod-title"><span class="sod-title-ornament" aria-hidden="true" /><h1>{text.t("title")}</h1><p>{text.t("main.tagline")}</p></div>
+      <div class="sod-title"><h1>{text.t("title")}</h1><p>{text.t("main.tagline")}</p></div>
       <nav aria-label={text.t("main.nav")}><ul>{entries.map(({ icon, label, act }, i) => <li key={icon}><Button size="large" variant={i === 0 ? "primary" : "secondary"} icon={icon} autoFocus={i === 0} onClick={act}>{label}</Button></li>)}</ul></nav>
       <footer><Button variant="quiet" size="small" icon="language" onClick={() => settings.update({ language: other })}><span lang={other}>{other === "ar" ? "العربية" : "English"}</span></Button><small>{text.t("main.version", { version: options.version })}</small></footer>
     </main>

@@ -2,6 +2,7 @@ import type { CameraRig, Pick, Placement, RenderStats, WorldRenderer } from "../
 import { records, type View } from "../src/game/view";
 import { BUILDINGS, UNITS } from "../src/generated/data";
 import { BuildingRecord, TileRecord, UnitRecord, UNITS_PER_TILE } from "../src/generated/interface";
+import { FULL } from "../src/input/model";
 
 /** Stands in for the real renderer: flat ground and blocks in the same projection, with working camera and picking. */
 const GROUND = ["#d5b274", "#c9a262", "#a3a457", "#7d8f43", "#b39a74", "#8d7353", "#58a8ac", "#2f8c9c", "#246f83", "#b9935a"];
@@ -117,7 +118,7 @@ export class Stage implements WorldRenderer {
       const def = BUILDINGS[BuildingRecord.kind(view.words, at)]!;
       const [w, d] = this.#extent(view, at);
       const base = quad(BuildingRecord.x(view.words, at) + 0.05, BuildingRecord.y(view.words, at) + 0.05, w - 0.1, d - 0.1);
-      const tall = (def.role === "farm" ? 0.1 : def.height ?? 1.6) * TILE * 0.42 * this.#zoom * (BuildingRecord.progress(view.words, at) / 100);
+      const tall = (def.role === "farm" ? 0.1 : def.height ?? 1.6) * TILE * 0.42 * this.#zoom * (BuildingRecord.progress(view.words, at) / FULL);
       const roof = base.map(({ x, y }) => ({ x, y: y - tall }));
       const lowest = [...base].sort((a, b) => b.y - a.y)[0]!;
       const order = base.indexOf(lowest);
