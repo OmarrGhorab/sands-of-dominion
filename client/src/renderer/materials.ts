@@ -1,4 +1,4 @@
-import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import { DoubleSide, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
   attribute, abs, cos, dot, float, Fn, fract, If, int, interleavedGradientNoise, max, min, mix, normalize, positionGeometry,
   positionWorld, pow, round, screenCoordinate, select, sin, smoothstep, step, uniformArray, varying, varyingProperty, vec2, vec3, vec4,
@@ -97,7 +97,7 @@ export type SurfaceKind = "unit" | "still" | "ghost";
  * baked into the vertex, so a whole building or soldier is a single draw.
  */
 export function createSurface(air: Atmosphere, kind: SurfaceKind): MeshStandardNodeMaterial {
-  const material = new MeshStandardNodeMaterial({ metalness: 0 });
+  const material = new MeshStandardNodeMaterial({ metalness: 0, shadowSide: DoubleSide });
   const tables = materialTables();
   const colors = uniformArray(tables.colors, "vec4");
   const details = uniformArray(tables.details, "vec4");
@@ -213,7 +213,7 @@ export function createSurface(air: Atmosphere, kind: SurfaceKind): MeshStandardN
   material.roughnessNode = look.w;
 
   const ember = f(sin(air.time.mul(11).add(positionWorld.x.mul(3))).mul(0.25).add(0.75));
-  const fireLight = vec3(1, 0.32, 0.06).mul(vTone.w).mul(ember).mul(smoothstep(0.2, 0.8, air.layer(uv, Layer.cloud).g)).mul(0.9);
+  const fireLight = vec3(1, 0.32, 0.06).mul(vTone.w).mul(ember).mul(smoothstep(0.45, 0.75, air.layer(uv, Layer.cloud).g)).mul(0.6);
   const lamp = isMaterial(id, "glow").select(look.rgb.mul(ember).mul(1.6), vec3(0));
   // Light through leaves, so that trees are not black on the shaded side.
   const through = isMaterial(id, "foliage").or(isMaterial(id, "wheat")).select(look.rgb.mul(0.1), vec3(0));

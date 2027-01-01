@@ -218,24 +218,27 @@ export class Landscape {
     const isDune = edge(a.r, broad.g as unknown as F) as F;
     const isGrass = edge(a.g, grass.x as unknown as F, 0.7).mul(air.lushness) as unknown as F;
     const isFertile = edge(a.b, soil.x as unknown as F, 0.6);
-    const isRoad = edge(b.r, road.x as unknown as F, 0.9);
+    const isRoad = edge(b.r.mul(1.15) as unknown as F, road.x as unknown as F, 0.9);
     const isRock = max(edge(a.a, rock.x as unknown as F, 0.9), steep) as unknown as F;
     const damp = smoothstep(0.1, 0.75, b.g.add(middle.b.sub(0.5).mul(0.4))) as unknown as F;
 
     material.colorNode = Fn(() => {
       const light = (sample: V4) => sample.x.mul(2);
-      const color = vec3(mix(paint("#D9AE6C"), paint("#E9C88C"), broad.r.mul(1.4).sub(0.2)).mul(light(sand))).toVar();
+      const color = vec3(mix(paint("#CB9352"), paint("#EBBF7E"), smoothstep(0.3, 0.68, broad.r)).mul(light(sand))).toVar();
       color.mulAssign(mix(vec3(1.05, 0.98, 0.9), vec3(0.97, 1, 1.06), middle.g));
+      // Stony, slightly darker flats break up the open sand.
+      const stony = smoothstep(0.53, 0.64, broad.g.mul(0.7).add(middle.b.mul(0.3)));
+      color.assign(mix(color, mix(paint("#B98A55"), paint("#D0A56C"), middle.r).mul(light(road)), stony.mul(0.55)));
       color.assign(mix(color, mix(paint("#DDAE66"), paint("#EBC485"), broad.g).mul(light(dune)), isDune));
       const turf = mix(paint("#5F7A33"), paint("#A59A4C"), smoothstep(0.3, 0.75, broad.g.mul(0.5).add(middle.r.mul(0.5)))).mul(light(grass));
       // Green never covers the desert completely: dry patches show through.
       const thin = smoothstep(0.7, 0.5, middle.r.mul(0.6).add(grass.y.mul(0.4)));
-      color.assign(mix(color, turf, isGrass.mul(thin.mul(0.72).add(0.28))));
-      const bank = smoothstep(0.25, 0.85, damp.add(middle.r.sub(0.5).mul(0.9))).mul(air.lushness);
+      color.assign(mix(color, turf, isGrass.mul(thin.mul(0.45).add(0.55))));
+      const bank = smoothstep(0.1, 0.55, damp.add(middle.r.sub(0.5).mul(0.9))).mul(air.lushness);
       color.assign(mix(color, mix(paint("#6E8438"), paint("#8D8D44"), middle.g).mul(light(grass)), bank.mul(0.8).mul(isDune.oneMinus())));
       const field = mix(paint("#7D6138"), paint("#6F7D36"), smoothstep(0.42, 0.66, grass.x.mul(0.5).add(middle.r.mul(0.5))).mul(air.lushness));
       color.assign(mix(color, field.mul(light(soil)), isFertile.mul(0.94)));
-      color.assign(mix(color, mix(paint("#C79E66"), paint("#DDB87F"), middle.r).mul(light(road)), isRoad.mul(0.92)));
+      color.assign(mix(color, mix(paint("#A97C49"), paint("#C99C63"), middle.r).mul(light(road)), isRoad.mul(0.92)));
       const stone = mix(paint("#C79F66"), paint("#E3C492"), rock.y).mul(light(rock));
       color.assign(mix(color, stone, isRock));
       color.mulAssign(mix(vec3(1), vec3(0.62, 0.55, 0.45), contact.mul(contact).mul(0.9)));
@@ -244,7 +247,7 @@ export class Landscape {
       color.assign(mix(color, overlay.rgb.mul(overlay.rgb), overlay.a.mul(this.overlayAmount)));
       const tile = p.div(TILE);
       const line = abs(fract(tile.sub(0.5)).sub(0.5)).div(fwidth(tile));
-      color.assign(mix(color, color.mul(0.55), smoothstep(1.1, 0.2, min(line.x, line.y)).mul(this.gridAmount)));
+      color.assign(mix(color, color.mul(0.8), smoothstep(1.1, 0.2, min(line.x, line.y)).mul(this.gridAmount)));
       return vec4(color.mul(this.inside().mul(0.97).add(0.03)), 1);
     })();
 
@@ -284,17 +287,19 @@ export class Landscape {
     const lap = sin(t.mul(0.9).add(broad.r.mul(22))).mul(0.045);
     const line = smoothstep(0.17, 0.05, shore.add(lap)).add(smoothstep(0.05, 0, abs(shore.sub(0.3).add(lap.mul(1.6)))).mul(0.45));
     const foam = clampNode(line.mul(smoothstep(0.2, 0.62, one.x.add(two.x).mul(0.6).add(0.22))), 0, 1);
-    const shallow = paint("#55B9A8");
-    const middle = paint("#1F8C99");
-    const deep = paint("#11606F");
+    const shallow = paint("#62D2BC");
+    const middle = paint("#18A3AE");
+    const deep = paint("#0C7486");
     const body = mix(mix(shallow, middle, smoothstep(0.15, 1, depth.add(broad.g.sub(0.5).mul(0.5)))), deep, smoothstep(0.9, 2.7, depth.add(broad.r.sub(0.5))));
     const crest = one.x.mul(two.x).mul(0.5).add(one.x.mul(0.1));
     const tinted = body.mul(crest.mul(0.9).add(0.86)).add(vec3(0.05, 0.16, 0.15).mul(crest));
     material.colorNode = vec4(mix(tinted, vec3(0.93, 0.9, 0.8), foam.mul(0.85)).mul(this.inside()), 1);
-    material.opacityNode = smoothstep(0, 0.05, shore).mul(mix(0.62, 0.97, smoothstep(0.1, 1.3, depth)).add(foam));
+    material.opacityNode = smoothstep(0, 0.05, shore).mul(mix(0.6, 0.96, smoothstep(0.1, 1.2, depth)).add(foam));
     material.roughnessNode = mix(0.16, 0.9, foam);
     const spark = pow(max(0, dot(normalize(vec3(ripple.x, 0.5, ripple.y)), normalize(vec3(-0.5, 0.75, 0.42)))), 60);
-    material.emissiveNode = vec3(1, 0.86, 0.6).mul(spark).mul(0.55).mul(smoothstep(0.1, 0.5, depth));
+    // Water scatters the sky from every side, so that a shadow on it is never as dark as one on land.
+    const scattered = tinted.mul(0.34).mul(this.inside());
+    material.emissiveNode = scattered.add(vec3(1, 0.86, 0.6).mul(spark).mul(0.55).mul(smoothstep(0.1, 0.5, depth)));
     material.outputNode = air.finish();
     return material;
   }

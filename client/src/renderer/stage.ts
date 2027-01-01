@@ -26,7 +26,6 @@ export interface Settings {
   /** Shares of the full amount. */
   particles: number;
   plants: number;
-  ambientOcclusion: boolean;
   reducedMotion: boolean;
   colorblind: boolean;
 }

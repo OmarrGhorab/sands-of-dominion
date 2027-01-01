@@ -115,11 +115,11 @@ export class Particles {
       // Air drags puffs to a stop; the wind then carries them.
       const slow = exp(age.mul(-1.4)).oneMinus().div(1.4);
       const center = born!.xyz.add(fly!.xyz.mul(slow)).add(vec3(0.55, 0, 0.25).mul(age).mul(this.air.wind).mul(fire.select(0.1, 0.9)));
-      const size = mix(look!.x, look!.y, t.mul(t.oneMinus().add(1))).mul(life.lessThan(1).and(age.greaterThanEqual(0)).select(1, 0));
+      const size = mix(look!.x, look!.y, t.mul(t.oneMinus().add(1))).mul(fire.select(1, 2.3)).mul(life.lessThan(1).and(age.greaterThanEqual(0)).select(1, 0));
       const spin = fire.select(float(0), look!.z.sub(0.5).mul(1.2));
       const corner = attribute<"vec3">("position", "vec3").xy.toVar();
-      // Smoke and dust fill the lower middle of their cells. Center them there, and stand fire on its base.
-      corner.assign(corner.add(vec2(0, fire.select(0.42, 0.22))));
+      // Smoke and dust fill only the lower middle of their cells: center and enlarge them, and stand fire on its base.
+      corner.assign(corner.add(vec2(0, fire.select(0.42, 0.28))));
       const turned = vec2(corner.x.mul(cos(spin)).sub(corner.y.mul(sin(spin))), corner.x.mul(sin(spin)).add(corner.y.mul(cos(spin))));
       return center.add(this.air.right.mul(turned.x.mul(size))).add(this.air.up.mul(turned.y.mul(size)));
     })();
@@ -136,9 +136,11 @@ export class Particles {
     const first = floor(frame) as unknown as Node<"float">;
     const texel = mix(sample(first), sample(first.add(1) as unknown as Node<"float">), fract(frame));
     const out = smoothstep(1, isFire.select(0.6, 0.35), vLife).mul(smoothstep(0, 0.08, vLife));
-    const alpha = texel.a.mul(out).mul(vTint.a);
+    // The solver's floor cut the puffs flat; feather that edge.
+    const feather = isFire.select(1, smoothstep(0.03, 0.17, uv().y));
+    const alpha = texel.a.mul(out).mul(vTint.a).mul(feather);
     const sunny = mix(0.72, 1.22, smoothstep(0.75, 0.3, uv().x).mul(smoothstep(0, 0.6, uv().y)));
-    const body = isFire.select(texel.rgb.mul(vec3(2.6, 1.7, 1.1)), vTint.rgb.mul(sunny).mul(texel.r.mul(0.5).add(0.5)));
+    const body = isFire.select(texel.rgb.mul(vec3(4.6, 2.3, 1.2)), vTint.rgb.mul(sunny).mul(texel.r.mul(0.5).add(0.5)));
     const seen = smoothstep(0.55, 0.95, this.air.sight());
     material.fragmentNode = vec4(body.mul(alpha), alpha.mul(isFire.select(0.35, 1))).mul(seen) as unknown as Node<"vec4">;
     return material;

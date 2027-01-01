@@ -83,7 +83,7 @@ export class Atmosphere {
     const drift = positionWorld.xz.mul(0.006).add(vec2(this.time.mul(0.0035), this.time.mul(0.0014)));
     const cloud = smoothstep(0.5, 0.66, this.layer(drift, Layer.cloud).r).mul(this.clouds);
     let color = output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
-    const far = smoothstep(0.35, 1.05, screenUV.y.oneMinus()).mul(this.hazeAmount);
+    const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
     return vec4(this.veil(color), output.a) as unknown as Node<"vec4">;
   }

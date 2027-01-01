@@ -110,8 +110,10 @@ export class Rig implements CameraRig {
 
   /** The line of sight under a pixel: a point on it and its direction. */
   ray(px: number, py: number, origin: Vector3, direction: Vector3): void {
-    origin.set((px / this.width) * 2 - 1, 1 - (py / this.height) * 2, -1).unproject(this.camera);
+    origin.set((px / this.width) * 2 - 1, 1 - (py / this.height) * 2, 0.5).unproject(this.camera);
     this.camera.getWorldDirection(direction);
+    // The two backends disagree on depth, so the start is set by distance: level with the camera.
+    origin.addScaledVector(direction, -direction.dot(origin.clone().sub(this.camera.position)));
   }
 
   /** Whether a circle on the ground can touch the screen. Tall things need a larger radius. */

@@ -297,7 +297,7 @@ export class Fixture {
     }
     if (tick % 4 === 0) for (let i = 0; i < 3; i++) this.shots.push({ id: this.ids++, kind: i ? ProjectileKind.arrow : ProjectileKind.fireArrow, owner: 1, start: tick, ticks: 26, from: [68 + hash(tick, i) * 8, 82, 2.6], to: [57 + hash(tick, i + 9) * 18, 70, 2.5] });
     if (tick % 70 === 0) this.shots.push({ id: this.ids++, kind: ProjectileKind.boulder, owner: 1, start: tick, ticks: 50, from: [72, 90, 5], to: [72.5, 75.5, 3.4] });
-    if (tick % 70 === 51) {
+    if (tick % 70 === 50) {
       const target = this.buildings.findIndex((b) => BUILDINGS[b.kind]!.role === "wall" && b.y === 75 && b.x >= 70 && b.x < 77);
       if (target >= 0) {
         const [gone] = this.buildings.splice(target, 1);

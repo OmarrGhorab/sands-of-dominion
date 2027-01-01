@@ -42,9 +42,9 @@ export interface World extends WorldRenderer {
 }
 
 const PRESETS: Record<Exclude<Quality, "auto">, Preset> = {
-  low: { pixelRatio: 0.75, shadowSize: 1024, particles: 0.35, plants: 0.4, ambientOcclusion: false },
-  medium: { pixelRatio: 1, shadowSize: 2048, particles: 0.8, plants: 0.8, ambientOcclusion: false },
-  high: { pixelRatio: 2, shadowSize: 4096, particles: 1, plants: 1, ambientOcclusion: true },
+  low: { pixelRatio: 0.75, shadowSize: 1024, particles: 0.35, plants: 0.4 },
+  medium: { pixelRatio: 1, shadowSize: 2048, particles: 0.8, plants: 0.8 },
+  high: { pixelRatio: 2, shadowSize: 4096, particles: 1, plants: 1 },
 };
 type Preset = Omit<Settings, "reducedMotion" | "colorblind">;
 
@@ -84,8 +84,8 @@ class GameRenderer implements World {
   readonly stats: RenderStats = { backend: "webgpu", fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, units: 0, buildings: 0 };
   private renderer!: WebGPURenderer;
   private readonly scene = new Scene();
-  private readonly sun = new DirectionalLight("#FFD9A0", 4.1);
-  private readonly sky = new HemisphereLight("#AFCBE8", "#B98A52", 1.55);
+  private readonly sun = new DirectionalLight("#FFD08C", 4.4);
+  private readonly sky = new HemisphereLight("#A9C4E6", "#C48F52", 1.5);
   private readonly settings: Settings;
   private library = new ModelLibrary();
   private layers: Layers | undefined;
@@ -295,7 +295,7 @@ class GameRenderer implements World {
     if (this.disposed) { renderer.dispose(); return; }
     (this.stats as { backend: string }).backend = "isWebGPUBackend" in renderer.backend ? "webgpu" : "webgl2";
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.92;
+    renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.applySettings();

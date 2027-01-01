@@ -166,7 +166,7 @@ const PAINTERS: Record<keyof typeof Layer, [strength: number, paint: Painter]> =
     const calm = smooth(0.35, 0.68, fbm(u, v, 3, 3, 137, 3));
     const grain = fbm(u, v, 48, 48, 135, 2);
     const pebble = smooth(0.16, 0.05, cells(u, v, 22, 139)[0]) * smooth(0.6, 0.72, noise(u, v, 7, 7, 143));
-    return [ripple * 0.35 * calm + grain * 0.28 + pebble * 0.6, 0.5 + (ripple - 0.5) * 0.06 * calm + (grain - 0.5) * 0.2 - pebble * 0.12 + (warp - 0.5) * 0.16, 0.5 + (warp - 0.5) * 0.5];
+    return [ripple * 0.35 * calm + grain * 0.16 + pebble * 0.6, 0.5 + (ripple - 0.5) * 0.06 * calm + (grain - 0.5) * 0.09 - pebble * 0.12 + (warp - 0.5) * 0.16, 0.5 + (warp - 0.5) * 0.5];
   }],
   dune: [4, (u, v) => {
     const warp = fbm(u, v, 2, 2, 151, 3);
@@ -199,7 +199,7 @@ const PAINTERS: Record<keyof typeof Layer, [strength: number, paint: Painter]> =
     const pebble = smooth(0.34, 0.2, near) * (id > 0.6 ? 1 : 0);
     const dirt = fbm(u, v, 8, 8, 195);
     const grain = fbm(u, v, 50, 50, 199, 2);
-    return [dirt * 0.5 + pebble * 0.35 + grain * 0.15, 0.48 + (dirt - 0.5) * 0.34 + pebble * (id - 0.7) * 0.5 + (grain - 0.5) * 0.16, 0.5 + (dirt - 0.5) * 0.6];
+    return [dirt * 0.5 + pebble * 0.08 + grain * 0.15, 0.48 + (dirt - 0.5) * 0.34 + pebble * (id - 0.75) * 0.7 + (grain - 0.5) * 0.16, 0.5 + (dirt - 0.5) * 0.6];
   }],
   hide: [1.4, (u, v) => {
     const coat = fbm(u, v, 40, 12, 201, 2);

@@ -192,6 +192,8 @@ export class Buildings {
         red: this.color.r, green: this.color.g, blue: this.color.b,
         glow: site.fire / 255, seed: hash(site.id),
       });
+      // A hair of overlap closes the seams between wall tiles.
+      if (hasEdges(site.kind)) made.sx = made.sz = 1.004;
       this.batches.get(def.key).push(made);
       if (hasEdges(site.kind)) {
         const open = openSides(site.kind, site.x, site.y, (x, y) => this.at(x, y)?.kind);

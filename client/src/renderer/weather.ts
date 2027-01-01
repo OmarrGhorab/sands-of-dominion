@@ -17,11 +17,11 @@ const SEASONS: Record<number, Partial<Mood>> = {
 };
 const WEATHERS: Record<number, Partial<Mood>> = {
   [Kind.clear]: {},
-  [Kind.rain]: { grade: "#A9B7C2", haze: "#8F9A9F", hazeAmount: 0.42, clouds: 0.34, wet: 1, wind: 1.5, streaks: 1 },
-  [Kind.sandstorm]: { grade: "#E0B27A", haze: "#D19A58", hazeAmount: 0.85, clouds: 0.3, wind: 2.8, streaks: 1 },
+  [Kind.rain]: { grade: "#BCC6CC", haze: "#8F9A9F", hazeAmount: 0.42, clouds: 0.34, wet: 1, wind: 1.5, streaks: 1 },
+  [Kind.sandstorm]: { grade: "#EFCB9A", haze: "#D9A868", hazeAmount: 0.72, clouds: 0.3, wind: 2.8, streaks: 1 },
   [Kind.drought]: { grade: "#FFEFD2", lush: 0.45, hazeAmount: 0.4 },
 };
-const CALM: Mood = { grade: "#FFFFFF", haze: "#EBCB9B", hazeAmount: 0.26, clouds: 0.15, lush: 1, wet: 0, wind: 1, streaks: 0 };
+const CALM: Mood = { grade: "#FFFFFF", haze: "#F0C98E", hazeAmount: 0.13, clouds: 0.15, lush: 1, wet: 0, wind: 1, streaks: 0 };
 
 /** Turns season and weather into light, haze, wind, rain and flying sand, and eases between them. */
 export class Weather {
@@ -30,6 +30,8 @@ export class Weather {
   private readonly spread = uniform(60);
   private readonly strength = uniform(0);
   private readonly sandy = uniform(0);
+  /** Metres per pixel, so that a drop is never thinner than the screen can show. */
+  private readonly thin = uniform(0.02);
   private goal: Mood = CALM;
   private kind: number = Kind.clear;
   private started = false;
@@ -72,6 +74,7 @@ export class Weather {
     this.streaks.visible = this.strength.value > 0.02;
     this.streaks.geometry.instanceCount = Math.round(STREAKS * settings.particles);
     this.center.value.set(rig.center.x, rig.center.y, rig.center.z);
+    this.thin.value = Math.max(0.02, rig.metresPerPixel);
     this.spread.value = Math.min(rig.reach, 90);
     if (this.kind === Kind.sandstorm && !settings.reducedMotion) {
       this.puffs += seconds * 26 * settings.particles;
@@ -100,10 +103,10 @@ export class Weather {
     const wrapped = fract(moved.sub(this.center).div(box)).mul(box).add(this.center).sub(vec3(this.spread, 3, this.spread));
     const direction = normalize(velocity);
     const side = normalize(cross(direction, this.stage.air.toCamera));
-    const long = mix(float(0.75), float(1.1), this.sandy);
-    material.positionNode = wrapped.add(direction.mul(positionGeometry.x).mul(long)).add(side.mul(positionGeometry.y).mul(mix(0.014, 0.028, this.sandy)).mul(this.spread.div(40).max(0.6))) as unknown as Node<"vec3">;
+    const long = mix(float(0.75), float(1.1), this.sandy).mul(this.spread.div(50).max(0.6));
+    material.positionNode = wrapped.add(direction.mul(positionGeometry.x).mul(long)).add(side.mul(positionGeometry.y).mul(this.thin).mul(mix(0.55, 0.9, this.sandy))) as unknown as Node<"vec3">;
     material.colorNode = mix(vec3(0.72, 0.8, 0.86), vec3(0.95, 0.72, 0.42), this.sandy);
-    material.opacityNode = this.strength.mul(varying(smoothstep(-1, 0.6, positionGeometry.x))).mul(mix(0.34, 0.26, this.sandy));
+    material.opacityNode = this.strength.mul(varying(smoothstep(-1, 0.6, positionGeometry.x))).mul(mix(0.5, 0.42, this.sandy));
     return material;
   }
 }
