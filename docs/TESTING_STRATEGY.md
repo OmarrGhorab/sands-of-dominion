@@ -1,0 +1,48 @@
+# Testing strategy
+
+The game runs the same simulation in every browser and on the server, so the first question of every test is whether the
+rules give the same answer everywhere. What a player sees and clicks comes second, and is tested the way a player uses it.
+
+```mermaid
+flowchart BT
+  rules[Rules: Blood tests in engine/src] --> sums[Same results in Node, browsers and Wasmtime: checksums]
+  sums --> parts[Parts: Vitest in client/src, cargo test in server/crates]
+  parts --> whole[Whole: Playwright against the built game, server tests against PostgreSQL and Redis]
+  whole --> two[Two browsers playing each other through a real server]
+```
+
+## What is tested where
+
+| Layer | Where | Runs | Catches |
+|---|---|---|---|
+| Rules | `engine/src/sim/match_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
+| Same results everywhere | `engine/tests/checksums.json` | `node tools/testing/checksums.mjs` | Any change of a rule, wanted or not. `--write` pins new results and belongs in the same commit as the rule |
+| Generated contract | `shared/schemas`, `data` | `node tools/code-generation/generate.mjs --check` | Blood, TypeScript and Rust reading different layouts |
+| Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |
+| Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, network messages |
+| The game in a browser | `client/tests/game.spec.ts` | `npm run e2e` | Building, recruiting, sieges, saving, map editor and survival, played with mouse and keys |
+| Renderer | `client/tests/renderer.spec.ts` | `npm run e2e` | Both graphics interfaces draw the settlement, answer picks and release memory |
+| Interface | `client/dev/interface.spec.ts` | `npm run e2e:interface` | Every window by mouse and keyboard, both languages, accessibility of every screen |
+| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, reconnecting, crash recovery, limits, forged messages |
+| Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; two browsers in one match |
+| Speed | `tools/testing/benchmark.mjs` | by hand | Ticks over budget. Results go into [PERFORMANCE_BUDGET](PERFORMANCE_BUDGET.md) with the machine |
+
+## Rules for tests
+
+- A fixed bug gets a test that failed before the fix.
+- Test what players or other machines can observe, not private functions.
+- No test is skipped or repeated until it passes. A test that fails now and then shows a race; find it.
+- Time and chance come from the test: seeds in the simulation, a fixed clock in the client where a picture is compared.
+- Server tests use real PostgreSQL and Redis, each test with a database of its own.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs everything above except the benchmark on every pull request. `tools/scripts/merge-pr.sh`
+refuses to merge unless all of it passed. CI machines have no graphics card, so the browser draws in software there: it proves
+that pictures are drawn and answer clicks, and says nothing about frame rate.
+
+## Not covered
+
+- Frame rate and look on real graphics cards, Safari and Firefox on real devices.
+- Many matches on one server at the same time. `MAX_MATCHES` is a guess until it is measured on the host.
+- Touch on real phones and tablets. It is tested with an emulated one.
