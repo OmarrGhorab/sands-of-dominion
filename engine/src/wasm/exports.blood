@@ -1,0 +1,52 @@
+/// The versioned boundary between the simulation and its hosts (browser worker, Wasmtime).
+namespace sod.wasm
+
+pub const ABI_VERSION: u32 = 1
+
+@export("sod_abi_version")
+pub fn sod_abi_version() -> u32 { ABI_VERSION }
+
+/// Returns an opaque world handle, or 0 if the world could not be stored.
+@export("sod_world_new")
+pub fn sod_world_new(seed: u64, units: u32, tiles: u32) -> u64 {
+    match std.hot.try_box_new(move sod.core.World.new(seed, units, tiles)) {
+        .Ok(raw) => raw,
+        .Err(_) => 0,
+    }
+}
+
+/// Runs `ticks` simulation ticks. False means the handle is not a live world.
+@export("sod_world_step")
+pub fn sod_world_step(world: u64, ticks: u32) -> bool {
+    std.hot.try_with_box_mut<sod.core.World, ()>(world) { mut w => for _ in 0..ticks { w.step() } }.is_some()
+}
+
+@export("sod_world_checksum")
+pub fn sod_world_checksum(world: u64) -> u64 {
+    std.hot.try_with_box<sod.core.World, u64>(world) { w => w.checksum() }.unwrap_or(0)
+}
+
+@export("sod_world_snapshot")
+pub fn sod_world_snapshot(world: u64, mut out: [i32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<sod.core.World>(world) else { return 0 }
+    let n = w.snapshot(mut out)
+    std.hot.box_put(world, move w)
+    n
+}
+
+@export("sod_world_free")
+pub fn sod_world_free(world: u64) -> bool { std.hot.try_box_drop<sod.core.World>(world) }
+
+/// Roots every export, so the linker keeps them in the cdylib.
+@export("sod_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 1 {
+        let world = sod_world_new(0, 1, 1)
+        let out: [i32; 2] = [0i32, 0i32]
+        let _ = sod_world_step(world, 1)
+        let _ = sod_world_checksum(world)
+        let _ = sod_world_snapshot(world, mut out)
+        let _ = sod_world_free(world)
+    }
+    sod_abi_version()
+}
