@@ -18,8 +18,8 @@ use axum::{
 use futures_util::{SinkExt, StreamExt, stream::SplitStream};
 use protocol::{
     PROTOCOL_VERSION,
-    generated::ABI_VERSION,
-    messages::{ClientMessage, MAX_CHAT_CHARS, Mode},
+    generated::{ABI_VERSION, command, reject},
+    messages::{ClientMessage, MAX_CHAT_CHARS, Mode, ServerMessage},
     wire::{ClientFrame, MAX_CLIENT_FRAME, ServerFrame, THROTTLED},
 };
 use std::{
@@ -79,7 +79,7 @@ async fn serve(app: Arc<App>, socket: WebSocket) {
             leave(&app, user.id, conn);
         }
         Err(failure) => {
-            out.error(failure.code, failure.message);
+            out.error(None, failure.code, failure.message);
             out.close(CLOSE_REFUSED);
         }
     }
@@ -161,6 +161,7 @@ async fn read(app: &Arc<App>, user: &User, conn: u64, started: Instant, incoming
     };
     let mut mistakes = 0;
     loop {
+        let mut request = None;
         let message = tokio::select! {
             message = timeout(SILENCE, incoming.next()) => message,
             () = out.closed.cancelled() => return,
@@ -174,8 +175,15 @@ async fn read(app: &Arc<App>, user: &User, conn: u64, started: Instant, incoming
                 }
                 Err(error) => Err(Failure::invalid(error.to_string())),
             },
-            Message::Text(text) if allowed.messages.take(Instant::now()) => match serde_json::from_str(&text) {
-                Ok(message) => answer(app, user, message).await,
+            Message::Text(text) if allowed.messages.take(Instant::now()) => match parse(&text) {
+                Ok((number, message)) => {
+                    request = number;
+                    answer(app, user, message).await.map(|()| {
+                        if let Some(request) = number {
+                            out.json(&ServerMessage::Done { request });
+                        }
+                    })
+                }
                 Err(error) => Err(Failure::invalid(error.to_string())),
             },
             Message::Text(_) => Err(Failure::new(ErrorCode::TooManyRequests, "too many messages")),
@@ -193,13 +201,20 @@ async fn read(app: &Arc<App>, user: &User, conn: u64, started: Instant, incoming
         if let Err(failure) = result {
             // Our own client never sends nonsense, so a stream of it is an attack or a broken program.
             mistakes += u32::from(matches!(failure.code, ErrorCode::InvalidRequest | ErrorCode::TooManyRequests));
-            out.error(failure.code, failure.message);
+            out.error(request, failure.code, failure.message);
             if mistakes > MAX_MISTAKES {
                 metrics::counter!("sod_connections_expelled_total").increment(1);
                 return out.close(CLOSE_REFUSED);
             }
         }
     }
+}
+
+/// Separates a message from the `request` number beside its fields.
+fn parse(text: &str) -> serde_json::Result<(Option<u32>, ClientMessage)> {
+    let mut message: serde_json::Map<String, serde_json::Value> = serde_json::from_str(text)?;
+    let request = message.remove("request").map(serde_json::from_value).transpose()?;
+    Ok((request, serde_json::from_value(message.into())?))
 }
 
 fn accept(app: &App, user: Uuid, conn: u64, frame: ClientFrame, allowed: &mut Allowance, out: &Outbox) {
@@ -213,7 +228,19 @@ fn accept(app: &App, user: Uuid, conn: u64, frame: ClientFrame, allowed: &mut Al
             let count = commands.len() as u32;
             let granted = commands.iter().take_while(|_| allowed.commands.take(now)).count();
             commands.truncate(granted);
-            if granted > 0 {
+            let reply = |index: usize, code| {
+                let seq = seq.wrapping_add(index as u32);
+                out.binary(ServerFrame::Reply { seq, code }.encode());
+            };
+            // Giving up also frees the player for other matches, so it takes the same way as the resign message.
+            if let Some(at) = commands.iter().position(|words| words[0] == command::SURRENDER) {
+                let resigned = app.hub.handle(user, ClientMessage::Resign).is_ok();
+                let code = if resigned { reject::OK } else { reject::NOT_AVAILABLE } as u32;
+                reply(at, code);
+                (at + 1..granted).for_each(|later| reply(later, reject::DEFEATED as u32));
+                commands.truncate(at);
+            }
+            if !commands.is_empty() {
                 app.hub.frame(user, conn, ClientFrame::Commands { seq, commands });
             }
             (granted as u32..count).for_each(|i| throttle(seq.wrapping_add(i)));

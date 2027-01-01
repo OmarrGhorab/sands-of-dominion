@@ -1,0 +1,94 @@
+/** Plays against a real server: `server/scripts/client-test.sh` starts one and sets its address. */
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { Command, Reject, ViewHeaderRecord } from "../../generated/interface";
+import type { GameLink } from "../../game/contract";
+import type { View } from "../../game/view";
+import { OnlineError } from "../contract";
+import { Online } from "./online";
+
+const server = process.env.SOD_SERVER;
+
+async function until<T>(what: string, test: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> {
+  for (let i = 0; i < 400; i++) {
+    const value = await test();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Waited in vain: ${what}`);
+}
+
+const sockets: WebSocket[] = [];
+class Recorded extends WebSocket {
+  constructor(url: string) { super(url); sockets.push(this); }
+}
+
+let counter = 0;
+async function player(): Promise<{ online: Online; links: GameLink[]; views: View[] }> {
+  const online = new Online(server!);
+  const links: GameLink[] = [];
+  const views: View[] = [];
+  online.onMatch((link) => { links.push(link); link.onView((view) => views.push(view)); });
+  await online.playAsGuest(`Live${Date.now() % 100000}${counter++}`);
+  onTestFinished(() => online.signOut().catch(() => undefined));
+  return { online, links, views };
+}
+
+const settings = { name: "Live test", mode: "duel", map: 0, size: 128, seats: 2, isPrivate: true, startGoods: 100, spectators: true } as const;
+
+describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
+  beforeEach(() => { sockets.length = 0; vi.stubGlobal("WebSocket", Recorded); });
+
+  it("registers, signs in and explains a refusal", async () => {
+    const online = new Online(server!);
+    const name = `Reg${Date.now() % 1e9}`;
+    await online.register(name, "a long password 1");
+    expect(online.account.value).toMatchObject({ name, guest: false, rating: 1500 });
+    await online.signOut();
+    expect(online.connection.value).toBe("offline");
+    await expect(online.signIn(name, "something else 1")).rejects.toMatchObject({ code: "wrong_password" });
+    await expect(online.register(name, "a long password 1")).rejects.toMatchObject({ code: "name_taken" });
+    await online.signIn(name, "a long password 1");
+
+    const save = crypto.getRandomValues(new Uint8Array(5000));
+    await online.api.uploadSave("one", save, { day: 3 });
+    expect((await online.api.saves())[0]).toMatchObject({ slot: "one", bytes: 5000, details: { day: 3 } });
+    expect(await online.api.downloadSave("one")).toEqual(save);
+    await online.signOut();
+  });
+
+  it("plays a room match, survives a lost connection and gives up", async () => {
+    const [host, guest] = [await player(), await player()];
+    await host.online.createRoom(settings);
+    const room = await until("room", () => host.online.room.value);
+    await expect(guest.online.joinRoom("NOPE99")).rejects.toBeInstanceOf(OnlineError);
+    await guest.online.joinRoom(room.code);
+    await guest.online.sendChat("salam");
+    await until("chat", () => host.online.chat.value.some(({ text }) => text === "salam"));
+    await guest.online.setReady(true);
+    await until("ready", () => host.online.room.value?.seatList.every(({ ready }) => ready));
+    await host.online.startMatch();
+
+    await until("views", () => host.views.length > 10 && guest.views.length > 10);
+    expect(host.views[0]!.tiles.count).toBe(128 * 128);
+    expect(host.views.every((view, i) => i === 0 || view.tick > host.views[i - 1]!.tick)).toBe(true);
+    expect(ViewHeaderRecord.viewer(host.views[0]!.words, 0)).toBe(0);
+    const link = host.links[0]!;
+    expect(await link.send([Command.move, 100, 100, 0, 0, 1, 999_999])).not.toBe(Reject.ok);
+
+    // Cut the cable below the client, which must come back by itself with a full view.
+    const before = host.views.length;
+    sockets[0]!.close();
+    await until("reconnecting", () => host.online.connection.value === "reconnecting");
+    expect(host.online.reconnectSeconds.value).toBeGreaterThan(0);
+    await until("return", () => host.online.connection.value === "online" && host.views.length > before + 5);
+    expect(host.views.slice(before).some((view) => view.tiles.count === 128 * 128)).toBe(true);
+    expect(host.online.reconnectSeconds.value).toBeUndefined();
+
+    expect(await guest.links[0]!.send([Command.surrender, 0, 0, 0, 0, 0])).toBe(Reject.ok);
+    const over = await until("end", () => host.online.matchOver.value);
+    expect(over.result.players[0]!.outcome).toBe("victory");
+    host.links[0]!.close();
+    await until("history", async () => (await host.online.history()).length === 1);
+    expect((await host.online.history())[0]).toMatchObject({ won: true, hasReplay: true });
+  });
+});

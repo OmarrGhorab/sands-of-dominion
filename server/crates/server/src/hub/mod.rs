@@ -22,7 +22,7 @@ use room::Player;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{Mutex, MutexGuard, PoisonError},
-    time::Instant,
+    time::{Duration, Instant},
 };
 use tokio::sync::mpsc::UnboundedSender;
 use uuid::Uuid;
@@ -35,6 +35,8 @@ pub type RoomChange = std::result::Result<Room, String>;
 
 pub struct Hub {
     state: Mutex<State>,
+    /// How long a player who lost the connection keeps the slot.
+    grace: Duration,
 }
 
 #[derive(Default)]
@@ -80,6 +82,8 @@ struct Live {
     handle: Handle,
     setup: Setup,
     started: Instant,
+    /// Since when a player receives no views.
+    away: HashMap<Uuid, Instant>,
 }
 
 impl Live {
@@ -101,12 +105,15 @@ impl Live {
 }
 
 impl Hub {
-    pub fn new(changes: UnboundedSender<RoomChange>) -> Self {
+    pub fn new(changes: UnboundedSender<RoomChange>, grace: Duration) -> Self {
         let state = State {
             changes: Some(changes),
             ..State::default()
         };
-        Self { state: state.into() }
+        Self {
+            state: state.into(),
+            grace,
+        }
     }
 
     /// A panic under the lock is a bug in one request. The state is still consistent enough to go on for the others.
@@ -129,9 +136,13 @@ impl Hub {
             state.change_room(code, |room| room::set_connected(room, user, true));
         }
         let current = state.match_of.get(&user).and_then(|id| state.matches.get(id));
+        let away = current
+            .and_then(|live| live.away.get(&user))
+            .map_or(Duration::ZERO, Instant::elapsed);
         out.json(&ServerMessage::Welcome {
             user: person.clone(),
             room: room.and_then(|code| state.rooms.get(&code).cloned()),
+            return_within: self.grace.saturating_sub(away).as_secs() as u32,
             current: current.map(|live| live.info_for(user)),
         });
         for friend in &circle.friends {
@@ -329,9 +340,15 @@ impl Hub {
                 }
                 let room = state.rooms.get_mut(&code).ok_or_else(|| Failure::not_found("room"))?;
                 room::join(room, player, spectate)?;
+                let playing = room.playing;
                 state.leave_room(user, LeftReason::Left);
+                let running = playing.and_then(|id| state.matches.get(&id)).map(|live| live.info_for(user));
                 state.room_of.insert(user, code.clone());
                 state.change_room(&code, |_| {});
+                // Who comes to watch a running match can go straight in.
+                if let Some(info) = running {
+                    state.tell(user, &ServerMessage::MatchFound { info });
+                }
             }
             ClientMessage::LeaveRoom => state.leave_room(user, LeftReason::Left),
             ClientMessage::UpdateRoom { settings } => state.try_room(user, |room| room::update(room, user, settings))?,
@@ -493,6 +510,7 @@ impl Hub {
             handle,
             setup: setup.clone(),
             started: Instant::now(),
+            away: HashMap::new(),
         };
         let players: Vec<Uuid> = setup.info.players.iter().filter_map(|player| player.user).collect();
         for user in players.iter().chain(&setup.guests) {
@@ -687,10 +705,11 @@ impl State {
             self.require_free(user)?;
         }
         self.detach(user);
-        let (Some(live), Some(person)) = (self.matches.get(&id), self.people.get_mut(&user)) else {
+        let (Some(live), Some(person)) = (self.matches.get_mut(&id), self.people.get_mut(&user)) else {
             return Err(missing());
         };
         person.attached = Some(id);
+        live.away.remove(&user);
         live.handle.send(Input::Attach {
             conn: person.conn,
             slot,
@@ -701,7 +720,8 @@ impl State {
 
     fn detach(&mut self, user: Uuid) {
         let Some(person) = self.people.get_mut(&user) else { return };
-        if let Some(live) = person.attached.take().and_then(|id| self.matches.get(&id)) {
+        if let Some(live) = person.attached.take().and_then(|id| self.matches.get_mut(&id)) {
+            live.away.insert(user, Instant::now());
             live.handle.send(Input::Detach { conn: person.conn });
         }
     }
@@ -712,7 +732,7 @@ impl State {
         self.queue.leave(user);
         let Some(person) = self.people.remove(&user) else { return };
         if let Some(code) = why {
-            person.out.error(code, "this connection was ended by the server");
+            person.out.error(None, code, "this connection was ended by the server");
             person.out.close(CLOSE_REFUSED);
         }
         self.tell_friends(&person.circle, user, Presence::Offline);

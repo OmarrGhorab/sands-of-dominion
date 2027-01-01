@@ -204,7 +204,15 @@ export type ServerMessage = { "type": "welcome", user: Person,
 /**
  * What you were part of before the connection was lost.
  */
-room: Room | null, match: MatchInfo | null, } | { "type": "error", code: ErrorCode, 
+room: Room | null, match: MatchInfo | null, 
+/**
+ * Seconds that a player without a connection keeps the place in a match. Less if `match` is already waiting.
+ */
+return_within: number, } | { "type": "done", request: number, } | { "type": "error", 
+/**
+ * The `request` number of the message that was refused, if it had one.
+ */
+request: number | null, code: ErrorCode, 
 /**
  * For developers. Players see a text chosen by `code`.
  */

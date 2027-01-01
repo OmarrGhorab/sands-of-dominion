@@ -269,7 +269,8 @@ pub enum Presence {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export_to = "messages.ts")]
 pub enum ClientMessage {
-    /// Must be the first message.
+    /// Must be the first message. Any other message may carry a number `request` beside its fields, which `done` or
+    /// `error` repeats.
     Hello {
         protocol: u32,
         abi: u32,
@@ -343,8 +344,16 @@ pub enum ServerMessage {
         room: Option<Room>,
         #[serde(rename = "match")]
         current: Option<MatchInfo>,
+        /// Seconds that a player without a connection keeps the place in a match. Less if `match` is already waiting.
+        return_within: u32,
+    },
+    /// A message that carried a `request` number was accepted.
+    Done {
+        request: u32,
     },
     Error {
+        /// The `request` number of the message that was refused, if it had one.
+        request: Option<u32>,
         code: ErrorCode,
         /// For developers. Players see a text chosen by `code`.
         message: String,

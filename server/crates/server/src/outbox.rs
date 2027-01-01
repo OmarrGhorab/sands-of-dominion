@@ -42,8 +42,9 @@ impl Outbox {
         ));
     }
 
-    pub fn error(&self, code: ErrorCode, message: impl Into<String>) {
+    pub fn error(&self, request: Option<u32>, code: ErrorCode, message: impl Into<String>) {
         self.json(&ServerMessage::Error {
+            request,
             code,
             message: message.into(),
         });

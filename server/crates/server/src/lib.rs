@@ -81,7 +81,7 @@ pub async fn run(config: Config, engine: Arc<dyn Engine>, listener: TcpListener,
     let app = Arc::new(App {
         limiter: Limiter::new(redis.clone(), config.limit_scale),
         storage: Storage::open(&config.storage_url)?,
-        hub: Hub::new(changes),
+        hub: Hub::new(changes, config.matches.grace),
         http: reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?,
         tasks: TaskTracker::new(),
         config,
