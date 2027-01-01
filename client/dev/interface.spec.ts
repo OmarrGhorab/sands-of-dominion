@@ -63,7 +63,8 @@ test("places buildings and explains what is missing", async ({ page, open, text 
   await page.mouse.move(520, 330);
   await expect(page.locator(".sod-banner")).toBeVisible();
   await page.mouse.click(520, 330);
-  await expect.poll(async () => (await sent(page)).some((words) => words[0] === Command.build)).toBe(true);
+  // The tile, not only the order: the ground right beside it is taken, and there the ghost would rightly stay in hand.
+  await expect.poll(async () => (await sent(page)).find((words) => words[0] === Command.build)?.slice(2, 4)).toEqual([41, 52]);
   await page.getByRole("tab", { name: text.t("category.castle") }).click();
   await card("great_tower").scrollIntoViewIfNeeded();
   await card("great_tower").hover();
