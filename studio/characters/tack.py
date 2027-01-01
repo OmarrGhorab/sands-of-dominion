@@ -260,8 +260,9 @@ def chamfron(mount, metal, trim):
         for j in range(cols):
             x = (j / (cols - 1) - 0.5) * 2 * wide
             far = on_head(x, a, 0.4)
-            hit = mount.tree.ray_cast(Vector(out(far)), Vector(out(-ABOVE)))
-            p = out(np.array(hit[0])) if hit[0] else on_head(x, a, 0)
+            # Beside the narrow nose a ray would go past the face and land on the chest.
+            hit = mount.tree.ray_cast(Vector(out(far)), Vector(out(-ABOVE)), 0.46)
+            p = out(np.array(hit[0] or mount.tree.find_nearest(Vector(out(on_head(x, a, -0.06))))[0]))
             verts.append(p + ABOVE * (0.012 + 0.012 * math.exp(-(x / 0.012) ** 2)))
     plate = new_object("chamfron", out(verts), [(i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j) for i in range(rows - 1) for j in range(cols - 1)])
     relax(plate, 2)
