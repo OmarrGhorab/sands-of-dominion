@@ -27,6 +27,8 @@ node tools/testing/checksums.mjs
 (cd server && scripts/with-services.sh cargo test --workspace --all-features)
 ```
 
+[TESTING_STRATEGY](docs/TESTING_STRATEGY.md) says what each of them proves. Open work is in [TASKS.md](TASKS.md).
+
 ## Layout
 
 | Folder | Contents |
@@ -34,6 +36,6 @@ node tools/testing/checksums.mjs
 | `engine/` | Simulation rules in Blood |
 | `client/` | Browser game |
 | `server/` | Rust multiplayer server |
-| `studio/` | Bloodshot sources for models and effects |
+| `studio/` | Sources of models, effects and characters |
 | `tools/` | Build scripts and the asset pipeline |
-| `docs/` | Design and decisions |
+| `docs/` | Design and decisions. Start with [ARCHITECTURE](docs/ARCHITECTURE.md) |
