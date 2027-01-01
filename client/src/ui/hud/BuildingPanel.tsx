@@ -89,9 +89,14 @@ function Production({ def, building, record }: { def: BuildingDef; building: Bui
 }
 
 export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
-  const { model, input, orders, localization: text, togglePanel } = useHud();
+  const { model, renderer, input, orders, localization: text, togglePanel } = useHud();
   const me = useMe();
   const record = useInspect(id);
+  const [rallyX, rallyY] = record ? [InspectRecord.rallyX(record, 0), InspectRecord.rallyY(record, 0)] : [-1, -1];
+  useEffect(() => {
+    renderer.setRally(rallyX < 0 ? undefined : { x: rallyX, y: rallyY });
+    return () => renderer.setRally(undefined);
+  }, [renderer, rallyX, rallyY]);
   const [confirming, setConfirming] = useState(false);
   const building = model.building(id);
   if (!building) return null;

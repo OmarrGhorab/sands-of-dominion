@@ -9,7 +9,7 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { SaveKind } from "../../saves/store";
-import { Icon, IconButton, Minimap, MinimapPainter, Panel, Portrait, Tabs, usePlayerColor } from "../components";
+import { IconButton, Loading, Minimap, MinimapPainter, Panel, Portrait, Tabs, usePlayerColor } from "../components";
 import { PLAYER_COLORS, NEUTRAL_COLOR } from "../art/heraldry";
 import { mount } from "../mount";
 import { OnlineBanner } from "../screens/online/Banner";
@@ -85,7 +85,10 @@ function Console(): JSX.Element {
 
 function HudRoot({ hud }: { hud: Hud }): JSX.Element {
   void hud.model.frame.value;
-  if (!hud.model.view) return <div class="sod-loading"><Icon name="hourglass" /><p role="status">{hud.localization.t("loading")}</p></div>;
+  return <>{hud.model.view && <Play hud={hud} />}<Loading renderer={hud.renderer} /></>;
+}
+
+function Play({ hud }: { hud: Hud }): JSX.Element {
   return (
     <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
       <TopBar />

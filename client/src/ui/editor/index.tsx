@@ -11,7 +11,7 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { MessageKey } from "../../localization";
-import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Minimap, MinimapPainter, Panel, ScrollArea, Segmented, Select, Tabs } from "../components";
+import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Loading, Minimap, MinimapPainter, Panel, ScrollArea, Segmented, Select, Tabs } from "../components";
 import { NEUTRAL_COLOR, PLAYER_COLORS } from "../art/heraldry";
 import { useText, type Services } from "../context";
 import { CATEGORIES, categoryIcon } from "../hud/BuildMenu";
@@ -121,7 +121,7 @@ function Editor({ state }: { state: State }): JSX.Element {
   const text = useText();
   const { model, renderer, session, page, tool, window, title, goals, placement, saving, save, onTest, onQuit } = state;
   void model.frame.value;
-  if (!model.view) return <div class="sod-loading"><Icon name="hourglass" /><p role="status">{text.t("loading")}</p></div>;
+  if (!model.view) return <Loading renderer={renderer} />;
   const colorOf = (seat: number): string => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR;
   const erase: Tool = { kind: "erase" };
   return (
@@ -149,6 +149,7 @@ function Editor({ state }: { state: State }): JSX.Element {
       {window.value === "rules" && <RulesDialog name={title.value} rules={goals.value} rivals={model.players().filter((player) => player.id !== 0).map((player) => ({ id: player.id, name: nameOf(state, player) }))} onClose={() => { window.value = "none"; }}
         onChange={(name, rules) => { title.value = name; goals.value = rules; session.changed.value = true; }} />}
       {window.value === "leave" && <Dialog size="small" icon="warning" title={text.t("editor.leave")} onClose={() => { window.value = "none"; }} footer={<><Button variant="danger" onClick={onQuit}>{text.t("editor.discard")}</Button><Button variant="primary" autoFocus disabled={saving.value} onClick={() => void save().then((kept) => { if (kept) onQuit(); })}>{text.t("editor.saveLeave")}</Button></>}><p>{text.t("editor.leave.info")}</p></Dialog>}
+      <Loading renderer={renderer} />
     </main>
   );
 }

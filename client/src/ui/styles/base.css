@@ -45,7 +45,7 @@
 .sod-emblem { flex: none; inline-size: 2.25em; block-size: 2.6em; }
 
 .sod-body, .sod-layers { position: absolute; inset: 0; pointer-events: none; }
-.sod-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--sod-s2); background: var(--sod-background); color: var(--sod-highlight); font-size: 1.25em; }
+.sod-loading { position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: var(--sod-s2); background: var(--sod-background); color: var(--sod-highlight); font-size: 1.25em; }
 
 @media (prefers-reduced-motion: no-preference) {
   .sod-root:not(.is-still) .sod-tooltip, .sod-root:not(.is-still) .sod-listbox { animation: sod-rise 120ms ease-out; }

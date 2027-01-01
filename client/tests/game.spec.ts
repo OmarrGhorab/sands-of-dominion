@@ -44,6 +44,7 @@ async function open(page: Page, url = "/?play&sharpness=0.25"): Promise<string[]
 }
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined && window.sod.match.tick > 5, undefined, { timeout: 45_000 });
+  await expect(page.locator(".sod-loading")).toHaveCount(0);
 }
 
 test("the camera moves, zooms and turns", async ({ page }) => {
@@ -119,6 +120,10 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   }, barracks.id);
   await page.mouse.click(spot.x, spot.y);
   await page.getByRole("button", { name: /^Militia/ }).click();
+  await page.getByRole("button", { name: /^Gathering point/ }).click();
+  const flag = await tile(page, barracks.x + 2, barracks.y + 8);
+  await page.mouse.click(flag.x, flag.y);
+  await expect.poll(() => page.evaluate(async (id) => (await window.sod.match.inspect(id))?.[13] ?? -1, barracks.id)).toBeGreaterThan(0);
   await expect.poll(async () => (await army(page)).length, { timeout: 30_000 }).toBeGreaterThan(soldiers);
 });
 

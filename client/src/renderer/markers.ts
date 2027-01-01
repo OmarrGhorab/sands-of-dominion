@@ -118,7 +118,8 @@ export class Markers {
 
   private place(mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, palette: typeof PLAIN): void {
     this.ghosts.begin();
-    const { placement } = this;
+    const { placement, rally } = this;
+    if (rally) this.ghosts.get("banner").push(instance({ x: rally.x, y: this.stage.ground.topAt(rally.x, rally.z), z: rally.z, red: palette.own.r, green: palette.own.g, blue: palette.own.b, b: 1 }));
     if (placement) {
       const { ground } = this.stage;
       const [w, h] = footprint(placement.kind, placement.rotation);
