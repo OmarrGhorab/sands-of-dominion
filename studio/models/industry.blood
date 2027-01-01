@@ -1,0 +1,180 @@
+/// Raw materials, stores, trade and workshops.
+namespace bloodshot.sod_models
+
+pub fn warehouse(mut k: Kit) {
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(5.8, 5.8, 0.0), ring(5.7, 5.7, 0.2)])
+    // Walls on three sides; the front is open between stone piers.
+    k.stack("stone", 0.0, 0.2, -2.1, 0.0, [ring(5.3, 0.55, 0.0), ring(5.2, 0.45, 2.7)])
+    for s in [-1.0f32, 1.0] { k.stack("stone", s * 2.4, 0.2, -0.45, 0.0, [ring(0.55, 3.6, 0.0), ring(0.45, 3.5, 2.7)]) }
+    k.raised("stone", 2.68, 0.3, -0.4, 3.0, 2.2, 5, 90.0)
+    k.raised("stone", -2.68, 0.3, -0.4, 3.0, 2.2, 5, -90.0)
+    k.window("stone_dark", 2.66, 1.35, -0.4, 0.6, 0.9, 90.0)
+    k.window("stone_dark", -2.66, 1.35, -0.4, 0.6, 0.9, -90.0)
+    for i in 0..4u64 {
+        let x = -2.4 + 1.6 * i.to_f32()
+        k.block("stone", x, 0.2, 1.55, 0.5, 0.5, 0.5, 0.05)
+        k.box("wood_dark", x, 0.6, 1.55, 0.26, 2.3, 0.26)
+        if i < 3 {
+            k.beam("wood", v(x + 0.1, 2.1, 1.55), v(x + 0.55, 2.75, 1.55), 0.13, 0.13)
+            k.beam("wood", v(x + 1.5, 2.1, 1.55), v(x + 1.05, 2.75, 1.55), 0.13, 0.13)
+        }
+    }
+    k.beam("wood_dark", v(-2.75, 2.88, 1.55), v(2.75, 2.88, 1.55), 0.28, 0.26)
+    k.gable("tile", 0.0, 2.95, -0.35, 5.9, 4.9, 1.55, 0.17, 6)
+    k.beam("tile", v(-3.0, 4.66, -0.35), v(3.0, 4.66, -0.35), 0.3, 0.2)
+    for s in [-1.0f32, 1.0] { k.gable_end("plaster", s * 2.45, 2.85, -0.35, 3.9, 1.3) }
+    // Goods inside and on the loading side.
+    k.tone(0.55)
+    k.open_box("wood_dark", 0.0, 0.2, -0.2, 4.3, 0.03, 3.2)
+    k.tone(0.9)
+    k.crate(-1.7, 0.2, 0.7, 0.8, 8.0)
+    k.crate(-1.65, 1.0, 0.65, 0.6, 30.0)
+    k.crate(-0.75, 0.2, 0.9, 0.7, -12.0)
+    k.barrel(0.2, 0.2, 1.0, 0.36, 0.95)
+    k.barrel(0.95, 0.2, 0.85, 0.36, 0.95)
+    k.barrel(0.55, 0.2, 2.2, 0.34, 0.9)
+    k.crate(-1.5, 0.2, 2.25, 0.75, 15.0)
+    k.sack(-0.7, 0.2, 2.3, 0.3)
+    k.sack(-0.25, 0.2, 2.45, 0.28)
+    k.sack(1.75, 0.2, 0.9, 0.32)
+    k.logs(1.9, 0.2, 2.3, 1.5, 0.15, 3, 0.0)
+}
+
+pub fn lumber_camp(mut k: Kit) {
+    // An open shed, a stack of logs, and a sawing frame.
+    for (x, z, h) in [(-1.75f32, -1.7f32, 2.7f32), (1.15, -1.7, 2.7), (-1.75, 0.0, 2.05), (1.15, 0.0, 2.05)] {
+        k.pole("trunk", v(x, 0.0, z), v(x, h, z), 0.12, 0.1, 6)
+    }
+    k.beam("wood_dark", v(-1.95, 2.68, -1.7), v(1.35, 2.68, -1.7), 0.14, 0.14)
+    k.beam("wood_dark", v(-1.95, 2.05, 0.0), v(1.35, 2.05, 0.0), 0.14, 0.14)
+    k.enter(bloodshot.Transform3D.at(v(-0.3, 2.02, -1.9)))
+    k.slope("thatch", 3.5, 0.78, 2.2, 0.16, 4)
+    k.leave()
+    k.logs(-0.55, 0.0, -1.0, 2.1, 0.19, 4, 0.0)
+    for i in 0..3u64 { k.box("wood", 1.55, 0.14 * i.to_f32(), -0.7 + 0.1 * i.to_f32(), 0.3, 0.12, 1.9) }
+    // Sawhorse with a half-cut log.
+    for s in [-0.5f32, 0.5] {
+        k.beam("wood_dark", v(0.35 + s, 0.0, 0.85), v(0.35 + s, 0.95, 1.45), 0.1, 0.1)
+        k.beam("wood_dark", v(0.35 + s, 0.0, 1.45), v(0.35 + s, 0.95, 0.85), 0.1, 0.1)
+    }
+    k.pole("trunk", v(-0.5, 0.88, 1.15), v(1.35, 0.88, 1.15), 0.18, 0.17, 7)
+    k.enter(turned(0.35, 1.02, 1.15, 90.0))
+    k.plate_at("metal", [bloodshot.pt2(-0.6, 0.0), bloodshot.pt2(0.6, 0.0), bloodshot.pt2(0.5, 0.22), bloodshot.pt2(-0.5, 0.22)], 0.03, 0.0)
+    for s in [-0.6f32, 0.6] { k.box("wood_dark", s, 0.0, 0.0, 0.08, 0.4, 0.08) }
+    k.leave()
+    // Chopping block with an axe.
+    k.pole("trunk", v(-1.25, 0.0, 1.1), v(-1.25, 0.5, 1.1), 0.34, 0.3, 8)
+    k.beam("wood", v(-1.25, 0.55, 1.1), v(-0.95, 1.15, 1.35), 0.06, 0.06)
+    k.enter(turned(-1.25, 0.5, 1.1, 40.0))
+    k.box("metal", 0.0, 0.0, 0.02, 0.07, 0.24, 0.34)
+    k.leave()
+    for (x, z) in [(-1.75f32, 1.65f32), (1.6, 1.7)] { k.pole("trunk", v(x, 0.0, z), v(x, 0.25, z), 0.22, 0.19, 7) }
+}
+
+pub fn stone_quarry(mut k: Kit) {
+    // Rock faces on two sides, cut in steps. Natural rock uses plaster: `stone` carries masonry joints.
+    k.color(0.9, 0.83, 0.70)
+    k.vary = 0.13
+    for (x, y, z, w, h, d) in [(-1.9f32, 0.0f32, -2.3f32, 1.9f32, 2.7f32, 1.2f32), (-0.2, 0.0, -2.35, 1.6, 2.1, 1.1), (1.5, 0.0, -2.3, 1.8, 3.0, 1.2), (-2.35, 0.0, -0.9, 1.1, 1.8, 1.6), (-2.4, 0.0, 0.6, 1.0, 1.1, 1.4)
+        (-1.2, 0.0, -1.5, 1.2, 1.1, 0.7), (0.5, 0.0, -1.55, 1.5, 0.75, 0.7), (2.45, 0.0, -1.4, 0.9, 1.6, 1.0), (-1.55, 0.0, -0.5, 0.7, 0.6, 1.2)] {
+        k.enter(turned(x, y, z, k.spread(-9.0, 9.0)))
+        let n = k.spread(0.35, 0.65)
+        k.stack("plaster", 0.0, 0.0, 0.0, 0.2, [ring(w * 1.1, d * 1.1, 0.0), ring(w * 1.02, d, h * n), ring(w * 0.94, d * 0.9, h * n + 0.07), ring(w * 0.96, d * 0.95, h - 0.14), ring(w * 0.8, d * 0.76, h)])
+        k.leave()
+        k.rock("plaster", v(x + k.spread(-0.4, 0.4), h * 0.95, z), v(w * 0.3, 0.28, d * 0.32), 0u32, 0.3)
+    }
+    k.vary = 0.1
+    for (x, z, r) in [(-2.5f32, 1.7f32, 0.42f32), (2.5, -0.5, 0.4), (-1.5, 0.5, 0.25), (1.2, -0.9, 0.25), (-2.1, 2.3, 0.25), (0.3, -0.8, 0.2), (-1.9, 1.3, 0.3), (2.6, 0.2, 0.25)] { k.rock("plaster", v(x, r * 0.5, z), v(r, r * 0.8, r), 0u32, 0.25) }
+    k.tone(0.9)
+    // Crane: a mast on a cross of beams, with a boom, a rope and a stone in the air.
+    for a in [0.0f32, 90.0] { k.enter(turned(1.5, 0.0, 0.9, a + 20.0)); k.box("wood_dark", 0.0, 0.0, 0.0, 2.2, 0.2, 0.22); k.leave() }
+    k.box("wood_dark", 1.5, 0.15, 0.9, 0.28, 3.6, 0.28)
+    for a in [20.0f32, 110.0, 200.0, 290.0] { k.enter(turned(1.5, 0.0, 0.9, a)); k.beam("wood", v(0.95, 0.15, 0.0), v(0.08, 1.7, 0.0), 0.13, 0.13); k.leave() }
+    k.beam("wood_dark", v(2.55, 3.0, 1.55), v(-0.75, 4.5, -0.5), 0.2, 0.22)
+    k.beam("wood", v(1.5, 1.9, 0.9), v(0.3, 3.95, 0.15), 0.13, 0.13)
+    k.stack("stone_dark", 2.5, 2.55, 1.5, 0.0, [ring(0.6, 0.6, 0.0), ring(0.66, 0.66, 0.55)])
+    k.pole("leather", v(-0.7, 4.45, -0.47), v(-0.7, 2.3, -0.47), 0.035, 0.035, 4)
+    k.block("stone", -0.7, 1.55, -0.47, 0.95, 0.6, 0.6, 0.05)
+    k.box("leather", -0.7, 1.53, -0.47, 0.1, 0.66, 0.64)
+    // Cut blocks ready to go, and tools.
+    for (x, y, z, d) in [(-0.6f32, 0.0f32, 2.1f32, 5.0f32), (0.35, 0.0, 2.2, -8.0), (-0.15, 0.5, 2.15, 12.0), (1.9, 0.0, 2.45, 3.0), (-1.1, 0.0, 1.35, 30.0)] {
+        k.enter(turned(x, y, z, d))
+        k.block("stone", 0.0, 0.0, 0.0, 0.85, 0.5, 0.55, 0.05)
+        k.leave()
+    }
+    k.beam("wood", v(-1.45, 0.0, 1.65), v(-1.2, 1.0, 1.4), 0.06, 0.06)
+    k.beam("metal", v(-1.45, 0.92, 1.2), v(-0.95, 1.02, 1.6), 0.07, 0.09)
+}
+
+/// One market stall: a counter with wares under a striped awning. Awning colour comes from the kit's tint.
+pub fn Kit.stall(mut k: Kit, x: f32, z: f32, deg: f32, w: f32, r: u8, g: u8, b: u8, wares: u64) {
+    k.enter(turned(x, 0.0, z, deg))
+    for sx in [-1.0f32, 1.0] {
+        k.pole("wood", v(sx * w / 2.0, 0.0, -0.75), v(sx * w / 2.0, 2.56, -0.75), 0.065, 0.055, 5)
+        k.pole("wood", v(sx * w / 2.0, 0.0, 0.75), v(sx * w / 2.0, 2.06, 0.75), 0.065, 0.055, 5)
+    }
+    k.dye(r, g, b)
+    let a = w / 2.0 + 0.16
+    k.sheet("cloth", v(-a, 2.72, -0.9), v(a, 2.72, -0.9), v(-a, 2.14, 0.95), v(a, 2.14, 0.95), 0.12, 5, 3, true)
+    k.valance(v(-a, 2.14, 0.95), v(a, 2.14, 0.95), 0.24, 5)
+    k.tone(0.9)
+    k.box("wood", 0.0, 0.0, 0.35, w - 0.2, 0.72, 0.1)
+    k.box("wood", 0.0, 0.7, 0.05, w - 0.1, 0.09, 0.85)
+    match wares {
+        0 => {
+            // Fruit in baskets.
+            for i in 0..3u64 {
+                let bx = (i.to_f32() - 1.0) * w * 0.28
+                k.turn("thatch", bx, 0.79, 0.1, [pr(0.18, 0.0), pr(0.27, 0.2), pr(0.22, 0.2)], 7u32)
+                match i { 0 => k.dye(226u8, 140u8, 50u8), 1 => k.dye(176u8, 50u8, 40u8), _ => k.dye(140u8, 166u8, 70u8) }
+                k.ball("cloth", v(bx, 0.97, 0.1), v(0.23, 0.17, 0.23), 0u32)
+                k.tone(0.9)
+            }
+        }
+        1 => { for i in 0..4u64 { k.pot((i.to_f32() - 1.5) * w * 0.21, 0.79, 0.05, 0.27 + 0.05 * (i % 2).to_f32()) } }
+        2 => {
+            // Rolls of cloth.
+            for i in 0..5u64 {
+                match i % 3 { 0 => k.dye(62u8, 92u8, 142u8), 1 => k.dye(168u8, 56u8, 48u8), _ => k.dye(222u8, 172u8, 84u8) }
+                k.pole("cloth", v((i.to_f32() - 2.0) * 0.27, 0.89, -0.3), v((i.to_f32() - 2.0) * 0.27, 0.89, 0.42), 0.11, 0.11, 6)
+            }
+            k.tone(0.9)
+        }
+        _ => {
+            k.sack(-w * 0.28, 0.79, 0.05, 0.22)
+            k.sack(0.0, 0.79, 0.08, 0.24)
+            k.crate(w * 0.28, 0.79, 0.05, 0.4, 12.0)
+        }
+    }
+    k.leave()
+}
+
+pub fn market(mut k: Kit) {
+    k.tone(0.95)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.9, [ring(7.7, 7.7, 0.0), ring(7.6, 7.6, 0.1)])
+    k.tone(0.9)
+    k.stall(-2.5, -2.45, 0.0, 2.3, 176u8, 62u8, 48u8, 0)
+    k.stall(0.1, -2.6, 0.0, 2.1, 108u8, 136u8, 160u8, 1)
+    k.stall(2.6, -2.1, -35.0, 2.1, 214u8, 142u8, 62u8, 3)
+    k.stall(-2.75, 0.5, 90.0, 2.1, 238u8, 224u8, 196u8, 2)
+    k.stall(2.75, 1.1, -90.0, 2.2, 186u8, 72u8, 50u8, 2)
+    k.stall(-1.5, 2.55, 180.0, 2.2, 108u8, 136u8, 160u8, 0)
+    // The middle: the player's colours on a stepped base.
+    k.stack("stone", 0.4, 0.1, 0.35, 0.3, [ring(1.7, 1.7, 0.0), ring(1.7, 1.7, 0.22), ring(1.1, 1.1, 0.22), ring(1.05, 1.05, 0.5)])
+    k.flag("flag", 0.4, 0.6, 0.35, 4.0, 1.2)
+    k.crate(1.2, 0.1, 2.9, 0.6, 20.0)
+    k.crate(1.85, 0.1, 3.05, 0.5, -10.0)
+    k.crate(1.3, 0.7, 2.95, 0.45, 50.0)
+    k.barrel(0.5, 0.1, 3.1, 0.3, 0.8)
+    for (x, z, s) in [(-0.35f32, -1.3f32, 0.42f32), (0.15, -1.25, 0.34), (3.3, -0.6, 0.45), (-3.4, 2.4, 0.45)] { k.pot(x, 0.1, z, s) }
+    k.sack(-3.2, 0.1, -0.95, 0.28)
+    k.sack(1.55, 0.1, -3.2, 0.3)
+    // A rug laid out for display.
+    k.dye(160u8, 54u8, 46u8)
+    k.enter(turned(0.9, 0.1, 1.95, 8.0))
+    k.open_box("cloth", 0.0, 0.0, 0.0, 1.7, 0.03, 1.0)
+    k.dye(220u8, 176u8, 100u8)
+    k.open_box("cloth", 0.0, 0.0, 0.0, 1.35, 0.045, 0.66)
+    k.leave()
+    k.tone(0.9)
+}

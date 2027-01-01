@@ -1,0 +1,171 @@
+/// Barracks, ranges, stables and schools of war.
+namespace bloodshot.sod_models
+
+/// An archery target on three legs, facing +Z.
+pub fn Kit.target(mut k: Kit, x: f32, y: f32, z: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.beam("wood", v(-0.5, 0.0, 0.1), v(-0.2, 1.7, -0.1), 0.09, 0.09)
+    k.beam("wood", v(0.5, 0.0, 0.1), v(0.2, 1.7, -0.1), 0.09, 0.09)
+    k.beam("wood", v(0.0, 0.0, -0.75), v(0.0, 1.6, -0.15), 0.09, 0.09)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 1.15, 0.05)).compose(about(v(1.0, 0.0, 0.0), 82.0)))
+    k.turn("thatch", 0.0, 0.0, 0.0, [pr(0.0, 0.0), pr(0.7, 0.0), pr(0.7, 0.18), pr(0.0, 0.18)], 12u32)
+    k.tone(1.0)
+    k.turn("cloth", 0.0, 0.18, 0.0, [pr(0.6, 0.0), pr(0.6, 0.02), pr(0.0, 0.02)], 12u32)
+    k.turn("team", 0.0, 0.2, 0.0, [pr(0.4, 0.0), pr(0.4, 0.02), pr(0.0, 0.02)], 10u32)
+    k.turn("brass", 0.0, 0.22, 0.0, [pr(0.17, 0.0), pr(0.17, 0.02), pr(0.0, 0.02)], 8u32)
+    k.tone(0.9)
+    k.leave()
+    k.leave()
+}
+/// A rack of spears and shields along X.
+pub fn Kit.rack(mut k: Kit, x: f32, y: f32, z: f32, w: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    for s in [-1.0f32, 1.0] { k.beam("wood_dark", v(s * w / 2.0, 0.0, 0.0), v(s * w / 2.0, 1.25, 0.0), 0.11, 0.11) }
+    k.beam("wood_dark", v(-w / 2.0, 1.12, 0.0), v(w / 2.0, 1.12, 0.0), 0.09, 0.09)
+    k.beam("wood_dark", v(-w / 2.0, 0.35, 0.0), v(w / 2.0, 0.35, 0.0), 0.09, 0.09)
+    let n = (w / 0.3).to_u64()
+    for i in 0..n {
+        let px = -w / 2.0 + 0.22 + 0.3 * i.to_f32()
+        k.pole("wood", v(px, 0.0, 0.28), v(px, 2.05, -0.04), 0.03, 0.03, 4)
+        k.pole("metal", v(px, 2.05, -0.04), v(px, 2.42, -0.1), 0.075, 0.0, 4)
+    }
+    k.leave()
+}
+/// A straw man on a post, for sword practice.
+pub fn Kit.dummy(mut k: Kit, x: f32, y: f32, z: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.pole("wood", v(0.0, 0.0, 0.0), v(0.0, 1.6, 0.0), 0.07, 0.07, 5)
+    k.beam("wood", v(-0.6, 1.3, 0.0), v(0.6, 1.3, 0.0), 0.08, 0.08)
+    k.turn("thatch", 0.0, 0.75, 0.0, [pr(0.2, 0.0), pr(0.3, 0.3), pr(0.24, 0.72), pr(0.1, 0.8)], 7u32)
+    k.ball("thatch", v(0.0, 1.75, 0.0), v(0.18, 0.2, 0.18), 0u32)
+    k.enter(bloodshot.Transform3D.at(v(0.48, 1.25, 0.1)).compose(about(v(1.0, 0.0, 0.0), 90.0)))
+    k.turn("team", 0.0, 0.0, 0.0, [pr(0.3, 0.0), pr(0.28, 0.05), pr(0.0, 0.1)], 8u32)
+    k.leave()
+    k.leave()
+}
+
+pub fn barracks(mut k: Kit) {
+    // A long hall with a corner tower, around a drill yard.
+    k.stack("stone", -0.8, 0.0, -1.35, 0.0, [ring(6.0, 2.9, 0.0), ring(5.9, 2.8, 0.5), ring(5.7, 2.6, 0.7), ring(5.6, 2.5, 3.4), ring(5.9, 2.8, 3.6), ring(5.9, 2.8, 3.8)])
+    k.battlement("stone", -0.8, 3.8, -1.35, 5.92, 2.82, 0.3, 0.3, 0.5, 7, 2)
+    k.raised("stone", -0.8, 0.5, -0.04, 5.2, 2.8, 8, 0.0)
+    k.raised("stone", -3.63, 0.5, -1.35, 2.2, 2.8, 3, -90.0)
+    k.stack("stone", 2.7, 0.0, -1.5, 0.0, [ring(2.5, 2.7, 0.0), ring(2.45, 2.65, 0.5), ring(2.25, 2.45, 0.8), ring(2.1, 2.3, 5.0), ring(2.45, 2.65, 5.35), ring(2.45, 2.65, 5.7)])
+    k.battlement("stone", 2.7, 5.7, -1.5, 2.47, 2.67, 0.28, 0.3, 0.55, 2, 2)
+    k.quoins("stone", 2.7, 1.0, -1.5, 2.24, 2.44, 2.12, 2.32, 4.0)
+    for i in 0..4u64 {
+        k.window("stone_dark", -3.0 + 1.5 * i.to_f32() + if i > 1 { 0.3 } else { 0.0 }, 1.5, -0.05, 0.55, 1.1, 0.0)
+        k.window("stone_dark", -3.0 + 1.5 * i.to_f32(), 1.5, -2.66, 0.55, 1.1, 180.0)
+    }
+    k.door("stone_dark", -0.75, 0.0, 0.02, 1.15, 2.3, 0.0)
+    k.door("stone_dark", 2.7, 0.0, -0.18, 0.9, 1.9, 0.0)
+    k.slit(3.83, 3.0, -1.5, 1.0, 90.0)
+    k.slit(2.7, 3.4, -0.33, 1.0, 0.0)
+    k.hanging(-2.25, 3.2, -0.04, 0.75, 1.9, 0.0)
+    k.hanging(0.75, 3.2, -0.04, 0.75, 1.9, 0.0)
+    k.hanging(3.82, 4.9, -2.1, 0.6, 1.6, 90.0)
+    k.flag("flag", 2.7, 5.7, -1.5, 3.2, 1.1)
+    // The yard.
+    k.rack(-2.9, 0.0, 0.95, 1.7, 0.0)
+    k.dummy(-0.6, 0.0, 1.7, 20.0)
+    k.dummy(0.9, 0.0, 1.9, -15.0)
+    k.stack("stone", 2.6, 0.0, 2.72, 0.0, [ring(2.6, 0.34, 0.0), ring(2.5, 0.28, 0.85)])
+    k.stack("stone", -2.6, 0.0, 2.72, 0.0, [ring(2.6, 0.34, 0.0), ring(2.5, 0.28, 0.85)])
+    k.stack("stone", 3.78, 0.0, 1.35, 0.0, [ring(0.34, 3.0, 0.0), ring(0.28, 2.9, 0.85)])
+    k.barrel(3.25, 0.0, 0.5, 0.32, 0.85)
+    k.crate(3.2, 0.0, 1.25, 0.6, 12.0)
+    k.brazier(2.0, 0.0, 1.0)
+}
+/// A standing fire bowl.
+pub fn Kit.brazier(mut k: Kit, x: f32, y: f32, z: f32) {
+    for a in [0.0f32, 120.0, 240.0] {
+        k.enter(turned(x, y, z, a))
+        k.beam("metal", v(0.0, 0.0, 0.32), v(0.0, 0.8, 0.12), 0.06, 0.06)
+        k.leave()
+    }
+    k.turn("metal", x, y + 0.7, z, [pr(0.12, 0.0), pr(0.34, 0.25), pr(0.28, 0.25), pr(0.2, 0.15)], 8u32)
+    k.turn("glow", x, y + 0.85, z, [pr(0.28, 0.0), pr(0.16, 0.16), pr(0.0, 0.2)], 7u32)
+    k.anchor("fire", x, y + 1.0, z)
+}
+
+pub fn archery_range(mut k: Kit) {
+    // Shelter for the archers on the west side, targets on the east.
+    k.room("plaster", -2.55, 0.0, -1.75, 2.5, 2.1, 2.4, 0.3)
+    k.door("wood_dark", -2.9, 0.0, -0.72, 0.85, 1.85, 0.0)
+    k.window("stone", -1.85, 1.0, -0.73, 0.5, 0.75, 0.0)
+    k.raised("stone", -2.55, 0.0, -0.74, 2.2, 2.0, 3, 0.0)
+    for z in [0.2f32, 2.55] { for x in [-3.7f32, -1.5] { k.pole("wood_dark", v(x, 0.0, z), v(x, 2.45 - (z - 0.2) * 0.14, z), 0.09, 0.08, 6) } }
+    k.enter(turned(-2.6, 2.15, -0.55, 0.0))
+    k.slope("thatch", 2.75, 0.55, 3.35, 0.14, 5)
+    k.leave()
+    // Bows on a rack.
+    k.beam("wood_dark", v(-3.5, 1.2, 0.35), v(-1.7, 1.2, 0.35), 0.08, 0.08)
+    for i in 0..4u64 { k.bow(v(-3.3 + 0.48 * i.to_f32(), 1.1, 0.45), 0.8, 0.0) }
+    k.barrel(-3.3, 0.0, 1.5, 0.27, 0.65)
+    for i in 0..5u64 {
+        let d = k.spread(-0.12, 0.12)
+        k.pole("wood", v(-3.3 + d, 0.5, 1.5 - d), v(-3.3 + d * 1.5, 1.25, 1.5 + d), 0.02, 0.02, 3)
+    }
+    // The bank stops stray arrows.
+    k.stack("dirt", 1.5, 0.0, -2.55, 0.0, [ring(4.9, 0.75, 0.0), ring(4.3, 0.3, 1.2)])
+    for i in 0..3u64 { k.target(0.05 + 1.5 * i.to_f32(), 0.0, -1.5, 0.0) }
+    k.beam("wood", v(-0.6, 0.6, 2.2), v(3.6, 0.6, 2.2), 0.09, 0.09)
+    for i in 0..4u64 { k.beam("wood", v(-0.6 + 1.4 * i.to_f32(), 0.0, 2.2), v(-0.6 + 1.4 * i.to_f32(), 0.72, 2.2), 0.1, 0.1) }
+    k.bale(3.45, 0.0, 0.2, 90.0)
+    k.bale(3.45, 0.0, 1.2, 84.0)
+    k.bale(3.45, 0.5, 0.7, 93.0)
+    for p in [v(0.25, 0.0, 2.55), v(2.2, 0.0, 2.5)] {
+        k.barrel(p.x, p.y, p.z, 0.2, 0.55)
+        for _ in 0..4u64 {
+            let d = k.spread(-0.1, 0.1)
+            let e = k.spread(-0.1, 0.1)
+            k.pole("wood", v(p.x + d, 0.4, p.z + e), v(p.x + d * 1.5, 1.05, p.z + e * 1.5), 0.02, 0.02, 3)
+        }
+    }
+    k.flag("flag", -3.5, 2.6, -2.5, 2.9, 1.0)
+}
+/// A bow standing upright, belly to +X, centred on `at`.
+pub fn Kit.bow(mut k: Kit, at: bloodshot.V3, half: f32, deg: f32) {
+    k.enter(turned(at.x, at.y, at.z, deg))
+    let p = [v(-0.02, -half, 0.0), v(half * 0.3, -half * 0.55, 0.0), v(half * 0.34, 0.0, 0.0), v(half * 0.3, half * 0.55, 0.0), v(-0.02, half, 0.0)]
+    for i in 0..4u64 { k.beam("wood_dark", p[i], p[i + 1], 0.06, 0.06) }
+    k.beam("cloth", p[0], p[4], 0.018, 0.018)
+    k.leave()
+}
+
+pub fn stable(mut k: Kit) {
+    // A long thatched shelter with open stalls facing the yard.
+    k.stack("plaster", 0.0, 0.0, -2.55, 0.0, [ring(7.2, 0.4, 0.0), ring(7.1, 0.3, 2.5)])
+    for s in [-1.0f32, 1.0] {
+        k.stack("plaster", s * 3.45, 0.0, -1.45, 0.0, [ring(0.4, 2.4, 0.0), ring(0.3, 2.3, 2.5)])
+        k.gable_end("plaster", s * 3.45, 2.45, -1.4, 2.5, 1.0)
+        k.raised("stone", s * 3.63, 0.0, -1.45, 2.0, 2.0, 3, 90.0 * s)
+    }
+    k.window("wood_dark", 3.63, 1.1, -1.5, 0.6, 0.8, 90.0)
+    for i in 0..5u64 {
+        let x = -3.4 + 1.7 * i.to_f32()
+        k.box("wood_dark", x, 0.0, -0.3, 0.2, 2.5, 0.2)
+        if i > 0 && i < 4 { k.box("wood", x, 0.0, -1.4, 0.1, 1.25, 2.1) }
+        if i < 4 {
+            k.beam("wood", v(x + 0.05, 1.9, -0.3), v(x + 0.45, 2.4, -0.3), 0.1, 0.1)
+            k.beam("wood", v(x + 1.65, 1.9, -0.3), v(x + 1.25, 2.4, -0.3), 0.1, 0.1)
+            k.beam("wood", v(x + 0.1, 0.95, -0.3), v(x + 1.6, 0.95, -0.3), 0.07, 0.14)
+            k.tone(0.7)
+            k.open_box("thatch", x + 0.85, 0.0, -1.35, 1.5, 0.12, 2.0)
+            k.tone(0.9)
+        }
+    }
+    k.beam("wood_dark", v(-3.7, 2.5, -0.3), v(3.7, 2.5, -0.3), 0.2, 0.2)
+    k.gable("thatch", 0.0, 2.45, -1.4, 7.75, 3.15, 1.35, 0.2, 5)
+    // The yard.
+    k.fence(v(-3.8, 0.0, 2.8), v(0.5, 0.0, 2.8), 5, 1.1)
+    k.fence(v(2.0, 0.0, 2.8), v(3.8, 0.0, 2.8), 3, 1.1)
+    k.fence(v(3.8, 0.0, 2.8), v(3.8, 0.0, -0.2), 4, 1.1)
+    k.fence(v(-3.8, 0.0, 2.8), v(-3.8, 0.0, -0.2), 4, 1.1)
+    k.trough("wood", -2.5, 0.0, 2.35, 1.6, "water", 0.0)
+    k.bale(3.2, 0.0, 0.35, 90.0)
+    k.bale(3.2, 0.5, 0.4, 84.0)
+    k.bale(3.2, 0.0, 1.35, 95.0)
+    k.hay(-3.2, 0.0, 0.3, 0.45)
+    k.flag("flag", -3.45, 3.3, -1.4, 2.6, 1.0)
+}

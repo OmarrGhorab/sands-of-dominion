@@ -1,62 +1,80 @@
-/// Game models, authored in metres and exported as GLB. One tile is 2 m. Each part is an instance named after
-/// the game material it uses (stone, wood, plaster, cloth, ...); the client supplies the real materials.
+/// Game models, authored in metres and exported as GLB. One tile is 2 m. Every instance is named after the game
+/// material it uses, moving parts as `<part>:<material>`. Names starting with `@` are marks that the export script
+/// turns into `models.json`: the model's key, part pivots and anchors.
 namespace bloodshot.sod_models
 
-pub struct Part { pub material: str, pub mesh: bloodshot.Mesh3D }
+priv struct Model { key: str, build: fn(mut Kit) }
 
-priv struct Rig { priv parts: Vec<str>, priv ids: Vec<bloodshot.MeshId> }
+priv struct Rig { priv kit: Kit, priv ids: Vec<bloodshot.MeshId>, priv mark: bloodshot.MeshId, priv key: str }
 
 impl bloodshot.Painter for Rig {
     fn draw(r: Rig, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
         view.stack("model", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
-            let eye = bloodshot.v3(12.0, 12.0, 12.0)
-            let cam = bloodshot.Camera3D.photograph(eye, bloodshot.v3(0.0, 3.0, 0.0), 18.0, 0.024, 0.050, 0.0)
-            stage.scene3d.begin(cam, bloodshot.Trace3D { spp: 4u32, bounces: 2u32, environment: bloodshot.v3(1.0, 1.0, 1.0) })
+            let cam = bloodshot.Camera3D.photograph(v(12.0, 12.0, 12.0), v(0.0, 3.0, 0.0), 18.0, 0.024, 0.050, 0.0)
+            stage.scene3d.begin(cam, bloodshot.Trace3D { spp: 4u32, bounces: 2u32, environment: v(1.0, 1.0, 1.0) })
+            let plain = bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), roughness: 0.9 }
             for i in 0..r.ids.len() {
-                stage.scene3d.instance(r.ids[i], bloodshot.Transform3D {}, preview(r.parts[i]))
-                stage.scene3d.set_instance_name(r.parts[i])
+                stage.scene3d.instance(r.ids[i], bloodshot.Transform3D {}, plain)
+                stage.scene3d.set_instance_name(r.kit.parts[i].name)
+            }
+            stage.scene3d.instance(r.mark, bloodshot.Transform3D {}, plain)
+            stage.scene3d.set_instance_name("@model:${r.key}")
+            for m in r.kit.marks {
+                stage.scene3d.instance(r.mark, bloodshot.Transform3D.at(m.at), plain)
+                stage.scene3d.set_instance_name(m.name)
             }
         }
     }
 }
 
-/// Stand-in colours. They also keep each part's exported material distinct.
-priv fn preview(material: str) -> bloodshot.Material3D {
-    let c = match material {
-        "stone" => bloodshot.v3(0.56, 0.36, 0.15)
-        "wood" => bloodshot.v3(0.07, 0.03, 0.02)
-        "cloth" => bloodshot.v3(0.35, 0.03, 0.03)
-        _ => bloodshot.v3(0.5, 0.5, 0.5)
-    }
-    bloodshot.Material3D { albedo: c, roughness: 0.9 }
-}
-
-priv fn model(index: u32) -> Vec<Part> {
-    match index {
-        _ => round_tower()
-    }
-}
-
 priv fn film(index: u32) -> bloodshot.Scene<Rig> fails { bloodshot.Error } {
+    let models = catalog()
     let g = bloodshot.Geometry3D {}
-    let rig = Rig { parts: [], ids: [] }
-    for part in move model(index) {
-        rig.ids.push(g.add(part.mesh))
-        rig.parts.push(part.material.clone())
+    let kit = Kit {}
+    let key = ""
+    if index.to_u64() < models.len() {
+        let build = models[index.to_u64()].build
+        build(mut kit)
+        key = models[index.to_u64()].key.clone()
     }
+    let ids: Vec<bloodshot.MeshId> = []
+    for part in kit.parts {
+        let paint: Vec<bloodshot.Paint3D> = []
+        for i in 0..part.tint.len() { paint.push(bloodshot.Paint3D { tint: part.tint[i], source: part.mesh.positions[i] }) }
+        ids.push(g.painted_mesh(part.mesh.clone(), paint)?)
+    }
+    let mark = g.add(bloodshot.Mesh3D.octahedron(0.1))
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Model")
     seq.seek(bloodshot.ms(100))
     bloodshot.Scene<Rig> {
-        title: "Sands of Dominion models", duration_ns: bloodshot.ms(100), rig: move rig, geometry: move g
+        title: "Sands of Dominion models", duration_ns: bloodshot.ms(100), rig: Rig { kit: move kit, ids: move ids, mark, key: move key }, geometry: move g
         spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
     }
 }
 
 priv fn controls(mut p: bloodshot.FilmParams) -> u32 fails { bloodshot.Error } {
-    p.float(bloodshot.FloatParam { name: "model", domain: .Look, initial: 0.0, min: 0.0, max: 63.0, help: "Model index" })?.to_u32()
+    p.float(bloodshot.FloatParam { name: "model", domain: .Look, initial: 0.0, min: 0.0, max: 999.0, help: "Model index" })?.to_u32()
 }
 priv fn bind(mut p: bloodshot.FilmParams) -> Result<u32, bloodshot.Error> { try { .Ok(controls(mut p)?) } catch { e => .Err(e) } }
 priv fn build(index: u32) -> Result<bloodshot.Scene<Rig>, bloodshot.Error> { try { .Ok(film(index)?) } catch { e => .Err(e) } }
 
 pub fn main() -> u8 { provide { bloodshot.FilmHost } { bloodshot.run_parametric_cli(std.os.args(), bind, build) } }
+
+priv fn m(key: str, build: fn(mut Kit)) -> Model { Model { key: key.clone(), build } }
+priv fn catalog() -> Vec<Model> {
+    [
+        m("keep", keep), m("great_tower", great_tower), m("square_tower", square_tower), m("round_tower", round_tower), m("gatehouse", gatehouse)
+        m("sandstone_wall", sandstone_wall), m("sandstone_wall_edge", sandstone_wall_edge), m("reinforced_wall", reinforced_wall), m("reinforced_wall_edge", reinforced_wall_edge)
+        m("stairs", stairs), m("palisade", palisade), m("palisade_edge", palisade_edge), m("barricade", barricade), m("barricade_edge", barricade_edge)
+        m("trench", trench), m("trench_edge", trench_edge)
+        m("lumber_camp", lumber_camp), m("stone_quarry", stone_quarry), m("warehouse", warehouse), m("market", market)
+        m("windmill", windmill), m("bakery", bakery), m("granary", granary), m("wheat_farm", wheat_farm)
+        m("house", house), m("well", well)
+        m("barracks", barracks), m("archery_range", archery_range), m("stable", stable)
+        m("villager", villager), m("villager_b", villager_b), m("spearman", spearman), m("swordsman", swordsman), m("archer", archer), m("light_cavalry", light_cavalry)
+        m("catapult", catapult)
+        m("palm_a", palm_a), m("palm_b", palm_b), m("palm_c", palm_c), m("rock_a", rock_a), m("rock_b", rock_b), m("rock_c", rock_c)
+        m("rubble_small", rubble_small), m("rubble_large", rubble_large), m("banner", banner), m("horse", horse)
+    ]
+}

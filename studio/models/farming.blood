@@ -1,0 +1,150 @@
+/// Food: farms, mill, bakery and granary.
+namespace bloodshot.sod_models
+
+/// Long wisps of straw in a heap.
+pub fn Kit.hay(mut k: Kit, x: f32, y: f32, z: f32, r: f32) {
+    k.turn("thatch", x, y, z, [pr(r, 0.0), pr(r * 1.04, r * 0.35), pr(r * 0.8, r * 0.9), pr(r * 0.35, r * 1.3), pr(0.0, r * 1.42)], 9u32)
+}
+/// A tied bale.
+pub fn Kit.bale(mut k: Kit, x: f32, y: f32, z: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.block("thatch", 0.0, 0.0, 0.0, 1.0, 0.5, 0.55, 0.06)
+    for s in [-0.24f32, 0.24] { k.box("leather", s, -0.0, 0.0, 0.05, 0.52, 0.57) }
+    k.leave()
+}
+/// A ladder leaning from `a` to `b`.
+pub fn Kit.ladder(mut k: Kit, a: bloodshot.V3, b: bloodshot.V3, side: bloodshot.V3, rungs: u64) {
+    k.beam("wood", a.add(side), b.add(side), 0.08, 0.08)
+    k.beam("wood", a.sub(side), b.sub(side), 0.08, 0.08)
+    for i in 1..rungs + 1 {
+        let p = a.lerp(b, i.to_f32() / (rungs + 1).to_f32())
+        k.beam("wood", p.add(side), p.sub(side), 0.06, 0.06)
+    }
+}
+/// A water or feed trough along X.
+pub fn Kit.trough(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, inside: str, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.stack(mat, 0.0, 0.0, 0.0, 0.0, [ring(w * 0.94, 0.5, 0.0), ring(w, 0.62, 0.5), ring(w - 0.16, 0.46, 0.5), ring(w - 0.16, 0.46, 0.38)])
+    k.open_box(inside, 0.0, 0.3, 0.0, w - 0.18, 0.12, 0.44)
+    k.leave()
+}
+
+pub fn windmill(mut k: Kit) {
+    k.stack("stone", 0.0, 0.0, 0.0, 1.2, [ring(5.7, 5.7, 0.0), ring(5.6, 5.6, 0.32), ring(5.4, 5.4, 0.36)])
+    k.turn("stone", 0.0, 0.3, 0.0, [pr(2.35, 0.0), pr(2.3, 0.5), pr(2.12, 0.7), pr(1.86, 3.3), pr(1.98, 3.4), pr(1.98, 3.6), pr(1.84, 3.7), pr(1.62, 6.3), pr(1.86, 6.55), pr(1.86, 6.85), pr(1.5, 6.9)], 18u32)
+    k.turn("thatch", 0.0, 7.1, 0.0, [pr(1.62, 0.0), pr(2.06, -0.22), pr(2.1, -0.06), pr(1.55, 0.75), pr(0.8, 1.45), pr(0.14, 1.85), pr(0.0, 1.9)], 18u32)
+    k.pole("wood_dark", v(0.0, 8.8, 0.0), v(0.0, 9.5, 0.0), 0.08, 0.02, 5)
+    for i in 0..18u64 {
+        let y = 1.0 + 0.5 * (i % 9).to_f32()
+        k.enter(turned(0.0, 0.0, 0.0, k.spread(25.0, 335.0)))
+        k.raised("stone", 0.0, y, if y < 3.7 { 2.26 - (y - 0.3) * 0.11 } else { 2.0 - (y - 3.6) * 0.085 }, 1.0, 0.5, 1, 0.0)
+        k.leave()
+    }
+    k.door("stone_dark", 0.0, 0.3, 2.2, 1.15, 2.2, 0.0)
+    for a in [70.0f32, 180.0, 290.0] {
+        k.enter(turned(0.0, 0.0, 0.0, a))
+        k.window("stone_dark", 0.0, 4.5, 1.82, 0.6, 1.1, 0.0)
+        k.leave()
+    }
+    k.window("stone_dark", 0.0, 4.2, 1.84, 0.55, 0.9, 0.0)
+    // Shaft housing.
+    k.beam("wood_dark", v(0.0, 6.9, 0.6), v(0.0, 6.9, 2.35), 0.5, 0.5)
+    k.begin("sails", "", v(0.0, 6.9, 2.5))
+    k.pole("wood_dark", v(0.0, 6.9, 2.2), v(0.0, 6.9, 2.8), 0.34, 0.26, 8)
+    k.pole("brass", v(0.0, 6.9, 2.8), v(0.0, 6.9, 2.95), 0.14, 0.05, 6)
+    for i in 0..4u64 {
+        k.enter(bloodshot.Transform3D.at(v(0.0, 6.9, 2.5)).compose(about(v(0.0, 0.0, 1.0), 90.0 * i.to_f32() + 20.0)))
+        k.beam("wood_dark", v(0.0, 0.0, 0.0), v(0.0, 4.5, 0.0), 0.17, 0.14)
+        k.beam("wood", v(0.98, 0.95, 0.12), v(0.98, 4.4, 0.05), 0.07, 0.07)
+        for j in 0..7u64 { k.beam("wood", v(-0.18, 0.95 + 0.57 * j.to_f32(), 0.02), v(1.0, 0.95 + 0.57 * j.to_f32(), 0.1), 0.06, 0.06) }
+        k.sheet("cloth", v(0.1, 1.0, 0.07), v(0.95, 1.0, 0.15), v(0.1, 4.35, 0.05), v(0.95, 4.35, 0.08), 0.0, 2, 1, false)
+        k.leave()
+    }
+    k.end()
+    k.sack(1.7, 0.36, 2.15, 0.3)
+    k.sack(2.1, 0.36, 1.65, 0.33)
+    k.sack(1.95, 0.9, 1.95, 0.27)
+    k.sack(-1.8, 0.36, 2.0, 0.3)
+    // A millstone leans by the door.
+    k.enter(turned(-2.25, 0.95, 1.2, 75.0))
+    k.wheel(v(0.0, 0.0, 0.0), 0.6, 0.22)
+    k.leave()
+}
+
+pub fn bakery(mut k: Kit) {
+    k.room("plaster", -0.95, 0.0, -0.25, 3.8, 3.2, 2.9, 0.4)
+    k.vigas(-2.5, 0.6, 2.55, 1.28, 5, 0.0)
+    k.raised("stone", -0.95, 0.0, 1.33, 3.5, 2.5, 4, 0.0)
+    k.doorway("stone", -1.75, 0.0, 1.33, 1.05, 2.1, 0.0)
+    k.window("stone", -0.1, 1.1, 1.3, 0.7, 1.0, 0.0)
+    k.window("stone", -2.82, 1.2, -0.3, 0.7, 1.0, -90.0)
+    // The oven: a domed brick body with a fire mouth, and a tall tapering chimney.
+    k.stack("stone", 1.95, 0.0, -0.3, 0.0, [ring(1.9, 2.9, 0.0), ring(1.84, 2.84, 1.0), ring(1.94, 2.94, 1.05), ring(1.94, 2.94, 1.2)])
+    k.ball("stone", v(1.95, 1.15, 0.15), v(0.88, 1.05, 0.98), 1u32)
+    k.enter(turned(1.95, 0.0, 1.16, 0.0))
+    k.surround("stone_dark", 0.85, 1.0, 5, 0.16, 0.12, false)
+    k.fill("glow", 0.85, 0.95, 5, 0.03)
+    k.leave()
+    k.stack("stone", 1.95, 1.1, -1.05, 0.0, [ring(1.3, 1.25, 0.0), ring(0.95, 0.95, 2.4), ring(0.8, 0.8, 4.0), ring(1.05, 1.05, 4.15), ring(1.05, 1.05, 4.4), ring(0.6, 0.6, 4.4), ring(0.6, 0.6, 4.1)])
+    k.anchor("smoke", 1.95, 5.5, -1.05)
+    k.anchor("fire", 1.95, 0.4, 1.25)
+    k.awning(-0.15, 2.35, 1.3, 2.3, 0.62, 0.35, 0.0, false)
+    // Bread on the counter and the roof.
+    k.box("wood", 0.0, 0.0, 1.62, 1.5, 0.75, 0.42)
+    for i in 0..5u64 { k.ball("thatch", v(-0.56 + 0.28 * i.to_f32(), 0.82, 1.62), v(0.13, 0.1, 0.17), 0u32) }
+    k.logs(1.3, 0.0, 1.6, 0.9, 0.12, 3, 0.0)
+    k.sack(-2.55, 0.0, 1.6, 0.25)
+    k.sack(-0.2, 2.95, -0.9, 0.28)
+    k.sack(0.25, 2.95, -0.6, 0.26)
+    k.pot(-2.3, 2.95, -1.2, 0.5)
+}
+
+pub fn granary(mut k: Kit) {
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(5.8, 5.8, 0.0), ring(5.7, 5.7, 0.75), ring(5.85, 5.85, 0.8), ring(5.85, 5.85, 0.95)])
+    // Three mud-brick silos.
+    for (x, z, r) in [(-1.35f32, -1.35f32, 1.42f32), (1.45, -1.3, 1.3), (-1.4, 1.35, 1.25)] {
+        k.turn("plaster", x, 0.9, z, [pr(r, 0.0), pr(r, 0.35), pr(r * 0.94, 0.45), pr(r * 1.0, 2.0), pr(r * 1.05, 2.05), pr(r * 1.05, 2.25), pr(r * 0.95, 2.3), pr(r * 0.86, 3.0), pr(r * 0.62, 3.7), pr(r * 0.3, 4.15), pr(r * 0.3, 4.35), pr(0.0, 4.4)], 14u32)
+        // Beam ends used as scaffolding, a mark of the region's mud towers.
+        for i in 0..5u64 {
+            k.enter(turned(x, 3.75, z, 72.0 * i.to_f32() + 20.0))
+            k.beam("wood_dark", v(0.0, 0.0, r * 0.7), v(0.0, 0.0, r * 0.95 + 0.22), 0.1, 0.1)
+            k.leave()
+        }
+    }
+    for (x, z, r) in [(-1.4f32, 1.35f32, 1.25f32), (1.45, -1.3, 1.3)] {
+        k.enter(turned(x, 0.95, z + r * 0.90, 0.0))
+        k.surround("wood", 0.7, 0.9, 0, 0.1, 0.14, true)
+        k.box("wood", 0.0, 0.0, 0.05, 0.7, 0.88, 0.1)
+        k.leave()
+    }
+    k.ladder(v(-0.1, 0.95, 0.65), v(-0.75, 4.0, -0.45), v(0.2, 0.0, 0.14), 7)
+    // An open bin of grain and the sacks waiting for it.
+    k.stack("wood", 1.6, 0.95, 1.6, 0.0, [ring(1.9, 1.9, 0.0), ring(2.0, 2.0, 0.8), ring(1.76, 1.76, 0.8), ring(1.76, 1.76, 0.4)])
+    k.turn("wheat", 1.6, 1.4, 1.6, [pr(0.86, 0.0), pr(0.6, 0.3), pr(0.2, 0.52), pr(0.0, 0.55)], 9u32)
+    for (x, z) in [(0.1f32, 2.4f32), (0.35, 1.8), (0.0, 1.35)] { k.sack(x, 0.95, z, 0.3) }
+    k.sack(0.18, 1.45, 2.05, 0.28)
+    for i in 0..3u64 { k.box("stone", 0.3, 0.0, 3.35 - 0.2 * i.to_f32() - 0.35, 1.3, 0.25 + 0.25 * i.to_f32(), 0.25) }
+    k.raised("stone", 2.88, 0.0, 0.0, 5.4, 0.9, 3, 90.0)
+}
+
+pub fn wheat_farm(mut k: Kit) {
+    // The hut stands in the north-west corner; the renderer grows wheat in the rest of the field.
+    k.room("plaster", -3.3, 0.0, -3.45, 2.7, 2.3, 2.1, 0.0)
+    k.gable("thatch", -3.3, 2.1, -3.45, 3.3, 3.1, 1.15, 0.17, 4)
+    for s in [-1.0f32, 1.0] { k.gable_end("plaster", -3.3 + s * 1.24, 2.05, -3.45, 2.1, 0.85) }
+    k.door("wood_dark", -3.0, 0.0, -2.28, 0.85, 1.75, 0.0)
+    k.window("wood_dark", -2.0, 0.9, -3.4, 0.5, 0.7, 90.0)
+    k.fence(v(-4.8, 0.0, 4.8), v(4.8, 0.0, 4.8), 7, 0.85)
+    k.fence(v(4.8, 0.0, 4.8), v(4.8, 0.0, -4.8), 7, 0.85)
+    k.fence(v(4.8, 0.0, -4.8), v(-1.5, 0.0, -4.8), 5, 0.85)
+    k.fence(v(-4.8, 0.0, 4.8), v(-4.8, 0.0, 0.2), 4, 0.85)
+    k.hay(-1.25, 0.0, -4.0, 0.62)
+    k.sack(-4.45, 0.0, -2.0, 0.26)
+    k.sack(-4.0, 0.0, -1.95, 0.24)
+}
+/// Fills the triangle under a gable whose ridge runs along X.
+pub fn Kit.gable_end(mut k: Kit, mat: str, x: f32, y: f32, z: f32, d: f32, rise: f32) {
+    k.enter(turned(x + 0.06, y, z, 90.0))
+    k.plate(mat, [bloodshot.pt2(-d / 2.0, 0.0), bloodshot.pt2(d / 2.0, 0.0), bloodshot.pt2(0.0, rise)], 0.12)
+    k.leave()
+}

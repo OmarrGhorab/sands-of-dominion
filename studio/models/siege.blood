@@ -1,0 +1,46 @@
+/// Siege engines. They roll along Z and shoot towards +Z.
+namespace bloodshot.sod_models
+
+/// Four wheels as parts `wheel_fl`, `wheel_fr`, `wheel_bl`, `wheel_br`, turning about X.
+priv fn Kit.wheels(mut k: Kit, x: f32, z: f32, r: f32, w: f32) {
+    for (name, sx, sz) in [("fl", 1.0f32, 1.0f32), ("fr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0)] {
+        let at = v(sx * x, r, sz * z)
+        k.begin("wheel_$name", "", at)
+        k.enter(turned(at.x, at.y, at.z, 90.0))
+        k.wheel(v(0.0, 0.0, 0.0), r, w)
+        k.leave()
+        k.end()
+    }
+    for s in [-1.0f32, 1.0] { k.pole("wood_dark", v(-x, r, s * z), v(x, r, s * z), 0.07, 0.07, 6) }
+}
+
+pub fn catapult(mut k: Kit) {
+    k.wheels(0.86, 0.95, 0.42, 0.16)
+    // Frame.
+    for s in [-1.0f32, 1.0] {
+        k.box("wood", s * 0.58, 0.48, 0.0, 0.22, 0.26, 3.1)
+        k.beam("wood", v(s * 0.58, 0.7, 0.28), v(s * 0.58, 1.95, 0.42), 0.2, 0.24)
+        k.beam("wood_dark", v(s * 0.58, 0.7, 1.35), v(s * 0.58, 1.75, 0.5), 0.13, 0.15)
+        k.beam("wood_dark", v(s * 0.58, 0.7, -0.85), v(s * 0.58, 1.5, 0.3), 0.11, 0.13)
+        k.box("metal", s * 0.58, 1.62, 0.39, 0.25, 0.1, 0.3)
+    }
+    for z in [-1.4f32, -0.5, 1.4] { k.box("wood_dark", 0.0, 0.5, z, 1.3, 0.2, 0.2) }
+    k.box("wood", 0.0, 1.88, 0.42, 1.55, 0.24, 0.28)
+    k.box("leather", 0.0, 1.84, 0.27, 0.6, 0.3, 0.1)
+    // Twisted ropes that drive the arm, and the winch.
+    k.pole("leather", v(-0.5, 0.78, 0.15), v(0.5, 0.78, 0.15), 0.17, 0.17, 7)
+    k.pole("wood_dark", v(-0.82, 0.86, -1.2), v(0.82, 0.86, -1.2), 0.1, 0.1, 6)
+    for s in [-1.0f32, 1.0] { k.beam("wood", v(s * 0.8, 0.5, -1.2), v(s * 0.8, 1.22, -1.2), 0.07, 0.07) }
+    k.begin("arm", "", v(0.0, 0.78, 0.15))
+    k.beam("wood", v(0.0, 0.78, 0.15), v(0.0, 1.18, -1.55), 0.18, 0.18)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 1.22, -1.75)).compose(about(v(1.0, 0.0, 0.0), 13.0)))
+    k.turn("wood_dark", 0.0, -0.08, 0.0, [pr(0.0, 0.0), pr(0.22, 0.02), pr(0.33, 0.2), pr(0.27, 0.2), pr(0.0, 0.1)], 8u32)
+    k.leave()
+    k.color(0.8, 0.76, 0.7)
+    k.rock("plaster", v(0.0, 1.36, -1.77), v(0.22, 0.2, 0.22), 0u32, 0.12)
+    k.end()
+    k.tone(0.9)
+    k.enter(turned(0.0, 0.0, 1.56, 0.0))
+    k.plate_at("team", [bloodshot.pt2(-0.45, 0.72), bloodshot.pt2(-0.45, 0.22), bloodshot.pt2(0.0, 0.08), bloodshot.pt2(0.45, 0.22), bloodshot.pt2(0.45, 0.72)], 0.03, 0.02)
+    k.leave()
+}

@@ -1,0 +1,411 @@
+/// Architectural details. Each is placed in a frame whose +Z points out of the wall: `k.enter(turned(x, y, z, deg))`.
+namespace bloodshot.sod_models
+
+/// Points of an opening, from the bottom right up and over to the bottom left. `segs` of 0 gives a flat head.
+/// Arches are slightly pointed, as in the region's architecture.
+pub fn arch(w: f32, h: f32, segs: u64) -> Vec<bloodshot.Point2> {
+    let r = w / 2.0
+    let out: Vec<bloodshot.Point2> = [bloodshot.pt2(r, 0.0)]
+    if segs == 0 {
+        out.push(bloodshot.pt2(r, h))
+        out.push(bloodshot.pt2(-r, h))
+    } else {
+        let spring = h - r * 1.12
+        for i in 0..=segs {
+            let a = std.f32.PI * i.to_f32() / segs.to_f32()
+            let lift = 1.0 + 0.12 * std.f32.sin(a) * std.f32.sin(a)
+            out.push(bloodshot.pt2(r * std.f32.cos(a), spring + r * std.f32.sin(a) * lift))
+        }
+    }
+    out.push(bloodshot.pt2(-r, 0.0))
+    out
+}
+
+/// A raised surround around an opening, with reveals, standing `depth` out of the wall.
+pub fn Kit.surround(mut k: Kit, mat: str, w: f32, h: f32, segs: u64, thick: f32, depth: f32, closed: bool) {
+    let inner = arch(w, h, segs)
+    let outer = arch(w + 2.0 * thick, h + thick, segs)
+    let m = bloodshot.Mesh3D {}
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let n = inner.len()
+    for i in 0..n {
+        if i + 1 == n && !closed { break }
+        let j = (i + 1) % n
+        let low = if closed { -thick } else { 0.0 }
+        let a = v(inner[i].x, inner[i].y, depth)
+        let b = v(inner[j].x, inner[j].y, depth)
+        let c = v(outer[i].x, if i == 0 || i + 1 == n { low } else { outer[i].y }, depth)
+        let d = v(outer[j].x, if j == 0 || j + 1 == n { low } else { outer[j].y }, depth)
+        let back = v(0.0, 0.0, -depth)
+        m.push_quad([a, c, d, b], uv, uv)
+        m.push_quad([c, c.add(back), d.add(back), d], uv, uv)
+        m.push_quad([b, b.add(back), a.add(back), a], uv, uv)
+    }
+    k.put_flat(mat, move m)
+}
+
+/// A flat filled opening facing +Z, used for doors and dark interiors.
+pub fn Kit.fill(mut k: Kit, mat: str, w: f32, h: f32, segs: u64, z: f32) {
+    let pts = arch(w, h, segs)
+    let m = bloodshot.Mesh3D {}
+    for p in pts { m.vertex(v(p.x, p.y, z), v(0.0, 0.0, 1.0), p.x, p.y) }
+    for i in 1..pts.len() - 1 { m.triangle(0, i, i + 1) }
+    k.put(mat, m)
+}
+
+/// A planked door in an arched stone surround.
+pub fn Kit.door(mut k: Kit, frame: str, x: f32, y: f32, z: f32, w: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.surround(frame, w, h, 6, 0.16, 0.16, false)
+    k.fill("wood_dark", w, h, 6, 0.02)
+    let planks: u64 = 4
+    let pw = w / planks.to_f32()
+    for i in 0..planks {
+        let px = -w / 2.0 + pw * (i.to_f32() + 0.5)
+        let side = std.f32.abs(px) / (w / 2.0)
+        k.box("wood", px, 0.0, 0.04, pw * 0.86, h - w * 0.5 * (0.35 + 0.75 * side * side), 0.05)
+    }
+    k.box("metal", 0.0, h * 0.22, 0.075, w * 0.94, 0.07, 0.03)
+    k.box("metal", 0.0, h * 0.58, 0.075, w * 0.94, 0.07, 0.03)
+    k.box(frame, 0.0, 0.0, 0.1, w + 0.4, 0.09, 0.26)
+    k.leave()
+}
+
+/// An open doorway showing a dark inside.
+pub fn Kit.doorway(mut k: Kit, frame: str, x: f32, y: f32, z: f32, w: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.surround(frame, w, h, 6, 0.16, 0.18, false)
+    k.dark(w, h, 6, 0.02)
+    k.leave()
+}
+/// A near-black fill: the unlit inside of a room.
+pub fn Kit.dark(mut k: Kit, w: f32, h: f32, segs: u64, z: f32) {
+    let keep = k.tint
+    k.tone(0.30)
+    k.fill("wood_dark", w, h, segs, z)
+    k.tint = keep
+}
+
+/// An arched window with a wooden lattice.
+pub fn Kit.window(mut k: Kit, frame: str, x: f32, y: f32, z: f32, w: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.surround(frame, w, h, 4, 0.10, 0.10, true)
+    k.dark(w, h, 4, 0.015)
+    k.box("wood", 0.0, 0.0, 0.035, 0.05, h * 0.95, 0.03)
+    k.box("wood", 0.0, h * 0.42, 0.035, w, 0.05, 0.03)
+    k.leave()
+}
+
+/// A narrow slit for archers.
+pub fn Kit.slit(mut k: Kit, x: f32, y: f32, z: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.surround("stone", 0.20, h, 0, 0.13, 0.07, true)
+    k.dark(0.20, h, 0, 0.012)
+    k.leave()
+}
+
+/// A projecting latticed balcony window.
+pub fn Kit.mashrabiya(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.stack("wood_dark", 0.0, 0.0, 0.14, 0.0, [ring(w * 0.7, 0.25, -0.28), ring(w, 0.56, 0.0), ring(w, 0.56, 0.12)])
+    k.stack("wood", 0.0, 0.12, 0.12, 0.0, [ring(w * 0.94, 0.50, 0.0), ring(w * 0.94, 0.50, h)])
+    k.stack("wood_dark", 0.0, 0.12 + h, 0.14, 0.0, [ring(w * 1.12, 0.66, 0.0), ring(w * 1.12, 0.66, 0.06), ring(w * 0.9, 0.3, 0.26)])
+    let n: u64 = 4
+    for i in 0..=n {
+        k.box("wood_dark", -w * 0.47 + w * 0.94 * i.to_f32() / n.to_f32(), 0.12, 0.38, 0.05, h, 0.05)
+    }
+    for i in 1..3u64 { k.box("wood_dark", 0.0, 0.12 + h * i.to_f32() / 3.0, 0.38, w * 0.94, 0.05, 0.05) }
+    k.leave()
+}
+
+/// A team banner hung flat on a wall, with a forked tail and a brass emblem. `y` is its top.
+pub fn Kit.hanging(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.beam("wood_dark", v(-w / 2.0 - 0.12, 0.0, 0.12), v(w / 2.0 + 0.12, 0.0, 0.12), 0.09, 0.09)
+    let keep = k.vary
+    k.vary = 0.0
+    k.plate_at("team", [bloodshot.pt2(-w / 2.0, 0.0), bloodshot.pt2(-w / 2.0, -h), bloodshot.pt2(0.0, -h + w * 0.4), bloodshot.pt2(w / 2.0, -h), bloodshot.pt2(w / 2.0, 0.0)], 0.03, 0.14)
+    k.vary = keep
+    let r = w * 0.2
+    k.plate_at("brass", [bloodshot.pt2(-r, -h * 0.4), bloodshot.pt2(0.0, -h * 0.4 - r * 1.5), bloodshot.pt2(r, -h * 0.4), bloodshot.pt2(0.0, -h * 0.4 + r * 1.5)], 0.02, 0.16)
+    k.box("brass", 0.0, -h * 0.12, 0.145, w, 0.05, 0.01)
+    k.leave()
+}
+/// A `plate` whose front stands at `z`.
+pub fn Kit.plate_at(mut k: Kit, mat: str, outline: [bloodshot.Point2], depth: f32, z: f32) {
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, z)))
+    k.plate(mat, outline, depth)
+    k.leave()
+}
+
+/// A flag pole with the player's flag. The flag is its own part, hung from `y + h`.
+pub fn Kit.flag(mut k: Kit, part: str, x: f32, y: f32, z: f32, h: f32, size: f32) {
+    let top = y + h
+    k.pole("wood_dark", v(x, y, z), v(x, top, z), 0.07, 0.05, 6)
+    k.ball("brass", v(x, top + 0.08, z), v(0.11, 0.13, 0.11), 0u32)
+    k.anchor("flag", x, top - 0.1, z)
+    k.begin(part, "", v(x, top - 0.1, z))
+    k.sheet_wave("team", x + 0.05, top - 0.1, z, size * 1.6, size)
+    k.end()
+}
+/// A flag streaming to +X, slightly rippled, with a forked end.
+pub fn Kit.sheet_wave(mut k: Kit, mat: str, x: f32, y: f32, z: f32, len: f32, tall: f32) {
+    let m = bloodshot.Mesh3D {}
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let n: u64 = 5
+    for i in 0..n {
+        let a = wave(i.to_f32() / n.to_f32(), len)
+        let b = wave((i + 1).to_f32() / n.to_f32(), len)
+        let taper0 = tall * (1.0 - 0.18 * i.to_f32() / n.to_f32())
+        let taper1 = tall * (1.0 - 0.18 * (i + 1).to_f32() / n.to_f32())
+        let mid0 = -tall / 2.0
+        // The last panel is notched: its middle stops short of its corners.
+        let notch = if i + 1 == n { len * 0.16 } else { 0.0 }
+        for half in 0..2u64 {
+            let s = if half == 0 { 1.0 } else { -1.0 }
+            let p0 = v(x + a.x, y + mid0, z + a.z)
+            let p1 = v(x + b.x - notch, y + mid0, z + b.z)
+            let p2 = v(x + b.x, y + mid0 + s * taper1 / 2.0, z + b.z)
+            let p3 = v(x + a.x, y + mid0 + s * taper0 / 2.0, z + a.z)
+            m.push_quad([p0, p1, p2, p3], uv, uv)
+            m.push_quad([p3, p2, p1, p0], uv, uv)
+        }
+    }
+    k.put_flat(mat, move m)
+}
+priv fn wave(t: f32, len: f32) -> bloodshot.V3 { v(t * len, 0.0, std.f32.sin(t * 5.5) * 0.10 * len * t) }
+
+/// Ends of roof beams sticking out of a wall, along X in the local frame.
+pub fn Kit.vigas(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, n: u64, deg: f32) {
+    k.enter(turned(0.0, y, 0.0, deg))
+    for i in 0..n {
+        let x = x0 + (x1 - x0) * i.to_f32() / (n - 1).to_f32()
+        k.beam("wood_dark", v(x, 0.0, z - 0.1), v(x, 0.0, z + 0.26), 0.13, 0.13)
+    }
+    k.leave()
+}
+
+/// Merlons from `a` to `b` at the same height: chunky, bevelled, with one tone so neighbours match.
+pub fn Kit.merlons(mut k: Kit, mat: str, a: bloodshot.V3, b: bloodshot.V3, n: u64, fillw: f32, h: f32, thick: f32) {
+    let d = b.sub(a)
+    let pitch = d.length() / n.to_f32()
+    let deg = std.f32.atan2(-d.z, d.x) * 180.0 / std.f32.PI
+    k.enter(turned(a.x, a.y, a.z, deg))
+    for i in 0..n {
+        k.block(mat, pitch * (i.to_f32() + 0.5), 0.0, 0.0, pitch * fillw, h, thick, 0.07)
+    }
+    k.leave()
+}
+
+/// A crenellated parapet on a rectangle: a low wall with merlons, outer size `w` x `d`, standing on `y`.
+pub fn Kit.battlement(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, d: f32, thick: f32, low: f32, tall: f32, nw: u64, nd: u64) {
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)))
+    let hw = w / 2.0
+    let hd = d / 2.0
+    k.rim(mat, 0.0, 0.0, 0.0, w, d, thick, low)
+    let c = thick * 1.7
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] {
+        k.block(mat, sx * (hw - c / 2.0 + 0.03), low, sz * (hd - c / 2.0 + 0.03), c, tall + 0.14, c, 0.09)
+    } }
+    for s in [-1.0f32, 1.0] {
+        k.merlons(mat, v(-hw + c, low, s * (hd - thick / 2.0)), v(hw - c, low, s * (hd - thick / 2.0)), nw, 0.56, tall, thick)
+        k.merlons(mat, v(s * (hw - thick / 2.0), low, -hd + c), v(s * (hw - thick / 2.0), low, hd - c), nd, 0.56, tall, thick)
+    }
+    k.leave()
+}
+
+/// A rectangular wall rim without corners overlapping.
+pub fn Kit.rim(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, d: f32, thick: f32, h: f32) {
+    for s in [-1.0f32, 1.0] {
+        k.box(mat, x, y, z + s * (d - thick) / 2.0, w, h, thick)
+        k.box(mat, x + s * (w - thick) / 2.0, y, z, thick, h, d - 2.0 * thick)
+    }
+}
+
+/// Alternating corner stones on a battered block: `w0` x `d0` at height `y`, `w1` x `d1` after `h`. Courses are 0.5 m, like
+/// the masonry texture's.
+pub fn Kit.quoins(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w0: f32, d0: f32, w1: f32, d1: f32, h: f32) {
+    let n = (h / 0.5).to_u64()
+    let keep = k.vary
+    k.vary = 0.10
+    for i in 0..n {
+        let t = (i.to_f32() + 0.5) * 0.5 / h
+        let hw = (w0 + (w1 - w0) * t) / 2.0
+        let hd = (d0 + (d1 - d0) * t) / 2.0
+        let long = if i % 2 == 0 { 0.95 } else { 0.5 }
+        let short = if i % 2 == 0 { 0.5 } else { 0.95 }
+        for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] {
+            k.open_box(mat, x + sx * (hw - long / 2.0 + 0.055), y + 0.5 * i.to_f32() + 0.02, z + sz * (hd - short / 2.0 + 0.055), long, 0.46, short)
+        } }
+    }
+    k.vary = keep
+}
+/// A box without its hidden bottom.
+pub fn Kit.open_box(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32) {
+    k.stack(mat, x, y, z, 0.0, [ring(w, d, 0.0), ring(w, d, h)])
+}
+
+/// Blocks standing slightly out of a wall face, so the masonry reads from far away. Fills `w` x `h` above (0, 0).
+/// They sit on the masonry texture's pattern: blocks 1 m long in 0.5 m courses, every second course shifted by half.
+pub fn Kit.raised(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, h: f32, n: u64, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    let keep = k.vary
+    k.vary = 0.13
+    let along = k.frame.origin.dot(k.frame.x)
+    for _ in 0..n {
+        let row = std.f32.ceil((k.frame.origin.y + k.spread(0.0, h - 0.5)) * 2.0 - 0.01)
+        let shift = (row - 2.0 * std.f32.floor(row / 2.0)) * 0.5
+        let u = std.f32.round(along + k.spread(-w / 2.0 + 0.5, w / 2.0 - 0.5) - shift) + shift
+        // A block cut by the edge of the face becomes a half block.
+        let lo = std.f32.max(u - 0.5 - along, -w / 2.0)
+        let hi = std.f32.min(u + 0.5 - along, w / 2.0)
+        if hi - lo < 0.3 { continue }
+        let m = bloodshot.Mesh3D {}
+        raised_block(mut m, (lo + hi) / 2.0, row * 0.5 - k.frame.origin.y + 0.02, hi - lo - 0.04, 0.46, 0.06)
+        k.put_flat(mat, move m)
+    }
+    k.vary = keep
+    k.leave()
+}
+priv fn raised_block(mut m: bloodshot.Mesh3D, x: f32, y: f32, w: f32, h: f32, out: f32) {
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let c = 0.035
+    let a = [v(x - w / 2.0, y, -0.02), v(x + w / 2.0, y, -0.02), v(x + w / 2.0, y + h, -0.02), v(x - w / 2.0, y + h, -0.02)]
+    let b = [v(x - w / 2.0 + c, y + c, out), v(x + w / 2.0 - c, y + c, out), v(x + w / 2.0 - c, y + h - c, out), v(x - w / 2.0 + c, y + h - c, out)]
+    m.push_quad(b, uv, uv)
+    for i in 0..4u64 { m.push_quad([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], uv, uv) }
+}
+
+/// A flat-roofed block of a house: battered walls, a parapet and a sunken roof.
+pub fn Kit.room(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, d: f32, h: f32, parapet: f32) {
+    let b = 0.05 * h
+    let t = 0.2
+    k.stack(mat, x, y, z, 0.0, [ring(w, d, 0.0), ring(w - b, d - b, h + parapet - 0.06), ring(w - b - 0.1, d - b - 0.1, h + parapet)
+        ring(w - b - 2.0 * t, d - b - 2.0 * t, h + parapet), ring(w - b - 2.0 * t, d - b - 2.0 * t, h + 0.02)])
+    k.open_box("dirt", x, y + h, z, w - b - 2.0 * t, 0.05, d - b - 2.0 * t)
+}
+
+/// A gabled roof with its ridge along X, built of two thick slopes with visible courses.
+pub fn Kit.gable(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, d: f32, rise: f32, thick: f32, courses: u64) {
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)))
+    for s in [0.0f32, 180.0] {
+        k.enter(turned(0.0, 0.0, 0.0, s))
+        k.slope(mat, w, rise, d / 2.0, thick, courses)
+        k.leave()
+    }
+    k.leave()
+}
+/// One roof slope falling from height `rise` at z = 0 to 0 at z = `run`. Each course overlaps the one below.
+pub fn Kit.slope(mut k: Kit, mat: str, w: f32, rise: f32, run: f32, thick: f32, courses: u64) {
+    let n = courses.to_f32()
+    for i in 0..courses {
+        let t0 = i.to_f32() / n
+        let t1 = (i + 1).to_f32() / n
+        let lift = thick * 0.55
+        let a = v(0.0, rise * (1.0 - t0) - 0.01 * n, run * t0)
+        let b = v(0.0, rise * (1.0 - t1) + lift, run * (t1 + 0.18 / n))
+        let edge = k.spread(-0.04, 0.04)
+        let m = bloodshot.Mesh3D {}
+        roof_course(mut m, a, b, w + edge, thick)
+        k.put_flat(mat, move m)
+    }
+}
+priv fn roof_course(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, w: f32, thick: f32) {
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let h = w / 2.0
+    let x0 = v(-h, 0.0, 0.0)
+    let x1 = v(h, 0.0, 0.0)
+    let up = v(0.0, thick, 0.0)
+    m.push_quad([b.add(x0).add(up), b.add(x1).add(up), a.add(x1).add(up), a.add(x0).add(up)], uv, uv)
+    m.push_quad([b.add(x0), b.add(x1), b.add(x1).add(up), b.add(x0).add(up)], uv, uv)
+    m.push_quad([b.add(x1), a.add(x1), a.add(x1).add(up), b.add(x1).add(up)], uv, uv)
+    m.push_quad([a.add(x0), b.add(x0), b.add(x0).add(up), a.add(x0).add(up)], uv, uv)
+    m.push_quad([a.add(x0), a.add(x1), b.add(x1), b.add(x0)], uv, uv)
+}
+
+/// A cloth awning on two poles, falling from a wall at z = 0 to z = `run`.
+pub fn Kit.awning(mut k: Kit, x: f32, y: f32, z: f32, w: f32, run: f32, drop: f32, deg: f32, poles: bool) {
+    k.enter(turned(x, y, z, deg))
+    k.sheet("cloth", v(-w / 2.0, 0.0, 0.0), v(w / 2.0, 0.0, 0.0), v(-w / 2.0, -drop, run), v(w / 2.0, -drop, run), 0.10, 4, 3, true)
+    k.valance(v(-w / 2.0, -drop, run), v(w / 2.0, -drop, run), 0.2, 4)
+    if poles { for s in [-1.0f32, 1.0] {
+        k.pole("wood", v(s * (w / 2.0 - 0.06), -y, run - 0.05), v(s * (w / 2.0 - 0.06), -drop + 0.04, run - 0.05), 0.055, 0.045, 5)
+    } }
+    k.leave()
+}
+/// A scalloped cloth edge hanging below the line from `a` to `b`.
+pub fn Kit.valance(mut k: Kit, a: bloodshot.V3, b: bloodshot.V3, h: f32, n: u64) {
+    let keep = k.tint
+    for i in 0..n {
+        let p = a.lerp(b, i.to_f32() / n.to_f32())
+        let q = a.lerp(b, (i + 1).to_f32() / n.to_f32())
+        let mid = p.lerp(q, 0.5)
+        let m = bloodshot.Mesh3D {}
+        let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+        let l = [v(p.x, p.y - h * 0.55, p.z), v(mid.x, mid.y - h, mid.z), v(q.x, q.y - h * 0.55, q.z)]
+        m.push_quad([p, l[0], l[1], q], uv, uv)
+        m.push_quad([q, l[1], l[0], p], uv, uv)
+        let base = m.positions.len()
+        let nrm = m.normals[0]
+        m.vertex(q, nrm, 0.0, 0.0); m.vertex(l[1], nrm, 0.0, 0.0); m.vertex(l[2], nrm, 0.0, 0.0)
+        m.triangle(base, base + 1, base + 2)
+        k.tint = if i % 2 == 1 { keep.mul(0.62) } else { keep }
+        k.put_flat("cloth", move m)
+    }
+    k.tint = keep
+}
+
+/// Stacks and wares that make a yard look used.
+pub fn Kit.crate(mut k: Kit, x: f32, y: f32, z: f32, s: f32, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    k.box("wood", 0.0, 0.0, 0.0, s * 0.92, s * 0.92, s * 0.92)
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.box("wood_dark", sx * s * 0.44, 0.0, sz * s * 0.44, s * 0.14, s, s * 0.14) } }
+    k.leave()
+}
+pub fn Kit.barrel(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    k.turn("wood", x, y, z, [pr(r * 0.8, 0.0), pr(r, h * 0.35), pr(r, h * 0.65), pr(r * 0.8, h), pr(0.0, h * 0.97)], 8u32)
+    for t in [0.2f32, 0.74] { k.turn("metal", x, y + h * t, z, [pr(r * 0.97, 0.0), pr(r * 1.03, 0.01), pr(r * 1.03, 0.06), pr(r * 0.9, 0.07)], 8u32) }
+}
+pub fn Kit.sack(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    let keep = k.tint
+    k.dye(205u8, 178u8, 132u8)
+    k.turn("cloth", x, y, z, [pr(s * 0.7, 0.0), pr(s, s * 0.45), pr(s * 0.72, s * 1.15), pr(s * 0.25, s * 1.4), pr(s * 0.36, s * 1.65), pr(0.0, s * 1.55)], 7u32)
+    k.tint = keep
+}
+pub fn Kit.pot(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    k.turn("tile", x, y, z, [pr(s * 0.35, 0.0), pr(s * 0.62, s * 0.5), pr(s * 0.55, s * 0.9), pr(s * 0.26, s * 1.15), pr(s * 0.36, s * 1.3), pr(s * 0.2, s * 1.28), pr(0.0, s * 1.0)], 7u32)
+}
+/// Logs along X, stacked in a pyramid.
+pub fn Kit.logs(mut k: Kit, x: f32, y: f32, z: f32, len: f32, r: f32, rows: u64, deg: f32) {
+    k.enter(turned(x, y, z, deg))
+    for row in 0..rows { for i in 0..rows - row {
+        let pz = (i.to_f32() - (rows - row - 1).to_f32() / 2.0) * r * 2.05
+        let j = k.spread(-0.12, 0.12)
+        k.pole("trunk", v(-len / 2.0 + j, r + row.to_f32() * r * 1.75, pz), v(len / 2.0 + j, r + row.to_f32() * r * 1.75, pz), r, r * 0.92, 6)
+    } }
+    k.leave()
+}
+/// A rail fence from `a` to `b`.
+pub fn Kit.fence(mut k: Kit, a: bloodshot.V3, b: bloodshot.V3, posts: u64, h: f32) {
+    for i in 0..posts {
+        let p = a.lerp(b, i.to_f32() / (posts - 1).to_f32())
+        let lean = k.spread(-0.05, 0.05)
+        k.beam("wood", p, v(p.x + lean, p.y + h, p.z - lean), 0.13, 0.13)
+    }
+    for t in [0.45f32, 0.82] {
+        let up = v(0.0, h * t, 0.0)
+        k.beam("wood", a.add(up), b.add(up), 0.06, 0.11)
+    }
+}
+/// A spoked wheel in the local XY plane.
+pub fn Kit.wheel(mut k: Kit, at: bloodshot.V3, r: f32, w: f32) {
+    k.enter(bloodshot.Transform3D.at(at).compose(about(v(1.0, 0.0, 0.0), 90.0)))
+    k.turn("wood", 0.0, -w / 2.0, 0.0, [pr(r * 0.78, 0.0), pr(r, 0.0), pr(r, w), pr(r * 0.78, w), pr(r * 0.78, 0.0)], 12u32)
+    k.pole("wood_dark", v(0.0, -w * 0.9, 0.0), v(0.0, w * 0.9, 0.0), r * 0.17, r * 0.17, 6)
+    for i in 0..3u64 {
+        let d = rad(60.0 * i.to_f32())
+        let p = v(std.f32.cos(d) * r * 0.85, 0.0, std.f32.sin(d) * r * 0.85)
+        k.beam("wood_dark", p.mul(-1.0), p, w * 0.7, r * 0.13)
+    }
+    k.leave()
+}
