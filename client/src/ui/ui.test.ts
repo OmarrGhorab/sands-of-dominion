@@ -1,5 +1,7 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Controller } from "../generated/interface";
+import { ORDER_PICTURES } from "./components/Art";
 import { placeNear } from "./components/overlay";
 import { rove } from "./components/roving";
 import { configWords, defaultSetup, seedWords } from "./screens/skirmish";
@@ -19,6 +21,11 @@ describe("settings", () => {
   it("fill in what an older or damaged entry lacks", () => {
     expect(new SettingsStore(memory({ "sod.settings": '{"volumes":{"music":0}}' })).value.volumes).toMatchObject({ music: 0, master: 0.8 });
     expect(new SettingsStore(memory({ "sod.settings": "{oops" })).value.preset).toBe("explorer");
+  });
+});
+describe("pictures of orders", () => {
+  it("are all there, and none is left over", () => {
+    expect(readdirSync(new URL("../../public/orders", import.meta.url)).sort()).toEqual(ORDER_PICTURES.map((name) => `${name}.webp`).sort());
   });
 });
 describe("world setup", () => {

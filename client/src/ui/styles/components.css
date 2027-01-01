@@ -48,6 +48,8 @@
 .sod-icon-button.has-picture { overflow: hidden; background: radial-gradient(circle at 50% 40%, var(--sod-hover), var(--sod-raised) 70%); }
 .sod-icon-button.has-picture:hover { background: radial-gradient(circle at 50% 40%, var(--sod-border), var(--sod-hover) 75%); }
 .sod-icon-button.has-picture.is-active { background: radial-gradient(circle at 50% 40%, var(--sod-hover), var(--sod-raised) 70%) var(--sod-raised); box-shadow: inset 0 0 0 2px var(--sod-action), inset 0 0 1.1em color-mix(in srgb, var(--sod-action) 45%, transparent); }
+.sod-icon-button.has-picture.is-danger { border-color: var(--sod-danger); }
+.sod-icon-button.has-picture.is-danger:hover { background: radial-gradient(circle at 50% 40%, var(--sod-danger), var(--sod-raised) 90%); border-color: var(--sod-danger-hover); }
 .sod-icon-button.has-picture .sod-keys { position: absolute; inset-block-end: 0; inset-inline-start: 0; min-inline-size: 1.5em; padding: 0.2em 0.3em; text-align: center; font-weight: 700; color: var(--sod-text); background: var(--sod-glass); }
 .sod-icon-button.has-picture.is-active .sod-keys { color: var(--sod-on-action); background: var(--sod-action); }
 .sod-order { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }

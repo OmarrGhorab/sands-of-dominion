@@ -31,11 +31,7 @@ const check = line("M7 25L18 37L41 10", 6);
 export const COMMAND_ICONS = {
   stop: solid("M15 21V9a3.5 3.5 0 0 1 7 0V5a3.5 3.5 0 0 1 7 0V8a3.5 3.5 0 0 1 7 0V31C36 40 31 45 25 45C19 45 16 42 13 37L6 26C5 22 9 20 12 23L15 27Z") + cut("M22 9V21M29 9V21", 1.6),
   guard: solid(battlement(5, 20, 26, 45, 3, 4)) + hole(arch(18, 45, 9, 14)) + place(hole("M0 -16C6 -12.5 11 -12 14.5 -12C14.5 4 10 14 0 19C-10 14 -14.5 4 -14.5 -12C-11 -12 -6 -12.5 0 -16Z") + shield, 34, 18, 0.95),
-  repair: place(hammer, 24, 24, 1.1, 42) + softLine("M8 8l8 8M4 18l6 2M18 4l2 6", 3),
   demolish: soft("M3 45V31L14 27L19 36L28 30L45 38V45Z") + place(hammer, 27, 17, 0.85, -38) + solid("M7 24l5-4l4 5l-5 3Z") + line("M6 9l5 5M15 5l2 7", 2.6),
-  upgrade: solid("M24 3L41 20H32V30H16V20H7Z") + soft("M16 33H32V38H16ZM16 41H32V45H16Z"),
-  gate: BUILDING_ICONS.gatehouse,
-  oil: BUILDING_ICONS.oil_station,
   rally: line("M14 46V3", 3.4) + solid("M15 4H42L34 13L42 22H15Z") + soft("M4 44H24V47H4Z"),
   pause: solid("M10 6H20V42H10ZM28 6H38V42H28Z"),
   play: solid("M11 4L42 24L11 44Z"),
