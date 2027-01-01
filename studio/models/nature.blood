@@ -1,0 +1,277 @@
+/// Plants, rocks and ruins.
+namespace bloodshot.sod_models
+
+/// One palm frond: a drooping rib with pointed leaflets on both sides, folded down a little. The material is two-sided.
+priv fn frond(mut m: bloodshot.Mesh3D, root: bloodshot.V3, yaw: f32, len: f32, rise: f32, droop: f32, wide: f32) {
+    let dir = v(std.f32.sin(yaw), 0.0, std.f32.cos(yaw))
+    let side = v(dir.z, 0.0, -dir.x)
+    let n: u64 = 6
+    let prev = root
+    for i in 1..n + 1 {
+        let t = i.to_f32() / n.to_f32()
+        let p = root.add(dir.mul(len * t * (1.0 - 0.18 * t))).add(v(0.0, rise * t - droop * t * t, 0.0))
+        // Widest a third of the way out, closing to a point.
+        let w = wide * std.f32.sin(std.f32.PI * (0.16 + 0.80 * t)) + 0.05
+        let on = p.sub(prev)
+        for s in [-1.0f32, 1.0] {
+            let tip = p.add(on.mul(0.35)).add(side.mul(w * s)).add(v(0.0, -w * 0.5, 0.0))
+            let n0 = tip.sub(prev).cross(p.sub(prev)).unit()
+            let up = (if n0.y < 0.0 { n0.mul(-1.0) } else { n0 }).add(v(0.0, 0.4, 0.0)).unit()
+            let b = m.positions.len()
+            m.vertex(prev, up, 0.0, 0.0)
+            m.vertex(tip, up, 1.0, 0.0)
+            m.vertex(p, up, 0.0, 1.0)
+            if s > 0.0 { m.triangle(b, b + 2, b + 1) } else { m.triangle(b, b + 1, b + 2) }
+        }
+        prev = p
+    }
+}
+
+priv fn palm(mut k: Kit, tall: f32, lean: f32, fronds: u64, len: f32, dates: bool) {
+    k.seed = (tall * 1000.0).to_u32()
+    k.grime = false
+    k.vary = 0.0
+    let top = v(lean, tall, lean * 0.35)
+    let bole: Vec<(bloodshot.V3, f32, f32)> = []
+    for i in 0..6u64 {
+        let t = i.to_f32() / 5.0
+        let r = 0.24 - 0.11 * std.f32.sqrt(t)
+        bole.push((v(top.x * t * t, tall * t, top.z * t * t), r, r))
+    }
+    k.limb("trunk", bole, 6)
+    k.tone(0.8)
+    k.ball("trunk", top, v(0.24, 0.26, 0.24), 0u32)
+    for i in 0..fronds {
+        let layer = i % 3
+        let m = bloodshot.Mesh3D {}
+        let yaw = std.f32.TAU * i.to_f32() / fronds.to_f32() + k.spread(-0.16, 0.16)
+        let l = len * k.spread(0.88, 1.08)
+        match layer {
+            0 => frond(mut m, top, yaw, l, l * 0.62, l * 0.86, l * 0.24)
+            1 => frond(mut m, top, yaw, l * 1.02, l * 0.28, l * 0.82, l * 0.24)
+            _ => frond(mut m, top, yaw, l * 0.85, l * 0.02, l * 0.78, l * 0.22)
+        }
+        match layer { 0 => k.color(1.0, 1.0, 0.92), 1 => k.color(0.84, 0.88, 0.8), _ => k.color(0.66, 0.68, 0.55) }
+        k.put("foliage", m)
+    }
+    if dates { for i in 0..3u64 {
+        let a = 2.1 * i.to_f32() + 0.5
+        k.color(0.9, 0.5, 0.25)
+        k.pole("tile", top.add(v(std.f32.sin(a) * 0.28, -0.1, std.f32.cos(a) * 0.28)), top.add(v(std.f32.sin(a) * 0.36, -0.62, std.f32.cos(a) * 0.36)), 0.08, 0.14, 5)
+    } }
+}
+pub fn palm_a(mut k: Kit) { palm(mut k, 5.6, 0.7, 20, 2.6, true) }
+pub fn palm_b(mut k: Kit) { palm(mut k, 7.2, -1.1, 22, 2.7, false) }
+pub fn palm_c(mut k: Kit) { palm(mut k, 3.4, 0.25, 17, 2.2, false) }
+
+pub fn rock_tint(mut k: Kit) { k.tone(0.92); k.vary = 0.08 }
+pub fn rock_a(mut k: Kit) {
+    rock_tint(mut k)
+    k.rock("rock", v(0.0, 0.14, 0.0), v(0.85, 0.72, 0.7), 1u32, 0.3)
+    k.rock("rock", v(0.75, 0.04, 0.4), v(0.34, 0.3, 0.3), 0u32, 0.25)
+}
+pub fn rock_b(mut k: Kit) {
+    rock_tint(mut k)
+    k.rock("rock", v(-0.25, 0.3, -0.1), v(0.62, 1.15, 0.6), 1u32, 0.28)
+    k.rock("rock", v(0.5, 0.08, 0.15), v(0.5, 0.55, 0.45), 0u32, 0.28)
+    k.rock("rock", v(-0.3, 0.08, 0.62), v(0.28, 0.24, 0.26), 0u32, 0.25)
+}
+pub fn rock_c(mut k: Kit) {
+    rock_tint(mut k)
+    for (x, z, r) in [(0.0f32, 0.0f32, 0.42f32), (0.55, 0.25, 0.28), (-0.45, 0.35, 0.3), (-0.2, -0.5, 0.22), (0.45, -0.4, 0.2)] { k.rock("rock", v(x, r * 0.12, z), v(r, r * 0.75, r * 0.9), 0u32, 0.28) }
+}
+
+priv fn rubble(mut k: Kit, half: f32, big: u64, small: u64, high: f32, beams: u64) {
+    // A heap of broken masonry, highest in the middle.
+    let size = 0.55 + half * 0.25
+    k.vary = 0.14
+    k.grime = false
+    k.tone(0.72)
+    k.rock("dirt", v(0.0, 0.0, 0.0), v(half * 0.95, high * 0.55, half * 0.95), 1u32, 0.16)
+    k.tone(0.88)
+    for i in 0..big + small {
+        let chunk = i < big
+        let a = std.f32.TAU * i.to_f32() * 0.618
+        let d = half * 0.86 * std.f32.sqrt((i % big).to_f32() / big.to_f32() + 0.04)
+        let s = if chunk { k.spread(0.42, 0.72) * size } else { k.spread(0.16, 0.34) * size }
+        let y = std.f32.max(0.0, high * 0.62 * (1.0 - d * d / (half * half))) - s * 0.1
+        let turn = bloodshot.Transform3D.at(v(std.f32.sin(a) * d, y, std.f32.cos(a) * d)).compose(about(v(k.spread(-1.0, 1.0), 2.0, k.spread(-1.0, 1.0)), k.spread(0.0, 360.0))).compose(about(v(1.0, 0.0, 0.3), k.spread(-32.0, 32.0)))
+        k.enter(turn)
+        if chunk { k.block("stone", 0.0, 0.0, 0.0, s * 1.35, s * 0.75, s * 0.85, 0.06) } else { k.rock("stone", v(0.0, 0.05, 0.0), v(s, s * 0.7, s), 0u32, 0.2) }
+        k.leave()
+    }
+    k.tone(0.7)
+    for _ in 0..beams {
+        let a = k.spread(0.0, 6.2)
+        let c = v(k.spread(-half * 0.4, half * 0.4), high * 0.35, k.spread(-half * 0.4, half * 0.4))
+        let l = v(std.f32.sin(a) * half * 0.55, high * 0.35, std.f32.cos(a) * half * 0.55)
+        k.beam("wood_dark", c.sub(l), c.add(l), 0.18, 0.2)
+    }
+}
+pub fn rubble_small(mut k: Kit) { rubble(mut k, 0.95, 9, 9, 0.95, 1) }
+pub fn rubble_large(mut k: Kit) { k.seed = 5u32; rubble(mut k, 2.75, 30, 24, 2.3, 6) }
+
+/// Crowns are faceted clumps, lighter on top.
+priv fn clump(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, light: f32) {
+    k.color(0.95 * light, light, 0.85 * light)
+    k.rock("foliage", v(x, y, z), v(w, h, w * 0.94), 1u32, 0.26)
+}
+priv fn plant(mut k: Kit, seed: u32) { k.seed = seed; k.grime = false; k.vary = 0.05 }
+
+/// An acacia: a forked trunk under flat, spreading crowns.
+pub fn tree_a(mut k: Kit) {
+    plant(mut k, 21u32)
+    k.tone(0.85)
+    k.limb("trunk", [(v(0.0, 0.0, 0.0), 0.28, 0.28), (v(0.05, 0.5, 0.0), 0.17, 0.17), (v(0.15, 1.7, 0.1), 0.14, 0.14)], 6)
+    for (x, y, z) in [(1.4f32, 3.5f32, 0.2f32), (-1.1, 3.9, 0.5), (0.0, 3.6, -1.2)] { k.limb("trunk", [(v(0.13, 1.5, 0.08), 0.12, 0.12), (v(x * 0.45, y * 0.72, z * 0.45), 0.09, 0.09), (v(x, y, z), 0.05, 0.05)], 5) }
+    clump(mut k, 1.45, 3.65, 0.25, 1.35, 0.48, 0.78)
+    clump(mut k, 0.05, 3.75, -1.25, 1.3, 0.48, 0.84)
+    clump(mut k, -1.15, 4.1, 0.5, 1.45, 0.52, 0.92)
+    clump(mut k, 0.35, 4.5, 0.05, 1.2, 0.48, 1.0)
+}
+/// An olive: short, gnarled and silvery.
+pub fn tree_b(mut k: Kit) {
+    plant(mut k, 34u32)
+    k.tone(0.75)
+    k.limb("trunk", [(v(0.0, 0.0, 0.0), 0.36, 0.33), (v(0.08, 0.5, 0.0), 0.22, 0.2), (v(-0.1, 1.2, 0.05), 0.2, 0.18)], 6)
+    for (x, y, z) in [(0.8f32, 2.3f32, 0.3f32), (-0.85, 2.4, 0.2), (-0.05, 2.5, -0.6)] { k.limb("trunk", [(v(-0.08, 1.05, 0.05), 0.15, 0.14), (v(x * 0.6, y * 0.75, z * 0.6), 0.09, 0.09), (v(x, y, z), 0.05, 0.05)], 5) }
+    for (x, y, z, w, h, l) in [(0.85f32, 2.35f32, 0.35f32, 0.95f32, 0.75f32, 0.86f32), (-0.9, 2.45, 0.25, 0.95, 0.8, 0.9), (0.0, 2.5, -0.7, 0.95, 0.75, 0.84), (0.05, 3.05, 0.1, 0.95, 0.75, 1.0)] {
+        k.color(0.9 * l, 0.92 * l, l)
+        k.rock("foliage", v(x, y, z), v(w, h, w), 1u32, 0.28)
+    }
+}
+pub fn fruit_tree(mut k: Kit) {
+    plant(mut k, 8u32)
+    k.tone(0.8)
+    k.limb("trunk", [(v(0.0, 0.0, 0.0), 0.17, 0.17), (v(0.0, 0.4, 0.0), 0.11, 0.11), (v(0.04, 1.4, 0.0), 0.1, 0.1)], 6)
+    clump(mut k, 0.0, 1.85, 0.0, 0.98, 0.85, 0.82)
+    clump(mut k, 0.12, 2.45, -0.05, 0.72, 0.6, 0.95)
+    k.dye(246u8, 150u8, 40u8)
+    for i in 0..13u64 {
+        let a = 2.4 * i.to_f32()
+        let y = -0.45 + 0.07 * i.to_f32()
+        let r = 0.92 * std.f32.sqrt(1.0 - y * y * 0.8)
+        k.ball("cloth", v(r * std.f32.cos(a), 1.85 + y, r * std.f32.sin(a) * 0.95), v(0.1, 0.1, 0.1), 0u32)
+    }
+}
+pub fn bush_a(mut k: Kit) {
+    plant(mut k, 3u32)
+    clump(mut k, 0.0, 0.3, 0.0, 0.62, 0.5, 0.95)
+    clump(mut k, 0.5, 0.2, 0.2, 0.4, 0.34, 0.8)
+    clump(mut k, -0.38, 0.18, 0.34, 0.38, 0.32, 0.86)
+}
+/// A dry desert bush of long blades.
+pub fn bush_b(mut k: Kit) {
+    plant(mut k, 5u32)
+    for i in 0..34u64 {
+        let a = 2.4 * i.to_f32()
+        let out = 0.18 + 0.62 * i.to_f32() / 34.0
+        let dir = v(std.f32.cos(a), 0.0, std.f32.sin(a))
+        let l = k.spread(0.72, 1.0)
+        k.color(l, 0.86 * l, 0.62 * l)
+        k.pole("foliage", dir.mul(0.06), dir.mul(out).add(v(0.0, 1.0 - 0.6 * out + k.spread(-0.1, 0.1), 0.0)), 0.05, 0.0, 3)
+    }
+}
+pub fn reeds(mut k: Kit) {
+    plant(mut k, 9u32)
+    for i in 0..26u64 {
+        let a = 2.4 * i.to_f32()
+        let r = 0.13 * std.f32.sqrt(i.to_f32())
+        let root = v(r * std.f32.cos(a), 0.0, r * std.f32.sin(a))
+        let tall = k.spread(1.0, 1.9)
+        let tip = root.add(v(std.f32.cos(a) * 0.25 + k.spread(-0.1, 0.1), tall, std.f32.sin(a) * 0.25))
+        let l = k.spread(0.75, 1.0)
+        k.color(l, l, 0.8 * l)
+        k.pole("foliage", root, tip, 0.045, 0.0, 3)
+        if i % 4 == 0 {
+            k.tone(0.75)
+            let stalk = root.add(v(0.05, tall + 0.35, 0.03))
+            k.pole("trunk", root, stalk, 0.014, 0.014, 3)
+            k.pole("leather", stalk.add(v(0.0, -0.32, 0.0)), stalk, 0.05, 0.04, 5)
+        }
+    }
+}
+
+/// Pale bedrock with squared faces where stone was taken, one tile.
+pub fn stone_deposit(mut k: Kit) {
+    k.seed = 14u32
+    rock_tint(mut k)
+    k.rock("rock", v(-0.25, 0.2, -0.3), v(0.72, 0.95, 0.62), 1u32, 0.24)
+    k.rock("rock", v(0.5, 0.1, -0.35), v(0.45, 0.62, 0.5), 1u32, 0.24)
+    k.tone(1.0)
+    k.enter(turned(0.35, 0.0, 0.42, 14.0)); k.block("stone", 0.0, 0.0, 0.0, 0.62, 0.42, 0.5, 0.05); k.leave()
+    k.enter(turned(-0.42, 0.0, 0.52, -20.0)); k.block("stone", 0.0, 0.0, 0.0, 0.5, 0.34, 0.42, 0.05); k.leave()
+    k.enter(turned(0.3, 0.42, 0.38, 38.0)); k.block("stone", 0.0, 0.0, 0.0, 0.42, 0.3, 0.36, 0.05); k.leave()
+}
+/// Dark rock with rusty ore and bright metal in it, one tile.
+pub fn iron_deposit(mut k: Kit) {
+    k.seed = 27u32
+    k.vary = 0.08
+    k.color(0.42, 0.37, 0.36)
+    k.rock("rock", v(-0.15, 0.2, -0.15), v(0.78, 0.9, 0.7), 1u32, 0.28)
+    k.rock("rock", v(0.55, 0.08, 0.35), v(0.38, 0.42, 0.36), 0u32, 0.24)
+    k.rock("rock", v(-0.6, 0.06, 0.5), v(0.32, 0.34, 0.32), 0u32, 0.24)
+    for (x, y, z, r, metal) in [(-0.45f32, 0.72f32, 0.28f32, 0.25f32, false), (0.28, 0.85, 0.12, 0.26, true), (0.1, 0.32, 0.5, 0.24, false), (-0.62, 0.3, 0.1, 0.2, false), (0.68, 0.38, 0.5, 0.17, true), (-0.1, 1.05, -0.35, 0.22, false), (0.5, 0.4, -0.35, 0.22, false)] {
+        if metal { k.tone(0.7) } else { k.color(0.85, 0.4, 0.22) }
+        k.rock(if metal { "metal" } else { "rock" }, v(x, y, z), v(r, r * 0.85, r), 0u32, 0.3)
+    }
+}
+/// A bluff of layered rock, about three tiles wide, steep towards the front.
+pub fn cliff_a(mut k: Kit) {
+    k.seed = 61u32
+    k.vary = 0.05
+    for (x, z, w, d, h) in [(0.0f32, -0.3f32, 3.6f32, 2.9f32, 4.3f32), (-2.0, 0.1, 2.2, 2.4, 2.9), (1.95, 0.0, 2.3, 2.3, 3.4), (0.4, 1.3, 2.4, 1.2, 1.7), (-1.2, 1.5, 1.4, 0.9, 1.0)] {
+        // Hard bands stand proud, soft ones are worn back.
+        let layers = (h / 0.62).to_u32().to_f32()
+        k.enter(turned(x, 0.0, z, k.spread(-12.0, 12.0)))
+        let y = 0.0
+        let n = (h / 0.62).to_u64()
+        for i in 0..n {
+            let t = i.to_f32() / layers
+            let hard = i % 2 == 0
+            let s = (1.0 - 0.3 * t * t) * if hard { 1.0 } else { 0.9 }
+            let tall = if hard { h / layers * 1.25 } else { h / layers * 0.75 }
+            k.tone(if hard { 0.95 } else { 0.72 })
+            let dx = k.spread(-0.1, 0.1)
+            k.stack("rock", dx, y, k.spread(-0.1, 0.1), w * 0.2, [ring(w * s, d * s, 0.0), ring(w * s * k.spread(0.97, 1.05), d * s, tall * 0.5), ring(w * s * 0.94, d * s * 0.94, tall)])
+            y += tall - 0.01
+        }
+        k.leave()
+    }
+    k.tone(0.88)
+    for (x, z, r) in [(-2.4f32, 1.7f32, 0.5f32), (2.3, 1.6, 0.6), (1.7, 2.1, 0.32), (-0.3, 2.3, 0.36)] { k.rock("rock", v(x, r * 0.2, z), v(r, r * 0.8, r), 0u32, 0.26) }
+}
+/// What is left of a hall: a wall with an arch, broken to a slope, and fallen blocks.
+pub fn ruin_a(mut k: Kit) {
+    k.seed = 41u32
+    k.tone(0.85)
+    k.vary = 0.1
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, -0.6)))
+    k.plate("stone", [bloodshot.pt2(-2.6, 0.0), bloodshot.pt2(-0.85, 0.0), bloodshot.pt2(-0.85, 1.7), bloodshot.pt2(-0.6, 2.25), bloodshot.pt2(0.0, 2.55), bloodshot.pt2(0.6, 2.25), bloodshot.pt2(0.85, 1.7), bloodshot.pt2(0.85, 0.0), bloodshot.pt2(2.6, 0.0)
+        bloodshot.pt2(2.6, 1.0), bloodshot.pt2(2.2, 1.0), bloodshot.pt2(2.2, 1.5), bloodshot.pt2(1.7, 1.5), bloodshot.pt2(1.7, 2.5), bloodshot.pt2(1.3, 2.5), bloodshot.pt2(1.3, 3.0), bloodshot.pt2(0.3, 3.0), bloodshot.pt2(0.3, 3.5), bloodshot.pt2(-1.1, 3.5), bloodshot.pt2(-1.1, 4.0), bloodshot.pt2(-2.1, 4.0), bloodshot.pt2(-2.1, 4.5), bloodshot.pt2(-2.6, 4.5)], 0.7)
+    k.surround("stone_dark", 1.7, 2.55, 6, 0.25, 0.12, false)
+    k.leave()
+    k.stack("stone", -2.25, 0.0, 0.5, 0.0, [ring(0.72, 2.0, 0.0), ring(0.7, 1.95, 1.5)])
+    k.stack("stone", -2.25, 1.5, 0.0, 0.0, [ring(0.7, 0.95, 0.0), ring(0.7, 0.95, 1.0)])
+    k.column("stone", 1.9, 0.0, 1.2, 0.26, 1.5)
+    for (x, z, s, a) in [(0.4f32, 0.6f32, 0.6f32, 24.0f32), (1.1, 1.7, 0.5, -35.0), (-0.9, 1.4, 0.55, 62.0), (2.3, 0.2, 0.45, 12.0), (-0.1, 2.1, 0.36, -18.0)] { k.enter(turned(x, -0.04, z, a).compose(about(v(0.0, 0.0, 1.0), k.spread(-9.0, 9.0)))); k.block("stone", 0.0, 0.0, 0.0, s * 1.3, s * 0.75, s, 0.05); k.leave() }
+    k.color(0.9, 0.95, 0.75)
+    k.leaves(-1.5, 0.0, 0.6, 0.6, 0.6, 9)
+}
+/// A temple floor with four columns, two of them broken and one fallen.
+pub fn ruin_b(mut k: Kit) {
+    k.seed = 52u32
+    k.tone(0.85)
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(4.6, 4.6, 0.0), ring(4.6, 4.6, 0.25), ring(4.0, 4.0, 0.25), ring(4.0, 4.0, 0.5)])
+    for (x, z, h) in [(-1.4f32, -1.4f32, 3.6f32), (1.4, -1.4, 3.6)] { k.column("stone", x, 0.5, z, 0.34, h) }
+    k.block("stone", 0.25, 4.1, -1.4, 4.0, 0.5, 0.85, 0.06)
+    k.block("stone_dark", -0.3, 4.6, -1.4, 2.2, 0.28, 0.95, 0.06)
+    k.turn("stone", -1.4, 0.5, 1.4, [pr(0.5, 0.0), pr(0.5, 0.12), pr(0.34, 0.2), pr(0.32, 1.5), pr(0.22, 1.75), pr(0.0, 1.55)], 8u32)
+    k.turn("stone", 1.4, 0.5, 1.4, [pr(0.5, 0.0), pr(0.5, 0.12), pr(0.34, 0.2), pr(0.33, 0.6), pr(0.0, 0.5)], 8u32)
+    k.pole("stone", v(0.9, 0.82, 1.15), v(-0.5, 0.82, 0.35), 0.33, 0.31, 8)
+    k.pole("stone", v(1.9, 0.3, 2.6), v(2.35, 0.3, 1.9), 0.32, 0.32, 8)
+    k.enter(turned(-1.9, 0.0, 2.55, 30.0)); k.block("stone", 0.0, 0.0, 0.0, 0.7, 0.45, 0.5, 0.05); k.leave()
+    k.color(0.9, 0.95, 0.75)
+    k.leaves(0.3, 0.5, -0.6, 0.5, 0.5, 9)
+    k.leaves(2.2, 0.0, -1.9, 0.6, 0.7, 9)
+}

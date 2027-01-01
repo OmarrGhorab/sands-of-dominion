@@ -1,0 +1,269 @@
+/// Loose objects, animals and projectiles.
+namespace bloodshot.sod_models
+
+pub fn banner(mut k: Kit) {
+    k.grime = false
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(0.5, 0.5, 0.0), ring(0.4, 0.4, 0.25)])
+    k.pole("wood_dark", v(0.0, 0.2, 0.0), v(0.0, 4.2, 0.0), 0.06, 0.05, 6)
+    k.ball("brass", v(0.0, 4.32, 0.0), v(0.1, 0.16, 0.1), 0u32)
+    k.beam("wood_dark", v(-0.62, 3.95, 0.06), v(0.62, 3.95, 0.06), 0.07, 0.07)
+    k.begin("cloth", "", v(0.0, 3.95, 0.08))
+    k.vary = 0.0
+    let m = bloodshot.Mesh3D {}
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    // Hangs from the cross-bar with a soft ripple and a forked tail.
+    let n: u64 = 4
+    for i in 0..n {
+        let y0 = 3.95 - 2.1 * i.to_f32() / n.to_f32()
+        let y1 = 3.95 - 2.1 * (i + 1).to_f32() / n.to_f32()
+        let z0 = 0.10 + 0.06 * std.f32.sin(i.to_f32() * 1.7)
+        let z1 = 0.10 + 0.06 * std.f32.sin((i + 1).to_f32() * 1.7)
+        let notch = if i + 1 == n { 0.4 } else { 0.0 }
+        for s in [-1.0f32, 1.0] {
+            let p = [v(0.0, y0, z0 + 0.03), v(0.0, y1 + notch, z1 + 0.03), v(s * 0.5, y1, z1), v(s * 0.5, y0, z0)]
+            m.push_quad([p[0], p[1], p[2], p[3]], uv, uv)
+            m.push_quad([p[3], p[2], p[1], p[0]], uv, uv)
+        }
+    }
+    k.put_flat("team", move m)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 3.25, 0.22)))
+    k.plate("brass", [bloodshot.pt2(-0.2, 0.0), bloodshot.pt2(0.0, -0.3), bloodshot.pt2(0.2, 0.0), bloodshot.pt2(0.0, 0.3)], 0.02)
+    k.leave()
+    k.end()
+}
+pub fn horse(mut k: Kit) { k.horse_rig("hide", v(0.95, 0.86, 0.74), v(0.5, 0.42, 0.36), 1.0) }
+
+// Animals. A camel has the same part names as a horse, so riders and gaits work for both.
+
+pub fn Kit.camel_rig(mut k: Kit) {
+    let coat = v(1.0, 0.95, 0.82)
+    let wool = v(0.72, 0.62, 0.5)
+    k.grime = false
+    k.vary = 0.03
+    k.begin("horse", "", v(0.0, 1.5, 0.0))
+    k.tint = coat
+    k.limb("hide", [(v(0.0, 1.5, -0.98), 0.14, 0.2), (v(0.0, 1.5, -0.7), 0.27, 0.32), (v(0.0, 1.48, -0.1), 0.32, 0.38), (v(0.0, 1.5, 0.5), 0.27, 0.36), (v(0.0, 1.52, 0.86), 0.14, 0.24)], 8)
+    k.limb("hide", [(v(0.0, 1.66, -0.1), 0.24, 0.42), (v(0.0, 1.95, -0.12), 0.17, 0.27), (v(0.0, 2.14, -0.14), 0.06, 0.1)], 7)
+    k.tint = wool
+    k.limb("hide", [(v(0.0, 1.55, -1.0), 0.035, 0.04), (v(0.0, 1.0, -1.12), 0.03, 0.03), (v(0.0, 0.85, -1.12), 0.05, 0.05)], 4)
+    k.end()
+    k.begin("horse_head", "horse", v(0.0, 1.55, 0.75))
+    k.tint = coat
+    k.limb("hide", [(v(0.0, 1.5, 0.72), 0.14, 0.2), (v(0.0, 1.4, 1.02), 0.11, 0.17), (v(0.0, 1.66, 1.3), 0.09, 0.13), (v(0.0, 2.2, 1.38), 0.075, 0.1)], 6)
+    k.limb("hide", [(v(0.0, 2.3, 1.26), 0.07, 0.08), (v(0.0, 2.28, 1.44), 0.1, 0.12), (v(0.0, 2.16, 1.78), 0.07, 0.075)], 6)
+    for s in [-1.0f32, 1.0] { k.pole("hide", v(s * 0.07, 2.34, 1.3), v(s * 0.12, 2.46, 1.26), 0.035, 0.0, 3) }
+    k.tint = wool
+    k.limb("hide", [(v(0.0, 1.25, 0.98), 0.03, 0.06), (v(0.0, 1.38, 1.2), 0.07, 0.08), (v(0.0, 1.66, 1.42), 0.03, 0.04)], 4)
+    k.end()
+    for (name, x, z) in [("fl", 1.0f32, 0.58f32), ("fr", -1.0, 0.58), ("bl", 1.0, -0.72), ("br", -1.0, -0.72)] {
+        k.begin("horse_leg_$name", "horse", v(x * 0.17, 1.35, z))
+        k.tint = coat
+        k.limb("hide", [(v(x * 0.16, 1.4, z), 0.1, 0.15), (v(x * 0.175, 0.72, z), 0.06, 0.075), (v(x * 0.175, 0.08, z), 0.045, 0.05)], 5)
+        k.tint = wool
+        k.open_box("hide", x * 0.175, 0.0, z + 0.03, 0.17, 0.09, 0.21)
+        k.end()
+    }
+    k.tone(0.9)
+}
+pub fn camel(mut k: Kit) { k.camel_rig() }
+
+/// A laden camel with its merchant.
+pub fn caravan(mut k: Kit) {
+    k.camel_rig()
+    k.hold("horse")
+    k.tone(0.95)
+    for s in [-1.0f32, 1.0] { k.sheet("team", v(0.0, 2.08, -0.62), v(0.0, 2.08, 0.42), v(s * 0.42, 1.2, -0.66), v(s * 0.42, 1.2, 0.46), -0.18, 2, 2, true) }
+    k.dye(158u8, 60u8, 46u8)
+    for s in [-1.0f32, 1.0] {
+        // Rolled carpets, a chest and sacks slung on both sides.
+        for (y, c) in [(1.62f32, 0u64), (1.4, 1)] {
+            if c == 0 { k.dye(168u8, 64u8, 48u8) } else { k.dye(64u8, 104u8, 138u8) }
+            k.pole("cloth", v(s * 0.56, y, -0.95), v(s * 0.56, y, 0.1), 0.13, 0.13, 7)
+        }
+        k.tone(0.9)
+        k.block("wood", s * 0.58, 1.3, 0.38, 0.3, 0.38, 0.4, 0.03)
+        k.box("brass", s * 0.735, 1.44, 0.38, 0.02, 0.12, 0.1)
+    }
+    k.sack(0.0, 1.95, -0.62, 0.24)
+    k.pot(0.42, 1.68, -0.3, 0.2)
+    k.end()
+    k.enter(bloodshot.Transform3D.at(v(0.0, 1.22, 0.02)))
+    k.man(Dress { mounted: true, tunic: "cloth", tunic_color: dye(226u8, 168u8, 74u8), skirt_color: dye(226u8, 168u8, 74u8), sleeve_color: dye(246u8, 238u8, 216u8), legs_color: dye(246u8, 238u8, 216u8), bulk: 1.08 }, v(-0.3, 1.02, 0.34), v(0.3, 1.02, 0.34))
+    k.head(.Turban, dye(246u8, 238u8, 216u8), true)
+    k.sash(1.08)
+    k.leave()
+}
+
+/// Goats and gazelles: a static body with `neck` and four `leg_` parts.
+priv struct Beast { pub coat: bloodshot.V3, pub belly: bloodshot.V3, pub legs: f32, pub length: f32, pub girth: f32, pub neck: f32, pub horn: f32, pub back: f32 }
+priv fn beast(mut k: Kit, b: Beast) {
+    let y = b.legs + b.girth * 0.6
+    let h = b.length / 2.0
+    let g = b.girth
+    k.grime = false
+    k.vary = 0.03
+    k.tint = b.coat
+    k.limb("hide", [(v(0.0, y + 0.03, -h), g * 0.4, g * 0.55), (v(0.0, y, -h * 0.6), g * 0.8, g), (v(0.0, y - 0.02, 0.1), g * 0.85, g), (v(0.0, y + 0.02, h * 0.8), g * 0.6, g * 0.8), (v(0.0, y + 0.06, h), g * 0.3, g * 0.45)], 7)
+    k.tint = b.belly
+    k.limb("cloth", [(v(0.0, y - g * 0.45, -h * 0.5), g * 0.5, g * 0.6), (v(0.0, y - g * 0.5, h * 0.5), g * 0.45, g * 0.55)], 6)
+    k.pole("cloth", v(0.0, y + g * 0.6, -h), v(0.0, y + g * 0.9, -h - 0.12), 0.04, 0.01, 4)
+    let top = v(0.0, y + b.neck, h + b.neck * 0.45)
+    k.begin("neck", "", v(0.0, y, h * 0.8))
+    k.tint = b.coat
+    k.limb("hide", [(v(0.0, y, h * 0.75), g * 0.5, g * 0.7), (top, 0.055, 0.075)], 6)
+    k.limb("hide", [(top.add(v(0.0, 0.05, -0.05)), 0.06, 0.06), (top.add(v(0.0, 0.03, 0.06)), 0.07, 0.08), (top.add(v(0.0, -0.05, 0.24)), 0.035, 0.04)], 6)
+    for s in [-1.0f32, 1.0] { k.pole("hide", top.add(v(s * 0.06, 0.05, -0.03)), top.add(v(s * 0.17, 0.05, -0.06)), 0.035, 0.0, 3) }
+    k.tone(0.35)
+    for s in [-1.0f32, 1.0] {
+        let root = top.add(v(s * 0.035, 0.1, -0.01))
+        let mid = root.add(v(s * 0.05, b.horn * 0.6, -b.back * 0.4))
+        k.pole("leather", root, mid, 0.03, 0.024, 4)
+        k.pole("leather", mid, root.add(v(s * 0.06, b.horn, -b.back)), 0.024, 0.0, 4)
+    }
+    k.end()
+    for (name, x, z) in [("fl", 1.0f32, 0.66f32), ("fr", -1.0, 0.66), ("bl", 1.0, -0.72), ("br", -1.0, -0.72)] {
+        k.begin("leg_$name", "", v(x * g * 0.5, b.legs + g * 0.3, z * h))
+        k.tint = b.coat
+        k.limb("hide", [(v(x * g * 0.5, b.legs + g * 0.4, z * h), g * 0.3, g * 0.42), (v(x * g * 0.5, b.legs * 0.5, z * h), 0.032, 0.04), (v(x * g * 0.5, 0.0, z * h), 0.03, 0.034)], 4)
+        k.end()
+    }
+}
+pub fn goat(mut k: Kit) {
+    beast(mut k, Beast { coat: v(0.55, 0.45, 0.4), belly: dye(232u8, 220u8, 200u8), legs: 0.36, length: 0.92, girth: 0.21, neck: 0.24, horn: 0.14, back: 0.16 })
+    k.hold("neck")
+    k.dye(232u8, 220u8, 200u8)
+    k.pole("cloth", v(0.0, 0.66, 0.74), v(0.0, 0.52, 0.74), 0.035, 0.0, 4)
+    k.end()
+}
+pub fn gazelle(mut k: Kit) {
+    beast(mut k, Beast { coat: v(1.0, 0.84, 0.66), belly: dye(250u8, 244u8, 230u8), legs: 0.58, length: 0.98, girth: 0.19, neck: 0.44, horn: 0.34, back: 0.06 })
+}
+
+// Goods and street furniture.
+
+pub fn crate(mut k: Kit) { k.grime = false; k.crate(0.0, 0.0, 0.0, 0.8, 0.0) }
+pub fn barrel(mut k: Kit) { k.grime = false; k.barrel(0.0, 0.0, 0.0, 0.36, 0.95) }
+/// A two-wheeled handcart with sacks, its shafts resting on the ground at the front.
+pub fn cart(mut k: Kit) {
+    k.grime = false
+    for (name, s) in [("l", 1.0f32), ("r", -1.0)] {
+        k.begin("wheel_$name", "", v(s * 0.72, 0.5, -0.15))
+        k.enter(turned(s * 0.72, 0.5, -0.15, 90.0)); k.wheel(v(0.0, 0.0, 0.0), 0.5, 0.12); k.leave()
+        k.end()
+        k.beam("wood_dark", v(s * 0.5, 0.58, -1.0), v(s * 0.42, 0.06, 2.0), 0.1, 0.1)
+    }
+    k.pole("wood_dark", v(-0.72, 0.5, -0.15), v(0.72, 0.5, -0.15), 0.06, 0.06, 6)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.56, -0.15)).compose(about(v(1.0, 0.0, 0.0), 9.0)))
+    for i in 0..4u64 { k.box("wood", -0.39 + 0.26 * i.to_f32(), 0.0, 0.0, 0.25, 0.08, 1.7) }
+    for s in [-1.0f32, 1.0] { for i in 0..2u64 { k.box("wood", s * 0.52, 0.1 + 0.2 * i.to_f32(), 0.0, 0.06, 0.17, 1.7) }; for z in [-0.75f32, 0.75] { k.box("wood_dark", s * 0.57, 0.0, z, 0.08, 0.52, 0.1) } }
+    k.box("wood", 0.0, 0.1, -0.82, 1.0, 0.36, 0.06)
+    k.sack(-0.22, 0.08, -0.48, 0.26)
+    k.sack(0.25, 0.08, -0.4, 0.28)
+    k.sack(-0.02, 0.08, 0.1, 0.27)
+    k.leave()
+}
+pub fn market_stall(mut k: Kit) { k.stall(0.0, 0.0, 0.0, 2.2, 186u8, 72u8, 50u8, 0) }
+pub fn torch(mut k: Kit) {
+    k.grime = false
+    k.stack("stone", 0.0, 0.0, 0.0, 0.0, [ring(0.4, 0.4, 0.0), ring(0.3, 0.3, 0.18)])
+    k.pole("wood_dark", v(0.0, 0.1, 0.0), v(0.0, 1.8, 0.0), 0.05, 0.045, 6)
+    k.turn("metal", 0.0, 1.72, 0.0, [pr(0.05, 0.0), pr(0.16, 0.14), pr(0.2, 0.34), pr(0.15, 0.34), pr(0.0, 0.2)], 8u32)
+    k.tone(1.0)
+    k.turn("glow", 0.0, 1.96, 0.0, [pr(0.13, 0.0), pr(0.1, 0.2), pr(0.0, 0.42)], 6u32)
+    k.anchor("fire", 0.0, 2.15, 0.0)
+}
+/// One tile of builder's scaffolding, 2 m high, made to be stacked and repeated.
+pub fn scaffold(mut k: Kit) {
+    k.grime = false
+    for x in [-0.88f32, 0.88] { for z in [-0.88f32, 0.88] { k.pole("trunk", v(x, 0.0, z), v(x, 2.0, z), 0.06, 0.055, 5) } }
+    for s in [-1.0f32, 1.0] {
+        k.pole("trunk", v(-1.0, 1.78, s * 0.88), v(1.0, 1.78, s * 0.88), 0.05, 0.05, 5)
+        k.pole("trunk", v(s * 0.88, 1.68, -1.0), v(s * 0.88, 1.68, 1.0), 0.05, 0.05, 5)
+        k.beam("trunk", v(-0.88, 0.1, s * 0.94), v(0.88, 1.7, s * 0.94), 0.06, 0.06)
+        k.beam("trunk", v(s * 0.94, 1.7, -0.88), v(s * 0.94, 0.1, 0.88), 0.06, 0.06)
+    }
+    k.vary = 0.14
+    for i in 0..5u64 { k.box("wood", -0.02 + k.spread(-0.04, 0.04), 1.85, -0.72 + 0.36 * i.to_f32(), 1.9, 0.06, 0.32) }
+}
+
+/// A fishing dhow on the water line, with a slanting sail.
+pub fn boat(mut k: Kit) {
+    k.grime = false
+    let m = bloodshot.Mesh3D {}
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    // Hull stations from stern to bow: position along Z, half width and height of the gunwale, depth of the keel.
+    let at = [(-2.5f32, 0.55f32, 0.95f32, -0.12f32), (-1.3, 0.9, 0.68, -0.35), (0.3, 0.95, 0.58, -0.38), (1.8, 0.6, 0.75, -0.25), (2.9, 0.03, 1.25, 0.3)]
+    for i in 0..4u64 {
+        let (za, wa, ya, ka) = at[i]
+        let (zb, wb, yb, kb) = at[i + 1]
+        for s in [-1.0f32, 1.0] {
+            let low = [v(0.0, ka, za), v(0.0, kb, zb)]
+            let mid = [v(s * wa * 0.8, ka + 0.3, za), v(s * wb * 0.8, kb + 0.3, zb)]
+            let top = [v(s * wa, ya, za), v(s * wb, yb, zb)]
+            for (p, q, r, t) in [(low[0], low[1], mid[1], mid[0]), (mid[0], mid[1], top[1], top[0])] {
+                m.push_quad([p, q, r, t], uv, uv)
+                m.push_quad([t, r, q, p], uv, uv)
+            }
+        }
+    }
+    let (z0, w0, y0, k0) = at[0]
+    m.push_quad([v(-w0, y0, z0), v(w0, y0, z0), v(w0 * 0.8, k0 + 0.3, z0), v(-w0 * 0.8, k0 + 0.3, z0)], uv, uv)
+    m.push_quad([v(-w0 * 0.8, k0 + 0.3, z0), v(w0 * 0.8, k0 + 0.3, z0), v(0.0, k0, z0), v(0.0, k0, z0)], uv, uv)
+    k.put_flat("wood", move m)
+    for i in 0..4u64 {
+        let (za, wa, ya, _) = at[i]
+        let (zb, wb, yb, _) = at[i + 1]
+        for s in [-1.0f32, 1.0] { k.beam("wood_dark", v(s * wa, ya, za), v(s * wb, yb, zb), 0.1, 0.1) }
+    }
+    k.box("wood_dark", 0.0, 0.9, -2.5, 1.1, 0.1, 0.1)
+    for i in 0..7u64 { k.box("wood", 0.0, 0.14, -1.95 + 0.5 * i.to_f32(), 1.5 - 0.06 * (i.to_f32() - 3.0) * (i.to_f32() - 3.0), 0.06, 0.46) }
+    for z in [-1.2f32, 1.3] { k.box("wood_dark", 0.0, 0.42, z, 1.5, 0.07, 0.26) }
+    // Mast, slanting yard and sail.
+    k.pole("trunk", v(0.0, 0.1, 0.5), v(0.0, 4.1, 0.75), 0.08, 0.06, 6)
+    let low = v(0.1, 1.15, 2.7)
+    let high = v(0.1, 5.3, -1.35)
+    k.pole("trunk", low, high, 0.055, 0.035, 5)
+    k.vary = 0.0
+    k.dye(246u8, 234u8, 206u8)
+    let m = bloodshot.Mesh3D {}
+    let sheet_end = v(0.75, 1.15, -2.0)
+    let n: u64 = 5
+    for i in 0..n {
+        // Strips from the yard to the lower corner, bellied out by the wind.
+        for j in 0..3u64 {
+            let p = [sail(low, high, sheet_end, i, n, j), sail(low, high, sheet_end, i + 1, n, j), sail(low, high, sheet_end, i + 1, n, j + 1), sail(low, high, sheet_end, i, n, j + 1)]
+            m.push_quad([p[0], p[1], p[2], p[3]], uv, uv)
+            m.push_quad([p[3], p[2], p[1], p[0]], uv, uv)
+        }
+    }
+    k.put_flat("cloth", move m)
+    k.tone(0.9)
+    k.pole("leather", sheet_end, v(0.5, 0.9, -2.45), 0.02, 0.02, 3)
+    k.turn("thatch", -0.25, 0.2, -0.5, [pr(0.18, 0.0), pr(0.28, 0.28), pr(0.22, 0.26)], 7u32)
+    k.ball("metal", v(-0.25, 0.46, -0.5), v(0.22, 0.1, 0.22), 0u32)
+    k.beam("wood_dark", v(0.0, 1.3, -2.55), v(0.0, -0.2, -2.72), 0.07, 0.34)
+}
+priv fn sail(low: bloodshot.V3, high: bloodshot.V3, end: bloodshot.V3, i: u64, n: u64, j: u64) -> bloodshot.V3 {
+    let t = i.to_f32() / n.to_f32()
+    let s = j.to_f32() / 3.0
+    let p = low.lerp(high, t).lerp(low.lerp(end, t), s)
+    v(p.x + 0.75 * t * 4.0 * s * (1.0 - s) * (1.2 - t), p.y, p.z)
+}
+
+// Projectiles fly along +Z and are centred on the origin.
+
+priv fn shaft(mut k: Kit, half: f32, r: f32, head: f32, feathers: bool) {
+    k.grime = false
+    k.vary = 0.0
+    k.pole("wood", v(0.0, 0.0, -half), v(0.0, 0.0, half - head), r, r, 4)
+    k.tone(1.0)
+    k.pole("metal", v(0.0, 0.0, half - head), v(0.0, 0.0, half), r * 2.4, 0.0, 4)
+    if !feathers { return }
+    k.dye(244u8, 236u8, 216u8)
+    for a in [0.0f32, 90.0] { k.enter(about(v(0.0, 0.0, 1.0), a)); k.box("cloth", 0.0, -r * 4.0, -half + half * 0.16, 0.012, r * 8.0, half * 0.32); k.leave() }
+}
+pub fn arrow(mut k: Kit) { shaft(mut k, 0.45, 0.016, 0.12, true) }
+pub fn bolt(mut k: Kit) { shaft(mut k, 0.75, 0.04, 0.26, true) }
+pub fn javelin(mut k: Kit) { shaft(mut k, 0.85, 0.022, 0.26, false) }
+/// `rock` flattens what would lie below the ground, so it is modelled a metre up and lowered.
+pub fn boulder(mut k: Kit) { k.grime = false; k.vary = 0.0; k.enter(bloodshot.Transform3D.at(v(0.0, -1.0, 0.0))); k.rock("rock", v(0.0, 1.0, 0.0), v(0.34, 0.31, 0.34), 1u32, 0.18); k.leave() }

@@ -1,0 +1,226 @@
+/// Siege engines. They roll along Z and shoot towards +Z.
+namespace bloodshot.sod_models
+
+/// Four wheels as parts `wheel_fl`, `wheel_fr`, `wheel_bl`, `wheel_br`, turning about X.
+pub fn Kit.wheels(mut k: Kit, x: f32, z: f32, r: f32, w: f32) {
+    for (name, sx, sz) in [("fl", 1.0f32, 1.0f32), ("fr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0)] {
+        let at = v(sx * x, r, sz * z)
+        k.begin("wheel_$name", "", at)
+        k.enter(turned(at.x, at.y, at.z, 90.0))
+        k.wheel(v(0.0, 0.0, 0.0), r, w)
+        k.leave()
+        k.end()
+    }
+    for s in [-1.0f32, 1.0] { k.pole("wood_dark", v(-x, r, s * z), v(x, r, s * z), 0.07, 0.07, 6) }
+}
+
+pub fn catapult(mut k: Kit) {
+    k.wheels(0.86, 0.95, 0.42, 0.16)
+    // Frame.
+    for s in [-1.0f32, 1.0] {
+        k.box("wood", s * 0.58, 0.48, 0.0, 0.22, 0.26, 3.1)
+        k.beam("wood", v(s * 0.58, 0.7, 0.28), v(s * 0.58, 1.95, 0.42), 0.2, 0.24)
+        k.beam("wood_dark", v(s * 0.58, 0.7, 1.35), v(s * 0.58, 1.75, 0.5), 0.13, 0.15)
+        k.beam("wood_dark", v(s * 0.58, 0.7, -0.85), v(s * 0.58, 1.5, 0.3), 0.11, 0.13)
+        k.box("metal", s * 0.58, 1.62, 0.39, 0.25, 0.1, 0.3)
+    }
+    for z in [-1.4f32, -0.5, 1.4] { k.box("wood_dark", 0.0, 0.5, z, 1.3, 0.2, 0.2) }
+    k.box("wood", 0.0, 1.88, 0.42, 1.55, 0.24, 0.28)
+    k.box("leather", 0.0, 1.84, 0.27, 0.6, 0.3, 0.1)
+    // Twisted ropes that drive the arm, and the winch.
+    k.pole("leather", v(-0.5, 0.78, 0.15), v(0.5, 0.78, 0.15), 0.17, 0.17, 7)
+    k.pole("wood_dark", v(-0.82, 0.86, -1.2), v(0.82, 0.86, -1.2), 0.1, 0.1, 6)
+    for s in [-1.0f32, 1.0] { k.beam("wood", v(s * 0.8, 0.5, -1.2), v(s * 0.8, 1.22, -1.2), 0.07, 0.07) }
+    k.begin("arm", "", v(0.0, 0.78, 0.15))
+    k.beam("wood", v(0.0, 0.78, 0.15), v(0.0, 1.18, -1.55), 0.18, 0.18)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 1.22, -1.75)).compose(about(v(1.0, 0.0, 0.0), 13.0)))
+    k.turn("wood_dark", 0.0, -0.08, 0.0, [pr(0.0, 0.0), pr(0.22, 0.02), pr(0.33, 0.2), pr(0.27, 0.2), pr(0.0, 0.1)], 8u32)
+    k.leave()
+    k.tone(0.85)
+    k.rock("rock", v(0.0, 1.36, -1.77), v(0.22, 0.2, 0.22), 0u32, 0.12)
+    k.end()
+    k.tone(0.9)
+    k.enter(turned(0.0, 0.0, 1.56, 0.0))
+    k.plate_at("team", [bloodshot.pt2(-0.45, 0.72), bloodshot.pt2(-0.45, 0.22), bloodshot.pt2(0.0, 0.08), bloodshot.pt2(0.45, 0.22), bloodshot.pt2(0.45, 0.72)], 0.03, 0.02)
+    k.leave()
+}
+
+pub fn trebuchet(mut k: Kit) {
+    k.wheels(1.05, 1.5, 0.3, 0.16)
+    for s in [-1.0f32, 1.0] {
+        k.box("wood", s * 0.8, 0.32, 0.0, 0.24, 0.26, 4.2)
+        // The two trestles that carry the axle.
+        k.beam("wood", v(s * 0.8, 0.5, 1.5), v(s * 0.6, 3.75, 0.05), 0.2, 0.24)
+        k.beam("wood", v(s * 0.8, 0.5, -1.5), v(s * 0.6, 3.75, -0.05), 0.2, 0.24)
+        k.beam("wood_dark", v(s * 1.25, 0.45, 0.0), v(s * 0.66, 2.9, 0.0), 0.13, 0.15)
+        k.beam("wood_dark", v(s * 0.72, 1.8, -0.95), v(s * 0.72, 1.8, 0.95), 0.13, 0.16)
+        k.box("metal", s * 0.6, 3.6, 0.0, 0.27, 0.28, 0.36)
+    }
+    for z in [-1.9f32, -0.7, 0.7, 1.9] { k.box("wood_dark", 0.0, 0.36, z, 1.8, 0.2, 0.22) }
+    k.box("wood_dark", 0.0, 0.42, 0.0, 2.7, 0.18, 0.24)
+    k.pole("metal", v(-0.78, 3.72, 0.0), v(0.78, 3.72, 0.0), 0.08, 0.08, 7)
+    // The winch that hauls the arm down.
+    k.pole("wood", v(-0.95, 0.86, -1.55), v(0.95, 0.86, -1.55), 0.13, 0.13, 7)
+    for s in [-1.0f32, 1.0] { k.beam("wood", v(s * 0.95, 0.5, -1.55), v(s * 0.95, 1.25, -1.55), 0.07, 0.07); k.beam("wood", v(s * 0.95, 0.86, -1.9), v(s * 0.95, 0.86, -1.2), 0.07, 0.07) }
+    k.begin("arm", "", v(0.0, 3.72, 0.0))
+    let long = v(0.0, 1.0, -3.3)
+    let short = v(0.0, 4.66, 1.15)
+    k.beam("wood", short, v(0.0, 3.0, -0.88), 0.28, 0.3)
+    k.beam("wood", v(0.0, 3.05, -0.82), long, 0.17, 0.19)
+    for t in [0.2f32, 0.34, 0.52] { let p = short.lerp(long, t); k.beam("leather", p, short.lerp(long, t + 0.03), 0.33, 0.33) }
+    // The counterweight hangs from the short end.
+    for s in [-1.0f32, 1.0] { k.beam("metal", v(s * 0.3, 4.66, 1.15), v(s * 0.42, 3.6, 1.15), 0.06, 0.09) }
+    k.pole("metal", v(-0.36, 4.66, 1.15), v(0.36, 4.66, 1.15), 0.06, 0.06, 6)
+    k.stack("wood_dark", 0.0, 2.65, 1.15, 0.0, [ring(0.72, 0.62, 0.0), ring(1.0, 0.95, 0.95)])
+    for y in [0.2f32, 0.7] { let w = 0.76 + y * 0.3; k.box("metal", 0.0, 2.65 + y, 1.15, w + 0.04, 0.09, w - 0.06) }
+    k.tone(0.95)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 2.86, 1.6)).compose(about(v(1.0, 0.0, 0.0), 10.0)))
+    k.plate("team", [bloodshot.pt2(-0.26, 0.6), bloodshot.pt2(-0.26, 0.14), bloodshot.pt2(0.0, -0.04), bloodshot.pt2(0.26, 0.14), bloodshot.pt2(0.26, 0.6)], 0.05)
+    k.leave()
+    k.tone(0.8)
+    for (x, z) in [(-0.22f32, 0.95f32), (0.24, 1.05), (-0.1, 1.38), (0.22, 1.42)] { k.rock("rock", v(x, 3.62, z), v(0.26, 0.2, 0.24), 0u32, 0.2) }
+    k.tone(0.9)
+    k.end()
+    // The sling lies in the trough with its stone.
+    k.begin("sling", "arm", long)
+    k.beam("leather", long, v(0.0, 0.66, -1.75), 0.05, 0.05)
+    k.ball("leather", v(0.0, 0.68, -1.55), v(0.28, 0.12, 0.34), 0u32)
+    k.rock("rock", v(0.0, 0.86, -1.55), v(0.25, 0.24, 0.25), 0u32, 0.15)
+    k.end()
+}
+
+/// A shed of hides on wheels. The log swings along Z as the part `ram`.
+pub fn battering_ram(mut k: Kit) {
+    k.wheels(0.95, 1.15, 0.42, 0.18)
+    for s in [-1.0f32, 1.0] {
+        k.box("wood", s * 0.7, 0.45, 0.0, 0.2, 0.22, 3.7)
+        for z in [-1.65f32, 0.0, 1.65] { k.beam("wood_dark", v(s * 0.7, 0.6, z), v(s * 0.7, 1.75, z), 0.16, 0.16) }
+        for i in 0..2u64 { k.box("wood", s * 0.76, 0.72 + 0.4 * i.to_f32(), 0.0, 0.07, 0.36, 3.5) }
+        k.beam("wood_dark", v(s * 0.72, 1.72, -1.85), v(s * 0.72, 1.72, 1.85), 0.16, 0.16)
+    }
+    for z in [-1.65f32, 0.0, 1.65] {
+        k.box("wood_dark", 0.0, 0.47, z, 1.4, 0.16, 0.18)
+        for s in [-1.0f32, 1.0] { k.beam("wood_dark", v(s * 0.75, 1.72, z), v(0.0, 2.5, z), 0.12, 0.13) }
+    }
+    k.enter(turned(0.0, 1.72, 0.0, 90.0))
+    k.color(0.62, 0.55, 0.5)
+    k.vary = 0.14
+    k.gable("hide", 0.0, 0.0, 0.0, 4.0, 2.1, 0.95, 0.1, 4)
+    k.vary = 0.07
+    k.tone(0.9)
+    k.leave()
+    k.box("wood_dark", 0.0, 2.68, 0.0, 0.16, 0.16, 4.1)
+    k.enter(turned(0.0, 1.74, 1.72, 0.0))
+    k.plate("team", [bloodshot.pt2(-0.72, 0.0), bloodshot.pt2(-0.35, -0.12), bloodshot.pt2(0.0, 0.0), bloodshot.pt2(0.35, -0.12), bloodshot.pt2(0.72, 0.0), bloodshot.pt2(0.0, 0.76)], 0.05)
+    k.leave()
+    k.begin("ram", "", v(0.0, 1.1, 0.0))
+    k.pole("trunk", v(0.0, 1.05, -1.9), v(0.0, 1.05, 2.15), 0.2, 0.23, 8)
+    k.turn_z("metal", 0.0, 1.05, 2.0, [pr(0.27, 0.0), pr(0.29, 0.06), pr(0.29, 0.34), pr(0.17, 0.55), pr(0.0, 0.62)], 8u32)
+    for z in [-1.0f32, 0.9] {
+        k.turn_z("metal", 0.0, 1.05, z - 0.06, [pr(0.2, 0.0), pr(0.25, 0.0), pr(0.25, 0.12), pr(0.2, 0.12)], 8u32)
+        for s in [-1.0f32, 1.0] { k.beam("leather", v(s * 0.2, 1.05, z), v(s * 0.1, 2.35, z), 0.04, 0.04) }
+    }
+    k.end()
+}
+/// A turned shape whose axis points along +Z.
+priv fn Kit.turn_z(mut k: Kit, mat: str, x: f32, y: f32, z: f32, path: [bloodshot.Profile3D], sides: u32) {
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)).compose(about(v(1.0, 0.0, 0.0), 90.0)))
+    k.turn(mat, 0.0, 0.0, 0.0, path, sides)
+    k.leave()
+}
+
+/// As high as a wall's battlements. The part `ramp` stands upright and falls forward about its lower edge.
+pub fn siege_tower(mut k: Kit) {
+    k.wheels(1.18, 0.9, 0.42, 0.2)
+    let top = 6.3
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.beam("wood_dark", v(sx * 1.1, 0.4, sz * 1.15), v(sx * 0.82, top, sz * 0.82), 0.2, 0.2) } }
+    for s in [-1.0f32, 1.0] { k.box("wood", s * 1.05, 0.42, 0.0, 0.2, 0.26, 2.7); k.box("wood", 0.0, 0.42, s * 1.2, 2.3, 0.26, 0.2) }
+    // Planked sides, closing towards the top.
+    k.vary = 0.13
+    for i in 0..9u64 {
+        let y = 0.72 + 0.4 * i.to_f32()
+        let half = 1.13 - 0.05 * y
+        for s in [-1.0f32, 1.0] { k.box("wood", s * half, y, 0.0, 0.07, 0.38, half * 2.0) }
+        if i < 8 { k.box("wood", 0.0, y, half + 0.03, half * 2.0, 0.38, 0.07) }
+        if i % 4 == 3 { k.box("wood", 0.0, y, -half, half * 2.0, 0.2, 0.07) }
+    }
+    k.vary = 0.07
+    // Wet hides against fire, and the army's colours.
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, 1.13)).compose(about(v(1.0, 0.0, 0.0), -2.9)))
+    k.plate("hide", [bloodshot.pt2(-0.85, 3.5), bloodshot.pt2(-0.8, 1.5), bloodshot.pt2(-0.35, 1.05), bloodshot.pt2(0.1, 1.45), bloodshot.pt2(0.6, 0.95), bloodshot.pt2(0.82, 1.6), bloodshot.pt2(0.8, 3.5)], 0.05)
+    k.leave()
+    for s in [-1.0f32, 1.0] { k.hanging(s * 1.02, 4.0, 0.0, 0.9, 1.9, 90.0 * s) }
+    // The fighting deck and its parapet.
+    k.box("wood_dark", 0.0, 4.2, 0.0, 2.0, 0.14, 2.0)
+    for s in [-1.0f32, 1.0] {
+        k.box("wood", s * 0.95, 4.34, 0.0, 0.08, 0.75, 1.9)
+        k.box("wood_dark", s * 0.88, 6.1, 0.0, 0.14, 0.16, 2.0)
+    }
+    k.box("wood_dark", 0.0, 6.1, 0.86, 2.0, 0.16, 0.14)
+    k.box("wood_dark", 0.0, 6.1, -0.86, 2.0, 0.16, 0.14)
+    k.enter(bloodshot.Transform3D.at(v(0.0, 6.22, 0.0)))
+    k.color(0.62, 0.55, 0.5)
+    k.stack("hide", 0.0, 0.0, 0.0, 0.0, [ring(2.35, 2.35, 0.0), ring(2.35, 2.35, 0.1), ring(0.3, 0.3, 0.95)])
+    k.tone(0.9)
+    k.leave()
+    k.ladder(v(0.0, 0.3, -1.45), v(0.0, 4.6, -1.0), v(0.28, 0.0, 0.0), 10)
+    k.flag("flag", 0.0, 7.0, 0.0, 1.5, 0.9)
+    k.begin("ramp", "", v(0.0, 4.25, 1.05))
+    for i in 0..4u64 { k.box("wood", -0.58 + 0.385 * i.to_f32(), 4.25, 1.08, 0.37, 1.75, 0.09) }
+    for y in [4.45f32, 5.05, 5.7] { k.box("metal", 0.0, y, 1.14, 1.56, 0.1, 0.05) }
+    for s in [-1.0f32, 1.0] { k.pole("metal", v(s * 0.6, 5.98, 1.08), v(s * 0.6, 6.28, 1.2), 0.05, 0.0, 4) }
+    k.end()
+}
+
+pub fn ballista(mut k: Kit) {
+    k.wheels(0.72, 0.62, 0.4, 0.14)
+    for s in [-1.0f32, 1.0] { k.box("wood", s * 0.45, 0.42, -0.1, 0.18, 0.2, 2.1) }
+    for z in [-1.0f32, 0.0, 0.8] { k.box("wood_dark", 0.0, 0.44, z, 1.0, 0.16, 0.18) }
+    for s in [-1.0f32, 1.0] { k.beam("wood", v(s * 0.4, 0.55, 0.45), v(s * 0.16, 1.25, 0.2), 0.13, 0.15); k.beam("wood", v(s * 0.4, 0.55, -0.6), v(s * 0.14, 1.15, 0.05), 0.11, 0.12) }
+    // Everything above is tilted up a little: a grooved stock, two arms sprung in coils of rope, and the bolt.
+    k.enter(bloodshot.Transform3D.at(v(0.0, 1.3, 0.1)).compose(about(v(1.0, 0.0, 0.0), -9.0)))
+    k.box("wood", 0.0, -0.1, -0.15, 0.26, 0.2, 2.7)
+    for s in [-1.0f32, 1.0] { k.box("wood_dark", s * 0.1, 0.1, -0.15, 0.06, 0.06, 2.6) }
+    for y in [-0.24f32, 0.42] { k.box("wood", 0.0, y, 0.75, 1.35, 0.14, 0.34) }
+    for s in [-1.0f32, 1.0] {
+        k.box("wood_dark", s * 0.62, -0.1, 0.75, 0.1, 0.52, 0.3)
+        k.pole("leather", v(s * 0.42, -0.12, 0.75), v(s * 0.42, 0.44, 0.75), 0.11, 0.11, 7)
+        for y in [-0.3f32, 0.54] { k.turn("brass", s * 0.42, y, 0.75, [pr(0.15, 0.0), pr(0.15, 0.08), pr(0.0, 0.08)], 7u32) }
+        let tip = v(s * 1.35, 0.17, 0.25)
+        k.beam("wood", v(s * 0.38, 0.17, 0.78), tip, 0.1, 0.13)
+        k.box("metal", tip.x, 0.08, tip.z, 0.09, 0.18, 0.09)
+        k.beam("cloth", tip, v(0.0, 0.17, -0.85), 0.03, 0.03)
+    }
+    k.pole("wood", v(0.0, 0.18, -0.85), v(0.0, 0.18, 1.35), 0.035, 0.035, 5)
+    k.pole("metal", v(0.0, 0.18, 1.35), v(0.0, 0.18, 1.72), 0.08, 0.0, 4)
+    k.pole("wood_dark", v(-0.34, -0.02, -1.3), v(0.34, -0.02, -1.3), 0.08, 0.08, 6)
+    for s in [-1.0f32, 1.0] { k.beam("wood", v(s * 0.34, -0.26, -1.3), v(s * 0.34, 0.22, -1.3), 0.06, 0.06) }
+    k.leave()
+    // Shields for the crew.
+    for s in [-1.0f32, 1.0] { k.enter(turned(s * 0.62, 0.58, 1.02, s * 16.0)); k.plate_at("team", [bloodshot.pt2(-0.3, 0.0), bloodshot.pt2(0.3, 0.0), bloodshot.pt2(0.3, 0.5), bloodshot.pt2(0.0, 0.62), bloodshot.pt2(-0.3, 0.5)], 0.06, 0.0); k.leave() }
+}
+
+/// A rolling wall of planks with a slit, for archers to walk behind.
+pub fn mobile_shield(mut k: Kit) {
+    for (name, s) in [("l", 1.0f32), ("r", -1.0)] {
+        k.begin("wheel_$name", "", v(s * 0.98, 0.45, 0.1))
+        k.enter(turned(s * 0.98, 0.45, 0.1, 90.0)); k.wheel(v(0.0, 0.0, 0.0), 0.45, 0.16); k.leave()
+        k.end()
+    }
+    k.pole("wood_dark", v(-1.0, 0.45, 0.1), v(1.0, 0.45, 0.1), 0.07, 0.07, 6)
+    k.vary = 0.14
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.2, 0.42)).compose(about(v(1.0, 0.0, 0.0), -10.0)))
+    for i in 0..7u64 {
+        let x = -0.78 + 0.26 * i.to_f32()
+        let tall = 2.05 + k.spread(-0.06, 0.1)
+        // The middle plank leaves the slit open.
+        if i == 3 { k.box("wood", x, 0.0, 0.0, 0.25, 1.2, 0.1); k.box("wood", x, 1.62, 0.0, 0.25, tall - 1.62, 0.1) } else { k.box("wood", x, 0.0, 0.0, 0.25, tall, 0.1) }
+    }
+    k.vary = 0.07
+    for y in [0.35f32, 1.78] { k.box("wood_dark", 0.0, y, 0.08, 1.9, 0.14, 0.08); for i in 0..4u64 { k.ball("metal", v(-0.75 + 0.5 * i.to_f32(), y + 0.07, 0.13), v(0.045, 0.045, 0.03), 0u32) } }
+    for s in [-1.0f32, 1.0] { k.enter(bloodshot.Transform3D.at(v(s * 0.5, 0.0, 0.0))); k.plate_at("team", [bloodshot.pt2(-0.3, 1.72), bloodshot.pt2(-0.3, 0.8), bloodshot.pt2(0.0, 0.6), bloodshot.pt2(0.3, 0.8), bloodshot.pt2(0.3, 1.72)], 0.04, 0.095); k.leave() }
+    k.leave()
+    // Struts and the bar the crew pushes.
+    for s in [-1.0f32, 1.0] { k.beam("wood_dark", v(s * 0.66, 1.75, 0.1), v(s * 0.66, 0.35, -0.95), 0.11, 0.12); k.beam("wood_dark", v(s * 0.66, 0.42, 0.4), v(s * 0.66, 0.42, -1.05), 0.12, 0.13) }
+    k.pole("wood", v(-0.9, 0.95, -0.62), v(0.9, 0.95, -0.62), 0.05, 0.05, 6)
+}

@@ -1,0 +1,264 @@
+/// The modelling kit. A `Kit` collects triangles per game material and part. Coordinates are metres, +Y up.
+/// Boxes and stacks are placed by the centre of their base. UVs are metric (1 unit is 1 m) and follow the walls,
+/// wood grain runs along V, and every vertex carries a tint that multiplies the game material.
+namespace bloodshot.sod_models
+
+pub struct Part { pub name: str, pub mesh: bloodshot.Mesh3D, pub tint: Vec<bloodshot.V3> }
+pub struct Mark { pub name: str, pub at: bloodshot.V3 }
+
+/// One horizontal rectangle of a `Kit.stack`: full width, full depth and height above the base.
+@derive(Copy)
+pub struct Ring { pub w: f32, pub d: f32, pub y: f32 }
+pub fn ring(w: f32, d: f32, y: f32) -> Ring { Ring { w, d, y } }
+
+pub struct Kit {
+    pub parts: Vec<Part> = []
+    pub marks: Vec<Mark> = []
+    /// Name of the moving part being built, empty for the static body.
+    pub part: str = ""
+    pub frame: bloodshot.Transform3D = bloodshot.Transform3D {}
+    pub saved: Vec<bloodshot.Transform3D> = []
+    /// Multiplies the material. `vary` is the random brightness step between pieces.
+    pub tint: bloodshot.V3 = bloodshot.V3 { x: 0.9, y: 0.9, z: 0.9 }
+    pub vary: f32 = 0.07
+    /// Darkens the lowest metre, where walls meet the ground.
+    pub grime: bool = true
+    pub seed: u32 = 11u32
+}
+
+pub fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+pub fn pr(r: f32, y: f32) -> bloodshot.Profile3D { bloodshot.profile3d(r, y) }
+pub fn rad(deg: f32) -> f32 { deg * std.f32.PI / 180.0 }
+
+/// A frame at a point, turned about Y. 90 degrees turns the front (+Z) to +X.
+pub fn turned(x: f32, y: f32, z: f32, deg: f32) -> bloodshot.Transform3D {
+    bloodshot.Transform3D.at(v(x, y, z)).compose(about(v(0.0, 1.0, 0.0), deg))
+}
+pub fn about(axis: bloodshot.V3, deg: f32) -> bloodshot.Transform3D { bloodshot.Transform3D {}.rotated_about(axis, rad(deg)) }
+
+pub fn Kit.enter(mut k: Kit, xf: bloodshot.Transform3D) {
+    k.saved.push(k.frame)
+    k.frame = k.frame.compose(xf)
+}
+pub fn Kit.leave(mut k: Kit) { k.frame = k.saved.pop() ?? bloodshot.Transform3D {} }
+
+@overflow(wrap)
+pub fn Kit.rand(mut k: Kit) -> f32 {
+    k.seed = k.seed * 1664525u32 + 1013904223u32
+    ((k.seed >> 12) & 0xFFFFu32).to_f32() / 65535.0
+}
+pub fn Kit.spread(mut k: Kit, lo: f32, hi: f32) -> f32 { lo + (hi - lo) * k.rand() }
+/// Brightness of the next pieces; 0.9 is the normal tone.
+pub fn Kit.tone(mut k: Kit, t: f32) { k.tint = v(t, t, t) }
+pub fn Kit.color(mut k: Kit, r: f32, g: f32, b: f32) { k.tint = v(r, g, b) }
+/// The same as an sRGB colour, for cloth: its base colour is nearly white.
+pub fn Kit.dye(mut k: Kit, r: u8, g: u8, b: u8) { k.tint = dye(r, g, b) }
+pub fn dye(r: u8, g: u8, b: u8) -> bloodshot.V3 { bloodshot.V3.srgb(r, g, b) }
+
+/// Starts a moving part that turns about `pivot`. `parent` may be empty.
+pub fn Kit.begin(mut k: Kit, part: str, parent: str, pivot: bloodshot.V3) {
+    k.part = part.clone()
+    k.marks.push(Mark { name: "@pivot:$part:$parent", at: k.frame.point(pivot) })
+}
+pub fn Kit.end(mut k: Kit) { k.part = "" }
+pub fn Kit.anchor(mut k: Kit, kind: str, x: f32, y: f32, z: f32) {
+    k.marks.push(Mark { name: "@anchor:$kind", at: k.frame.point(v(x, y, z)) })
+}
+
+priv fn Kit.slot(mut k: Kit, mat: str) -> u64 {
+    let name = if k.part.is_empty() { mat.clone() } else { "${k.part}:$mat" }
+    for i in 0..k.parts.len() { if k.parts[i].name == name { return i } }
+    k.parts.push(Part { name, mesh: bloodshot.Mesh3D {}, tint: [] })
+    k.parts.len() - 1
+}
+
+/// Adds a mesh that already has metric UVs.
+pub fn Kit.put(mut k: Kit, mat: str, src: bloodshot.Mesh3D) {
+    let i = k.slot(mat)
+    let from = k.parts[i].mesh.positions.len()
+    k.parts[i].mesh.push_mesh(src, k.frame)
+    let f = 1.0 + k.spread(-k.vary, k.vary)
+    for n in from..k.parts[i].mesh.positions.len() {
+        let y = k.parts[i].mesh.positions[n].y
+        let g = if k.grime && y < 1.1 { 0.74 + 0.26 * std.f32.max(0.0, y) / 1.1 } else { 1.0 }
+        let t = k.tint.mul(f * g)
+        k.parts[i].tint.push(v(std.f32.min(1.0, t.x), std.f32.min(1.0, t.y), std.f32.min(1.0, t.z)))
+    }
+}
+
+/// Adds a flat-sided mesh and lays metric UVs along its faces, continuous across neighbouring pieces.
+pub fn Kit.put_flat(mut k: Kit, mat: str, move src: bloodshot.Mesh3D) {
+    for n in 0..src.positions.len() {
+        let p = k.frame.point(src.positions[n])
+        let d = k.frame.vector(src.normals[n]).unit()
+        let uv = if std.f32.abs(d.y) > 0.95 { bloodshot.UV3D { u: p.x, v: -p.z } } else {
+            let side = v(d.z, 0.0, -d.x).unit()
+            bloodshot.UV3D { u: p.dot(side), v: p.y / std.f32.sqrt(1.0 - d.y * d.y) }
+        }
+        src.uvs[n] = uv
+    }
+    k.put(mat, src)
+}
+
+pub fn Kit.box(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32) {
+    if mat == "wood" || mat == "wood_dark" {
+        // A beam along the longest side keeps the grain right.
+        if w >= h && w >= d { k.beam(mat, v(x - w / 2.0, y + h / 2.0, z), v(x + w / 2.0, y + h / 2.0, z), d, h) }
+        else if d >= h { k.beam(mat, v(x, y + h / 2.0, z - d / 2.0), v(x, y + h / 2.0, z + d / 2.0), w, h) }
+        else { k.beam(mat, v(x, y, z), v(x, y + h, z), d, w) }
+        return
+    }
+    let m = bloodshot.Mesh3D {}
+    m.push_box(v(x - w / 2.0, y, z - d / 2.0), v(x + w / 2.0, y + h, z + d / 2.0), 1.0)
+    k.put_flat(mat, move m)
+}
+
+/// Rectangles joined upwards, then closed on top. `cut` bevels the vertical corners. Handles battered walls, cornices,
+/// and, when the last rings step in and down, a roof sunk behind its parapet.
+pub fn Kit.stack(mut k: Kit, mat: str, x: f32, y: f32, z: f32, cut: f32, rings: [Ring]) {
+    let m = bloodshot.Mesh3D {}
+    let n: u64 = if cut > 0.0 { 8 } else { 4 }
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    for i in 0..rings.len {
+        if i + 1 == rings.len { break }
+        for j in 0..n {
+            let a = corner(rings[i], cut, j)
+            let b = corner(rings[i], cut, (j + 1) % n)
+            let c = corner(rings[i + 1], cut, (j + 1) % n)
+            let d = corner(rings[i + 1], cut, j)
+            m.push_quad([a, b, c, d], uv, uv)
+        }
+    }
+    let top = rings[rings.len - 1]
+    fan(mut m, top, cut, n, true)
+    if y + rings[0].y > 0.04 { fan(mut m, rings[0], cut, n, false) }
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)))
+    k.put_flat(mat, move m)
+    k.leave()
+}
+priv fn fan(mut m: bloodshot.Mesh3D, r: Ring, cut: f32, n: u64, up: bool) {
+    let base = m.positions.len()
+    for j in 0..n { m.vertex(corner(r, cut, j), v(0.0, if up { 1.0 } else { -1.0 }, 0.0), 0.0, 0.0) }
+    for j in 1..n - 1 { if up { m.triangle(base, base + j, base + j + 1) } else { m.triangle(base, base + j + 1, base + j) } }
+}
+priv fn corner(r: Ring, cut: f32, j: u64) -> bloodshot.V3 {
+    let w = r.w / 2.0
+    let d = r.d / 2.0
+    if cut <= 0.0 {
+        return match j { 0 => v(-w, r.y, d), 1 => v(w, r.y, d), 2 => v(w, r.y, -d), _ => v(-w, r.y, -d) }
+    }
+    let c = std.f32.min(cut, std.f32.min(w, d) * 0.95)
+    match j {
+        0 => v(-w + c, r.y, d), 1 => v(w - c, r.y, d), 2 => v(w, r.y, d - c), 3 => v(w, r.y, -d + c)
+        4 => v(w - c, r.y, -d), 5 => v(-w + c, r.y, -d), 6 => v(-w, r.y, -d + c), _ => v(-w, r.y, d - c)
+    }
+}
+
+/// A block whose top edges are bevelled, so they catch the light.
+pub fn Kit.block(mut k: Kit, mat: str, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, bevel: f32) {
+    k.stack(mat, x, y, z, 0.0, [ring(w, d, 0.0), ring(w, d, h - bevel), ring(w - 2.0 * bevel, d - 2.0 * bevel, h)])
+}
+
+/// A rectangular beam, `w` across and `h` thick.
+pub fn Kit.beam(mut k: Kit, mat: str, a: bloodshot.V3, b: bloodshot.V3, w: f32, h: f32) {
+    let m = bloodshot.Mesh3D {}
+    m.push_strut(a, b, w / 2.0, h / 2.0)
+    let du = k.rand()
+    for uv in mut m.uvs { uv.u += du }
+    k.put(mat, m)
+}
+
+/// A round post from `a` to `b`.
+pub fn Kit.pole(mut k: Kit, mat: str, a: bloodshot.V3, b: bloodshot.V3, r0: f32, r1: f32, sides: u64) {
+    let m = bloodshot.Mesh3D {}
+    m.push_tube(a, b, bloodshot.TubeOptions { r0, r1, segments: sides, cap: true })
+    let around = std.f32.TAU * std.f32.max(r0, r1)
+    for i in 0..(sides + 1) * 2 { m.uvs[i].u *= around }
+    k.put(mat, m)
+}
+
+/// A profile turned about Y. Walk it from the axis at the bottom, up the outside.
+pub fn Kit.turn(mut k: Kit, mat: str, x: f32, y: f32, z: f32, path: [bloodshot.Profile3D], sides: u32) {
+    let m = bloodshot.Mesh3D.lathe_profile(path, bloodshot.LatheOptions { segments: sides, crease_deg: 30.0 })
+    let length = 0.0
+    let widest = 0.0
+    for i in 0..path.len {
+        widest = std.f32.max(widest, path[i].radius)
+        if i > 0 { length += std.f32.hypot(path[i].radius - path[i - 1].radius, path[i].height - path[i - 1].height) }
+    }
+    for uv in mut m.uvs { uv = bloodshot.UV3D { u: uv.u * widest * std.f32.TAU, v: uv.v * length } }
+    k.enter(bloodshot.Transform3D.at(v(x, y, z)))
+    k.put(mat, m)
+    k.leave()
+}
+
+/// A ball stretched to three radii. Detail 0 has 20 triangles, 1 has 80.
+pub fn Kit.ball(mut k: Kit, mat: str, at: bloodshot.V3, r: bloodshot.V3, detail: u32) {
+    k.enter(bloodshot.Transform3D.at(at).scaled(r.x, r.y, r.z))
+    k.put(mat, bloodshot.Mesh3D.icosphere(1.0, detail))
+    k.leave()
+}
+
+/// A faceted boulder: a ball with pushed vertices and flat faces.
+pub fn Kit.rock(mut k: Kit, mat: str, at: bloodshot.V3, r: bloodshot.V3, detail: u32, rough: f32) {
+    let ball = bloodshot.Mesh3D.icosphere(1.0, detail)
+    let m = bloodshot.Mesh3D {}
+    let salt = k.rand() * 50.0
+    let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    for t in 0..ball.indices.len() / 3 {
+        let p = [v(0.0, 0.0, 0.0), v(0.0, 0.0, 0.0), v(0.0, 0.0, 0.0)]
+        for c in 0..3u64 {
+            let q = ball.positions[ball.indices[t * 3 + c].to_u64()]
+            // The same vertex always moves the same way, so faces stay joined.
+            let s = std.f32.sin(q.x * 7.3 + salt) + std.f32.sin(q.y * 9.1 + salt * 1.7) + std.f32.sin(q.z * 8.3 + salt * 0.6)
+            let f = 1.0 + rough * s / 3.0
+            p[c] = v(q.x * r.x * f, std.f32.max(q.y * r.y * f, -at.y), q.z * r.z * f)
+        }
+        let n = p[1].sub(p[0]).cross(p[2].sub(p[0]))
+        if n.length() < 0.000001 { continue }
+        let b = m.positions.len()
+        for c in 0..3u64 { m.vertex(p[c], n.unit(), uv.u, uv.v) }
+        m.triangle(b, b + 1, b + 2)
+    }
+    k.enter(bloodshot.Transform3D.at(at))
+    k.put_flat(mat, move m)
+    k.leave()
+}
+
+/// A flat polygon in the local XY plane, facing +Z, extruded backwards by `depth`.
+pub fn Kit.plate(mut k: Kit, mat: str, outline: [bloodshot.Point2], depth: f32) {
+    let m = bloodshot.Mesh3D.extrude_polygon(outline, [], bloodshot.ExtrudeOptions { depth, centered: false })
+    k.enter(bloodshot.Transform3D.at(v(0.0, 0.0, -depth)))
+    if mat == "wood" || mat == "wood_dark" { k.put(mat, m) } else { k.put_flat(mat, move m) }
+    k.leave()
+}
+
+/// A sheet of cloth between two edges, `a0`-`a1` and `b0`-`b1`, sagging by `sag`, seen from both sides.
+/// With `stripes`, every second strip is darker.
+pub fn Kit.sheet(mut k: Kit, mat: str, a0: bloodshot.V3, a1: bloodshot.V3, b0: bloodshot.V3, b1: bloodshot.V3, sag: f32, across: u64, along: u64, stripes: bool) {
+    let keep = k.tint
+    let vary = k.vary
+    k.vary = 0.0
+    for i in 0..across {
+        let m = bloodshot.Mesh3D {}
+        for j in 0..along {
+            let p = [cloth_at(a0, a1, b0, b1, sag, i, across, j, along), cloth_at(a0, a1, b0, b1, sag, i + 1, across, j, along)
+                     cloth_at(a0, a1, b0, b1, sag, i + 1, across, j + 1, along), cloth_at(a0, a1, b0, b1, sag, i, across, j + 1, along)]
+            let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }
+            m.push_quad([p[0], p[1], p[2], p[3]], uv, uv)
+            m.push_quad([p[3], p[2], p[1], p[0]], uv, uv)
+        }
+        k.tint = if stripes && i % 2 == 1 { keep.mul(0.62) } else { keep }
+        k.put_flat(mat, move m)
+    }
+    k.tint = keep
+    k.vary = vary
+}
+priv fn cloth_at(a0: bloodshot.V3, a1: bloodshot.V3, b0: bloodshot.V3, b1: bloodshot.V3, sag: f32, i: u64, across: u64, j: u64, along: u64) -> bloodshot.V3 {
+    let s = i.to_f32() / across.to_f32()
+    let t = j.to_f32() / along.to_f32()
+    let p = a0.lerp(a1, s).lerp(b0.lerp(b1, s), t)
+    // Cloth hangs between its four corners, so the edges stay a little taut.
+    let drop = 4.0 * t * (1.0 - t) * (0.55 + 1.8 * s * (1.0 - s))
+    v(p.x, p.y - sag * drop, p.z)
+}

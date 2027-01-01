@@ -32,3 +32,32 @@ flowchart LR
   colour. Each sheet has 32 frames at 16 fps; `plumes.json` describes them.
 - **Models.** Every part is an instance named after a game material (`stone`, `wood`, `cloth`). The client replaces the
   preview material by that name. One tile is 2 m.
+
+## Models
+
+All models are Blood code in `studio/models`, one file per subject. `main.blood` lists them in `catalog()`; the name there
+is the file name of the GLB. `kit.blood` is the modelling kit, `details.blood` the shared doors, windows and roofs.
+
+```sh
+source tools/asset-pipeline/env.sh                       # BLOODSHOT_HOME points at the Bloodshot checkout
+node tools/asset-pipeline/export_models.mjs              # builds, writes every GLB and models.json, removes stale ones
+node tools/asset-pipeline/check_models.mjs --list        # footprints, budgets, materials, parts; prints sizes
+node tools/asset-pipeline/contact_sheet.mjs out.png house well sandstone_wall+sandstone_wall_edge --columns 3
+```
+
+The export copies the sources into `src/examples/studies/sod_models` of the Bloodshot checkout and replaces what is there.
+Building takes about 5 seconds and exporting about 2.
+
+What a GLB holds:
+
+- **Nodes** `<material>` for the fixed body and `<part>:<material>` for moving parts. All vertices are in model space; the
+  pivots in `models.json` are too, so turn a part about its pivot without moving it first.
+- **UVs in metres.** One unit is 1 m. V runs up walls and along wood grain. Masonry repeats every 1 m, in 0.5 m courses,
+  and raised stones sit on that grid.
+- **`COLOR_0`**, a linear tint that multiplies the material. It tells a blue dome from a plain one, a medic's robe from a
+  nomad's, and darkens the foot of walls. Without it, all cloth has one colour.
+- **`foliage`** must be drawn from both sides: leaves are single triangles.
+
+Bloodshot exports no metadata, so `Kit.begin` and `Kit.anchor` add tiny instances named `@pivot:…` and `@anchor:…`. The
+export script moves them into `models.json` and drops them from the GLB. An anchor `flag` marks where the model's own
+`flag` part is hoisted.
