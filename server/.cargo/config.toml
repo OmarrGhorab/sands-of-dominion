@@ -1,0 +1,4 @@
+[env]
+# `cargo test -p protocol` writes the TypeScript types of every message here.
+TS_RS_EXPORT_DIR = { value = "../client/src/network/online", relative = true }
+TS_RS_LARGE_INT = "number"

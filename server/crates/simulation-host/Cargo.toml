@@ -3,8 +3,16 @@ name = "simulation-host"
 edition.workspace = true
 version.workspace = true
 
+[features]
+# A small stand-in world for testing the server without the WebAssembly module. Never enabled in the server binary.
+fake = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
-wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "runtime", "std"] }
+protocol = { path = "../protocol" }
+serde = { version = "1.0.230", features = ["derive"], optional = true }
+serde_json = { version = "1.0.158", optional = true }
+sha2 = "0.11"
+wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "parallel-compilation", "runtime", "std"] }
 
 [dev-dependencies]
 serde = { version = "1.0.230", features = ["derive"] }

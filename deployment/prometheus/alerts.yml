@@ -1,0 +1,19 @@
+# Shown by Prometheus and Grafana. Sending them somewhere needs an Alertmanager or a Grafana contact point.
+groups:
+  - name: server
+    rules:
+      - alert: ServerDown
+        expr: up{job="server"} == 0
+        for: 1m
+        annotations: { summary: The game server does not answer. }
+      - alert: MatchesFallBehind
+        expr: rate(sod_match_lag_total[5m]) > 0
+        for: 5m
+        annotations: { summary: Matches cannot keep 20 ticks a second. Lower MAX_MATCHES or use a larger machine. }
+      - alert: RequestsFail
+        expr: sum(rate(sod_http_seconds_count{status=~"5.."}[5m])) > 0.1
+        for: 5m
+        annotations: { summary: The server answers requests with errors. See its logs. }
+      - alert: RecordsFail
+        expr: increase(sod_record_failures_total[10m]) > 0
+        annotations: { summary: A match could not write its log or checkpoint. Check PostgreSQL and the storage. }

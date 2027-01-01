@@ -1,0 +1,28 @@
+# Serves the client and passes /api and /ws on to the server. With a domain as SITE_ADDRESS, Caddy gets the certificate.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	header -Server
+
+	@server path /api/* /ws
+	handle @server {
+		reverse_proxy {$SERVER_ADDRESS:server:8080}
+	}
+
+	handle {
+		root * /srv
+		# The same policy stands in cloudflare/_headers.
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Cross-Origin-Opener-Policy same-origin
+		}
+		# Vite puts a hash of the content into the names of assets. For other files browsers ask whether they changed.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@others not path /assets/*
+		header @others Cache-Control no-cache
+		file_server
+	}
+}

@@ -95,7 +95,6 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   let at = await tile(page, 44, 90);
   await page.mouse.move(at.x, at.y);
   await page.mouse.click(at.x, at.y);
-  await page.keyboard.press("Escape");
   await expect.poll(async () => (await buildings(page, kindOf("house"))).length).toBe(houses + 1);
   await expect.poll(async () => (await buildings(page, kindOf("house"))).every((house) => house.progress === 255), { timeout: 30_000 }).toBe(true);
 

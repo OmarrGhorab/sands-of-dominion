@@ -24,8 +24,9 @@ flowchart LR
 | Same module in Node 22, Chromium 159, Wasmtime 52 | Identical checksums at ticks 1, 100, 500 and 1000 |
 
 Movement benchmark: 3,000 units with neighbour avoidance on 128 × 128 tiles, one tick, on a shared 4-core cloud VM
-(not the brief's reference hardware). Reproduce with `node tools/feasibility/node.mjs`,
-`node tools/feasibility/browser.mjs` and `cargo run --release --example feasibility -- ../build/sod.wasm`.
+(not the brief's reference hardware). These are Phase 0 numbers, taken with a small trial engine that the game has since
+replaced. The same guarantee is now checked on the real rules: `engine/tests/checksums.json` holds the expected results,
+and `tools/testing/checksums.mjs` (Node), the client's tests and the server's tests (Wasmtime) all compare against it.
 
 | Host | Median | 99th percentile |
 |---|---|---|

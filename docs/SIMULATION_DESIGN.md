@@ -49,8 +49,9 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 
 ### World config
 
-`[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, reserved]`, then for each player
-`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0.
+`[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
+`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. Mode 1 creates a world for editing: it stands still and
+accepts `edit` commands until `play`.
 
 ### Commands
 
@@ -75,6 +76,25 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `trade` | good | amount, negative sells | | |
 | `diplomacy` | player | `Diplomacy` action | gold for tribute | |
 | `research` | technology | | | |
+| `surrender` | | | | |
+| `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
+| `edit` | operation | see below | | |
+
+`edit` works only before `play`. `x, y` are packed as `x \| y << 16`.
+
+| Operation | b | c | d |
+|---|---|---|---|
+| 0 tile | x, y | terrain \| height << 8 | feature \| amount << 8 |
+| 1 building | kind \| owner << 8 \| rotation << 16 | x, y | |
+| 2 units | kind \| owner << 8 \| count << 16 | x, y | |
+| 3 stock | good | amount | player |
+| 4 objective | `objectives` index | good or building | amount |
+| 5 play | | | |
+| 6 erase | x, y | | |
+| 7 relation | player | player | `Relation` |
+
+A mission is a config plus a list of these commands (`client/src/campaign/missions.ts`). With objectives set, a human's
+team wins when one of its players has met all of them; `Player.objectives` holds one bit for each.
 
 ### View
 

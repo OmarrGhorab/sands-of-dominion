@@ -20,9 +20,9 @@ Read `docs/SIMULATION_DESIGN.md` before touching anything that crosses the engin
 
 | Area | Commands |
 |---|---|
-| Engine | `cd engine && blood check && blood lint && blood test`, then `tools/scripts/build-engine.sh` |
-| Client | `cd client && npm run check && npm test && npm run build && npm run e2e` |
-| Server | `cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` |
+| Engine | `cd engine && blood check && blood lint && blood test --release`, then `tools/scripts/build-engine.sh` and `node tools/testing/checksums.mjs` (`--write` only when a rule changes on purpose) |
+| Client | `cd client && npm run check && npm test && npm run build && npm run e2e && npm run e2e:interface` |
+| Server | `cd server && cargo fmt --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && scripts/with-services.sh cargo test --workspace --all-features`, then `scripts/client-test.sh` |
 | Contract | `node tools/code-generation/generate.mjs --check` |
 
 Every change goes through a pull request. Merge with `tools/scripts/merge-pr.sh <number>`, which refuses unless CI passed.

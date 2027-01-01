@@ -5,7 +5,8 @@ A medieval real-time strategy and castle-building game that runs in the browser.
 The rules run in [Blood](https://github.com/anomalyco/blood), compiled to WebAssembly and shared by the browser and the
 server. The client is TypeScript and Three.js. The server is Rust.
 
-**Status:** Phase 0 (technology integration). There is no game to play yet. See [ROADMAP.md](ROADMAP.md).
+**Status:** playable against the computer, with eight missions. Online play is not in the menu yet. See
+[ROADMAP.md](ROADMAP.md). `/?play` opens the demonstration settlement directly.
 
 ## Run it
 
@@ -20,9 +21,10 @@ cd client && npm ci && npm run dev
 ## Test it
 
 ```sh
-(cd engine && blood check && blood lint && blood test)
+(cd engine && blood check && blood lint && blood test --release)
+node tools/testing/checksums.mjs
 (cd client && npm run check && npm test && npm run build && npm run e2e)
-(cd server && cargo test)
+(cd server && scripts/with-services.sh cargo test --workspace --all-features)
 ```
 
 ## Layout
