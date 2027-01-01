@@ -1668,6 +1668,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "simulation-host",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "uuid",

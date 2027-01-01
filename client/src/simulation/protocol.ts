@@ -28,6 +28,6 @@ export type Request =
   | { kind: "seek"; tick: number };
 
 export type Reply =
-  | { kind: "view"; words: Int32Array<ArrayBuffer>; tickMs: number }
+  | { kind: "view"; words: Int32Array<ArrayBuffer>; tickMs: number; bytes: number }
   | { kind: "answer"; id: number; value: unknown }
   | { kind: "failed"; message: string };

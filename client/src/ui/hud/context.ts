@@ -25,7 +25,12 @@ export interface MatchSaves {
   details: Pick<SaveDetails, "map" | "seed" | "gameVersion" | "mission">;
 }
 /** Control over time, when the host runs the world itself. */
-export interface MatchClock { readonly speed: ReadonlySignal<number>; readonly paused: ReadonlySignal<boolean>; setSpeed(speed: number): void; setPaused(paused: boolean): void }
+export interface MatchClock {
+  readonly speed: ReadonlySignal<number>; readonly paused: ReadonlySignal<boolean>;
+  /** Milliseconds for one tick of the rules, and the memory they hold. */
+  readonly load?: ReadonlySignal<{ tickMs: number; bytes: number }>;
+  setSpeed(speed: number): void; setPaused(paused: boolean): void;
+}
 export const SPEEDS = [1, 2, 4] as const;
 
 export interface HudOptions extends Services {
