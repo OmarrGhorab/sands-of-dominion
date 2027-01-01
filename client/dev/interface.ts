@@ -1,0 +1,63 @@
+import { signal } from "@preact/signals";
+import { EventKind } from "../src/generated/interface";
+import { SaveStore } from "../src/saves/store";
+import { createHud, createMenu, createServices, type HudHandle, type Mission, type Objective } from "../src/ui";
+import { SPECTATOR } from "../src/input/model";
+import { FixtureMatch } from "./match";
+import { FixtureOnline } from "./online";
+import { Stage } from "./stage";
+
+/**
+ * The interface workbench: every screen over hand-written data. `?screen=hud` opens a match, `?screen=skirmish` and the
+ * other menu screens open directly. `language`, `scale`, `state=quiet|watch|won|lost` and `tutorial` adjust it.
+ */
+const query = new URLSearchParams(location.search);
+const root = document.getElementById("interface")!;
+const services = createServices(query.has("fresh") ? undefined : localStorage);
+const language = query.get("language");
+if (language === "ar" || language === "en") services.settings.update({ language });
+if (query.has("scale")) services.settings.update({ textScale: Number(query.get("scale")) });
+if (query.has("still")) services.settings.update({ reducedMotion: true });
+const saves = new SaveStore();
+
+const missions: Mission[] = [
+  { id: "sample-1", speaker: "architect", title: { en: "Sample: The dry well", ar: "مثال: البئر الجافة" }, briefing: { en: "The caravans no longer stop here.\nRaise a keep beside the old well and bring water to forty settlers before summer.", ar: "لم تعد القوافل تتوقف هنا.\nشيّد حصنًا قرب البئر القديمة وأوصل الماء إلى أربعين ساكنًا قبل الصيف." } },
+  { id: "sample-2", speaker: "scorpion", requires: ["sample-1"], title: { en: "Sample: Night raiders", ar: "مثال: غزاة الليل" }, briefing: { en: "Hold the north gate until dawn.", ar: "احمِ البوابة الشمالية حتى الفجر." } },
+];
+
+interface Workbench { match?: FixtureMatch; stage?: Stage; hud?: HudHandle; online: FixtureOnline; services: typeof services; saves: SaveStore }
+const online = new FixtureOnline(() => new FixtureMatch());
+const workbench: Workbench = { online, services, saves };
+Object.assign(window, { workbench });
+
+let leave = (): void => undefined;
+function menu(first?: Parameters<typeof createMenu>[2]): void {
+  leave();
+  leave = createMenu(root, { ...services, saves, version: "0.1.0", missions, online, onStart: (_, tutorial) => play(tutorial), onMission: () => play(false), onLoad: () => play(false) }, first);
+}
+function play(tutorial: boolean, match = new FixtureMatch(query.get("state") === "watch" ? SPECTATOR : 0), remote = false): void {
+  leave();
+  const stage = new Stage(document.body);
+  const stop = match.onView((view) => stage.update(view));
+  const objectives = signal<readonly Objective[]>([
+    { id: "a", text: services.settings.value.language === "ar" ? "اصمد حتى اليوم العشرين" : "Hold out until day 20", done: false },
+    { id: "b", text: services.settings.value.language === "ar" ? "ابنِ برجًا عظيمًا" : "Build a great tower", done: false, optional: true },
+  ]);
+  const hud = createHud(root, {
+    ...services, link: match, renderer: stage, tutorial, objectives, onQuit: () => menu(), onRestart: () => play(tutorial),
+    ...(remote ? { online } : { clock: match, saves: { store: saves, capture: async () => new Uint8Array(4096).fill(7), load: () => play(false), details: { map: 1, seed: "481516", gameVersion: "0.1.0" } } }),
+  });
+  Object.assign(workbench, { match, stage, hud });
+  leave = () => { stop(); hud.dispose(); stage.dispose(); match.close(); };
+  const state = query.get("state");
+  if (state === "won" || state === "lost") setTimeout(() => match.finish(state === "won" ? 0 : 1), 300);
+  if (state !== "quiet") setTimeout(() => { match.raise(EventKind.underAttack, 57, 46); }, 400);
+}
+online.onMatch((link) => play(false, link as FixtureMatch, true));
+
+const screen = query.get("screen") ?? "main";
+if (screen === "hud") play(query.has("tutorial"));
+else {
+  if (query.has("signedin")) void online.signIn("Amira", "correct horse");
+  menu(screen as Parameters<typeof createMenu>[2]);
+}
