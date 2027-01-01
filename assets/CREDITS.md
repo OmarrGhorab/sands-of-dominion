@@ -14,6 +14,17 @@ license text of each font lies next to its files.
 | Aref Ruqaa | Arabic titles | Abdullah Aref, Khaled Hosny |
 | Almarai | Arabic text, digits inside Arabic | Boutros International |
 
+## Characters
+
+| What | Used for | Source and license |
+| --- | --- | --- |
+| MakeHuman base mesh, skins, eyebrows and eyelashes | The bodies and faces under `studio/characters` | MakeHuman Community system assets, CC0 |
+| CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne | Walking, running, standing and falling | Free for research and commercial projects |
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`.
+
 ## Made for the game
 
 | What | Where |

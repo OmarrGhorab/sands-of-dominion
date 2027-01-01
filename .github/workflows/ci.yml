@@ -37,6 +37,8 @@ jobs:
         run: node tools/testing/checksums.mjs
       - name: The models fit their budgets
         run: node tools/asset-pipeline/check_models.mjs
+      - name: The figures fit their budgets and can do their work
+        run: node tools/asset-pipeline/check_figures.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: simulation

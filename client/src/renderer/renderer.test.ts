@@ -2,7 +2,7 @@ import { Matrix4, BoxGeometry, Vector3 } from "three/webgpu";
 import { describe, expect, test } from "vitest";
 import { Fixture } from "../../dev/fixture";
 import { BUILDINGS } from "../generated/data";
-import { ABI_VERSION, Anim, Terrain, UnitFlag } from "../generated/interface";
+import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag } from "../generated/interface";
 import { View } from "../game/view";
 import { Ground } from "./ground";
 import { ModelBuilder } from "./model";
@@ -14,10 +14,11 @@ import { footprint, openSides, yawOfSide } from "./walls";
 
 const kindOf = (key: string) => BUILDINGS.findIndex((def) => def.key === key);
 
-/** A view with only units: id, x and y in tiles, facing, flags, animation. */
-function unitView(units: { id: number; x: number; y: number; facing?: number; flags?: number; anim?: number }[]): View {
-  const words = [ABI_VERSION, 0, 0, 0, units.length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/** A view with only units: id, x and y in tiles, facing, flags, animation. `died` are the ids in its news. */
+function unitView(units: { id: number; x: number; y: number; facing?: number; flags?: number; anim?: number }[], died: number[] = []): View {
+  const words = [ABI_VERSION, 0, 0, 0, units.length, 0, 0, died.length, 0, 0, 0, 0, 0, 0, 0, 0];
   for (const u of units) words.push(u.id, ((u.anim ?? 0) << 16) | ((u.flags ?? 0) << 24), u.x * 1024, u.y * 1024, 2048 | ((u.facing ?? 0) << 16), 255);
+  for (const id of died) words.push(0, EventKind.unitDied, 1024, 1024, id);
   return new View(Int32Array.from(words));
 }
 
@@ -68,15 +69,16 @@ describe("tracks", () => {
     const tracks = new Tracks();
     tracks.update(unitView([{ id: 1, x: 1, y: 1 }]), 0.1);
     expect(presence(tracks.all.get(1)!)).toBe(1);
-    tracks.update(unitView([{ id: 2, x: 1, y: 1 }, { id: 3, x: 1, y: 1, anim: Anim.die }]), 0.1);
+    tracks.update(unitView([{ id: 2, x: 1, y: 1 }, { id: 3, x: 1, y: 1 }]), 0.1);
     expect(presence(tracks.all.get(2)!)).toBe(0);
     tracks.advance(0.3, flat);
     expect(presence(tracks.all.get(1)!)).toBeLessThan(0.2);
     expect(presence(tracks.all.get(2)!)).toBe(1);
-    tracks.update(unitView([{ id: 1, x: 1, y: 1 }]), 0.1);
+    tracks.update(unitView([{ id: 1, x: 1, y: 1 }], [3]), 0.1);
+    expect(tracks.all.get(3)!.anim).toBe(Anim.die);
     tracks.advance(0.5, flat);
     expect([tracks.all.has(1), tracks.all.has(2), tracks.all.has(3)]).toEqual([true, false, true]);
-    tracks.advance(2, flat);
+    tracks.advance(9, flat);
     expect([...tracks.all.keys()]).toEqual([1]);
   });
 

@@ -8,7 +8,7 @@ import type { MaterialName } from "./palette";
  * real model loads or if it is missing.
  */
 export function standIn(key: string): Model {
-  const unit = UNITS.find((def) => def.key === (key === "villager_b" ? "villager" : key));
+  const unit = UNITS.find((def) => def.key === key.replace(/_b$/, ""));
   if (unit) return unitShape(unit.key);
   const building = BUILDINGS.find((def) => def.key === key);
   if (building) return buildingShape(building.key);
@@ -31,8 +31,8 @@ class Shape extends ModelBuilder {
 
 function unitShape(key: UnitKey): Model {
   const def = UNITS.find((unit) => unit.key === key)!;
-  if (def.class === "siege" || key === "caravan") return engineShape(key, def.radius ?? 0.8);
-  const mounted = def.class === "cavalry";
+  if (def.class === "siege") return engineShape(key, def.radius ?? 0.8);
+  const mounted = def.class === "cavalry" || key === "caravan";
   const lift = mounted ? 0.95 : 0;
   const parts: ModelInfo["parts"] = {
     leg_l: { pivot: [0.1, 0.85, 0] }, leg_r: { pivot: [-0.1, 0.85, 0] },
@@ -72,7 +72,6 @@ function engineShape(key: UnitKey, radius: number): Model {
   if (key === "catapult" || key === "trebuchet" || key === "ballista") shape.box("wood", [0.2, 1.3, 0.3], [r * 0.7, 0.7, 0.2]).box("wood", [0.2, 1.3, 0.3], [-r * 0.7, 0.7, 0.2]).box("wood_dark", [0.18, 0.18, r * 2.6], [0, 1.2, -r * 0.6], "arm");
   else if (key === "battering_ram") shape.box("thatch", [r * 1.9, 0.2, r * 3], [0, 2.1, 0]).box("wood_dark", [0.4, 0.4, r * 3.4], [0, 1.2, 0.3], "ram");
   else if (key === "siege_tower") shape.box("wood", [r * 1.9, 6.4, r * 1.9], [0, 0.8, 0]).box("team", [r * 2, 0.8, r * 2], [0, 5.2, 0]);
-  else if (key === "caravan") shape.box("cloth", [r * 1.5, 1.1, r * 2.2], [0, 0.85, -0.2]);
   else shape.box("wood", [r * 2.1, 2, 0.2], [0, 0.4, r]);
   return shape.build();
 }
@@ -107,12 +106,6 @@ function propShape(key: string): Model {
   if (key.startsWith("bush") || key === "reeds") return shape.lump("foliage", 0.5, [0, 0.3, 0], 0.7).build();
   if (/rock|deposit|rubble|cliff|boulder/.test(key)) return shape.lump(key === "iron_deposit" ? "stone_dark" : "rock", /cliff|deposit|large/.test(key) ? 0.95 : 0.4, [0, 0.25, 0], 0.7).build();
   if (/arrow|bolt|javelin/.test(key)) return shape.box("wood", [0.04, 0.04, key === "javelin" ? 1.5 : 0.8], [0, 0, 0]).box("metal", [0.06, 0.06, 0.12], [0, -0.01, key === "javelin" ? 0.78 : 0.42]).build();
-  if (/horse|camel|goat|gazelle/.test(key)) {
-    const s = /goat|gazelle/.test(key) ? 0.55 : 1;
-    shape.box("hide", [0.5 * s, 0.62 * s, 1.5 * s], [0, 0.92 * s, 0]).box("hide", [0.24 * s, 0.9 * s, 0.34 * s], [0, 1.3 * s, 0.82 * s]);
-    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) shape.box("hide", [0.13 * s, s, 0.14 * s], [x * 0.18 * s, 0, z * 0.6 * s]);
-    return shape.build();
-  }
   if (key === "banner") return shape.tube("wood_dark", [0.05, 0.05, 3], [0, 0, 0]).add(new PlaneGeometry(0.8, 1.6, 6, 6), "team", "flag", move(0.4, 2.1, 0)).build();
   if (key === "barrel") return shape.tube("wood", [0.3, 0.3, 0.8], [0, 0, 0]).build();
   if (key === "market_stall") return shape.box("wood", [1.8, 0.9, 1], [0, 0, 0]).box("cloth", [2, 0.1, 1.8], [0, 2.1, 0]).build();

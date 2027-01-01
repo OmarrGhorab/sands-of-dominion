@@ -262,3 +262,12 @@ priv fn cloth_at(a0: bloodshot.V3, a1: bloodshot.V3, b0: bloodshot.V3, b1: blood
     let drop = 4.0 * t * (1.0 - t) * (0.55 + 1.8 * s * (1.0 - s))
     v(p.x, p.y - sag * drop, p.z)
 }
+
+/// Oval cross-sections joined into a smooth limb. Each knot is a centre, a half width and a half depth.
+pub fn Kit.limb(mut k: Kit, mat: str, knots: [(bloodshot.V3, f32, f32)], sides: u64) {
+    let m = bloodshot.Mesh3D {}
+    let path: Vec<bloodshot.Sweep3D> = []
+    for (p, w, d) in knots { path.push(bloodshot.section3d(p, w, d)) }
+    m.sweep(path, v(1.0, 0.0, 0.0), sides, 1)
+    k.put(mat, m)
+}

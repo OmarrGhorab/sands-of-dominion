@@ -49,7 +49,7 @@ export function splash(particles: Particles, x: number, y: number, z: number, st
 }
 
 export function trail(particles: Particles, x: number, y: number, z: number, burning: boolean): void {
-  if (burning) particles.emit({ x, y, z, life: 0.28, from: 0.9, to: 0.5, sheet: Sheet.fire, color: FLAME, alpha: 0.9 });
+  if (burning) particles.emit({ x, y, z, vy: 0.3, life: 0.9, from: 0.15, to: 0.6, sheet: Sheet.smoke, color: SOOT, alpha: 0.3 });
   else particles.emit({ x, y, z, life: 0.9, from: 0.3, to: 0.9, sheet: Sheet.smoke, color: ROCK_DUST, alpha: 0.28 });
 }
 

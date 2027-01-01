@@ -120,30 +120,70 @@ pub fn World.march(mut w: World, player: i32, units: Vec<i32>, order: i32, to_x:
     }
     let n = units.len().to_i32()
     let shape = if formation >= 0 && formation <= FORMATION_DEFENSIVE { formation } else { w.orders[ix(units[0])].formation }
-    let cx: i32 = 0
-    let cy: i32 = 0
     let pace: i32 = 1000
     let gap: i32 = if shape == FORMATION_SHIELD_WALL { 740 } else { 860 }
+    let wide = gap
+    let heavy: i32 = 0
     for s in units {
-        let u = w.units[ix(s)]
-        cx += u.x / n
-        cy += u.y / n
-        pace = min(pace, UNIT[ix(u.kind)].speed)
-        gap = max(gap, UNIT[ix(u.kind)].radius * 2 + 120)
+        let def = UNIT[ix(w.units[ix(s)].kind)]
+        pace = min(pace, def.speed)
+        wide = max(wide, def.radius * 2 + 120)
+        if rank_of(w.units[ix(s)].kind) == 3 { heavy += 1 }
     }
+    // In a ring the engines stay among the others.
+    if shape == FORMATION_DEFENSIVE { gap = wide; heavy = 0 }
+    let group = w.group_of(units, gap)
+    let cx = group.x
+    let cy = group.y
     // The formation faces the way it walks.
     let face = if flags & 4 == 4 { w.units[ix(units[0])].facing } else { heading(x - cx, y - cy) }
     let sin = cosine(face - 64)
     let cos = cosine(face)
-    // Front ranks for those who fight hand to hand, slow engines in the back.
-    let ranked: Vec<i32> = []
-    for rank in 0..4i32 { for s in units { if rank_of(w.units[ix(s)].kind) == rank { ranked.push(s) } } }
+    let places: Vec<(i32, i32)> = []
+    for i in 0..n - heavy { places.push(formation_place(shape, i, n - heavy, gap)) }
+    // Engines need more room than soldiers, so they follow in ranks of their own.
+    let rear = limit
+    for p in places { rear = min(rear, p.1) }
+    let front: i32 = -limit
+    for i in 0..heavy { front = max(front, formation_place(shape, i, heavy, wide).1) }
+    let back = if heavy < n { rear - front - (gap + wide) / 2 } else { 0 }
+    for i in 0..heavy { let p = formation_place(shape, i, heavy, wide); places.push((p.0, p.1 + back)) }
+    let ranked = w.fall_in(units, places, group, sin, cos)
+    // They take their places while they set out: how far ahead of them, so that nobody has to walk back.
+    let most: i32 = -limit
+    let least = limit
+    let middle: i32 = 0
+    for i in 0..n {
+        let u = w.units[ix(ranked[ix(i)])]
+        middle += places[ix(i)].1 / n
+        if group.strays(u) { continue }
+        let ahead = places[ix(i)].1 - ((u.x - cx) * cos + (u.y - cy) * sin) / 1024
+        most = max(most, ahead)
+        least = min(least, ahead)
+    }
+    let lead = max(TILE - middle, (most * 2 / 5 - least) * 5 / 3)
+    let together = n > 1 && !top && order != ORDER_RETREAT && flags & 5 == 0
+    let forms = together && lead * 5 / 4 < ((x - cx) * cos + (y - cy) * sin) / 1024
+    let fx = cx + lead * cos / 1024
+    let fy = cy + lead * sin / 1024
+    let longest: i32 = 0
+    for i in 0..n {
+        let u = w.units[ix(ranked[ix(i)])]
+        if group.strays(u) { continue }
+        let p = places[ix(i)]
+        let px = (if forms { fx } else { x }) + (-p.0 * sin + p.1 * cos) / 1024
+        let py = (if forms { fy } else { y }) + (p.0 * cos + p.1 * sin) / 1024
+        longest = max(longest, length(px - u.x, py - u.y))
+    }
+    let ready = w.tick + longest / pace + 1
     for i in 0..n {
         let s = ranked[ix(i)]
-        let place = formation_place(shape, i, n, gap)
+        let place = places[ix(i)]
         // (place.0 across, place.1 along) turned to the heading.
-        let px = x + (-place.0 * sin + place.1 * cos) / 1024
-        let py = y + (place.0 * cos + place.1 * sin) / 1024
+        let ox = (-place.0 * sin + place.1 * cos) / 1024
+        let oy = (place.0 * cos + place.1 * sin) / 1024
+        let px = x + ox
+        let py = y + oy
         let u = w.units[ix(s)]
         let mode = mode_of(u.kind)
         let climbs = top && mode != MODE_HEAVY
@@ -161,9 +201,74 @@ pub fn World.march(mut w: World, player: i32, units: Vec<i32>, order: i32, to_x:
         if formation >= 0 { w.orders[ix(s)].formation = shape }
         if flags & 1 == 1 && w.orders[ix(s)].kind != ORDER_IDLE && w.later[ix(s)].len() < 8 { w.later[ix(s)].push(Later { kind: order, x: px, y: py, top: climbs, target: 0 }); continue }
         w.later[ix(s)].clear()
-        w.give(s, order, px, py, climbs, 0, if top && !climbs { px } else { x }, if top && !climbs { py } else { y }, if n > 1 && order != ORDER_RETREAT { pace } else { 0 })
+        w.give(s, order, px, py, climbs, 0, if top && !climbs { px } else { x }, if top && !climbs { py } else { y }, if n > 1 && order != ORDER_RETREAT && !group.strays(u) { pace } else { 0 })
+        if !together { continue }
+        w.motion[ix(s)].face = face
+        if group.strays(u) { continue }
+        w.motion[ix(s)].due = if forms { ready + length(x - fx, y - fy) / pace } else { ready }
+        if forms && w.clear_line(u.x, u.y, fx + ox, fy + oy, false, player, mode) && w.clear_line(fx + ox, fy + oy, px, py, false, player, mode) {
+            w.set_way(s, fx + ox, fy + oy, false)
+            w.motion[ix(s)].form = ready
+        }
     }
     REJECT_OK
+}
+
+/// The middle of a group, and how far from (mx, my) somebody still belongs to it. Nobody waits for those farther off.
+@derive(Copy)
+struct Group { x: i32, y: i32, mx: i32, my: i32, reach: i32 }
+priv fn Group.strays(g: Group, u: Unit) -> bool { length(u.x - g.mx, u.y - g.my) > g.reach }
+
+priv fn World.group_of(w: World, units: Vec<i32>, gap: i32) -> Group {
+    let xs: Vec<i32> = []
+    let ys: Vec<i32> = []
+    for s in units { let u = w.units[ix(s)]; xs.push(u.x); ys.push(u.y) }
+    std.slice.sort_i32(mut xs)
+    std.slice.sort_i32(mut ys)
+    let half = units.len() / 2
+    let root: i32 = 1
+    while root * root < units.len().to_i32() { root += 1 }
+    let g = Group { x: 0, y: 0, mx: xs[half], my: ys[half], reach: root * gap + 6 * TILE }
+    let count: i32 = 0
+    for s in units { if !g.strays(w.units[ix(s)]) { count += 1 } }
+    if count == 0 { return Group { x: g.mx, y: g.my, ..g } }
+    for s in units { let u = w.units[ix(s)]; if !g.strays(u) { g.x += u.x / count; g.y += u.y / count } }
+    g
+}
+
+/// Who takes which place. Those who fight hand to hand stand in front, and engines and wagons behind. Among equals the foremost
+/// stay in front, and in each rank everybody takes the file nearest to them, so that nobody crosses anybody's way.
+priv fn World.fall_in(w: World, units: Vec<i32>, places: Vec<(i32, i32)>, group: Group, sin: i32, cos: i32) -> Vec<i32> {
+    let cx = group.x
+    let cy = group.y
+    let depth: Vec<i64> = []
+    for s in units {
+        let u = w.units[ix(s)]
+        // Who comes from far away finds a place in the last ranks.
+        let along = if group.strays(u) { -(1 << 19) } else { ((u.x - cx) * cos + (u.y - cy) * sin) / 1024 }
+        depth.push((rank_of(u.kind).to_i64() << 40) + (((1i64 << 20) - along.to_i64()) << 16) + s.to_i64())
+    }
+    std.slice.sort_i64(mut depth)
+    let out: Vec<i32> = []
+    for _ in units { out.push(0) }
+    let first: u64 = 0
+    while first < units.len() {
+        let end = first
+        let files: Vec<i64> = []
+        let mine: Vec<i64> = []
+        while end < units.len() && places[end].1 == places[first].1 {
+            let s = (depth[end] & 0xffff).to_i32()
+            let u = w.units[ix(s)]
+            files.push((places[end].0.to_i64() << 16) + end.to_i64())
+            mine.push((((u.y - cy) * cos - (u.x - cx) * sin) / 1024).to_i64() * 65536 + s.to_i64())
+            end += 1
+        }
+        std.slice.sort_i64(mut files)
+        std.slice.sort_i64(mut mine)
+        for k in 0..files.len() { out[(files[k] & 0xffff).to_u64()] = (mine[k] & 0xffff).to_i32() }
+        first = end
+    }
+    out
 }
 
 priv fn rank_of(kind: i32) -> i32 {
@@ -171,6 +276,7 @@ priv fn rank_of(kind: i32) -> i32 {
     match def.class {
         .Siege => 3
         .Support => 2
+        _ if def.radius > TILE / 2 => 3
         _ => if def.projectile != NONE { 1 } else { 0 }
     }
 }

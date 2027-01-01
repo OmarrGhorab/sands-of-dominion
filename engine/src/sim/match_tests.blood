@@ -102,6 +102,38 @@ test "soldiers walk around walls and through their own gate only" {
     assert w.units[ix(mine)].y > at(30)
 }
 
+test "an army falls in and marches in straight ranks" {
+    let w = arena(7)
+    // Nobody waits for the one who is far away.
+    let words: Vec<i32> = [COMMAND_MOVE, at(50), at(30), FORMATION_LINE, 0, 31, w.unit_id(w.spawn(U_MILITIA, 0, at(10), at(60)))]
+    for i in 0..30i32 { words.push(w.unit_id(w.spawn(U_SWORDSMAN, 0, at(14) + i * 5501 % 4096, at(28) + i * 7919 % 6144))) }
+    assert w.command(0, words) == REJECT_OK
+    // On the way, three ranks walk one behind the other.
+    w.run(14)
+    let front: i32 = 0
+    for u in w.units { if u.kind == U_SWORDSMAN { front = max(front, u.x) } }
+    assert front > at(28) && front < at(46)
+    for u in w.units { if u.kind == U_SWORDSMAN { let off = (front - u.x + 430) % 860 - 430; assert off.abs() < 60 && front - u.x < 860 * 5 / 2 } }
+    w.run(20)
+    for u in w.units { if u.kind == U_SWORDSMAN { assert u.facing == 0 && u.anim == ANIM_IDLE && length(u.x - at(50), u.y - at(30)) < 8 * TILE } }
+}
+
+test "engines follow the ranks without pulling them apart" {
+    let w = arena(7)
+    let words: Vec<i32> = [COMMAND_MOVE, at(40), at(30), FORMATION_LINE, 0, 32]
+    for i in 0..2i32 { words.push(w.unit_id(w.spawn(U_CATAPULT, 0, at(24), at(29 + i * 2)))) }
+    for i in 0..30i32 { words.push(w.unit_id(w.spawn(U_SWORDSMAN, 0, at(18 + i / 10), at(25 + i % 10)))) }
+    assert w.command(0, words) == REJECT_OK
+    w.run(45)
+    for u in w.units { if u.kind == U_SWORDSMAN { assert (u.y - at(30)).abs() < 860 * 13 / 2 } }
+    for c in w.units {
+        if c.kind != U_CATAPULT { continue }
+        let ahead: i32 = 0
+        for u in w.units { if u.kind == U_SWORDSMAN && u.x > c.x { ahead += 1 } }
+        assert ahead >= 27 && length(c.x - at(40), c.y - at(30)) < 5 * TILE
+    }
+}
+
 test "archers climb stairs and shoot farther from the wall" {
     let w = arena(6)
     for x in 20..30i32 { let _ = w.raise(B_SANDSTONE_WALL, 0, x, 30, 0, true) }

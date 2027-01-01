@@ -1,6 +1,6 @@
 import {
   DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, Mesh,
-  type Material, type Scene,
+  type BufferAttribute, type Material, type Scene,
 } from "three/webgpu";
 import type { Model } from "./model";
 import { clamp } from "./scale";
@@ -37,6 +37,12 @@ export function writeInstance(out: Float32Array, at: number, i: Instance): void 
   out[at + 16] = i.sx; out[at + 17] = i.sy; out[at + 18] = i.sz; out[at + 19] = i.light;
 }
 
+/** Geometry with attributes of its own, for a material that is not the one behind every model. */
+export interface Shape {
+  readonly attributes: Readonly<Record<string, BufferAttribute>>;
+  readonly index: BufferAttribute;
+}
+
 /** Every copy of one model, in one draw call. Refill between `begin` and `end`. */
 export class Batch {
   readonly mesh: Mesh<InstancedBufferGeometry>;
@@ -44,7 +50,7 @@ export class Batch {
   private data: Float32Array<ArrayBuffer>;
   private buffer!: InstancedInterleavedBuffer;
 
-  constructor(private readonly scene: Scene, model: Model, material: Material, options: { castShadow?: boolean; capacity?: number; order?: number } = {}) {
+  constructor(private readonly scene: Scene, model: Model | Shape, material: Material, options: { castShadow?: boolean; capacity?: number; order?: number } = {}) {
     this.data = new Float32Array((options.capacity ?? 16) * INSTANCE);
     this.mesh = new Mesh(this.shape(model), material);
     this.mesh.frustumCulled = false;
@@ -105,8 +111,14 @@ export class Batch {
     this.attach(this.mesh.geometry);
   }
 
-  private shape(model: Model): InstancedBufferGeometry {
+  private shape(model: Model | Shape): InstancedBufferGeometry {
     const geometry = new InstancedBufferGeometry();
+    if ("attributes" in model) {
+      for (const [name, values] of Object.entries(model.attributes)) geometry.setAttribute(name, values);
+      geometry.setIndex(model.index);
+      this.attach(geometry);
+      return geometry;
+    }
     const vertices = new InterleavedBuffer(model.vertices, 16);
     const field = (name: string, size: number, offset: number) => geometry.setAttribute(name, new InterleavedBufferAttribute(vertices, size, offset));
     field("position", 3, 0);

@@ -1,0 +1,90 @@
+# Art direction
+
+A living miniature of a desert realm between 1100 and 1300: sandstone, cedar, brass, dyed wool. Earthy and sunlit, never
+grimdark and never cartoonish. The approved interface design is variant A, "Cedar & Brass".
+
+## Principles
+
+1. **Readable from above first.** A player sees soldiers 40 to 170 pixels tall. Silhouette, player color and weapon tell a
+   kind apart before any detail does.
+2. **Real people, real cloth, real weight.** Proportions are human, cloth hangs in folds, armor is laced from plates. Armies
+   march in step; nobody glides, and nobody swings a limb like a hinge.
+3. **The culture is Levantine.** Domes, arcades, mashrabiya, eight-pointed stars, turbans, headcloths, lamellar armor and
+   curved swords. No protected emblems: the medic carries a lamp and a bag, not a cross or a crescent.
+4. **Original or licensed only.** Sources are listed in [`assets/CREDITS.md`](../assets/CREDITS.md).
+
+## Color
+
+| Use | Value |
+|---|---|
+| Interface background, panel, raised panel | `#171510`, `#29231A`, `#3A3022` |
+| Borders, trim | `#80613A`, `#A87B42` |
+| Actions, highlights | `#D9AA49`, `#F0CE85` |
+| Text, quiet text | `#F3E8CC`, `#B8A680` |
+| Player colors | `client/src/renderer/palette.ts`, with a second set for color blindness |
+
+Player color is worn as dyed cloth: robes, sashes, saddlecloths, shields and flags. Gold borders, leather, mail and skin keep
+their own color, so a blue army still looks like people and not like tokens.
+
+## Light
+
+One low, warm sun from the north-west, a cool sky as fill, and soft cloud shadows. Shadows are long enough to read a crowd.
+Weather changes the haze, not the palette. Values are in `client/src/renderer/atmosphere.ts`.
+
+## Type
+
+Almendra and Aref Ruqaa for titles, Alegreya Sans and Almarai for text, for Latin and Arabic letters. Both directions are
+laid out as equals, see [0031](decisions/0031-fonts-and-digits.md).
+
+## Scale
+
+One tile is 2 m. Buildings keep true size. People and mounts are drawn 1.25 times life size (`FIGURE_SIZE`), which keeps a
+soldier recognizable next to a wall without making doors look wrong.
+
+## Who wears what
+
+| Kind | Marks it from far away |
+|---|---|
+| Villagers | Turban or headcloth, indigo or green robe, sash in the player's color |
+| Militia, spearmen, shield bearers | Upright spear; headcloth, round shield, tall shield |
+| Swordsmen, heavy infantry, royal guard | Kite shield and surcoat; mask, mace and dark plates; gold scales and red plume |
+| Halberdiers, mercenaries | Long axe over the shoulder line; double axe and bare mail |
+| Archers, longbowmen, fire archers, crossbowmen | Bow on the left; taller bow; burning arrow; crossbow across the chest |
+| Commander, standard bearer | Gold breastplate and cape; banner over everyone's head |
+| Medic, engineer, infiltrator | Green turban and lamp; apron and hammer; black hood and two knives |
+| Riders | Each has its own coat of horse: chestnut, bay, black with plates, grey with a long cloth, dun, white; the desert rider has a camel |
+
+## Movement
+
+- Walking, running, standing and falling are recorded from people. Legs are driven by the ground covered, so feet do not
+  slide. Soldiers of one kind fall into step within a few seconds: each lengthens or shortens its stride a little towards
+  the average of the others. Villagers and horses do not.
+- A walk that would look hurried becomes a run.
+- A blow starts with the whole body: hips first, then the trunk, then arm and weapon. It ends in guard, not in a frozen pose.
+- Horses stand, walk, trot and gallop, camels pace, each with its own order of footfalls. Herds lower their heads to graze.
+- The common soldiers come in two looks (`militia` and `militia_b`): another face, other trousers, other headgear. What they
+  carry and the shape from afar stay the same, so a kind can still be told at a glance.
+
+## How assets are made
+
+```mermaid
+flowchart LR
+  subgraph Blood and Bloodshot
+    models[studio/models] --> glb[client/public/models]
+    plumes[studio/particles] --> sprites[client/public/sprites]
+  end
+  subgraph Blender, in Python
+    body[MakeHuman base mesh] --> roster[roster.py, riders.py: clothes, armor, tack]
+    animals[animal.py: horse, camel, goat, gazelle] --> roster
+    mocap[CMU recordings] --> clips[clips.py, gait.py]
+    roster --> bake[bake.py: one mesh, three levels, three pictures]
+    clips --> bake
+  end
+  bake --> figures[client/public/figures]
+  glb --> renderer[client/src/renderer]
+  sprites --> renderer
+  figures --> renderer
+```
+
+Buildings, engines of war and effects: [BLOODSHOT_PIPELINE](BLOODSHOT_PIPELINE.md). Characters:
+[0050](decisions/0050-characters-in-blender.md) and the comments in `studio/characters`.

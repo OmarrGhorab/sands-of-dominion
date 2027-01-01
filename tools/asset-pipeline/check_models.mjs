@@ -1,5 +1,5 @@
-// Checks the exported models against the data: every building and unit has one, inside its footprint and triangle
-// budget, with known materials and pivots. Usage: node check_models.mjs [--list]
+// Checks the exported models against the data: every building and engine of war has one, inside its footprint and
+// triangle budget, with known materials and pivots. People are figures, see check_figures.mjs. Usage: node check_models.mjs [--list]
 import { readFileSync, readdirSync } from "node:fs";
 import { readGlb } from "./glb.mjs";
 
@@ -8,21 +8,15 @@ const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 const { buildings } = json("data/buildings.json"), { units } = json("data/units.json"), manifest = json("client/public/models/models.json");
 const materials = new Set("stone stone_dark plaster wood wood_dark thatch tile metal brass cloth team skin leather foliage trunk wheat water glow dirt hide rock".split(" "));
 const props = `palm_a palm_b palm_c tree_a tree_b bush_a bush_b rock_a rock_b rock_c stone_deposit iron_deposit cliff_a ruin_a ruin_b fruit_tree
-  reeds crate barrel cart market_stall banner torch horse camel goat gazelle rubble_small rubble_large scaffold boat arrow bolt javelin boulder villager_b`.split(/\s+/);
+  reeds crate barrel cart market_stall banner torch rubble_small rubble_large scaffold boat arrow bolt javelin boulder`.split(/\s+/);
 const joined = ["palisade", "sandstone_wall", "reinforced_wall", "barricade", "aqueduct", "trench", "irrigation_canal"];
-const people = ["body", "head", "arm_l", "arm_r", "leg_l", "leg_r"], horse = ["horse", "horse_head", "horse_leg_fl", "horse_leg_fr", "horse_leg_bl", "horse_leg_br"];
 
 /** key: { size in metres, most triangles, moving parts it must have } */
 const wanted = new Map();
 for (const b of buildings) wanted.set(b.key, { size: b.size.map((n) => n * 2), most: ["keep", "mosque"].includes(b.key) ? 9000 : 4000, top: b.top && (b.height ?? 2) * 2 });
 for (const key of joined) wanted.set(`${key}_edge`, { size: [2, 2], most: 600, slack: 0.4 });
-const classes = { cavalry: [1100, [...people, ...horse]], siege: [2000, []] };
-for (const u of units) {
-  const [most, parts] = classes[u.class] ?? [600, people];
-  wanted.set(u.key, u.key === "caravan" ? { most: 2000 } : { most, parts });
-}
+for (const u of units) if (u.class === "siege") wanted.set(u.key, { most: 2000 });
 for (const key of props) wanted.set(key, { most: key.startsWith("palm") ? 400 : 1600 });
-wanted.get("villager_b").parts = people;
 wanted.get("gatehouse").parts = ["gate"];
 wanted.get("drawbridge").parts = ["deck"];
 wanted.get("windmill").parts = ["sails"];

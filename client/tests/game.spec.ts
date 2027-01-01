@@ -114,12 +114,15 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   const soldiers = (await army(page)).length;
   const barracks = (await buildings(page, kindOf("barracks")))[0]!;
   await look(page, barracks.x + 2, barracks.y + 2);
+  // Nobody may walk in front of the barracks between finding them and the click.
+  await page.evaluate(() => window.sod.match.setPaused(true));
   const spot = await page.evaluate((id) => {
-    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if (window.sod.world.pick(x, y)?.building === id) return { x, y: y + 8 };
+    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if ([y, y + 8].every((at) => window.sod.world.pick(x, at)?.building === id)) return { x, y: y + 8 };
     throw new Error("The barracks are not on screen");
   }, barracks.id);
   await page.mouse.click(spot.x, spot.y);
   await page.getByRole("button", { name: /^Militia/ }).click();
+  await page.evaluate(() => window.sod.match.setPaused(false));
   await page.getByRole("button", { name: /^Gathering point/ }).click();
   const flag = await tile(page, barracks.x + 2, barracks.y + 8);
   await page.mouse.click(flag.x, flag.y);
@@ -146,7 +149,9 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   await look(page, target.x, target.y);
   at = await tile(page, target.x, target.y);
   await page.mouse.click(at.x, at.y - 10, { button: "right" });
-  await expect.poll(async () => (await buildings(page, WALL, 1)).length, { timeout: 50_000 }).toBeLessThan(before.length);
+  // Others come into view meanwhile, so counting them would not do.
+  const broken = async () => { const now = new Set((await buildings(page, WALL, 1)).map((wall) => wall.id)); return before.filter((wall) => !now.has(wall.id)).length; };
+  await expect.poll(broken, { timeout: 50_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("siege.png") });
 
   await page.keyboard.press("F5");
@@ -158,7 +163,7 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   const loaded = await page.evaluate(() => ({ tick: window.sod.match.tick, units: window.sod.hud.model.units((_, owner) => owner === 0).length }));
   expect(loaded.tick).toBeGreaterThan(saved.tick - 200);
   expect(Math.abs(loaded.units - saved.units)).toBeLessThan(5);
-  expect((await buildings(page, WALL, 1)).length).toBeLessThan(before.length);
+  expect(await broken()).toBeGreaterThan(0);
 });
 
 test("a map is drawn, saved and played", async ({ page }) => {
@@ -176,7 +181,9 @@ test("a map is drawn, saved and played", async ({ page }) => {
   await page.mouse.move(560, 260, { steps: 5 });
   await page.mouse.up();
   await expect.poll(water).toBeGreaterThan(before + 5);
-  const drawn = await water();
+  // A slow machine draws the last tiles of the stroke after the pointer is up.
+  let drawn = 0;
+  await expect.poll(async () => { const last = drawn; return (drawn = await water()) - last; }, { intervals: [1000] }).toBe(0);
   await button("Name and goals").click();
   await page.getByLabel("Name", { exact: true }).fill("Two lakes");
   await button("Done").click();
