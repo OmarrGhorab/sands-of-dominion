@@ -74,7 +74,7 @@ function Console(): JSX.Element {
   const colorOf = usePlayerColor();
   const pings = (): { x: number; y: number; age: number }[] => notices.pings.map(({ x, y, at }) => ({ x, y, age: Math.min(1, (performance.now() - at) / PING_MS) }));
   return (
-    <div class="sod-console">
+    <div class="sod-console" data-tips-above>
       <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={pings} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /></Panel>
       <CenterPanel /><LordPanel />
     </div>

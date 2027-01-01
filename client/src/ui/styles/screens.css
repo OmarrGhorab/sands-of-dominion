@@ -27,6 +27,7 @@
 .sod-binding.is-waiting { color: var(--sod-on-action); background: var(--sod-action); }
 
 .sod-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27em), 1fr)); gap: var(--sod-s6); }
+@media (min-width: 1000px) { .sod-setup.is-skirmish { grid-template-columns: 5fr 6fr; } }
 .sod-setup > section { display: grid; gap: var(--sod-s3); align-content: start; }
 .sod-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
 .sod-map-card { display: flex; flex-direction: column; background: var(--sod-raised); border: 2px solid #55432b; overflow: hidden; }
@@ -41,9 +42,10 @@
 .sod-self strong { flex: 1; }
 .sod-self .sod-field { inline-size: 5.5em; }
 .sod-opponents { display: grid; gap: 0.6em; }
-.sod-opponent { display: grid; grid-template-columns: auto minmax(0, 1fr) 8.4em 5em auto; align-items: center; gap: 0.7em; padding: 0.6em; background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
-.sod-opponent-portrait { inline-size: 4em; block-size: 5.1em; border: 2px solid var(--sod-trim); overflow: hidden; }
-.sod-opponent-main p { margin-block-start: 0.3em; font-size: 0.9em; line-height: 1.25; }
+.sod-opponent { display: grid; grid-template: auto 1fr / auto minmax(0, 1fr) 7.6em 4.2em auto; align-items: end; gap: 0.4em 0.7em; padding: 0.6em; background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
+.sod-opponent-portrait { grid-row: 1 / 3; align-self: center; inline-size: 4em; block-size: 5.1em; border: 2px solid var(--sod-trim); overflow: hidden; }
+.sod-opponent-main { display: contents; }
+.sod-opponent-main p { grid-area: 2 / 2 / 3 / 6; align-self: start; font-size: 0.9375em; line-height: 1.3; }
 
 .sod-saves { display: grid; gap: var(--sod-s3); justify-items: start; }
 .sod-save-new { display: flex; align-items: end; gap: 0.6em; inline-size: 100%; }
@@ -119,7 +121,7 @@
   .sod-room, .sod-campaign { grid-template-columns: 1fr; }
   .sod-tabs.is-vertical { grid-template-columns: 1fr; }
   .sod-tabs.is-vertical .sod-tablist { position: static; flex-flow: row wrap; }
-  .sod-opponent { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .sod-opponent { grid-template-columns: auto minmax(0, 1fr) 7.4em 4.6em auto; }
   .sod-slider-row { grid-template-columns: 1fr 3.6em; }
   .sod-slider-row > .sod-slider { grid-row: 2; grid-column: 1 / -1; }
 }

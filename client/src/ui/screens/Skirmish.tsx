@@ -15,7 +15,7 @@ export function MapPicker({ value, onChange }: { value: number; onChange: (map: 
     <div class="sod-maps" role="radiogroup" aria-label={text.t("skirmish.map")}>
       {MAPS.map((map) => (
         <button key={map} type="button" role="radio" aria-checked={map === value} class="sod-map-card" onClick={() => onChange(map)}>
-          <svg viewBox="0 0 120 120" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mapScene(map) }} /><span>{text.t(MAP_KEYS[map]!)}</span>
+          <svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mapScene(map) }} /><span>{text.t(MAP_KEYS[map]!)}</span>
         </button>
       ))}
     </div>
@@ -50,7 +50,7 @@ export function SkirmishScreen({ onStart, onBack }: { onStart: (setup: SkirmishS
   };
   return (
     <Dialog size="large" icon="skirmish" title={text.t("skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="army" disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t("skirmish.start")}</Button></>}>
-      <div class="sod-setup">
+      <div class="sod-setup is-skirmish">
         <section>
           <h3>{text.t("skirmish.map")}</h3>
           <MapPicker value={setup.map} onChange={(map) => change({ map })} />

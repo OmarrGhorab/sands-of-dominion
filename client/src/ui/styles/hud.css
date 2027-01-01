@@ -39,14 +39,14 @@
 
 .sod-cards { block-size: 100%; }
 .sod-cards .sod-scroll-view { display: flex; }
-.sod-cards .sod-scroll-content { display: flex; gap: 0.5em; block-size: 100%; inline-size: max-content; min-inline-size: 100%; justify-content: center; padding: 1px; }
+.sod-cards .sod-scroll-content { flex: none; display: flex; gap: 0.5em; block-size: 100%; inline-size: max-content; min-inline-size: 100%; justify-content: center; padding: 1px; }
 .sod-cards.does-scroll .sod-scroll-content { padding-block-end: 9px; }
 .sod-cards.has-after .sod-scroll-view { mask-image: linear-gradient(90deg, #000 calc(100% - 3.5em), transparent); }
 .sod-cards.has-before .sod-scroll-view { mask-image: linear-gradient(270deg, #000 calc(100% - 3.5em), transparent); }
 .sod-cards.has-before.has-after .sod-scroll-view { mask-image: linear-gradient(90deg, transparent, #000 3.5em calc(100% - 3.5em), transparent); }
 [dir="rtl"] .sod-cards.has-after:not(.has-before) .sod-scroll-view { mask-image: linear-gradient(270deg, #000 calc(100% - 3.5em), transparent); }
 [dir="rtl"] .sod-cards.has-before:not(.has-after) .sod-scroll-view { mask-image: linear-gradient(90deg, #000 calc(100% - 3.5em), transparent); }
-.sod-card { --sod-icon-cut: var(--sod-raised); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; flex: 1 0 6.4em; max-inline-size: 7.75em; block-size: 100%; padding: 0.4em; text-align: center; background: var(--sod-raised); border: 1px solid var(--sod-border); transition: background var(--sod-fast), border-color var(--sod-fast); }
+.sod-card { --sod-icon-cut: var(--sod-raised); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; flex: none; inline-size: 6.7em; block-size: 100%; padding: 0.4em; text-align: center; background: var(--sod-raised); border: 1px solid var(--sod-border); transition: background var(--sod-fast), border-color var(--sod-fast); }
 .sod-card > .sod-icon { inline-size: 3em; block-size: 3em; color: var(--sod-highlight); }
 .sod-card strong { display: grid; align-items: center; line-height: 1.12; min-block-size: 1.15em; }
 .sod-card:hover { border: 2px solid var(--sod-trim); padding: calc(0.4em - 1px); background: #433727; }
@@ -76,7 +76,13 @@
 .sod-details-head p { display: flex; align-items: center; gap: 0.35em; line-height: 1.2; }
 .sod-details-head .sod-icon { inline-size: 1em; block-size: 1em; }
 .sod-meters { grid-column: 1 / -1; display: flex; flex-direction: column; justify-content: center; gap: 0.25em; }
+.sod-meters.is-packed { flex-flow: row wrap; gap: 0.5em 1.2em; }
+.is-packed > .sod-meter { flex: 1 1 7em; align-content: end; }
+.is-packed > .sod-queue { flex: 1 0 100%; }
 .sod-facts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6em; font-size: 0.9375em; }
+.sod-details.is-unit { max-inline-size: 40em; margin-inline: auto; align-content: center; gap: 0.7em 1em; }
+.is-unit > .sod-meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4em; }
+.is-unit > .sod-facts { grid-template-columns: repeat(2, 1fr); gap: 0 2em; }
 .sod-meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.1em 0.5em; line-height: 1.2; }
 .sod-meter > :first-child:not(.sod-icon) { grid-column: 1 / 3; }
 .sod-meter .sod-icon { inline-size: 1.1em; block-size: 1.1em; color: var(--sod-highlight); }
@@ -84,7 +90,9 @@
 .sod-building-main { flex: 3 1 24em; min-inline-size: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.4em; }
 .sod-building-main .sod-cards { flex: 1; }
 .sod-building-info { max-inline-size: 30em; margin-inline: auto; color: var(--sod-text-second); text-align: center; }
-.sod-card.is-recruit .sod-cost { gap: 0.35em; }
+.sod-card.is-recruit { inline-size: 7.4em; }
+.sod-card.is-recruit .sod-cost { gap: 0.4em; }
+.sod-card.is-recruit .sod-cost > span { gap: 0.15em; }
 .sod-production { display: flex; flex-direction: column; gap: 0.6em; inline-size: 100%; max-inline-size: 30em; margin-inline: auto; }
 .sod-production .sod-segment { font-size: 0.9375em; }
 .sod-stock { --sod-icon-cut: var(--sod-background); display: flex; flex-wrap: wrap; gap: 0.3em 1em; }
@@ -99,6 +107,7 @@
 .sod-policy p { margin-block-start: 0.3em; }
 .sod-commands { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.5em; padding-inline-start: 1.2em; border-inline-start: 1px solid #4d3b24; }
 .sod-command-row { display: flex; gap: 0.4em; }
+.sod-commands:not(:has(button)) { display: none; }
 .sod-command-row + .sod-command-row { justify-content: space-between; gap: 0.2em; }
 .sod-command-row .sod-icon-button:not(.sod-small) { inline-size: 3.5em; block-size: 3.5em; }
 .sod-command-grid { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 0.45em; }
@@ -152,14 +161,15 @@
 .sod-reconnect > .sod-icon { inline-size: 2em; block-size: 2em; color: var(--sod-low); }
 
 /* Information windows. */
-.sod-panel-window { position: absolute; inset: calc(var(--bar) + 1em) 1em calc(var(--console) + 1em); display: grid; place-items: center; }
+.sod-panel-window { position: absolute; inset: calc(var(--bar) + 1em) 1em calc(var(--console) + 1em); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
+.sod-panel-window > * { max-block-size: 100%; }
 .sod-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr)); gap: var(--sod-s4) var(--sod-s6); }
 .sod-columns > section, .sod-setup > section { min-inline-size: 0; }
 .sod-window section > h3 { display: flex; align-items: baseline; gap: 0.5em; margin-block-end: 0.5em; }
 .sod-window section > h3 > .sod-icon { align-self: center; }
 .sod-window section > h3 > small { margin-inline-start: auto; font: 400 0.8em "Alegreya Sans", "Almarai", sans-serif; color: var(--sod-text-second); }
-.sod-stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(18em, 1fr)); gap: var(--sod-s4); margin-block: var(--sod-s4); }
-.sod-store { --sod-icon-cut: var(--sod-sunken); padding: var(--sod-s3) var(--sod-s4); background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
+.sod-stores { columns: 3 16em; column-gap: var(--sod-s4); margin-block: var(--sod-s4) 0; }
+.sod-store { --sod-icon-cut: var(--sod-sunken); break-inside: avoid; margin-block-end: var(--sod-s4); padding: var(--sod-s3) var(--sod-s4); background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
 .sod-goods li { display: grid; grid-template-columns: auto 1fr auto 2.8em; align-items: center; gap: 0.6em; padding-block: 0.16em; }
 .sod-goods .sod-icon { color: var(--sod-highlight); inline-size: 1.35em; block-size: 1.35em; }
 .sod-goods small { text-align: end; color: var(--sod-text-second); }
@@ -230,13 +240,15 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 /* Small screens: shorter console, tighter cards. */
 @media (max-height: 860px), (max-width: 1450px) {
   .sod-hud { --console: 12.6em; }
+  /* A window may cover the console here, or too little of it would show. */
+  .sod-panel-window { inset-block: calc(var(--bar) + 0.6em) 0.6em; }
   .sod-console { gap: 0.6em; padding: 0.5em 0.6em; }
   .sod-map { aspect-ratio: 1.08; }
   .sod-minimap { block-size: calc(var(--console) - 2.9em); }
   .sod-center { padding: 0.25em 1.3em 0.4em; }
   .sod-center .sod-tab { min-block-size: 2.15em; padding: 0.1em 0.6em; }
   .sod-center .sod-tabpanel { padding-block-start: 0.35em; }
-  .sod-card { flex-basis: 6em; gap: 0.2em; }
+  .sod-card { inline-size: 6em; gap: 0.2em; }
   .sod-card > .sod-icon { inline-size: 2.5em; block-size: 2.5em; }
   .sod-card strong { font-size: 0.9375em; }
   .sod-lord { inline-size: 21.5em; gap: 0.8em; padding: 1em 1.1em; }
@@ -252,6 +264,10 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
   .sod-commands { gap: 0.35em; padding-inline-start: 0.8em; }
   .sod-selection { gap: 0.8em; }
   .sod-details { gap: 0.15em 0.7em; min-inline-size: 11em; }
+  .sod-details.is-unit { gap: 0.3em 0.7em; }
+  .is-unit > .sod-facts { line-height: 1.3; }
+  .sod-production { gap: 0.35em; }
+  .sod-production .sod-segment { min-block-size: 2.2em; }
   .sod-details-icon { inline-size: 2.8em; block-size: 2.8em; }
   .sod-details-icon .sod-icon { inline-size: 2.1em; block-size: 2.1em; }
   .sod-toast { inline-size: 18em; min-block-size: 3.2em; padding: 0.4em 0.6em; }

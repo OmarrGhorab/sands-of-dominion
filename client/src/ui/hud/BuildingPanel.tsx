@@ -81,7 +81,7 @@ function Production({ def, building, record }: { def: BuildingDef; building: Bui
   const stocks = record ? [...InspectRecord.stock(record, 0)].flatMap((amount, good) => (amount ? [[good, amount] as const] : [])) : building.stock ? [[building.good, building.stock] as const] : [];
   return (
     <div class="sod-production">
-      {makes.length > 1 && record && <Segmented label={text.t("building.product")} value={InspectRecord.product(record, 0)} options={makes.map((key) => ({ value: idOf(key), label: text.good(idOf(key)), art: <Icon name={`good.${key}`} /> }))} onChange={(good) => void orders.send(commands.setProduct(building.id, good))} />}
+      {makes.length > 1 && record && <Segmented hideLabel label={text.t("building.product")} value={InspectRecord.product(record, 0)} options={makes.map((key) => ({ value: idOf(key), label: text.good(idOf(key)), art: <Icon name={`good.${key}`} /> }))} onChange={(good) => void orders.send(commands.setProduct(building.id, good))} />}
       {makes.length > 0 && <div class="sod-meter"><Icon name={`good.${makes.length > 1 && record ? GOODS[InspectRecord.product(record, 0)]?.key ?? makes[0]! : makes[0]!}`} /><span>{text.t("building.work")}</span><b class="sod-number">{text.percent(Math.round((building.work / FULL) * 100))}</b><ProgressBar thin tone="action" label={text.t("building.work")} value={building.work} max={FULL} /></div>}
       {stocks.length > 0 && <ul class="sod-stock" aria-label={text.t("building.stock")}>{stocks.map(([good, amount]) => <li key={good}><Icon name={goodIcon(good)} /><b class="sod-number">{text.number(amount)}</b><span>{text.good(good)}</span></li>)}</ul>}
     </div>
@@ -113,17 +113,18 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
           <h3>{text.building(building.kind)}</h3>
           <p class={trouble ? "is-bad" : "sod-second"}>{trouble && <Icon name="warning" />}{text.t(!done ? "building.constructing" : trouble ?? (has(building.flags, BuildingFlag.upgraded) ? "building.upgraded" : "building.fine"))}</p>
         </div>
-        <div class="sod-meters">
+        <div class={`sod-meters${def.trains ? " is-packed" : ""}`}>
           {done ? <div class="sod-meter"><Icon name="heart" /><span>{text.t("building.strength")}</span><b class="sod-number">{text.percent(Math.round(health * 100))}</b><ProgressBar thin label={text.t("building.strength")} value={health} max={1} /></div>
             : <div class="sod-meter"><Icon name="jobs" /><span>{text.t("building.progress")}</span><b class="sod-number">{text.percent(Math.round((building.progress / FULL) * 100))}</b><ProgressBar thin tone="action" label={text.t("building.progress")} value={building.progress} max={FULL} /></div>}
           {own && workers > 0 && <div class="sod-meter is-flat"><Icon name="worker" /><span>{text.t("fact.workers")}</span><b class="sod-number">{text.t("resource.of", { have: building.workers, limit: workers })}</b></div>}
           {garrison > 0 && <div class="sod-meter is-flat"><Icon name="army" /><span>{text.t("building.garrison")}</span><b class="sod-number">{text.number(garrison)}</b></div>}
+          {own && done && def.trains && record && <Queue record={record} building={id} />}
         </div>
       </div>
       {own && done && me && (
         <>
           <div class="sod-building-main">
-            {def.trains && <>{record && <Queue record={record} building={id} />}<ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} building={id} me={me} />)}</ScrollArea></>}
+            {def.trains && <ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} building={id} me={me} />)}</ScrollArea>}
             {!def.trains && (def.role === "keep" || def.role === "treasury") && <div class="sod-rule"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div>}
             {!def.trains && def.role !== "keep" && def.role !== "treasury" && <Production def={def} building={building} record={record} />}
             {!def.trains && !def.makes && !def.stores && def.role !== "keep" && def.role !== "treasury" && <p class="sod-building-info">{text.buildingInfo(building.kind)}</p>}

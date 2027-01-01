@@ -73,13 +73,14 @@ export class MatchModel {
   #units: Map<number, number> | undefined;
   #buildings: Map<number, number> | undefined;
   #lastFrame = 0;
+  #pending: ReturnType<typeof setTimeout> | undefined;
   readonly #eventListeners = new Set<(events: readonly GameEvent[]) => void>();
   readonly #leave: () => void;
 
   constructor(link: GameLink) {
     this.#leave = link.onView((view) => this.#receive(view));
   }
-  dispose(): void { this.#leave(); }
+  dispose(): void { clearTimeout(this.#pending); this.#leave(); }
 
   onEvents(listener: (events: readonly GameEvent[]) => void): () => void {
     this.#eventListeners.add(listener);
@@ -179,9 +180,15 @@ export class MatchModel {
       const events = [...records(view.events)].map((at): GameEvent => ({ tick: r.tick(view.words, at), kind: r.kind(view.words, at), player: r.player(view.words, at), a: r.a(view.words, at), b: r.b(view.words, at), x: r.x(view.words, at), y: r.y(view.words, at) }));
       for (const listener of this.#eventListeners) listener(events);
     }
-    const now = performance.now();
-    if (now - this.#lastFrame < FRAME_MS && this.frame.peek() > 0) return;
-    this.#lastFrame = now;
+    const wait = this.#lastFrame + FRAME_MS - performance.now();
+    if (wait <= 0 || this.frame.peek() === 0) this.#refresh();
+    // The last view before a pause or the end of a match must not be skipped.
+    else this.#pending ??= setTimeout(() => this.#refresh(), wait);
+  }
+  #refresh(): void {
+    clearTimeout(this.#pending);
+    this.#pending = undefined;
+    this.#lastFrame = performance.now();
     this.#dropLost();
     this.frame.value++;
   }

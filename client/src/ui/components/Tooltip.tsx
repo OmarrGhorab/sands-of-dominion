@@ -30,7 +30,10 @@ export function Tooltip({ content, side = "top", children }: TooltipProps): VNod
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       if (!target.isConnected) return;
-      const { left, top, right, bottom } = target.getBoundingClientRect();
+      const { left, right, bottom, ...box } = target.getBoundingClientRect().toJSON() as Rect;
+      // Tips of a dense bar stand clear of the whole bar instead of covering its next row.
+      const bar = target.closest("[data-tips-above]");
+      const top = bar ? bar.getBoundingClientRect().top : box.top;
       shown.value = { owner: id, anchor: { left, top, right, bottom }, side, content: () => latest.current() };
     }, delay);
   };

@@ -49,8 +49,8 @@ export class FixtureMatch implements GameLink, MatchClock {
   constructor(private readonly viewer: number = ME) {
     this.#players = [
       playerWords({ id: 0, team: 0, controller: Controller.human, score: 4820, population: 148, army: 50, happiness: 72, kills: 64, losses: 21, goods: goods({ gold: 2450, wood: 820, stone: 1310, iron: 8, water: 410, wheat: 120, flour: 34, bread: 310, meat: 90, fruit: 140, fish: 0, cheese: 100, swords: 14, spears: 32, bows: 25, crossbows: 4, shields: 12, leather_armor: 6, metal_armor: 9, horses: 5 }) }),
-      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, army: 72, kills: 31, losses: 48 }),
-      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, army: 28, kills: 9, losses: 14 }),
+      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48 }),
+      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14 }),
       playerWords({ id: 3, team: 3, controller: Controller.computer, personality: 5, relation: Relation.ceasefire, alive: false, score: 1220, kills: 12, losses: 33 }),
     ];
     this.#layGround();
@@ -68,7 +68,7 @@ export class FixtureMatch implements GameLink, MatchClock {
   setSpeed(speed: number): void { this.speed.value = speed; }
   setPaused(paused: boolean): void { this.paused.value = paused; }
   raise(kind: number, x: number, y: number, a = 0, b = 0): void { this.#events.push({ kind, player: ME, a, b, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE }); }
-  finish(team: number): void { this.#winner = team; }
+  finish(team: number): void { this.#winner = team; this.#publish(); }
 
   async checkBuild(kind: number, x: number, y: number, rotation: number): Promise<number> {
     const [w, d] = this.#extent(kind, rotation);
@@ -129,7 +129,7 @@ export class FixtureMatch implements GameLink, MatchClock {
       case Command.trade: me[3 + a]! += b; me[3]! -= Math.round((b * GOODS[a]!.price) / 10); this.raise(EventKind.tradeDone, 48, 48, a, b); break;
       case Command.research: me[94] = a; me[95] = 0; this.#pay(TECHNOLOGIES[a]!.cost); break;
       case Command.diplomacy: this.#negotiate(a, b); break;
-      case Command.surrender: this.#winner = 1; break;
+      case Command.surrender: this.finish(1); break;
     }
     return Reject.ok;
   }

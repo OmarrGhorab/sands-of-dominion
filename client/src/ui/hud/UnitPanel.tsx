@@ -39,7 +39,7 @@ function UnitDetails({ unit }: { unit: UnitInfo }): JSX.Element {
   const def = UNITS[unit.kind]!;
   const meters: [MessageKey, IconName, number][] = [["unit.health", "heart", unit.hp], ["unit.morale", "morale", unit.morale], ["unit.stamina", "stamina", unit.stamina]];
   return (
-    <div class="sod-details">
+    <div class="sod-details is-unit">
       <span class="sod-details-icon"><Icon name={unitIcon(unit.kind)} /></span>
       <div class="sod-details-head"><h3>{text.unit(unit.kind)}</h3><p class="sod-second">{text.t("unit.level", { level: unit.level + 1 })}</p></div>
       <div class="sod-meters">

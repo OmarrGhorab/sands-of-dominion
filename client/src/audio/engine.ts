@@ -88,6 +88,8 @@ export class AudioEngine {
   silenceBeds(): void { for (const name of this.#beds.keys()) this.setBed(name, 0); }
 
   async #start(): Promise<void> {
+    // Some keys, such as Escape, do not count as a gesture that may start sound.
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
     if (this.#ctx) { if (this.#ctx.state === "suspended" && !document.hidden) await this.#ctx.resume(); return; }
     const ctx = (this.#ctx = new AudioContext({ latencyHint: "interactive" }));
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 8, attack: 0.004, release: 0.2 });
