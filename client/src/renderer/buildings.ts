@@ -3,6 +3,7 @@ import { BUILDINGS, type BuildingKey } from "../generated/data";
 import { BuildingFlag, BuildingRecord, Fog, NEUTRAL } from "../generated/interface";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
+import { coarse, COARSE_ZOOM } from "./coarse";
 import { debrisOf, type Debris } from "./debris";
 import type { Particles } from "./effects";
 import { fireAt, smokeAt, dustRing } from "./emitters";
@@ -46,7 +47,10 @@ function placeOn(site: Site, at: readonly [number, number, number]): [number, nu
 export class Buildings {
   readonly sites = new Map<number, Site>();
   drawn = 0;
-  private readonly batches: Batches;
+  private readonly fine: Batches;
+  private readonly far: Batches;
+  /** The set that the current zoom calls for. */
+  private batches: Batches;
   private readonly crops: Batches;
   private readonly byTile = new Map<number, Site>();
   private readonly ruins: Ruin[] = [];
@@ -56,7 +60,8 @@ export class Buildings {
   private smoke = 0;
 
   constructor(private readonly stage: Stage, private readonly particles: Particles, private readonly debris: Debris) {
-    this.batches = new Batches(stage, stage.stillSurface);
+    this.fine = this.batches = new Batches(stage, stage.stillSurface);
+    this.far = new Batches(stage, stage.stillSurface, true, 0, coarse);
     this.crops = new Batches(stage, stage.stillSurface);
   }
 
@@ -153,7 +158,8 @@ export class Buildings {
   }
 
   dispose(): void {
-    this.batches.dispose();
+    this.fine.dispose();
+    this.far.dispose();
     this.crops.dispose();
   }
 
@@ -183,8 +189,8 @@ export class Buildings {
 
   private fill(): void {
     const { rig, settings, library } = this.stage;
-    this.batches.begin();
-    this.crops.begin();
+    this.batches = rig.currentZoom < COARSE_ZOOM ? this.far : this.fine;
+    for (const batches of [this.fine, this.far, this.crops]) batches.begin();
     this.drawn = 0;
     for (const site of this.sites.values()) {
       const def = BUILDINGS[site.kind]!;
@@ -214,8 +220,7 @@ export class Buildings {
       else if (def.key === "orchard" && !model.materials.has("foliage")) this.trees(site);
     }
     for (const ruin of this.ruins) this.ruin(ruin);
-    this.batches.end();
-    this.crops.end();
+    for (const batches of [this.fine, this.far, this.crops]) batches.end();
   }
 
   private scaffold(site: Site, height: number, done: number): void {

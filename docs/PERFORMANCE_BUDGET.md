@@ -27,6 +27,11 @@ Reference machine: Intel Core i5-12400F, Radeon RX 6600 XT, 16 GB, Chromium, 192
 
 The simulation runs in a worker and never holds up a frame.
 
+## Measured: triangles
+
+The demonstration settlement in a window of 1280×900 at zoom 0.45, with shadows, counted by the renderer on 2027-01-01: 2,339,000
+triangles with full models, 1,588,000 with the coarse ones.
+
 ## Measured: simulation
 
 `node tools/testing/benchmark.mjs` on 2027-01-01: shared cloud machine, 4 cores of an Intel Xeon at 2.10 GHz, Node 22.24, the

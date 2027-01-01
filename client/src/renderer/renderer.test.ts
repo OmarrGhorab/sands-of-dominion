@@ -4,11 +4,13 @@ import { Fixture } from "../../dev/fixture";
 import { BUILDINGS } from "../generated/data";
 import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag } from "../generated/interface";
 import { View } from "../game/view";
+import { coarse } from "./coarse";
 import { Ground } from "./ground";
 import { ModelBuilder, STRIDE } from "./model";
 import { Motion, motionOf } from "./motion";
 import { hitBox, hitGround } from "./picking";
 import { HEIGHT_STEP, yawOfFacing, yawOfRotation } from "./scale";
+import { standIn } from "./standins";
 import { presence, shortTurn, Tracks } from "./tracks";
 import { footprint, openSides, yawOfSide } from "./walls";
 
@@ -167,4 +169,30 @@ test("the bench fixture makes valid views of the demonstration settlement", () =
   expect(fixture.view(2).tiles.count).toBe(0);
   const stress = new Fixture("stress").view(0);
   expect(stress.units.count).toBeGreaterThanOrEqual(3000);
+});
+
+describe("coarse models", () => {
+  const box = (model: ReturnType<typeof coarse>) => {
+    const points = Array.from({ length: model.vertices.length / STRIDE }, (_, i) => model.vertices.subarray(i * STRIDE, i * STRIDE + 3));
+    return [0, 1, 2].map((axis) => [Math.min(...points.map((p) => p[axis]!)), Math.max(...points.map((p) => p[axis]!))] as const);
+  };
+
+  test("small steps and bars go, and the outline stays", () => {
+    const builder = new ModelBuilder().add(new BoxGeometry(6, 5, 6), "stone", "", new Matrix4().makeTranslation(0, 2.5, 0));
+    for (let i = 0; i < 20; i++) builder.add(new BoxGeometry(0.1, 0.1, 0.1), "wood", "", new Matrix4().makeTranslation(-2 + i * 0.2, 5.05, 0));
+    const fine = builder.build(), made = coarse(fine);
+    expect(fine.index.count / 3).toBe(12 + 20 * 12);
+    expect(made.index.count / 3).toBeLessThan(40);
+    box(made).forEach(([low, high], axis) => {
+      expect(Math.abs(low - box(fine)[axis]![0])).toBeLessThan(0.16);
+      expect(Math.abs(high - box(fine)[axis]![1])).toBeLessThan(0.16);
+    });
+  });
+
+  test("a crown keeps its size with half the leaves", () => {
+    const fine = standIn("tree_a"), made = coarse(fine);
+    expect(made.index.count).toBeLessThan(fine.index.count * 0.7);
+    expect(box(made)[1]![1]).toBeGreaterThan(box(fine)[1]![1] * 0.9);
+    expect(Math.max(...made.index.array)).toBeLessThan(made.vertices.length / STRIDE);
+  });
 });

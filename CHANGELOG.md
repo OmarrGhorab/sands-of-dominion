@@ -4,6 +4,8 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
+  fewer triangles for the same picture.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

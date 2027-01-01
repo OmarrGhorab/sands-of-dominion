@@ -17,7 +17,10 @@ The target is 2,000 soldiers, 1,000 villagers and 500 buildings at 60 FPS, in We
 - **Positions ease from where a unit is on screen** to its newest reported position, over the measured time between views.
 - **Particles are formulas.** The CPU writes a puff once; the vertex shader flies it.
 - **Occlusion is baked**: rays per model vertex at load, and a blurred footprint on the ground. No screen-space pass.
-- **Far level of detail** is the simple stand-in shape. It also covers a model that has not loaded.
+- **Less detail from high up.** The camera has no perspective, so everything on screen is equally far away and the zoom alone
+  decides. Below 0.45 buildings and plants use coarse copies (`coarse.ts`), made in the browser from the full model: points in
+  one cell of 0.3 m become one, and every second leaf goes while the others grow. Nothing more to download or to keep in step.
+- **A stand-in shape** covers a model that has not loaded.
 - **A lost device** rebuilds all layers on the same canvas from the kept tiles and the last view.
 
 **Assumptions about views**, to check against the engine: `hp`, `progress`, `work`, `fire` and `morale` run from 0 to 255;

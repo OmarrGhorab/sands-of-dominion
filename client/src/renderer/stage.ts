@@ -43,14 +43,14 @@ export class Batches {
   private readonly all = new Map<string, Batch>();
   private readonly offs: (() => void)[] = [];
 
-  constructor(private readonly stage: Stage, private readonly material: MeshStandardNodeMaterial, private readonly castShadow = true, private readonly order = 0) {}
+  constructor(private readonly stage: Stage, private readonly material: MeshStandardNodeMaterial, private readonly castShadow = true, private readonly order = 0, private readonly reshape: (model: Model) => Model = (model) => model) {}
 
   /** `fixed` supplies a model that is not in the library. */
   get(key: string, fixed?: () => Model): Batch {
     let batch = this.all.get(key);
     if (!batch) {
-      const made = new Batch(this.stage.scene, fixed ? fixed() : this.stage.library.get(key), this.material, { castShadow: this.castShadow, order: this.order });
-      if (!fixed) this.offs.push(this.stage.library.onChange(key, (model) => made.setModel(model)));
+      const made = new Batch(this.stage.scene, fixed ? fixed() : this.reshape(this.stage.library.get(key)), this.material, { castShadow: this.castShadow, order: this.order });
+      if (!fixed) this.offs.push(this.stage.library.onChange(key, (model) => made.setModel(this.reshape(model))));
       this.all.set(key, made);
       batch = made;
     }
