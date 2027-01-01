@@ -30,6 +30,8 @@ export interface MenuOptions extends Services {
   online?: OnlineApi;
   onStart: (setup: SkirmishSetup, tutorial: boolean) => void;
   onMission?: (id: string) => void;
+  /** Opens the finished castle that shows the whole game at once. */
+  onShowcase?: () => void;
   onLoad: (id: string) => void;
 }
 type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
@@ -47,6 +49,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
+    ...(options.onShowcase ? [{ icon: "building.keep" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
     { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
     { icon: "load", label: text.t("main.load"), act: () => go("load") }, { icon: "settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "credits", label: text.t("main.credits"), act: () => go("credits") },
   ];

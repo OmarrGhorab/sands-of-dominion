@@ -49,7 +49,13 @@ pub fn World.assign_work(mut w: World, player: i32) {
         let u = w.units[ix(s)]
         if u.live && u.owner == player && u.kind == U_VILLAGER && w.jobs[ix(s)].place == 0 && w.jobs[ix(s)].state != JOB_FLEE && w.jobs[ix(s)].amount == 0 { free.push(s) }
     }
-    if free.is_empty() { return }
+    if free.is_empty() {
+        // Everybody has work, so a site borrows a hand from the nearest workplace.
+        let hand = w.borrow_hand(player)
+        if hand < 0 { return }
+        w.release_job(hand)
+        free.push(hand)
+    }
     // Sites first, then work in the order the buildings were raised.
     for pass in 0..2 { for slot in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(slot)]
@@ -71,6 +77,24 @@ pub fn World.assign_work(mut w: World, player: i32) {
         w.set_job(who, if pass == 0 { JOB_BUILD } else { JOB_TO_WORK }, 0)
         w.go_to_building(who, slot)
     } }
+}
+
+/// The worker nearest to a site without builders, or -1. People who carry something finish their way first.
+priv fn World.borrow_hand(w: World, player: i32) -> i32 {
+    for b in w.buildings {
+        if !b.live || b.owner != player || b.done || b.paused || b.assigned >= 2 { continue }
+        let best: i32 = -1
+        let best_d: i32 = std.i32.MAX
+        for s in 0..w.units.len().to_i32() {
+            let u = w.units[ix(s)]
+            let j = w.jobs[ix(s)]
+            if !u.live || u.owner != player || u.kind != U_VILLAGER || j.amount > 0 || j.state == JOB_BUILD || j.state == JOB_FLEE || j.place == 0 { continue }
+            let d = b.distance(u.x, u.y)
+            if d < best_d { best_d = d; best = s }
+        }
+        if best >= 0 { return best }
+    }
+    -1
 }
 
 /// One villager, a few times per second. `dt` is the ticks since the last call.

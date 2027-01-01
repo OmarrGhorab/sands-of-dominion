@@ -1,0 +1,158 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { MatchModel } from "../src/input/model";
+import { BUILDINGS, UNITS } from "../src/generated/data";
+import type { World } from "../src/renderer";
+import type { LocalMatch } from "../src/simulation/local";
+
+/**
+ * The first playable demonstration, driven like a player drives it: mouse, keys and the game's own buttons. `window.sod`
+ * only tells where things are on screen and how the world answered.
+ */
+declare global { interface Window { sod: { match: LocalMatch; world: World; hud: { model: MatchModel } } } }
+
+const TILE = 1024;
+
+/** Where a ground point is on screen. The camera is orthographic, so three picks give the whole mapping. */
+async function screen(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  return page.evaluate(([x, y]) => {
+    const { world } = window.sod;
+    const at = { x: innerWidth / 2, y: innerHeight / 2 };
+    for (let i = 0; i < 6; i++) {
+      const o = world.pick(at.x, at.y), a = world.pick(at.x + 20, at.y), b = world.pick(at.x, at.y + 20);
+      if (!o || !a || !b) throw new Error("Nothing under the pointer");
+      const ax = (a.x - o.x) / 20, ay = (a.y - o.y) / 20, bx = (b.x - o.x) / 20, by = (b.y - o.y) / 20;
+      const det = ax * by - ay * bx;
+      at.x += ((x! - o.x) * by - (y! - o.y) * bx) / det;
+      at.y += ((y! - o.y) * ax - (x! - o.x) * ay) / det;
+    }
+    return at;
+  }, [x, y]);
+}
+const tile = (page: Page, x: number, y: number) => screen(page, (x + 0.5) * TILE, (y + 0.5) * TILE);
+const look = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => window.sod.world.camera.moveTo(x! * 1024, y! * 1024, true), [x, y]);
+const army = (page: Page) => page.evaluate(() => window.sod.hud.model.units((kind, owner) => owner === 0 && kind !== 0).map(({ id, kind, x, y }) => ({ id, kind, x, y })));
+const buildings = (page: Page, kind: number, owner = 0) => page.evaluate(([kind, owner]) => window.sod.hud.model.buildings((k, o) => k === kind && o === owner).map(({ id, x, y, progress }) => ({ id, x, y, progress })), [kind, owner] as const);
+const kindOf = (key: string) => BUILDINGS.findIndex((def) => def.key === key);
+
+async function open(page: Page, url = "/?play&sharpness=0.25"): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
+  await page.goto(url);
+  return errors;
+}
+async function ready(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined && window.sod.match.tick > 5, undefined, { timeout: 45_000 });
+}
+
+test("the camera moves, zooms and turns", async ({ page }) => {
+  const errors = await open(page);
+  await ready(page);
+  const camera = () => page.evaluate(() => { const { x, y, zoom, rotation } = window.sod.world.camera; return { x, y, zoom, rotation }; });
+  const before = await camera();
+  await page.keyboard.down("KeyD");
+  await expect.poll(async () => { const now = await camera(); return Math.hypot(now.x - before.x, now.y - before.y); }).toBeGreaterThan(2 * TILE);
+  await page.keyboard.up("KeyD");
+  await page.mouse.move(640, 300);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(async () => (await camera()).zoom).toBeLessThan(before.zoom * 0.95);
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await camera()).rotation).not.toBe(before.rotation);
+  expect(errors).toEqual([]);
+});
+
+test("soldiers are boxed, ordered and march", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  const spears = (await army(page)).filter((unit) => unit.y > 85 * TILE && unit.y < 89 * TILE);
+  await look(page, 56, 86);
+  const points = await Promise.all(spears.map((unit) => screen(page, unit.x, unit.y)));
+  const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
+  await page.mouse.move(Math.max(4, Math.min(...xs) - 12), Math.min(...ys) - 24);
+  await page.mouse.down();
+  await page.mouse.move(Math.max(...xs) + 12, Math.min(530, Math.max(...ys) + 12), { steps: 4 });
+  await page.mouse.up();
+  const chosen = await page.evaluate(() => [...window.sod.hud.model.selection.value.units]);
+  expect(chosen.length).toBeGreaterThan(10);
+  const goal = await tile(page, 48, 82);
+  await page.mouse.click(goal.x, goal.y, { button: "right" });
+  await page.evaluate(() => window.sod.match.setSpeed(4));
+  await expect.poll(async () => {
+    const there = (await army(page)).filter((unit) => chosen.includes(unit.id));
+    return there.filter((unit) => Math.hypot(unit.x - 48.5 * TILE, unit.y - 82.5 * TILE) < 7 * TILE).length / there.length;
+  }, { timeout: 40_000 }).toBeGreaterThan(0.7);
+});
+
+test("a house and a wall are built, and soldiers recruited", async ({ page }) => {
+  await open(page);
+  await ready(page);
+  await page.evaluate(() => window.sod.match.setSpeed(4));
+  const houses = (await buildings(page, kindOf("house"))).length;
+  await look(page, 46, 88);
+  await page.getByRole("tab", { name: "Town" }).click();
+  await page.getByRole("button", { name: /^House/ }).click();
+  let at = await tile(page, 44, 90);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await buildings(page, kindOf("house"))).length).toBe(houses + 1);
+  await expect.poll(async () => (await buildings(page, kindOf("house"))).every((house) => house.progress === 255), { timeout: 30_000 }).toBe(true);
+
+  const walls = (await buildings(page, kindOf("sandstone_wall"))).length;
+  await page.getByRole("tab", { name: "Castle" }).click();
+  await page.getByRole("button", { name: /^Sandstone wall/ }).click();
+  at = await tile(page, 42, 94);
+  const end = await tile(page, 47, 94);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await buildings(page, kindOf("sandstone_wall"))).length).toBe(walls + 6);
+
+  const soldiers = (await army(page)).length;
+  const barracks = (await buildings(page, kindOf("barracks")))[0]!;
+  await look(page, barracks.x + 2, barracks.y + 2);
+  const spot = await page.evaluate((id) => {
+    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if (window.sod.world.pick(x, y)?.building === id) return { x, y: y + 8 };
+    throw new Error("The barracks are not on screen");
+  }, barracks.id);
+  await page.mouse.click(spot.x, spot.y);
+  await page.getByRole("button", { name: /^Militia/ }).click();
+  await expect.poll(async () => (await army(page)).length, { timeout: 30_000 }).toBeGreaterThan(soldiers);
+});
+
+test("the catapult breaks the outpost's wall, and the match is saved and continued", async ({ page }, info) => {
+  await open(page);
+  await ready(page);
+  await page.evaluate(() => window.sod.match.setSpeed(4));
+  const CATAPULT = UNITS.findIndex((def) => def.key === "catapult");
+  const catapult = (await army(page)).find((unit) => unit.kind === CATAPULT)!;
+  await look(page, catapult.x / TILE, catapult.y / TILE + 2);
+  let at = await screen(page, catapult.x, catapult.y);
+  await page.mouse.click(at.x, at.y - 6);
+  expect(await page.evaluate(() => [...window.sod.hud.model.selection.value.units])).toEqual([catapult.id]);
+  const near = await tile(page, 54, 96);
+  await page.mouse.click(near.x, near.y, { button: "right" });
+  const WALL = kindOf("sandstone_wall");
+  await expect.poll(async () => (await buildings(page, WALL, 1)).length, { timeout: 30_000 }).toBeGreaterThan(5);
+  const before = await buildings(page, WALL, 1);
+  const target = before[Math.floor(before.length / 2)]!;
+  await look(page, target.x, target.y);
+  at = await tile(page, target.x, target.y);
+  await page.mouse.click(at.x, at.y - 10, { button: "right" });
+  await expect.poll(async () => (await buildings(page, WALL, 1)).length, { timeout: 50_000 }).toBeLessThan(before.length);
+  await page.screenshot({ path: info.outputPath("siege.png") });
+
+  await page.keyboard.press("F5");
+  await expect(page.getByText("Game saved")).toBeVisible();
+  const saved = await page.evaluate(() => ({ tick: window.sod.match.tick, units: window.sod.hud.model.units((_, owner) => owner === 0).length }));
+  await page.goto("/?sharpness=0.25");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await ready(page);
+  const loaded = await page.evaluate(() => ({ tick: window.sod.match.tick, units: window.sod.hud.model.units((_, owner) => owner === 0).length }));
+  expect(loaded.tick).toBeGreaterThan(saved.tick - 200);
+  expect(Math.abs(loaded.units - saved.units)).toBeLessThan(5);
+  expect((await buildings(page, WALL, 1)).length).toBeLessThan(before.length);
+});

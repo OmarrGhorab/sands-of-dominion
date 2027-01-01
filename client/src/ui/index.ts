@@ -6,6 +6,7 @@ import { SettingsStore } from "./settings";
 
 export type { Services } from "./context";
 export { createHud, type HudHandle, type HudOptions, type MatchClock, type MatchSaves, type Objective } from "./hud";
+export { createFailure, type FailureOptions } from "./screens/failure";
 export { createMenu, configWords, type MenuOptions, type Mission, type SkirmishSetup } from "./screens";
 
 /** Settings, text and sound, shared by the menu and every match. Create them once. */

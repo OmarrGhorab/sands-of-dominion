@@ -5,7 +5,12 @@ namespace sod.sim
 priv const HOME: i32 = 15
 
 priv fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
-    if map == MAPKIND_SHOWCASE && i == 0 { return (size / 2 - 4, size / 2 - 4) }
+    if map == MAPKIND_SHOWCASE {
+        // The castle stands in the middle by the river, and rivals in the corners far from it.
+        let near = HOME + 3
+        let far = size - HOME - 4
+        return match i { 0 => (size / 2 - 4, size / 2 - 4), 1 => (near, near), 2 => (near, far), _ => (far, if i % 2 == 1 { near } else { far }) }
+    }
     // Starts lie on a ring, turned so that two players face each other across the river or the pass.
     let a = i * 256 / max(1, n) + if map == MAPKIND_MOUNTAIN_PASS || map == MAPKIND_RIVER_VALLEY { 0 } else { 32 }
     let r = size * 34 / 100
@@ -20,7 +25,7 @@ priv fn water_depth(seed: u64, size: i32, map: i32, x: i32, y: i32) -> i32 {
         MAPKIND_RIVER_VALLEY => 5 - (x - size / 2 + sway + cosine(y * 256 / size) * size / 12 / 1024).abs()
         MAPKIND_COAST => x - size * 80 / 100 + sway
         MAPKIND_PLAINS => 3 - (y - size / 2 + sway * 2 + cosine(x * 200 / size) * size / 10 / 1024).abs()
-        MAPKIND_SHOWCASE => 6 - (x - size * 74 / 100 + sway + cosine(y * 200 / size) * size / 22 / 1024).abs()
+        MAPKIND_SHOWCASE => 7 - (x - size * 68 / 100 + sway + cosine(y * 200 / size) * size / 22 / 1024).abs()
         _ => -size
     }
 }

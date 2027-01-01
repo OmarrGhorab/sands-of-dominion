@@ -125,7 +125,7 @@ export const ar: Record<MessageKey, Message> = {
   "spectate.watching": "تشاهد", "spectate.hint": "حدّد وحدة أو مبنى لتطّلع عليه.",
   "chat.title": "المحادثة", "chat.write": "اكتب رسالة", "chat.send": "إرسال",
 
-  "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
+  "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.showcase": "القلعة على النهر", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
   "map.oasis": "واحة", "map.river": "وادي النهر", "map.desert": "صحراء مفتوحة", "map.pass": "ممر جبلي", "map.coast": "ساحل", "map.plains": "سهول خضراء", "map.showcase": "خريطة العرض",
   "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة",
   "goods.50": "قليلة", "goods.100": "عادية", "goods.200": "وفيرة", "goods.400": "غنية",
@@ -136,6 +136,7 @@ export const ar: Record<MessageKey, Message> = {
 
   "saves.saveTitle": "حفظ اللعبة", "saves.loadTitle": "تحميل لعبة", "saves.name": "الاسم", "saves.defaultName": "مملكتي", "saves.save": "حفظ", "saves.load": "تحميل", "saves.overwrite": "استبدال", "saves.rename": "إعادة تسمية", "saves.export": "حفظ في ملف", "saves.import": "فتح ملف حفظ", "saves.delete": "حذف", "saves.none": "لا ألعاب محفوظة بعد.",
   "saves.kind.manual": "محفوظة", "saves.kind.quick": "حفظ سريع", "saves.kind.auto": "حفظ تلقائي", "saves.quickName": "حفظ سريع", "saves.autoName": "حفظ تلقائي، اليوم {day}", "saves.saved": "حُفظت اللعبة", "saves.autosaved": "حُفظت اللعبة تلقائيًا", "saves.noQuick": "لا يوجد حفظ سريع بعد",
+  "failure.match": "توقفت المباراة", "failure.match.info": "حدث خلل داخل المباراة ولا يمكن إكمالها. ألعابك المحفوظة سليمة.", "failure.renderer": "لا يستطيع هذا المتصفح رسم العالم", "failure.renderer.info": "تحتاج اللعبة إلى WebGPU أو WebGL 2. حدّث المتصفح أو فعّل تسريع العتاد في إعداداته.", "failure.menu": "القائمة الرئيسية", "failure.load": "حمّل آخر حفظ",
   "saves.failed": "تعذّر الحفظ", "saves.failed.info": "ربما نفدت مساحة التخزين في المتصفح.", "saves.unavailable": "لا يسمح هذا المتصفح بالحفظ هنا. كثيرًا ما تمنعه النوافذ الخاصة.",
   "saves.error.not_a_save": "هذا الملف ليس حفظًا من لعبة رمال السيادة.", "saves.error.damaged": "هذا الحفظ تالف ولا يمكن فتحه.", "saves.error.newer_version": "أُنشئ هذا الحفظ بإصدار أحدث من اللعبة.",
 

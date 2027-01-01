@@ -125,7 +125,7 @@ export const en = {
   "spectate.watching": "Watching", "spectate.hint": "Select a unit or a building to look at it.",
   "chat.title": "Chat", "chat.write": "Write a message", "chat.send": "Send",
 
-  "main.nav": "Main menu", "main.tagline": "Build. Trade. Endure.", "main.continue": "Continue", "main.skirmish": "New skirmish", "main.campaign": "Campaign", "main.online": "Multiplayer", "main.tutorial": "Learn to play", "main.load": "Load game", "main.settings": "Settings", "main.credits": "Credits", "main.version": "Version {version}",
+  "main.nav": "Main menu", "main.tagline": "Build. Trade. Endure.", "main.continue": "Continue", "main.skirmish": "New skirmish", "main.showcase": "The castle by the river", "main.campaign": "Campaign", "main.online": "Multiplayer", "main.tutorial": "Learn to play", "main.load": "Load game", "main.settings": "Settings", "main.credits": "Credits", "main.version": "Version {version}",
   "map.oasis": "Oasis", "map.river": "River valley", "map.desert": "Open desert", "map.pass": "Mountain pass", "map.coast": "Coast", "map.plains": "Green plains", "map.showcase": "Showcase",
   "size.small": "Small", "size.medium": "Medium", "size.large": "Large", "size.huge": "Huge",
   "goods.50": "Few", "goods.100": "Normal", "goods.200": "Plenty", "goods.400": "Rich",
@@ -136,6 +136,7 @@ export const en = {
 
   "saves.saveTitle": "Save game", "saves.loadTitle": "Load game", "saves.name": "Name", "saves.defaultName": "My realm", "saves.save": "Save", "saves.load": "Load", "saves.overwrite": "Overwrite", "saves.rename": "Rename", "saves.export": "Save as a file", "saves.import": "Open a save file", "saves.delete": "Delete", "saves.none": "No saved games yet.",
   "saves.kind.manual": "Saved", "saves.kind.quick": "Quick save", "saves.kind.auto": "Autosave", "saves.quickName": "Quick save", "saves.autoName": "Autosave, day {day}", "saves.saved": "Game saved", "saves.autosaved": "Game saved automatically", "saves.noQuick": "There is no quick save yet",
+  "failure.match": "The match stopped", "failure.match.info": "Something went wrong inside the match and it can't continue. Your saved games are safe.", "failure.renderer": "This browser can't draw the world", "failure.renderer.info": "The game needs WebGPU or WebGL 2. Update the browser, or turn on hardware acceleration in its settings.", "failure.menu": "Main menu", "failure.load": "Load the last save",
   "saves.failed": "Saving failed", "saves.failed.info": "The browser may be out of space.", "saves.unavailable": "This browser doesn't allow saving here. Private windows often block it.",
   "saves.error.not_a_save": "That file isn't a Sands of Dominion save.", "saves.error.damaged": "That save is damaged and can't be opened.", "saves.error.newer_version": "That save was made with a newer version of the game.",
 

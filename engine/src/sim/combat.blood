@@ -579,7 +579,7 @@ priv fn World.loose(mut w: World, slot: i32, x: i32, y: i32, z: i32, target: i32
     let d = length(x - u.x, y - u.y)
     let speed = match def.projectile { PROJECTILEKIND_BOLT => 1100, PROJECTILEKIND_BOULDER => 420, PROJECTILEKIND_JAVELIN => 620, _ => 720 }
     // Spread grows with distance, and a sandstorm doubles it.
-    let wild = (d / (if def.class is .Siege { 26 } else { 34 })) * if w.weather == WEATHER_SANDSTORM { 2 } else { 1 } + 1
+    let wild = (d / (if def.class is .Siege { 48 } else { 34 })) * if w.weather == WEATHER_SANDSTORM { 2 } else { 1 } + 1
     let lead: (i32, i32) = if target != 0 { w.lead_of(target, d / speed) } else { (0i32, 0i32) }
     let tx = clamp(x + lead.0 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)
     let ty = clamp(y + lead.1 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)

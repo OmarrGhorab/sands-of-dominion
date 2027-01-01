@@ -255,6 +255,8 @@ priv fn World.showcase(mut w: World) {
         (B_STONE_QUARRY, -15, 14), (B_LUMBER_CAMP, 3, -16), (B_LUMBER_CAMP, -2, -17), (B_STABLE, 5, 14), (B_ARCHERY_RANGE, 11, 14), (B_HOUSE, -7, 15), (B_HOUSE, -10, 15), (B_HOUSE, -4, 20), (B_HOUSE, -8, 20), (B_HOUSE, 5, 20), (B_HOUSE, 9, 20)
     ]
     for p in outside { let _ = w.place_free(p.0, 0, cx + p.1, cy + p.2, 0, 4) }
+    let trades: [(i32, i32, i32); 6] = [(B_BAKERY, -19, 9), (B_BLACKSMITH, 20, 14), (B_WEAPON_WORKSHOP, 20, 18), (B_TAVERN, -13, 20), (B_TRADING_POST, -17, 24), (B_FISHING_DOCK, 24, 3)]
+    for p in trades { let _ = w.place_free(p.0, 0, cx + p.1, cy + p.2, 0, 5) }
     let _ = w.place_free(B_MOSQUE, 0, cx + 14, cy + 2, 0, 4)
     let _ = w.place_free(B_SIEGE_WORKSHOP, 0, cx + 14, cy + 20, 0, 4)
     for g in 1..GOODS { w.goods[ix(g)] = if GOOD_STORE[ix(g)] == STORE_ARMORY { 20 } else { 140 } }
@@ -269,6 +271,12 @@ priv fn World.showcase(mut w: World) {
     w.muster(U_LIGHT_CAVALRY, 5, 15, 26)
     w.muster(U_CATAPULT, 1, 4, 32)
     w.index_units()
+    // The rival's outpost south of the camp: something to break with the catapult.
+    if w.players[1].alive {
+        for i in -5..6i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, cx - 2 + i, cy + 44, 0, true) }
+        let _ = w.raise(B_ROUND_TOWER, 1, cx - 10, cy + 43, 0, true)
+        let _ = w.raise(B_ROUND_TOWER, 1, cx + 4, cy + 43, 0, true)
+    }
     // Archers on the walls.
     for i in 0..8i32 {
         let along: i32 = if i < 4 { -9 + i * 2 } else { 2 + (i - 4) * 2 }

@@ -47,7 +47,7 @@ priv fn World.mend_castle(mut w: World, p: i32) {
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
         if !b.live || b.owner != p { continue }
-        if b.done && b.hp < b.max_hp && !b.repairing && w.tick - b.hit_at > 8 * SECOND { let _ = w.say(p, COMMAND_REPAIR, w.building_id(s), 0, 0, 0) }
+        if b.done && b.hp < b.max_hp && !b.repairing && w.tick - b.hit_at > 25 * SECOND { let _ = w.say(p, COMMAND_REPAIR, w.building_id(s), 0, 0, 0) }
         if b.role() is .Oil && b.input >= 20 { let _ = w.say(p, COMMAND_POUR_OIL, w.building_id(s), 0, 0, 0) }
     }
 }

@@ -30,6 +30,8 @@ export interface RendererOptions {
   quality?: Quality;
   reducedMotion?: boolean;
   colorblind?: boolean;
+  /** Share of the sharpness, from 0 to 1. Lets tests run where the processor has to draw. */
+  sharpness?: number;
 }
 
 /** `contract.ts` plus what the interface can use once the contract has it. */
@@ -99,11 +101,15 @@ class GameRenderer implements World {
   private before = 0;
   private overlayAge = 0;
   private slow = 0;
+  private counted = 0;
+  private countedFor = 0;
+  private readonly sharpness: number;
   private disposed = false;
   private dust = 0;
 
   constructor(private readonly container: HTMLElement, readonly canvas: HTMLCanvasElement, private readonly options: RendererOptions) {
     this.camera = new Rig(canvas);
+    this.sharpness = options.sharpness ?? 1;
     this.quality = options.quality ?? "auto";
     this.settings = { ...PRESETS[this.quality === "auto" ? "medium" : this.quality], reducedMotion: options.reducedMotion ?? false, colorblind: options.colorblind ?? false };
     this.camera.reducedMotion = this.settings.reducedMotion;
@@ -368,7 +374,7 @@ class GameRenderer implements World {
     if (!this.renderer || this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, this.settings.pixelRatio * Math.max(1, devicePixelRatio > 1 ? 1.25 : 1)));
+    this.renderer.setPixelRatio(this.sharpness * Math.min(devicePixelRatio, 2, this.settings.pixelRatio * Math.max(1, devicePixelRatio > 1 ? 1.25 : 1)));
     this.renderer.setSize(width, height, false);
     this.camera.resize(width, height);
   }
@@ -461,7 +467,10 @@ class GameRenderer implements World {
   private measure(real: number, cpu: number): void {
     const { stats, renderer, layers } = this;
     const { render } = renderer.info;
-    stats.fps = stats.fps ? stats.fps * 0.95 + (1 / Math.max(real, 0.001)) * 0.05 : 1 / Math.max(real, 0.001);
+    // Frames over time, because an average of rates hides the slow frames.
+    this.counted++;
+    this.countedFor += real;
+    if (this.countedFor >= 0.5) { stats.fps = this.counted / this.countedFor; this.counted = this.countedFor = 0; }
     stats.frameMs = stats.frameMs * 0.9 + cpu * 0.1;
     stats.drawCalls = render.drawCalls;
     stats.triangles = render.triangles;
