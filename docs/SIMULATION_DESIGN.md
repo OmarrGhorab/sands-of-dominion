@@ -80,7 +80,8 @@ accepts `edit` commands until `play`.
 | `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
 | `edit` | operation | see below | | |
 
-`edit` works only before `play`. `x, y` are packed as `x \| y << 16`.
+`edit` works only before `play`. `x, y` are packed as `x \| y << 16`. Until then `check_build` tests the ground alone, for
+no realm in particular: an author pays nothing and may build for anyone, anywhere the ground allows.
 
 | Operation | b | c | d |
 |---|---|---|---|

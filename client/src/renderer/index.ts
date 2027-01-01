@@ -37,10 +37,6 @@ export interface RendererOptions {
 /** `contract.ts` plus what the interface can use once the contract has it. */
 export interface World extends WorldRenderer {
   readonly camera: Rig;
-  /** Flag at the rally point of the selected building, in simulation units. */
-  setRally(point: { x: number; y: number } | undefined): void;
-  /** Whether models are still on their way; the scene shows stand-ins meanwhile. */
-  readonly loading: boolean;
 }
 
 const PRESETS: Record<Exclude<Quality, "auto">, Preset> = {
@@ -98,6 +94,7 @@ class GameRenderer implements World {
   private overlay: Overlay = "none";
   private lastView: View | undefined;
   private arrived = 0;
+  private drawn = false;
   private before = 0;
   private overlayAge = 0;
   private slow = 0;
@@ -120,7 +117,7 @@ class GameRenderer implements World {
   }
 
   get loading(): boolean {
-    return this.library.loading;
+    return !this.drawn || this.library.loading;
   }
 
   async start(): Promise<void> {
@@ -409,6 +406,7 @@ class GameRenderer implements World {
     if (this.overlay !== "none" && this.overlayAge > 1) this.paintOverlay();
 
     this.renderer.render(this.scene, camera.camera);
+    this.drawn = true;
     this.measure(real, performance.now() - started);
   }
 

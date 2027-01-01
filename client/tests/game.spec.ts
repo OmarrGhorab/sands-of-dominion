@@ -44,6 +44,7 @@ async function open(page: Page, url = "/?play&sharpness=0.25"): Promise<string[]
 }
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined && window.sod.match.tick > 5, undefined, { timeout: 45_000 });
+  await expect(page.locator(".sod-loading")).toHaveCount(0);
 }
 
 test("the camera moves, zooms and turns", async ({ page }) => {
@@ -119,6 +120,10 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   }, barracks.id);
   await page.mouse.click(spot.x, spot.y);
   await page.getByRole("button", { name: /^Militia/ }).click();
+  await page.getByRole("button", { name: /^Gathering point/ }).click();
+  const flag = await tile(page, barracks.x + 2, barracks.y + 8);
+  await page.mouse.click(flag.x, flag.y);
+  await expect.poll(() => page.evaluate(async (id) => (await window.sod.match.inspect(id))?.[13] ?? -1, barracks.id)).toBeGreaterThan(0);
   await expect.poll(async () => (await army(page)).length, { timeout: 30_000 }).toBeGreaterThan(soldiers);
 });
 
@@ -154,4 +159,36 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   expect(loaded.tick).toBeGreaterThan(saved.tick - 200);
   expect(Math.abs(loaded.units - saved.units)).toBeLessThan(5);
   expect((await buildings(page, WALL, 1)).length).toBeLessThan(before.length);
+});
+
+test("a map is drawn, saved and played", async ({ page }) => {
+  const errors = await open(page, "/?sharpness=0.25");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Map editor").click();
+  await button("New map").click();
+  await button("Open the editor").click();
+  await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined, undefined, { timeout: 45_000 });
+  const water = () => page.evaluate(() => window.sod.hud.model.terrain.reduce((sum, terrain) => sum + (terrain === 7 ? 1 : 0), 0));
+  const before = await water();
+  await button("Water").click();
+  await page.mouse.move(420, 200);
+  await page.mouse.down();
+  await page.mouse.move(560, 260, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(water).toBeGreaterThan(before + 5);
+  const drawn = await water();
+  await button("Name and goals").click();
+  await page.getByLabel("Name", { exact: true }).fill("Two lakes");
+  await button("Done").click();
+  await button("Save and play").click();
+  await page.waitForFunction(() => window.sod?.match.tick > 5, undefined, { timeout: 45_000 });
+  await page.keyboard.press("Escape");
+  await button("Leave match").click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Leave match", exact: true }).click();
+  await button("Map editor").click();
+  await expect(page.getByText("Two lakes")).toBeVisible();
+  await button("Edit").click();
+  await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined, undefined, { timeout: 45_000 });
+  await expect.poll(water).toBe(drawn);
+  expect(errors).toEqual([]);
 });

@@ -31,9 +31,13 @@ export interface WorldRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly camera: CameraRig;
   readonly stats: RenderStats;
+  /** True until the first picture stands and its models have arrived. */
+  readonly loading: boolean;
   update(view: View): void;
   setSelection(units: ReadonlySet<number>, building: number | undefined): void;
   setPlacement(placement: Placement | undefined): void;
+  /** Flag at the rally point of the selected building, in simulation units. */
+  setRally(point: { x: number; y: number } | undefined): void;
   /** Marks where an order went. */
   showOrder(x: number, y: number, kind: "move" | "attack"): void;
   setOverlay(overlay: Overlay): void;

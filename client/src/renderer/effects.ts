@@ -86,7 +86,8 @@ export class Particles {
   }
 
   update(): void {
-    this.mesh.visible = this.air.time.value < this.latest;
+    // Until the sheets arrive a placeholder stands in for them, and every puff would be a solid square.
+    this.mesh.visible = this.sheets.version > 0 && this.air.time.value < this.latest;
     if (this.to <= this.from) return;
     this.buffer.clearUpdateRanges();
     this.buffer.addUpdateRange(this.from, this.to - this.from);

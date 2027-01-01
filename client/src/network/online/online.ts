@@ -1,10 +1,11 @@
 import { batch, signal } from "@preact/signals";
 import type { GameLink } from "../../game/contract";
+import type { MapRules } from "../../game/edit";
 import { engineVersion } from "../../simulation/load";
 import type { Recorded, Recording } from "../../simulation/protocol";
 import {
   OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type LeaderboardRow, type MatchRow, type OnlineApi, type Room, type RoomMode,
-  type RoomSeat, type RoomSettings, type RoomSummary,
+  type RoomSeat, type RoomSettings, type RoomSummary, type SharedMapRow,
 } from "../contract";
 import { Api } from "./api";
 import { OnlineLink } from "./link";
@@ -162,6 +163,11 @@ export class Online implements OnlineApi {
     });
   }
 
+  maps(search: string): Promise<readonly SharedMapRow[]> { return this.api.maps({ search }); }
+  downloadMap(id: string): Promise<Uint8Array<ArrayBuffer>> { return this.api.downloadMap(id); }
+  async shareMap(file: Uint8Array<ArrayBuffer>, { name, size, rules }: { name: string; size: number; rules?: MapRules }): Promise<void> {
+    await this.api.uploadMap(file, { name, size, description: rules?.description ?? "", public: true });
+  }
   async replay(match: string): Promise<Recording> {
     const file = JSON.parse(await this.api.replay(match)) as { engine: string; config: number[]; ticks: number; commands: [number, number, number[]][] };
     if (file.engine !== await engineVersion()) throw new OnlineError("version_mismatch");

@@ -311,3 +311,15 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 .sod-timeline { inline-size: min(44em, 100% - 2em); inset-inline: 1em; flex-wrap: nowrap; }
 .sod-timeline .sod-slider-row { flex: 1; grid-template-columns: minmax(8em, 1fr) 4em; }
 .sod-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-block: 0.7em; }
+
+/* Map editor. */
+.sod-swatch { inline-size: 3em; block-size: 2.4em; border: 1px solid var(--sod-trim); border-radius: 3px; }
+.sod-swatch.is-sand { background: #c8a46a; } .sod-swatch.is-dune { background: #d8b77a; } .sod-swatch.is-grass { background: #7a9454; } .sod-swatch.is-fertile { background: #688a46; } .sod-swatch.is-rock { background: #8c7a64; }
+.sod-swatch.is-cliff { background: #625242; } .sod-swatch.is-shallow { background: #4e9eac; } .sod-swatch.is-water { background: #348498; } .sod-swatch.is-deep { background: #22627a; } .sod-swatch.is-road { background: #b0946c; }
+.sod-editor-buildings { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8em; block-size: 100%; }
+.sod-editor-buildings > [role="group"] { display: grid; grid-template-columns: repeat(2, auto); align-content: center; gap: 0.35em; }
+.sod-editor-map { display: flex; flex-direction: column; justify-content: space-between; gap: 0.4em; }
+.sod-editor-map h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 15em; }
+.sod-editor-actions { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.sod-rules { display: grid; gap: var(--sod-s3); align-content: start; }
+.sod-rules .sod-goals li { display: flex; align-items: center; justify-content: space-between; }

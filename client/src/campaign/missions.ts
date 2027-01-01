@@ -1,5 +1,6 @@
 import { BUILDINGS, DIFFICULTIES, GOODS, PERSONALITIES, type BuildingKey, type GoodKey, type PersonalityKey } from "../generated/data";
-import { Command, Controller, MapKind, OBJECTIVES, Relation } from "../generated/interface";
+import { begin } from "../game/edit";
+import { Controller, MapKind } from "../generated/interface";
 import type { Start } from "../simulation/protocol";
 
 type Text = Record<"en" | "ar", string>;
@@ -16,9 +17,6 @@ export interface Mission {
   /** One text for each objective, in the engine's order. */
   goals: readonly Text[];
 }
-
-/** Operations of the `edit` command. */
-export const Edit = { tile: 0, building: 1, units: 2, stock: 3, objective: 4, play: 5, erase: 6, relation: 7 } as const;
 
 type Difficulty = (typeof DIFFICULTIES)[number];
 interface Rival { lord: PersonalityKey; difficulty: Difficulty; peace?: boolean }
@@ -43,7 +41,6 @@ const RIVAL_TEAM = 1;
 
 function mission(plan: Plan, before: string | undefined): Mission {
   const rivals = plan.rivals ?? [];
-  const edit = (op: number, a = 0, b = 0, c = 0): number[] => [Command.edit, op, a, b, c, 0];
   const subject = (goal: Goal): number => (goal.kind === "stock_good" ? GOODS.findIndex((good) => good.key === goal.good) : goal.kind === "own_buildings" ? BUILDINGS.findIndex((building) => building.key === goal.building) : 0);
   return {
     id: plan.id, title: plan.title, briefing: plan.briefing, map: plan.map, goals: plan.goals.map((goal) => goal.text),
@@ -54,11 +51,10 @@ function mission(plan: Plan, before: string | undefined): Mission {
         Controller.human, HUMAN_TEAM, 0, DIFFICULTIES.indexOf("normal"),
         ...rivals.flatMap((rival, i) => [Controller.computer, plan.feud ? RIVAL_TEAM + i : RIVAL_TEAM, PERSONALITIES.indexOf(rival.lord), DIFFICULTIES.indexOf(rival.difficulty)]),
       ],
-      setup: [
-        ...rivals.flatMap((rival, i) => (rival.peace ? [edit(Edit.relation, 0, i + 1, Relation.peace)] : [])),
-        ...plan.goals.map((goal) => edit(Edit.objective, OBJECTIVES.indexOf(goal.kind), subject(goal), goal.kind === "defeat_rivals" ? 0 : goal.amount)),
-        edit(Edit.play),
-      ],
+      setup: begin({
+        peace: rivals.flatMap((rival, i) => (rival.peace ? [i + 1] : [])),
+        goals: plan.goals.map((goal) => ({ kind: goal.kind, what: subject(goal), amount: goal.kind === "defeat_rivals" ? 0 : goal.amount })),
+      }),
     },
   };
 }

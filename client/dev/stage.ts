@@ -12,6 +12,7 @@ const TILE = 34;
 export class Stage implements WorldRenderer {
   readonly canvas = document.createElement("canvas");
   readonly stats: RenderStats = { backend: "webgl2", fps: 60, frameMs: 4, drawCalls: 3, triangles: 0, units: 0, buildings: 0 };
+  readonly loading = false;
   readonly camera: CameraRig;
   #x = 46 * UNITS_PER_TILE;
   #y = 52 * UNITS_PER_TILE;
@@ -47,6 +48,7 @@ export class Stage implements WorldRenderer {
   setSelection(units: ReadonlySet<number>, building: number | undefined): void { this.#units = units; this.#building = building; }
   setPlacement(placement: Placement | undefined): void { this.#placement = placement; }
   showOrder(x: number, y: number, kind: "move" | "attack"): void { this.#marks.push({ x, y, kind, at: performance.now() }); }
+  setRally(): void {}
   setOverlay(): void {}
   setQuality(): void {}
   setReducedMotion(): void {}

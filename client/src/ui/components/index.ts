@@ -4,6 +4,7 @@ export { CostLine, CostList, costOf, missing } from "./Cost";
 export { Dialog } from "./Dialog";
 export { Icon } from "./Icon";
 export { KeyCap } from "./KeyCap";
+export { Loading } from "./Loading";
 export { Minimap, MinimapPainter } from "./Minimap";
 export { Panel, PanelTitle, Studs } from "./Panel";
 export { ProgressBar, toneOf } from "./ProgressBar";

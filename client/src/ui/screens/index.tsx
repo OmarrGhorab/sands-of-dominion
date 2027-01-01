@@ -14,6 +14,7 @@ import { mount } from "../mount";
 import { OnlineBanner } from "./online/Banner";
 import { Invitations } from "./online/Invitations";
 import { OnlineScreen } from "./online/Online";
+import { MapsScreen } from "./Maps";
 import { SavesView } from "./Saves";
 import { SettingsView } from "./Settings";
 import { SkirmishScreen } from "./Skirmish";
@@ -37,8 +38,11 @@ export interface MenuOptions extends Services {
   onShowcase?: () => void;
   onLoad: (id: string) => void;
   onReplay?: (recording: Recording) => void;
+  /** Opens the editor on a new map, or on one from the store. */
+  onEdit?: (map: SkirmishSetup | string) => void;
+  onPlayMap?: (id: string) => void;
 }
-export type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
+export type Screen = "main" | "skirmish" | "maps" | "newMap" | "campaign" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
   return <svg class="sod-backdrop" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACKDROP }} />;
@@ -53,6 +57,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
+    ...(options.onEdit ? [{ icon: "graphics" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
     ...(options.onShowcase ? [{ icon: "building.keep" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
     { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
     { icon: "load", label: text.t("main.load"), act: () => go("load") }, { icon: "settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "credits", label: text.t("main.credits"), act: () => go("credits") },
@@ -109,6 +114,8 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
     <div class="sod-menu-screen">
       <Backdrop /><Main options={options} go={go} />
       {screen.value === "skirmish" && <SkirmishScreen onBack={back} onStart={(setup) => options.onStart(setup, false)} />}
+      {screen.value === "maps" && <MapsScreen store={options.saves} online={options.online} onNew={() => go("newMap")} onPlay={(id) => options.onPlayMap?.(id)} onEdit={(id) => options.onEdit?.(id)} onBack={back} />}
+      {screen.value === "newMap" && <SkirmishScreen editor onBack={() => go("maps")} onStart={(setup) => options.onEdit?.(setup)} />}
       {screen.value === "campaign" && <Campaign options={options} onBack={back} />}
       {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
       {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}

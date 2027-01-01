@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
+import type { MapRules } from "../game/edit";
 import type { Recording } from "../simulation/protocol";
 import type { MatchInfo, MatchResult, MatchState } from "./online/messages";
 
@@ -37,6 +38,8 @@ export interface Invitation { from: string; code: string; room: string }
 export interface Friend { id: string; name: string; status: "offline" | "online" | "in_match"; /** A request waiting for an answer. */ pending?: "incoming" | "outgoing" }
 export interface LeaderboardRow { rank: number; id: string; name: string; rating: number; wins: number; losses: number }
 export interface MatchRow { id: string; playedAt: number; map: number; mode: RoomMode; seconds: number; won: boolean; ratingChange: number; opponents: readonly string[]; hasReplay: boolean }
+
+export interface SharedMapRow { id: string; name: string; description: string; author: string; size: number; downloads: number }
 
 export interface OnlineApi {
   readonly connection: ReadonlySignal<ConnectionState>;
@@ -93,4 +96,9 @@ export interface OnlineApi {
   history(): Promise<readonly MatchRow[]>;
   /** Rejects with `version_mismatch` when other rules played the match. */
   replay(match: string): Promise<Recording>;
+  /** Maps other players have shared. */
+  maps(search: string): Promise<readonly SharedMapRow[]>;
+  downloadMap(id: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** Puts a map file where everybody can find it. */
+  shareMap(file: Uint8Array<ArrayBuffer>, map: { name: string; size: number; rules?: MapRules }): Promise<void>;
 }

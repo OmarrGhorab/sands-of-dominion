@@ -238,7 +238,7 @@ export class Landscape {
       color.assign(mix(color, mix(paint("#6E8438"), paint("#8D8D44"), middle.g).mul(light(grass)), bank.mul(0.8).mul(isDune.oneMinus())));
       const field = mix(paint("#7D6138"), paint("#6F7D36"), smoothstep(0.42, 0.66, grass.x.mul(0.5).add(middle.r.mul(0.5))).mul(air.lushness));
       color.assign(mix(color, field.mul(light(soil)), isFertile.mul(0.94)));
-      color.assign(mix(color, mix(paint("#A97C49"), paint("#C99C63"), middle.r).mul(light(road)), isRoad.mul(0.92)));
+      color.assign(mix(color, mix(paint("#8A6A45"), paint("#A5845A"), middle.r).mul(light(road)), isRoad.mul(0.94)));
       const stone = mix(paint("#C79F66"), paint("#E3C492"), rock.y).mul(light(rock));
       color.assign(mix(color, stone, isRock));
       color.mulAssign(mix(vec3(1), vec3(0.62, 0.55, 0.45), contact.mul(contact).mul(0.9)));
