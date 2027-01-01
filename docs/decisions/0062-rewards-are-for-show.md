@@ -7,8 +7,8 @@ counts them from what the simulation reports. `data/progression.json` holds ever
 get generated copies of it.
 
 - A match gives experience for its minutes (up to 40), for the share of rivals outlasted, and for every realm broken. Matches
-  under five minutes and matches without human rivals give none. Rooms give half and no missions, because friends
-  can arrange their results there.
+  under five minutes and matches without human rivals give none. Private rooms give half and no missions, because
+  friends can arrange their results there.
 - Each week brings three missions, the same for everybody: one for playing, one for fighting, one for coming far. They change on
   Monday at 00:00 UTC. All three together add a bonus and count as a full week, which opens rewards of its own.
 - Each level needs 100 more than the last. Level 50 is the top.
