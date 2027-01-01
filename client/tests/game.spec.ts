@@ -114,12 +114,15 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   const soldiers = (await army(page)).length;
   const barracks = (await buildings(page, kindOf("barracks")))[0]!;
   await look(page, barracks.x + 2, barracks.y + 2);
+  // Nobody may walk in front of the barracks between finding them and the click.
+  await page.evaluate(() => window.sod.match.setPaused(true));
   const spot = await page.evaluate((id) => {
-    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if (window.sod.world.pick(x, y)?.building === id) return { x, y: y + 8 };
+    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if ([y, y + 8].every((at) => window.sod.world.pick(x, at)?.building === id)) return { x, y: y + 8 };
     throw new Error("The barracks are not on screen");
   }, barracks.id);
   await page.mouse.click(spot.x, spot.y);
   await page.getByRole("button", { name: /^Militia/ }).click();
+  await page.evaluate(() => window.sod.match.setPaused(false));
   await page.getByRole("button", { name: /^Gathering point/ }).click();
   const flag = await tile(page, barracks.x + 2, barracks.y + 8);
   await page.mouse.click(flag.x, flag.y);
