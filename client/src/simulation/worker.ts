@@ -55,7 +55,7 @@ class Match {
   publish(tickMs: number): void {
     const words = this.#sim.view(this.#viewer, this.#whole);
     this.#whole = false;
-    post({ kind: "view", words, tickMs }, [words.buffer]);
+    post({ kind: "view", words, tickMs, bytes: this.#sim.bytes }, [words.buffer]);
   }
 
   #step(): void {

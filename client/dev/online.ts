@@ -8,6 +8,7 @@ import { OnlineError, type Account, type ChatMessage, type ConnectionState, type
 export class FixtureOnline implements OnlineApi {
   readonly connection = signal<ConnectionState>("online");
   readonly account = signal<Account | undefined>(undefined);
+  readonly latency = signal<number | undefined>(38);
   readonly room = signal<Room | undefined>(undefined);
   readonly chat = signal<readonly ChatMessage[]>([]);
   readonly reconnectSeconds = signal<number | undefined>(undefined);

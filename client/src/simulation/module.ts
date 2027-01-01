@@ -56,6 +56,9 @@ export class Simulation {
     return made;
   }
 
+  /** What the instance has taken. WebAssembly memory only grows. */
+  get bytes(): number { return this.#sim.memory.buffer.byteLength; }
+
   /** Returns a `Reject` code. */
   command(player: number, words: readonly number[]): number {
     return this.#sim.sod_command(this.#world, player, this.#words(words), words.length);

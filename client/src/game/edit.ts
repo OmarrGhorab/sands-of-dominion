@@ -1,4 +1,4 @@
-import { Command, OBJECTIVES, Relation } from "../generated/interface";
+import { Command, OBJECTIVES, Relation } from "../generated/interface.ts";
 
 /** Operations of the `edit` command, see docs/SIMULATION_DESIGN.md. */
 export const Edit = { tile: 0, building: 1, units: 2, stock: 3, objective: 4, play: 5, erase: 6, relation: 7 } as const;

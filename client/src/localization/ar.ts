@@ -118,7 +118,7 @@ export const ar: Record<MessageKey, Message> = {
   "hint.ready": "وقفت مملكتك على قدميها. حافظ على رضا الناس وامتلاء المخازن، وراقب الأفق.",
 
   "sound.bell": "[جرس إنذار]", "sound.collapse": "[أسوار تنهار]", "sound.boulder": "[ارتطام صخرة]", "sound.ignite": "[اندلاع حريق]", "sound.catapult": "[آلة حصار تقذف]", "sound.gate": "[البوابة تتحرك]", "sound.hooves": "[وقع حوافر]", "sound.swordClash": "[صليل سيوف]",
-  "perf.backend": "الرسوميات", "perf.fps": "إطارات في الثانية", "perf.frame": "زمن الإطار", "perf.draws": "أوامر الرسم", "perf.triangles": "المثلثات", "perf.units": "وحدات مرسومة", "perf.buildings": "مبانٍ مرسومة", "perf.tick": "النبضة", "perf.view": "حجم المشهد",
+  "perf.backend": "الرسوميات", "perf.fps": "إطارات في الثانية", "perf.frame": "زمن الإطار", "perf.draws": "أوامر الرسم", "perf.triangles": "المثلثات", "perf.units": "وحدات مرسومة", "perf.buildings": "مبانٍ مرسومة", "perf.tick": "النبضة", "perf.view": "حجم المشهد", "perf.rules": "القواعد، نبضة واحدة", "perf.memory": "القواعد، الذاكرة", "perf.latency": "الاتصال",
 
   "menu.title": "القائمة", "menu.paused": "اللعبة متوقفة", "menu.resume": "متابعة", "menu.save": "حفظ اللعبة", "menu.load": "تحميل لعبة", "menu.settings": "الإعدادات", "menu.restart": "البدء من جديد", "menu.restart.info": "ستخسر كل ما جرى منذ آخر حفظ.", "menu.surrender": "الاستسلام", "menu.surrender.info": "ستخسر المباراة، ويمكنك متابعة المشاهدة.", "menu.quit": "مغادرة المباراة", "menu.quit.info": "سيضيع كل ما لم تحفظه.",
   "results.victory": "النصر", "results.victory.info": "سقطت آخر رايات العدو، والرمال لك.", "results.defeat": "الهزيمة", "results.defeat.info": "سقط حصنك، والصحراء تذكر من ينهض من جديد.", "results.over": "انتهت المباراة", "results.over.info": "لم يبقَ إلا طرف واحد.",

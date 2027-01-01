@@ -44,6 +44,8 @@ export interface SharedMapRow { id: string; name: string; description: string; a
 export interface OnlineApi {
   readonly connection: ReadonlySignal<ConnectionState>;
   readonly account: ReadonlySignal<Account | undefined>;
+  /** Milliseconds to the server and back. */
+  readonly latency: ReadonlySignal<number | undefined>;
   readonly room: ReadonlySignal<Room | undefined>;
   /** Chat of the current room, or of the lobby outside one. */
   readonly chat: ReadonlySignal<readonly ChatMessage[]>;

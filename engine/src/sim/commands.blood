@@ -10,13 +10,14 @@ pub fn World.command(mut w: World, player: i32, words: [i32]) -> i32 {
     let c = words[3]
     let d = words[4]
     let n = words[5]
-    if n < 0 || n > 2000 || words.len() != 6 + ix(n) { return REJECT_UNKNOWN_COMMAND }
+    if n < 0 || n > MAX_UNITS || words.len() != 6 + ix(n) { return REJECT_UNKNOWN_COMMAND }
     if w.editing { return if kind == COMMAND_EDIT { w.edit(a, b, c, d) } else { REJECT_NOT_AVAILABLE } }
     if !w.players[ix(player)].alive { return REJECT_DEFEATED }
     let units: Vec<i32> = []
+    let named = Vec.filled<bool>(w.units.len(), false)
     for i in 0..ix(n) {
         let s = w.find_unit(words[6 + i])
-        if s >= 0 && w.units[ix(s)].owner == player && w.is_soldier(s) && !w.vigor[ix(s)].broken && !units.contains(s) { units.push(s) }
+        if s >= 0 && !named[ix(s)] && w.units[ix(s)].owner == player && w.is_soldier(s) && !w.vigor[ix(s)].broken { named[ix(s)] = true; units.push(s) }
     }
     match kind {
         COMMAND_MOVE => w.march(player, units, ORDER_MOVE, a, b, c, d)

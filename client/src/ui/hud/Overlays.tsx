@@ -89,13 +89,17 @@ export function Subtitles(): JSX.Element | null {
 }
 
 export function Performance(): JSX.Element | null {
-  const { renderer, model, showPerformance, localization: text } = useHud();
+  const { renderer, model, clock, online, showPerformance, localization: text } = useHud();
   void model.frame.value;
   if (!showPerformance.value) return null;
+  const load = clock?.load?.value;
+  const latency = online?.latency.value;
   const { stats } = renderer;
   const rows: [MessageKey, string][] = [
     ["perf.backend", stats.backend === "webgpu" ? "WebGPU" : "WebGL 2"], ["perf.fps", text.number(Math.round(stats.fps))], ["perf.frame", `${stats.frameMs.toFixed(1)} ms`], ["perf.draws", text.number(stats.drawCalls)],
     ["perf.triangles", text.number(stats.triangles)], ["perf.units", text.number(stats.units)], ["perf.buildings", text.number(stats.buildings)], ["perf.tick", text.number(model.view?.tick ?? 0)], ["perf.view", `${((model.view?.words.byteLength ?? 0) / 1024).toFixed(0)} KB`],
+    ...(load ? [["perf.rules", `${load.tickMs.toFixed(1)} ms`], ["perf.memory", `${(load.bytes / 2 ** 20).toFixed(0)} MB`]] satisfies [MessageKey, string][] : []),
+    ...(latency !== undefined ? [["perf.latency", `${latency} ms`]] satisfies [MessageKey, string][] : []),
   ];
   return <dl class="sod-performance">{rows.map(([label, value]) => <div key={label}><dt>{text.t(label)}</dt><dd dir="ltr">{value}</dd></div>)}</dl>;
 }

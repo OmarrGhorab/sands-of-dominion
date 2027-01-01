@@ -14,7 +14,7 @@ export class LocalMatch implements GameLink {
   readonly #open = new Map<number, (value: unknown) => void>();
   readonly #speed = signal(1);
   readonly #paused = signal(false);
-  readonly #tickMs = signal(0);
+  readonly #load = signal({ tickMs: 0, bytes: 0 });
   #last: View | undefined;
   #id = 0;
   #closed = false;
@@ -25,7 +25,7 @@ export class LocalMatch implements GameLink {
     this.#worker.onmessage = ({ data }: MessageEvent<Reply>) => {
       if (this.#closed) return;
       if (data.kind === "view") {
-        this.#tickMs.value = data.tickMs;
+        this.#load.value = { tickMs: data.tickMs, bytes: data.bytes };
         this.#last = new View(data.words);
         for (const listener of this.#listeners) listener(this.#last);
       } else if (data.kind === "answer") {
@@ -40,7 +40,7 @@ export class LocalMatch implements GameLink {
   get speed(): ReadonlySignal<number> { return this.#speed; }
   get paused(): ReadonlySignal<boolean> { return this.#paused; }
   /** Milliseconds the last tick took. */
-  get tickMs(): ReadonlySignal<number> { return this.#tickMs; }
+  get load(): ReadonlySignal<{ tickMs: number; bytes: number }> { return this.#load; }
   get tick(): number { return this.#last?.tick ?? 0; }
 
   onView(listener: (view: View) => void): () => void {

@@ -9,6 +9,7 @@ futures-util = "0.3.34"
 protocol = { path = "../protocol" }
 rand = "0.10.5"
 reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json"] }
+simulation-host = { path = "../simulation-host" }
 serde = "1.0.230"
 serde_json = "1.0.158"
 tokio = { version = "1.55.1", features = ["full"] }

@@ -88,6 +88,24 @@ module reproduces it.
 
 ## Measured
 
+### With the real engine
+
+On 2027-01-01, on a shared 4-core cloud machine (Intel Xeon), `cargo run --release -p loadtest --example bandwidth`: a
+256×256 map, eight realms ruled by the computer, 20 days, 10 views a second. Numbers are bytes of view messages for one
+viewer, without WebSocket and TLS framing.
+
+| Days | One player, median | Busiest player | Spectator, who sees everything | The same views as plain words |
+|---|---|---|---|---|
+| 1 to 4 | 1.7 KB/s | 2.0 KB/s | 9.8 KB/s | 212 KB/s |
+| 5 to 8 | 3.3 KB/s | 4.0 KB/s | 21.0 KB/s | 239 KB/s |
+| 9 to 12 | 4.2 KB/s | 5.8 KB/s | 26.0 KB/s | 262 KB/s |
+| 13 to 16 | 5.0 KB/s | 7.5 KB/s | 30.7 KB/s | 289 KB/s |
+| 17 to 20 | 5.6 KB/s | 8.1 KB/s | 32.9 KB/s | 299 KB/s |
+
+The first view, which holds the whole map, is 305 KB.
+
+### Whole server, with the stand-in world of the tests
+
 On 2027-01-01, on a shared 4-core cloud machine that was also compiling (load average 5 to 6), client and server on
 the same machine, release build, 30 seconds, eight players who send their whole army across the map every 3 seconds.
 **The world was the tests' stand-in, not the real engine.** Its units walk with random swerves. It has no production,

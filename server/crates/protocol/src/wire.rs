@@ -7,7 +7,8 @@ use std::io::{Read, Write};
 pub const MAX_CLIENT_FRAME: usize = 32 * 1024;
 /// `[command, a, b, c, d, n]` before the unit ids.
 pub const COMMAND_HEAD: usize = 6;
-pub const MAX_COMMAND_UNITS: usize = 4096;
+/// As many as the engine holds in one world.
+pub const MAX_COMMAND_UNITS: usize = 6000;
 pub const MAX_BATCH: usize = 32;
 /// Views below this size don't gain from compression.
 const DEFLATE_FROM: usize = 128;
