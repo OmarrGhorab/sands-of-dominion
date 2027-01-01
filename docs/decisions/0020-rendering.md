@@ -7,8 +7,9 @@ The target is 2,000 soldiers, 1,000 villagers and 500 buildings at 60 FPS, in We
 **Decisions**
 
 - **One geometry and one material per model.** Game materials are a number in the vertex, looked up in a table. A tower, a
-  soldier or a palm is one instanced draw. Parts (`leg_l`, `sails`) carry a motion code and pivots, and the vertex shader
-  poses them. There are no skeletons and no per-unit scene objects.
+  catapult or a palm is one instanced draw. Parts (`arm`, `sails`) carry a motion code and pivots, and the vertex shader
+  poses them. People and animals have skeletons, read in the same way from a picture of bone matrices
+  ([0050](0050-characters-in-blender.md)). There are no per-unit scene objects.
 - **Detail textures are painted at start-up** (`detail.ts`, about half a second of CPU) instead of being downloaded or computed per
   pixel. Mipmaps keep them still when zoomed out.
 - **The ground is one chunk mesh** placed many times and shaped by a height texture. A changed tile changes a few texels. The CPU reads the

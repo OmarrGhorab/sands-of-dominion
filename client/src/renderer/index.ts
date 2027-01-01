@@ -8,9 +8,11 @@ import { Atmosphere, SUN } from "./atmosphere";
 import { Buildings } from "./buildings";
 import { Debris } from "./debris";
 import { Particles } from "./effects";
+import { Flames } from "./flames";
 import { footDust } from "./emitters";
 import { Ground } from "./ground";
 import { Landscape } from "./landscape";
+import { FigureLibrary } from "./figure";
 import { ModelLibrary } from "./library";
 import { Markers } from "./markers";
 import { overlayColors } from "./overlays";
@@ -86,6 +88,7 @@ class GameRenderer implements World {
   private readonly sky = new HemisphereLight("#A9C4E6", "#C48F52", 1.5);
   private readonly settings: Settings;
   private library = new ModelLibrary();
+  private figures = new FigureLibrary();
   private layers: Layers | undefined;
   private ground: Ground | undefined;
   private tracks = new Tracks();
@@ -117,11 +120,11 @@ class GameRenderer implements World {
   }
 
   get loading(): boolean {
-    return !this.drawn || this.library.loading;
+    return !this.drawn || this.library.loading || this.figures.loading;
   }
 
   async start(): Promise<void> {
-    await Promise.all([this.openDevice(this.options.backend === "webgl2"), this.library.open()]);
+    await Promise.all([this.openDevice(this.options.backend === "webgl2"), this.library.open(), this.figures.open()]);
     this.observer.observe(this.container);
     this.resize();
   }
@@ -234,8 +237,7 @@ class GameRenderer implements World {
     for (const track of this.tracks.all.values()) {
       if (track.gone >= 0 || !camera.sees(track.x, track.z, 6)) continue;
       const def = UNITS[track.kind]!;
-      const big = def.class === "siege" || def.key === "caravan";
-      const [wide, tall] = big ? [(def.radius ?? 0.8) * 1.5, 2.6] : def.class === "cavalry" ? [0.95, 2.6] : [0.45, 1.85];
+      const [wide, tall] = def.class === "siege" ? [(def.radius ?? 0.8) * 1.5, 2.6] : def.class === "cavalry" || def.key === "caravan" ? [1.15, 3.2] : [0.5, 2.3];
       const foot = camera.project(track.x, track.y, track.z, at);
       const scale = 1 / camera.metresPerPixel;
       const [dx, dy] = [Math.abs(px - foot.x), foot.y - py];
@@ -277,6 +279,7 @@ class GameRenderer implements World {
     this.observer.disconnect();
     this.closeLayers();
     this.library.dispose();
+    this.figures.dispose();
     this.sun.dispose();
     this.sky.dispose();
     void this.renderer?.setAnimationLoop(null);
@@ -329,23 +332,25 @@ class GameRenderer implements World {
 
   private openLayers(ground: Ground): Layers {
     const air = new Atmosphere(ground.size);
-    const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, settings: this.settings, ...createSurfaces(air) };
+    const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, flames: new Flames(this.scene, air), settings: this.settings, ...createSurfaces(air) };
     const particles = new Particles(this.scene, air);
     particles.load().catch((error: unknown) => console.warn("Effect sheets did not load", error));
+    stage.flames.load().catch((error: unknown) => console.warn("The flame sheet did not load", error));
     const debris = new Debris(stage);
     const buildings = new Buildings(stage, particles, debris);
     const markers = new Markers(stage);
     markers.selected = this.selection.units;
     markers.building = this.selection.building;
+    const scenery = new Scenery(stage, (x, y) => buildings.at(x, y) !== undefined);
     this.camera.moved = true;
     return {
       air, stage, particles, debris, buildings, markers,
       landscape: new Landscape(this.scene, ground, air),
-      scenery: new Scenery(stage, (x, y) => buildings.at(x, y) !== undefined),
-      units: new Units(stage, this.tracks),
+      scenery,
+      units: new Units(stage, this.tracks, this.figures),
       projectiles: new Projectiles(stage, particles, debris),
       weather: new Weather(stage, particles),
-      ambience: new Ambience(stage, buildings),
+      ambience: new Ambience(stage, buildings, scenery, this.figures),
     };
   }
 
@@ -353,7 +358,7 @@ class GameRenderer implements World {
     const { layers } = this;
     if (!layers) return;
     this.layers = undefined;
-    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.air]) layer.dispose();
+    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.stage.flames, layers.air]) layer.dispose();
     for (const surface of [layers.stage.unitSurface, layers.stage.stillSurface, layers.stage.ghostSurface]) surface.dispose();
   }
 
@@ -395,9 +400,11 @@ class GameRenderer implements World {
     layers.buildings.update(seconds);
     layers.scenery.update();
     layers.ambience.update(seconds);
-    const shown = layers.units.update();
+    layers.stage.flames.begin();
+    const shown = layers.units.update(seconds);
     this.kickDust(seconds, shown);
     layers.projectiles.update(seconds);
+    layers.stage.flames.end();
     layers.debris.update(seconds);
     layers.markers.update(seconds, shown, layers.buildings, layers.projectiles);
     layers.particles.update();

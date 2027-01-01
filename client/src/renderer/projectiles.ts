@@ -3,6 +3,7 @@ import { records, type View } from "../game/view";
 import { instance } from "./batch";
 import type { Debris } from "./debris";
 import type { Particles } from "./effects";
+import { FIGURE_SIZE } from "./figures";
 import { dustRing, footDust, splash, trail } from "./emitters";
 import { clamp, hash, METRES_PER_UNIT, mix } from "./scale";
 import { Batches, type Stage } from "./stage";
@@ -17,6 +18,10 @@ interface Flight {
 
 const MODELS: Record<number, string> = {
   [ProjectileKind.arrow]: "arrow", [ProjectileKind.bolt]: "bolt", [ProjectileKind.fireArrow]: "arrow", [ProjectileKind.javelin]: "javelin", [ProjectileKind.boulder]: "boulder",
+};
+/** Thickness and length of the model. A crossbow and a ballista shoot the same bolt, so it is between the two. */
+const SIZES: Record<number, readonly [number, number]> = {
+  [ProjectileKind.arrow]: [0.6, 1.05], [ProjectileKind.fireArrow]: [0.6, 1.05], [ProjectileKind.bolt]: [0.3, 0.5], [ProjectileKind.javelin]: [0.9, 1.25], [ProjectileKind.boulder]: [1, 1],
 };
 /** Top of the arc as a share of the distance. */
 const LOFT: Record<number, number> = { [ProjectileKind.bolt]: 0.05, [ProjectileKind.boulder]: 0.3, [ProjectileKind.oil]: 0 };
@@ -58,6 +63,7 @@ export class Projectiles {
   update(seconds: number): void {
     if (this.flights.size === 0 && !this.busy) return;
     this.busy = this.flights.size > 0;
+    const { flames } = this.stage;
     this.batches.begin();
     for (const flight of this.flights.values()) {
       const gone = flight.seen !== this.stamp;
@@ -73,16 +79,22 @@ export class Projectiles {
       const round = flight.kind === ProjectileKind.boulder;
       const model = MODELS[flight.kind];
       if (model) {
+        const [thick, long] = SIZES[flight.kind]!;
         this.batches.get(model).push(instance({
           x, y, z, yaw: Math.atan2(x - bx, z - bz), pitch: round ? flight.at * 16 : -Math.atan2(y - by, Math.max(flat, 0.001)), roll: round ? flight.at * 5 : 0,
-          seed: hash(flight.id), glow: flight.kind === ProjectileKind.fireArrow ? 1 : 0, sx: round ? 1 : 1.25, sy: round ? 1 : 1.25, sz: 1.25,
+          seed: hash(flight.id), glow: flight.kind === ProjectileKind.fireArrow ? 1 : 0, sx: thick, sy: thick, sz: long,
         }));
+      }
+      if (flight.kind === ProjectileKind.fireArrow) {
+        // The arrow outruns its flame, which hangs on behind it.
+        const pull = 2.2 / Math.max(Math.hypot(flat, y - by), 0.001);
+        flames.push(x, y, z, [(bx - x) * pull, (by - y) * pull, (bz - z) * pull], FIGURE_SIZE, hash(flight.id));
       }
       flight.smoke += seconds * (round ? 26 : 34) * this.stage.settings.particles;
       if (flight.smoke > 1) {
         flight.smoke = 0;
         if (round || flight.kind === ProjectileKind.oil) trail(this.particles, x, y, z, false);
-        else if (flight.kind === ProjectileKind.fireArrow) trail(this.particles, x, y - 0.3, z, true);
+        else if (flight.kind === ProjectileKind.fireArrow) trail(this.particles, x, y, z, true);
       }
     }
     this.batches.end();

@@ -1,12 +1,14 @@
-import { Anim, UnitFlag, UnitRecord } from "../generated/interface";
+import { Anim, EventKind, EventRecord, UnitFlag, UnitRecord } from "../generated/interface";
 import { records, type View } from "../game/view";
-import { METRES_PER_UNIT, mix, yawOfFacing } from "./scale";
+import { clamp, METRES_PER_UNIT, mix, yawOfFacing } from "./scale";
 
 /** Further than any unit walks between two views, so it was moved and must not slide across the map. */
 const TELEPORT = 8;
 export const FADE_IN = 0.25;
 const FADE_OUT = 0.35;
-const SINK = 1.6;
+/** The fallen lie where they fell for a while, and fade at the end of it. */
+const LIE = 9;
+const SINK = 1.2;
 
 /** One unit as it is drawn: between the last two positions the simulation reported. */
 export interface Track {
@@ -80,7 +82,14 @@ export class Tracks {
       track.toYaw = track.yaw + shortTurn(yaw - track.yaw);
       track.seen = this.stamp;
     }
-    for (const track of this.all.values()) if (track.seen !== this.stamp && track.gone < 0) track.gone = 0;
+    // The simulation forgets the dead at once. Only the news says who fell and who walked out of sight.
+    const fallen = new Set<number>();
+    for (const at of records(view.events)) if (EventRecord.kind(words, at) === EventKind.unitDied) fallen.add(EventRecord.b(words, at));
+    for (const track of this.all.values()) {
+      if (track.seen === this.stamp || track.gone >= 0) continue;
+      track.gone = 0;
+      if (fallen.has(track.id)) { track.anim = Anim.die; track.animTime = 0; }
+    }
     this.started = true;
   }
 
@@ -94,7 +103,7 @@ export class Tracks {
       track.hurt += seconds;
       if (track.gone >= 0) {
         track.gone += seconds;
-        if (track.gone > (track.anim === Anim.die ? SINK : FADE_OUT)) this.all.delete(track.id);
+        if (track.gone > (track.anim === Anim.die ? LIE : FADE_OUT)) this.all.delete(track.id);
         continue;
       }
       const x = mix(track.fromX, track.toX, blend);
@@ -114,7 +123,7 @@ export class Tracks {
 /** 1 when fully there, falling to 0 as a unit disappears. */
 export function presence(track: Track): number {
   if (track.gone < 0) return Math.min(1, track.age / FADE_IN);
-  return Math.max(0, 1 - track.gone / (track.anim === Anim.die ? SINK : FADE_OUT));
+  return clamp(track.anim === Anim.die ? (LIE - track.gone) / SINK : 1 - track.gone / FADE_OUT, 0, 1);
 }
 
 export function shortTurn(angle: number): number {

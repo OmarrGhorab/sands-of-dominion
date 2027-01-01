@@ -3,6 +3,8 @@ import { GOODS, UNITS, type GoodKey } from "../generated/data";
 import { Anim, UnitFlag } from "../generated/interface";
 import { instance, type Batch } from "./batch";
 import type { Model } from "./model";
+import type { FigureLibrary } from "./figure";
+import { FIGURE_SIZE, Figures } from "./figures";
 import { teamColor } from "./palette";
 import { clamp, hash } from "./scale";
 import { loadShape, standIn } from "./standins";
@@ -21,20 +23,23 @@ export class Units {
   private readonly near: Batches;
   private readonly far: Batches;
   private readonly loads: Batches;
+  private readonly figures: Figures;
   private readonly made = instance();
   private readonly color = new Color();
 
-  constructor(private readonly stage: Stage, private readonly tracks: Tracks) {
+  constructor(private readonly stage: Stage, private readonly tracks: Tracks, library: FigureLibrary) {
+    this.figures = new Figures(stage, library);
     this.near = new Batches(stage, stage.unitSurface);
     this.far = new Batches(stage, stage.unitSurface);
     this.loads = new Batches(stage, stage.stillSurface, false);
   }
 
   /** Refills every batch with the units on screen. Returns them for the layers that mark units. */
-  update(): Track[] {
+  update(seconds: number): Track[] {
     const { rig, settings } = this.stage;
     const shown: Track[] = [];
     for (const batches of [this.near, this.far, this.loads]) batches.begin();
+    this.figures.begin(this.drawn);
     const far = rig.currentZoom < FAR_ZOOM;
     const made = this.made;
     for (const track of this.tracks.all.values()) {
@@ -42,42 +47,64 @@ export class Units {
       const def = UNITS[track.kind]!;
       shown.push(track);
       const dying = track.anim === Anim.die;
-      const fall = dying ? clamp(track.animTime / 0.55, 0, 1) : 0;
       const here = presence(track);
       made.x = track.x; made.z = track.z; made.yaw = track.yaw;
       made.y = track.y - (track.gone >= 0 && dying ? (1 - here) * 0.5 : 0);
+      teamColor(track.owner, settings.colorblind, this.color);
+      made.red = this.color.r; made.green = this.color.g; made.blue = this.color.b;
+      made.glow = clamp(1 - track.hurt / 0.18, 0, 1) * 0.07;
+      made.seed = hash(track.id);
+      if (track.flags & UnitFlag.burning) this.burn(track, def.class === "cavalry" ? 1.5 : 1);
+      made.pitch = this.slope(track);
+      made.roll = 0;
+      made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
+      made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
+      if (this.figures.push(def.key, track, seconds, made)) {
+        if (track.carrying && !far && def.class === "civilian") this.carry(track);
+        continue;
+      }
+      // Engines of war, and everybody whose figure has not arrived yet.
+      const fall = dying ? clamp(track.animTime / 0.55, 0, 1) ** 2 : 0;
       made.a = dying ? Anim.idle : track.anim;
       made.b = dying ? 0 : track.gait;
       made.c = track.travelled;
       made.d = track.animTime;
-      teamColor(track.owner, settings.colorblind, this.color);
-      made.red = this.color.r; made.green = this.color.g; made.blue = this.color.b;
-      made.glow = clamp(1 - track.hurt / 0.18, 0, 1) * 0.8 + (track.flags & UnitFlag.burning ? 0.7 : 0);
-      made.seed = hash(track.id);
-      made.pitch = this.slope(track) - fall * fall * (def.class === "siege" ? 0.25 : 1.5);
-      made.roll = dying ? fall * (made.seed - 0.5) * 0.6 : 0;
-      made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
-      made.sx = made.sy = made.sz = 1;
-      made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
-      const batch: Batch = far ? this.far.get(def.key, () => farShape(def.key)) : this.near.get(def.key === "villager" && track.id & 1 ? "villager_b" : def.key);
+      made.pitch -= fall * (def.class === "siege" ? 0.25 : 1.5);
+      const engine = def.class === "siege";
+      made.sx = made.sy = made.sz = engine ? 1 : FIGURE_SIZE;
+      const batch: Batch = far || !engine ? this.far.get(def.key, () => farShape(def.key)) : this.near.get(def.key);
       batch.push(made);
-      if (track.carrying && !far && def.class === "civilian" && def.key !== "caravan") this.carry(track);
     }
     for (const batches of [this.near, this.far, this.loads]) batches.end();
+    this.figures.end();
     this.drawn = shown.length;
     return shown;
   }
 
   dispose(): void {
     for (const batches of [this.near, this.far, this.loads]) batches.dispose();
+    this.figures.dispose();
   }
 
+  /** Clothes on fire, in a few places. `tall` is for riders. */
+  private burn(track: Track, tall: number): void {
+    const back = Math.min(track.speed, 4) * -0.3;
+    for (let i = 0; i < 3; i++) {
+      const turn = track.yaw + hash(track.id, i) * Math.PI * 2;
+      const height = (0.55 + i * 0.42) * tall * FIGURE_SIZE;
+      this.stage.flames.push(
+        track.x + Math.sin(turn) * 0.2 * tall, track.y + height, track.z + Math.cos(turn) * 0.2 * tall,
+        [Math.sin(track.yaw) * back, 0, Math.cos(track.yaw) * back], 1.1 + hash(track.id, i + 5) * 0.8, hash(track.id, i + 9),
+      );
+    }
+  }
+
+  /** What a villager brings home lies on the right shoulder. */
   private carry(track: Track): void {
-    const made = this.made;
+    const { made } = this;
     const kind = load(track.carrying);
-    const shoulder = kind === "logs" || kind === "gear";
-    const bob = Math.abs(Math.sin(track.travelled * 4.4 + made.seed * 6.28)) * track.gait * 0.045;
-    const [side, ahead, up] = shoulder ? [-0.2, 0, 1.44] : [0, 0.36, 1.02];
+    const bob = Math.abs(Math.sin(track.travelled * 2.6)) * track.gait * 0.05;
+    const [side, ahead, up] = [-0.25 * FIGURE_SIZE, 0, 1.5 * FIGURE_SIZE];
     const [s, c] = [Math.sin(track.yaw), Math.cos(track.yaw)];
     const loaded = instance({ x: track.x + side * c + ahead * s, y: track.y + up + bob, z: track.z - side * s + ahead * c, yaw: track.yaw, fade: made.fade, seed: made.seed });
     this.loads.get(kind, () => loadShape(kind)).push(loaded);
@@ -86,7 +113,7 @@ export class Units {
   /** Mounts and engines lean with the ground; people stay upright. */
   private slope(track: Track): number {
     const def = UNITS[track.kind]!;
-    if ((def.class !== "cavalry" && def.class !== "siege") || track.flags & UnitFlag.onWall) return 0;
+    if ((def.class !== "cavalry" && def.class !== "siege" && def.key !== "caravan") || track.flags & UnitFlag.onWall) return 0;
     const { ground } = this.stage;
     const [s, c] = [Math.sin(track.yaw), Math.cos(track.yaw)];
     return -Math.atan((ground.heightAt(track.x + s, track.z + c) - ground.heightAt(track.x - s, track.z - c)) / 2);

@@ -135,7 +135,13 @@ don't depend on machine speed. Fields are shared by every unit with the same goa
 - Own gates are open to allies. Enemy walls are passable at a high cost for armies, so a closed fortress yields a path
   to its weakest point; a unit that reaches the obstacle attacks it.
 - Units steer along the field and push apart through a per-tile spatial hash. Tile collision is always enforced.
-- Groups aim at formation slots around the goal once they are near it.
+- A group falls in before it marches. The foremost take the front ranks and everyone the nearest file, at a point far
+  enough ahead that nobody walks back. Each unit then crosses open ground straight to its own place at the goal and keeps
+  to a common arrival tick, walking up to 15 % faster or slower to make good what ground or crowds cost it. Those far from
+  the group follow at their own speed, and nobody waits for them. At the goal all turn to face the same way.
+- Engines and wagons need more room than people. They follow the soldiers in ranks of their own, and a crowd cannot roll
+  them along.
+- Where no straight line is free, or it leads through water, units follow the field in loose lanes.
 
 ## Determinism
 

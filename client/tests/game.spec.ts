@@ -146,7 +146,9 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   await look(page, target.x, target.y);
   at = await tile(page, target.x, target.y);
   await page.mouse.click(at.x, at.y - 10, { button: "right" });
-  await expect.poll(async () => (await buildings(page, WALL, 1)).length, { timeout: 50_000 }).toBeLessThan(before.length);
+  // Others come into view meanwhile, so counting them would not do.
+  const broken = async () => { const now = new Set((await buildings(page, WALL, 1)).map((wall) => wall.id)); return before.filter((wall) => !now.has(wall.id)).length; };
+  await expect.poll(broken, { timeout: 50_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("siege.png") });
 
   await page.keyboard.press("F5");
@@ -158,7 +160,7 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   const loaded = await page.evaluate(() => ({ tick: window.sod.match.tick, units: window.sod.hud.model.units((_, owner) => owner === 0).length }));
   expect(loaded.tick).toBeGreaterThan(saved.tick - 200);
   expect(Math.abs(loaded.units - saved.units)).toBeLessThan(5);
-  expect((await buildings(page, WALL, 1)).length).toBeLessThan(before.length);
+  expect(await broken()).toBeGreaterThan(0);
 });
 
 test("a map is drawn, saved and played", async ({ page }) => {

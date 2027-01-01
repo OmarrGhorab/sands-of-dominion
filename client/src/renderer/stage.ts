@@ -1,6 +1,7 @@
 import type { MeshStandardNodeMaterial, Scene } from "three/webgpu";
 import type { Atmosphere } from "./atmosphere";
 import { Batch } from "./batch";
+import type { Flames } from "./flames";
 import type { Ground } from "./ground";
 import type { ModelLibrary } from "./library";
 import { createSurface } from "./materials";
@@ -14,6 +15,7 @@ export interface Stage {
   readonly ground: Ground;
   readonly rig: Rig;
   readonly library: ModelLibrary;
+  readonly flames: Flames;
   readonly unitSurface: MeshStandardNodeMaterial;
   readonly stillSurface: MeshStandardNodeMaterial;
   readonly ghostSurface: MeshStandardNodeMaterial;

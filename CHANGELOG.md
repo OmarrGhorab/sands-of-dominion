@@ -4,6 +4,13 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Realistic people, riders and animals: skinned figures with real faces, simulated cloth and recorded movement, made in
+  Blender from code. Six kinds of soldiers come in two looks. Burning arrows carry flames from our own gas solver.
+- Wild gazelles walk about and graze, and so do horses and goats on a farm.
+- Groups fall in before they march, keep straight ranks and turn to the same side at the goal. Soldiers of one kind walk in
+  step. Foot soldiers are 4 to 24 % slower than before, at the pace of a real march.
+- Engines follow behind the soldiers of their group instead of standing among them.
+
 ## 2027-01-01
 
 - Benchmarks of simulation and traffic, and the design documents ([#9](https://github.com/OmarrGhorab/sands-of-dominion/pull/9)).

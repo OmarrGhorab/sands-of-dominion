@@ -11,6 +11,8 @@ export class Scenery {
   /** Small things that would cost a shadow draw without anyone missing it. */
   private readonly small: Batches;
   private readonly chunks: number;
+  /** Tiles in view, or not long out of it, with wild animals on them, and how many. They move, so they are not drawn here. */
+  readonly game = new Map<number, number>();
   private readonly packed = new Map<number, Map<string, Float32Array>>();
   private dirty = new Set<number>();
   private shown = "";
@@ -82,6 +84,7 @@ export class Scenery {
       const terrain = ground.terrain[tile]!;
       const feature = ground.feature[tile]!;
       const amount = ground.amount[tile]!;
+      this.game.delete(tile);
       const roll = (salt: number) => hash(tile, salt);
       const spot = (salt: number): [number, number] => [(tx + 0.18 + roll(salt) * 0.64) * TILE, (ty + 0.18 + roll(salt + 50) * 0.64) * TILE];
       const plenty = clamp(amount / 160, 0.35, 1);
@@ -103,7 +106,7 @@ export class Scenery {
         case Feature.stone: add("stone_deposit", ...spot(1), 0.65 + plenty * 0.45); break;
         case Feature.iron: add("iron_deposit", ...spot(1), 0.65 + plenty * 0.45); break;
         case Feature.ruin: add(roll(1) < 0.5 ? "ruin_a" : "ruin_b", (tx + 0.5) * TILE, (ty + 0.5) * TILE, 1, { yaw: Math.floor(roll(2) * 4) * (Math.PI / 2) }); break;
-        case Feature.game: for (let i = 0; i < clamp(amount, 1, 3); i++) add("gazelle", ...spot(i + 1), 0.9 + roll(i) * 0.2); break;
+        case Feature.game: this.game.set(tile, clamp(amount, 1, 3)); break;
       }
       if (feature !== Feature.none) continue;
       if (terrain < Terrain.rock && roll(60) < 0.2 * plants && this.byBuilding(tx, ty)) {

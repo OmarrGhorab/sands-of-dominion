@@ -31,6 +31,8 @@ pub struct Unit {
 pub struct Motion {
     pub going: bool, pub failed: bool, pub field: i32, pub goal: i32, pub gx: i32, pub gy: i32, pub gtop: bool, pub building: i32
     pub has_way: bool, pub wx: i32, pub wy: i32, pub wtop: bool, pub pace: i32, pub stuck: i32, pub run: i32
+    /// In a group: the tick for taking one's place, the tick for arriving, and where to look then (-1: as it comes).
+    pub form: i32, pub due: i32, pub face: i32
 }
 
 @derive(Copy, std.Json)
@@ -211,7 +213,7 @@ pub fn World.find_building(w: World, id: i32) -> i32 {
 }
 
 priv const STILL: Motion = Motion {
-    going: false, failed: false, field: -1, goal: 0, gx: 0, gy: 0, gtop: false, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: 0
+    going: false, failed: false, field: -1, goal: 0, gx: 0, gy: 0, gtop: false, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: 0, form: 0, due: 0, face: -1
 }
 priv const NO_ORDER: Order = Order {
     kind: 0, x: 0, y: 0, top: false, bx: 0, by: 0, target: 0, foe: 0, wall: 0, formation: 0, cooldown: 0, swing: 0, anchored: false

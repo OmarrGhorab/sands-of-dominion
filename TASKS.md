@@ -4,9 +4,9 @@ Open work, most useful first. Finished work is in [CHANGELOG.md](CHANGELOG.md), 
 
 ## Look
 
-- [ ] Characters: realistic people, riders and animals with recorded movement, in several rounds.
+- [ ] Characters: next rounds. Faces, and a second look for the kinds of soldiers that still have one.
+- [ ] Lamps and braziers with the flames the fire archer carries.
 - [ ] Multiply the baked tint of models (`COLOR_0`) in the game's materials, so that domes and robes get their colours.
-- [ ] Gazelles as skinned animals, like horses, camels and goats.
 - [ ] Less detail on buildings far away.
 - [ ] White specks on shadowed walls.
 

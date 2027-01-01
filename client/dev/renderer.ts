@@ -1,10 +1,11 @@
 import type { Overlay, Quality } from "../src/game/contract";
 import { BUILDINGS } from "../src/generated/data";
 import { createWorldRenderer, type World } from "../src/renderer";
+import { battle } from "./battle";
 import { Fixture, type Scenario } from "./fixture";
 
 /**
- * Renderer bench. Query: `scene` settlement, siege, stress or fog; `renderer` webgpu or webgl2; `x`, `y` in tiles; `zoom`; `turn`;
+ * Renderer bench. Query: `scene` settlement, siege, stress, fog, parade, battle or march; the real simulation plays the last two; `renderer` webgpu or webgl2; `x`, `y` in tiles; `zoom`; `turn`;
  * `quality`; `overlay`; `weather`; `season`; `select`; `place`; `colorblind`; `calm`; `bare` hides the numbers; `speed` of time.
  * Keys: arrows pan, wheel zooms, Q and E turn.
  */
@@ -24,8 +25,9 @@ const world = await createWorldRenderer(document.querySelector<HTMLElement>("#wo
 declare global { interface Window { world: World } }
 window.world = world;
 
+const source = query.get("scene") === "battle" || query.get("scene") === "march" ? await battle(query.get("scene") === "march") : fixture;
 let tick = 0;
-world.update(fixture.view(tick));
+world.update(source.view(tick));
 world.camera.moveTo(number("x", 63) * 1024, number("y", 61) * 1024, true);
 world.camera.zoomBy(number("zoom", 1));
 world.camera.rotateBy(number("turn", 0));
@@ -38,7 +40,7 @@ if (query.has("place")) {
   const kind = BUILDINGS.findIndex((def) => def.key === query.get("place"));
   world.setPlacement({ kind, rotation: 0, tiles: [{ x: 60, y: 86, allowed: true }, { x: 64, y: 86, allowed: false }] });
 }
-setInterval(() => { tick += 2; world.update(fixture.view(tick)); }, 100 / number("speed", 1));
+setInterval(() => { tick += 2; world.update(source.view(tick)); }, 100 / number("speed", 1));
 
 const canvas = world.canvas;
 canvas.addEventListener("wheel", (event) => { event.preventDefault(); world.camera.zoomBy(Math.exp(-event.deltaY * 0.0012), event.clientX, event.clientY); }, { passive: false });

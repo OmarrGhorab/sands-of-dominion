@@ -36,7 +36,7 @@ pub fn World.go_with(mut w: World, slot: i32, x: i32, y: i32, top: bool, fx: i32
     let gy = clamp(y, 0, w.size * TILE - 1)
     let tile = w.tile_of(clamp(fx, 0, w.size * TILE - 1), clamp(fy, 0, w.size * TILE - 1))
     let field = w.field_to(tile, top, 0, u.owner, mode_of(u.kind))
-    w.motion[s] = Motion { going: true, failed: false, field, goal: tile, gx, gy, gtop: top, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace, stuck: 0, run: w.motion[s].run }
+    w.motion[s] = Motion { going: true, failed: false, field, goal: tile, gx, gy, gtop: top, building: 0, has_way: false, wx: 0, wy: 0, wtop: false, pace, stuck: 0, run: w.motion[s].run, form: 0, due: 0, face: -1 }
 }
 pub fn World.go_to(mut w: World, slot: i32, x: i32, y: i32, top: bool) { w.go_with(slot, x, y, top, x, y, 0) }
 pub fn World.go_to_tile(mut w: World, slot: i32, tile: i32) { w.go_to(slot, (tile % w.size) * TILE + TILE / 2, (tile / w.size) * TILE + TILE / 2, false) }
@@ -51,7 +51,7 @@ pub fn World.go_to_building(mut w: World, slot: i32, building: i32) {
     let field = w.field_to(0, false, id, u.owner, mode_of(u.kind))
     w.motion[s] = Motion {
         going: true, failed: false, field, goal: 0, gx: (b.x * 2 + b.wide()) * TILE / 2, gy: (b.y * 2 + b.deep()) * TILE / 2, gtop: false, building: id
-        has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: w.motion[s].run
+        has_way: false, wx: 0, wy: 0, wtop: false, pace: 0, stuck: 0, run: w.motion[s].run, form: 0, due: 0, face: -1
     }
 }
 
@@ -79,6 +79,26 @@ priv fn World.speed_of(w: World, slot: i32) -> i32 {
     if pace > 0 && pace < v { pace } else { v }
 }
 
+/// Groups keep their ranks by the clock: everybody has the same moment to arrive, so those with the longer way step out
+/// and the others hold back.
+priv fn World.tempo(w: World, slot: i32, v: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let m = w.motion[ix(slot)]
+    let left = (if m.form > 0 { m.form } else { m.due }) - w.tick
+    // On a way around something, the distance to the goal says nothing about the time it takes.
+    if left <= 0 || (m.form == 0 && (m.wx != m.gx || m.wy != m.gy)) { return v }
+    let far = length(m.wx - u.x, m.wy - u.y)
+    let wanted = if m.form > 0 { far / left } else { m.pace + (far - m.pace * left) / 12 }
+    clamp(wanted, v * 2 / 5, v * 115 / 100)
+}
+
+/// Turns a standing unit to where its group looks.
+priv fn World.dress(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let off = ((w.motion[s].face - w.units[s].facing + 128) & 255) - 128
+    if off == 0 { w.motion[s].face = -1 } else { w.units[s].facing = (w.units[s].facing + clamp(off, -10, 10)) & 255 }
+}
+
 /// Moves one unit by one tick.
 pub fn World.walk(mut w: World, slot: i32) {
     let s = ix(slot)
@@ -95,7 +115,7 @@ pub fn World.walk(mut w: World, slot: i32) {
             if !u.top && w.beside(slot, b) { w.halt(slot); w.face(slot, m.gx, m.gy); return }
         } else if u.top == m.gtop {
             let left = length(m.gx - u.x, m.gy - u.y)
-            if left < 120 || (left < 2200 && m.stuck > 3) || (left < 5000 && m.stuck > 10) { w.halt(slot); return }
+            if left < 30 || (left < 2200 && m.stuck > 3) || (left < 5000 && m.stuck > 10) { w.halt(slot); return }
         }
         if !m.has_way { if !w.find_way(slot) { return } }
         let way = w.motion[s]
@@ -110,10 +130,12 @@ pub fn World.walk(mut w: World, slot: i32) {
             TERRAIN_ROAD => v = v * 110 / 100
             _ => {}
         }
+        v = w.tempo(slot, v)
         if d <= v + 40 {
             vx = dx
             vy = dy
             w.motion[s].has_way = false
+            w.motion[s].form = 0
             if u.top != way.wtop { w.units[s].top = way.wtop }
         } else {
             vx = dx * v / d
@@ -123,6 +145,7 @@ pub fn World.walk(mut w: World, slot: i32) {
             w.units[s].facing = (u.facing + clamp(off, -14, 14)) & 255
         }
     }
+    else if m.face >= 0 { w.dress(slot) }
     // Villagers pass through crowds: their lanes are narrow, and a jam would starve the castle.
     if !civil {
         let push = w.crowd(slot)
@@ -163,7 +186,9 @@ priv fn World.find_way(mut w: World, slot: i32) -> bool {
     let m = w.motion[s]
     let mode = mode_of(u.kind)
     let near = length(m.gx - u.x, m.gy - u.y)
-    if m.building == 0 && u.top == m.gtop && near < 9 * TILE && w.clear_line(u.x, u.y, m.gx, m.gy, u.top, u.owner, mode) {
+    // Soldiers cross open ground in a straight line, which keeps their ranks. Villagers follow the roads.
+    let straight = m.building == 0 && u.top == m.gtop && (near < 9 * TILE || (mode != MODE_CIVIL && !w.wades(u.x, u.y, m.gx, m.gy)))
+    if straight && w.clear_line(u.x, u.y, m.gx, m.gy, u.top, u.owner, mode) {
         w.set_way(slot, m.gx, m.gy, u.top)
         return true
     }
@@ -214,7 +239,14 @@ priv fn World.find_way(mut w: World, slot: i32) -> bool {
     true
 }
 
-priv fn World.set_way(mut w: World, slot: i32, x: i32, y: i32, top: bool) {
+/// Does a straight line lead through water that a detour might avoid?
+priv fn World.wades(w: World, x0: i32, y0: i32, x1: i32, y1: i32) -> bool {
+    let n = length(x1 - x0, y1 - y0) / TILE + 1
+    for k in 1..n { if w.ground(w.tile_of(x0 + (x1 - x0) / n * k, y0 + (y1 - y0) / n * k)) == TERRAIN_SHALLOW { return true } }
+    false
+}
+
+pub fn World.set_way(mut w: World, slot: i32, x: i32, y: i32, top: bool) {
     let s = ix(slot)
     w.motion[s].has_way = true
     w.motion[s].wx = x
@@ -224,6 +256,7 @@ priv fn World.set_way(mut w: World, slot: i32, x: i32, y: i32, top: bool) {
 
 pub fn World.face(mut w: World, slot: i32, x: i32, y: i32) {
     let u = w.units[ix(slot)]
+    w.motion[ix(slot)].face = -1
     if x != u.x || y != u.y { w.units[ix(slot)].facing = heading(x - u.x, y - u.y) }
 }
 
@@ -243,12 +276,15 @@ priv fn World.crowd(w: World, slot: i32) -> (i32, i32) {
             let other = o
             o = w.cache.tile_next[ix(o)]
             if other == slot || !v.live || v.top != u.top || v.kind == U_VILLAGER { continue }
-            let room = radius + UNIT[ix(v.kind)].radius
+            let theirs = UNIT[ix(v.kind)].radius
+            let room = radius + theirs
             let dx = u.x - v.x
             let dy = u.y - v.y
             let d = length(dx, dy)
             if d >= room { continue }
-            let push = (room - d) / 5 + 1
+            // Men give way to an engine rather than roll it along.
+            let weight = 200 * theirs * theirs / (radius * radius + theirs * theirs)
+            let push = (room - d) * weight / 500 + 1
             if d == 0 { px += if slot > other { push } else { -push }; continue }
             px += dx * push / d
             py += dy * push / d
@@ -257,20 +293,26 @@ priv fn World.crowd(w: World, slot: i32) -> (i32, i32) {
     (clamp(px, -70, 70), clamp(py, -70, 70))
 }
 
+/// Place `i` of `n` in ranks of `wide`, `gap` apart; the last rank stands in the middle.
+priv fn rank_place(i: i32, n: i32, wide: i32, gap: i32) -> (i32, i32) {
+    let row = i / wide
+    ((i % wide * 2 - min(wide, n - row * wide) + 1) * gap / 2, -row * gap)
+}
+
 /// Offset of place `i` of `n` in a formation that faces +y, in position units.
 pub fn formation_place(formation: i32, i: i32, n: i32, gap: i32) -> (i32, i32) {
     let root: i32 = 1
     while root * root < n { root += 1 }
     match formation {
-        FORMATION_COLUMN => { let wide = min(3, n); ((i % wide * 2 - wide + 1) * gap / 2, -(i / wide) * gap) }
-        FORMATION_SQUARE => ((i % root * 2 - root + 1) * gap / 2, -(i / root) * gap + root * gap / 2)
+        FORMATION_COLUMN => rank_place(i, n, 3, gap)
+        FORMATION_SQUARE => { let p = rank_place(i, n, root, gap); (p.0, p.1 + root * gap / 2) }
         FORMATION_WEDGE => {
             let row: i32 = 0
             let first: i32 = 0
             while first + row * 2 + 1 <= i { first += row * 2 + 1; row += 1 }
             ((i - first - row) * gap, -row * gap)
         }
-        FORMATION_LOOSE => { let wide = min(n, root * 2); ((i % wide * 2 - wide + 1) * gap, -(i / wide) * gap * 2) }
+        FORMATION_LOOSE => rank_place(i, n, root * 2, gap * 2)
         FORMATION_DEFENSIVE => {
             // Rings around the center.
             let ring: i32 = 0
@@ -279,7 +321,7 @@ pub fn formation_place(formation: i32, i: i32, n: i32, gap: i32) -> (i32, i32) {
             let a = (i - first) * 256 / max(1, ring * 6)
             (cosine(a) * ring * gap / 1024, cosine(a - 64) * ring * gap / 1024)
         }
-        _ => { let wide = clamp(root * 2, 1, max(1, n)); ((i % wide * 2 - wide + 1) * gap / 2, -(i / wide) * gap) }
+        _ => rank_place(i, n, root * 2, gap)
     }
 }
 

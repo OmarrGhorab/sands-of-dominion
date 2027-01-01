@@ -71,7 +71,7 @@ export class Markers {
       const mine = track.owner === this.viewer;
       const friend = mine || this.friendly(track.owner);
       const def = UNITS[track.kind]!;
-      const radius = def.radius ? def.radius * 1.15 * TILE * 0.62 : def.class === "cavalry" ? 1.05 : 0.58;
+      const radius = def.radius ? def.radius * 1.15 * TILE * 0.62 : def.class === "cavalry" ? 1.3 : 0.68;
       const color = mine ? palette.own : friend ? palette.ally : palette.enemy;
       const grow = Math.max(1, rig.metresPerPixel * 9 / radius);
       if (chosen && track.gone < 0) mark(mine ? Mark.ring : friend ? Mark.double : Mark.dashed, track.x, track.y, track.z, radius * grow, radius * grow, 0, color, 1);
@@ -79,7 +79,7 @@ export class Markers {
       const hurt = track.hp < 255 && (track.hurt < BAR_SECONDS || chosen);
       if (track.gone < 0 && (chosen || hurt || broken)) {
         const share = track.hp / 255;
-        const tall = def.class === "cavalry" ? 2.9 : def.class === "siege" ? 3.2 : 2.15;
+        const tall = def.class === "cavalry" ? 3.6 : def.class === "siege" ? 3.2 : 2.6;
         if (rig.currentZoom > 0.4 || chosen) bar(track.x, track.y + tall, track.z, def.class === "siege" ? 22 : 13, share, friend ? health(share, palette) : palette.enemy, broken, 0);
       }
     }

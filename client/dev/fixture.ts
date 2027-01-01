@@ -22,11 +22,13 @@ interface Soul {
   id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; lift: number; facing: number; carrying: number; hp: number; morale: number;
   /** Corner points in tiles of a loop that it walks, and its speed in tiles per second. */
   path?: [number, number][]; speed?: number; offset?: number;
+  /** A blow it repeats, and the ticks from one to the next. */
+  blow?: number; every?: number;
 }
 interface House { id: number; kind: number; owner: number; rotation: number; flags: number; x: number; y: number; hp: number; progress: number; fire: number; work: number; workers: number; stock: number; good: number }
 interface Shot { id: number; kind: number; owner: number; start: number; ticks: number; from: [number, number, number]; to: [number, number, number] }
 
-export type Scenario = "settlement" | "siege" | "stress" | "fog";
+export type Scenario = "settlement" | "siege" | "stress" | "fog" | "parade";
 
 export class Fixture {
   readonly terrain: Uint8Array;
@@ -48,9 +50,12 @@ export class Fixture {
     this.height = new Uint8Array(size * size).fill(8);
     this.feature = new Uint8Array(size * size);
     this.amount = new Uint8Array(size * size);
-    this.land();
-    this.settlement();
-    this.plants();
+    if (scenario === "parade") this.parade();
+    else {
+      this.land();
+      this.settlement();
+      this.plants();
+    }
     if (scenario === "stress") this.crowd();
   }
 
@@ -245,6 +250,7 @@ export class Fixture {
   }
 
   private walk(soul: Soul, tick: number): void {
+    if (soul.blow !== undefined) soul.anim = (tick + soul.id * 3) % soul.every! < 14 ? soul.blow : Anim.idle;
     if (!soul.path) return;
     const loop = [...soul.path, ...soul.path.slice(1, -1).reverse(), soul.path[0]!];
     let total = 0;
@@ -263,6 +269,24 @@ export class Fixture {
       break;
     }
     soul.anim = soul.carrying && outward ? Anim.carry : Anim.walk;
+  }
+
+  /** Every kind of person and rider: a squad on the march, one who stands, and one who does what the kind does. */
+  private parade(): void {
+    this.terrain.fill(Terrain.sand);
+    const kinds = UNITS.filter((def) => def.class !== "siege" && def.key !== "caravan");
+    kinds.forEach((def, i) => {
+      const mounted = def.class === "cavalry";
+      const [x, y, gap] = [40 + Math.floor(i / 7) * 16, 50 + (i % 7) * 4, mounted ? 1.1 : 0.62];
+      for (let k = 0; k < 8; k++) {
+        const [dx, dy] = [Math.floor(k / 2) * gap * 1.3, (k % 2) * gap];
+        this.unit(def.key, 0, 0, { path: [[x + dx, y + dy], [x + dx + 400, y + dy]], speed: def.speed, offset: 0, owner: i % 4 });
+      }
+      this.unit(def.key, x + 1, y + 2, { owner: i % 4, facing: 64 });
+      const blow = "projectile" in def ? Anim.shoot : def.class === "civilian" || def.key === "medic" ? Anim.work : def.key === "engineer" ? Anim.repair : Anim.attack;
+      this.unit(def.key, x + 3, y + 2, { owner: i % 4, facing: 32, blow, every: blow === Anim.work || blow === Anim.repair ? 14 : Math.round(def.cooldown * 20) });
+      if (def.class === "civilian") this.unit(def.key, 0, 0, { owner: i % 4, carrying: WOOD, path: [[x + 5, y + 2], [x + 405, y + 2]], speed: def.speed, offset: 0 });
+    });
   }
 
   private crowd(): void {
