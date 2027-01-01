@@ -397,10 +397,10 @@ class GameRenderer implements World {
     layers.weather.update(seconds);
     if (camera.moved) { this.aimSun(); layers.landscape.cull((x, z, radius) => camera.sees(x, z, radius)); }
     this.tracks.advance(seconds, (x, z) => this.standAt(x, z));
+    layers.stage.flames.begin();
     layers.buildings.update(seconds);
     layers.scenery.update();
     layers.ambience.update(seconds);
-    layers.stage.flames.begin();
     const shown = layers.units.update(seconds);
     this.kickDust(seconds, shown);
     layers.projectiles.update(seconds);
@@ -482,10 +482,12 @@ class GameRenderer implements World {
     stats.units = layers?.units.drawn ?? 0;
     stats.buildings = layers?.buildings.drawn ?? 0;
     if (this.quality !== "auto" || this.loading) return;
-    // Sharpness is the cheapest thing to trade for speed, and the least noticed.
     this.slow = clamp(this.slow + (real > 1 / 45 ? 1 : real < 1 / 57 ? -0.5 : 0), -240, 60);
     const ratio = this.settings.pixelRatio;
+    // Sharpness is the cheapest thing to trade for speed, and the least noticed. Shadows, plants and smoke go last and stay
+    // that way, or a machine at the limit would switch back and forth.
     if (this.slow >= 60 && ratio > 0.6) { this.settings.pixelRatio = Math.max(0.6, ratio - 0.1); this.slow = 0; this.resize(); }
+    else if (this.slow >= 60 && this.settings.shadowSize > PRESETS.low.shadowSize) { Object.assign(this.settings, PRESETS.low, { pixelRatio: ratio }); this.slow = 0; this.applySettings(); }
     else if (this.slow <= -240 && ratio < 1.5) { this.settings.pixelRatio = ratio + 0.1; this.slow = 0; this.resize(); }
   }
 }

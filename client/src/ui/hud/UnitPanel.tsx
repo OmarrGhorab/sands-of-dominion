@@ -4,8 +4,8 @@ import { Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
 import { FULL, isHolding, type UnitInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
-import { Icon, IconButton, ProgressBar, ScrollArea, toneOf, Tooltip } from "../components";
-import { unitIcon, type IconName } from "../icons";
+import { Icon, IconButton, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
+import type { IconName } from "../icons";
 import { Row } from "./TopBar";
 import { useHud } from "./context";
 
@@ -28,7 +28,7 @@ function UnitCard({ kind, units }: { kind: number; units: readonly UnitInfo[] })
           const ids = new Set(units.map((unit) => unit.id));
           model.select(event.shiftKey ? [...model.selection.peek().units].filter((id) => !ids.has(id)) : ids);
         }}>
-        <Icon name={unitIcon(kind)} /><ProgressBar thin label={text.t("unit.health")} value={health} max={1} /><b class="sod-number">{text.number(units.length)}</b>
+        <UnitArt kind={kind} /><ProgressBar thin label={text.t("unit.health")} value={health} max={1} /><b class="sod-number">{text.number(units.length)}</b>
       </button>
     </Tooltip>
   );
@@ -40,7 +40,7 @@ function UnitDetails({ unit }: { unit: UnitInfo }): JSX.Element {
   const meters: [MessageKey, IconName, number][] = [["unit.health", "heart", unit.hp], ["unit.morale", "morale", unit.morale], ["unit.stamina", "stamina", unit.stamina]];
   return (
     <div class="sod-details is-unit">
-      <span class="sod-details-icon"><Icon name={unitIcon(unit.kind)} /></span>
+      <span class="sod-details-icon"><UnitArt kind={unit.kind} /></span>
       <div class="sod-details-head"><h3>{text.unit(unit.kind)}</h3><p class="sod-second">{text.t("unit.level", { level: unit.level + 1 })}</p></div>
       <div class="sod-meters">
         {meters.map(([label, icon, value]) => <div key={label} class="sod-meter"><Icon name={icon} /><span>{text.t(label)}</span><b class="sod-number">{text.number(Math.round((value / FULL) * 100))}</b><ProgressBar thin label={text.t(label)} value={value} max={FULL} tone={toneOf(value / FULL)} /></div>)}

@@ -1,9 +1,10 @@
-"""Cloth on somebody who rides. It falls where they sit, over legs, saddle and animal, and is then taken back to the standing
-body that it was sewn on, so that the bones bring it to the same folds."""
+"""Cloth on somebody who rides, or who stands with the arms down. It falls where they are, over legs, saddle and animal, and is
+then taken back to the body that it was sewn on, whose arms are raised, so that the bones bring it to the same folds."""
 import math
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
@@ -93,9 +94,13 @@ def standing(body, garments, low, high, arms):
     return Solid([(skin, False), *((outside_of(skin, shell(ob, coordinates(ob.data))), True) for ob in garments)], low, high)
 
 
+# Arms hanging, a little away from the body.
+AT_EASE = {f"{bone}_{side}": (out * sign, ahead, -1) for side, sign in (("l", 1), ("r", -1)) for bone, out, ahead in (("upperarm", 0.26, 0.04), ("lowerarm", 0.1, -0.3))}
+
+
 class Seat:
-    def __init__(self, frame, directions, place, mount, parts):
-        self.frame, self.parts = frame, [mount.body, *parts]
+    def __init__(self, frame, directions, place=Matrix(), parts=()):
+        self.frame, self.parts = frame, parts
         rig = frame.rig
         pose.strike(rig, directions)
         self.bones = {b.name: np.array(place @ rig.matrix_world @ b.matrix @ b.bone.matrix_local.inverted() @ rig.matrix_world.inverted()) for b in rig.pose.bones}

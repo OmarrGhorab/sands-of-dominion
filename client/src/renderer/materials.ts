@@ -1,6 +1,6 @@
 import { DoubleSide, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
-  attribute, abs, cos, dot, float, Fn, fract, If, int, interleavedGradientNoise, max, min, mix, normalize, positionGeometry,
+  attribute, abs, clamp, cos, dot, float, floor, Fn, fract, If, int, interleavedGradientNoise, max, min, mix, normalize, positionGeometry,
   positionWorld, pow, round, screenCoordinate, select, sin, smoothstep, step, uniformArray, varying, varyingProperty, vec2, vec3, vec4,
 } from "three/tsl";
 import { Anim } from "../generated/interface";
@@ -110,6 +110,8 @@ export function createSurface(air: Atmosphere, kind: SurfaceKind): MeshStandardN
   const vTone = varying(tone, "vTone") as unknown as V4;
   const vMore = varying(vec4(attitude.x, attitude.w, shape.w, meta.w), "vMore") as unknown as V4;
   const base = varying(place.y, "vBase") as unknown as F;
+  const packed = attribute<"float">("tint", "float") as unknown as F;
+  const tint = varying(vec3(packed.mod(256), floor(packed.div(256)).mod(256), floor(packed.div(65536))).div(255), "vTint") as unknown as V3;
   const isMaterial = (value: F, name: MaterialName) => is(value, materialId(name));
 
   material.positionNode = Fn(() => {
@@ -169,32 +171,29 @@ export function createSurface(air: Atmosphere, kind: SurfaceKind): MeshStandardN
 
   const seed = vMore.x;
   const fade = vMore.y;
-  const shade = vMore.w;
+  // On the rim of a sliver, smoothed edges read past the baked values: unclamped, that is a white speck.
+  const shade = f(clamp(vMore.w, 0, 1));
   const weather = grain.w;
   const warmth = vec3(1.07, 1, 0.9);
   const coolness = vec3(0.94, 1, 1.09);
 
   material.colorNode = Fn(() => {
-    let paint = select(isMaterial(id, "team"), vTone.rgb, look.rgb) as unknown as V3;
-    if (kind === "unit") {
-      // Clothes come in undyed wool, indigo, madder and olive.
-      const dye = fract(seed.mul(5.3));
-      const dyed = select(dye.lessThan(0.3), vec3(0.62, 0.5, 0.33), select(dye.lessThan(0.55), vec3(0.075, 0.13, 0.25), select(dye.lessThan(0.8), vec3(0.36, 0.1, 0.055), vec3(0.2, 0.2, 0.085))));
-      paint = select(isMaterial(id, "cloth"), dyed, paint) as unknown as V3;
-    }
-    if (kind === "still") {
-      const swatch = id.sub(round(id)).mul(2.4).add(fract(seed.mul(3.7)));
-      const dye = fract(swatch);
-      const awning = select(dye.lessThan(0.34), look.rgb, select(dye.lessThan(0.56), vec3(0.42, 0.085, 0.045), select(dye.lessThan(0.78), vec3(0.19, 0.29, 0.34), vec3(0.6, 0.27, 0.085))));
-      paint = select(isMaterial(id, "cloth"), awning, paint) as unknown as V3;
-    }
+    // The baked tint: 0.9 leaves a material as it is. On cloth, plaster and tiles a strong one is a dye, which hides the color beneath.
+    const dye = tint.mul(tint).toVar();
+    const most = max(dye.r, max(dye.g, dye.b));
+    const takes = isMaterial(id, "cloth").or(isMaterial(id, "plaster")).or(isMaterial(id, "tile"));
+    const dyed = select(takes, smoothstep(0.1, 0.5, most.sub(min(dye.r, min(dye.g, dye.b))).div(most.max(0.01))), float(0));
+    // Not every house has the same awning: red becomes blue on some.
+    If(isMaterial(id, "cloth").and(fract(seed.mul(3.7)).greaterThan(0.6)), () => { dye.assign(mix(dye.bgr, dye.ggg, 0.3)); });
+    const own = select(isMaterial(id, "team"), vTone.rgb, look.rgb);
+    const paint = mix(own, vec3(max(own.r, max(own.g, own.b))), dyed).mul(dye).div(0.9) as unknown as V3;
     const color = paint.mul(sampled.x.mul(2)).mul(mix(coolness, warmth, sampled.y)).toVar();
     if (kind !== "unit") {
       const height = positionWorld.y.sub(base);
       const macro = air.layer(positionWorld.xz.add(positionWorld.y.mul(0.6)).mul(0.045), Layer.cloud);
       const streaks = air.layer(vec2(uv.x.mul(1.7), uv.y.mul(0.11)) as unknown as Node<"vec2">, Layer.cloud).g;
-      const own = vec3(seed.sub(0.5).mul(0.12).add(1)).mul(mix(coolness, warmth, fract(seed.mul(7.3)).mul(0.7).add(0.15)));
-      color.mulAssign(mix(vec3(1), own.mul(macro.r.sub(0.5).mul(0.5).add(1)), weather));
+      const cast = vec3(seed.sub(0.5).mul(0.12).add(1)).mul(mix(coolness, warmth, fract(seed.mul(7.3)).mul(0.7).add(0.15)));
+      color.mulAssign(mix(vec3(1), cast.mul(macro.r.sub(0.5).mul(0.5).add(1)), weather));
       const damp = smoothstep(1.5, 0, height.add(macro.g.sub(0.5).mul(2))).mul(weather).mul(flat.select(0.2, 1));
       color.mulAssign(mix(vec3(1), vec3(0.72, 0.6, 0.47), damp.mul(0.85)));
       const run = smoothstep(0.52, 0.75, streaks).mul(weather).mul(flat.select(0, 1));

@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useId } from "preact/hooks";
-import { PERSONALITIES } from "../../generated/data";
+import { PERSONALITIES, UNITS } from "../../generated/data";
 import { emblem, NEUTRAL_COLOR, PLAYER_COLORS, PLAYER_COLORS_COLORBLIND, SEAT_DEVICES } from "../art/heraldry";
 import { portrait, type Ruler } from "../art/portrait";
 import { useServices } from "../context";
@@ -20,4 +20,9 @@ export function Emblem({ seat, personality }: { seat: number; personality?: numb
 export function Portrait({ ruler }: { ruler: Ruler }): JSX.Element {
   const id = useId();
   return <svg class="sod-portrait" viewBox="0 0 124 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: portrait(ruler, id) }} />;
+}
+
+/** The face of a soldier, or the engine itself. */
+export function UnitArt({ kind }: { kind: number }): JSX.Element {
+  return <img class="sod-face" src={`/units/${UNITS[kind]!.key}.webp`} alt="" width={192} height={192} decoding="async" draggable={false} />;
 }

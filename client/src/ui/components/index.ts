@@ -1,4 +1,4 @@
-export { Emblem, Portrait, usePlayerColor } from "./Art";
+export { Emblem, Portrait, UnitArt, usePlayerColor } from "./Art";
 export { Button, IconButton } from "./Button";
 export { CostLine, CostList, costOf, missing } from "./Cost";
 export { Dialog } from "./Dialog";

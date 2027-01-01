@@ -111,15 +111,19 @@ def cloth(name, color, trim=None, coarse=1.0, sheen=0.06, dust=0.5, stripes=None
         motif = m.blend(gold, tuple(c * 0.13 for c in trim), trim)
         faded = m.blend(inside, faded, motif)
     def threads(axis):
-        wave = m.node("ShaderNodeTexWave", Vector=m.weave(), Scale=130 / coarse, Distortion=2.0, Detail=1.0)
+        wave = m.node("ShaderNodeTexWave", Vector=m.weave(), Scale=220 / coarse, Distortion=2.0, Detail=1.0)
         wave.bands_direction = axis
         return wave.outputs[1]
     thread = m.math("MULTIPLY", threads("X"), threads("Y"))
     faded = m.blend(m.math("MULTIPLY", m.math("SUBTRACT", 1.0, thread), 0.2), faded, (0.02, 0.015, 0.012))
-    normal = m.bump(thread, 0.35, 0.0014 * coarse, m.bump(m.noise(40 / coarse, 5), 0.18, 0.004))
+    # Small creases that are too fine for the mesh.
+    crumple = m.math("ABSOLUTE", m.math("SUBTRACT", m.noise(11, 3), 0.5))
+    normal = m.bump(thread, 0.35, 0.0009 * coarse, m.bump(m.noise(40 / coarse, 5), 0.18, 0.004, m.bump(m.math("MINIMUM", crumple, 0.12), 0.45, 0.03)))
     m.shader.inputs["Sheen Weight"].default_value = sheen
     m.shader.inputs["Sheen Roughness"].default_value = 0.5
-    return m.done(m.dusty(faded, dust), 0.9, 0.0, normal)
+    tone = m.dusty(faded, dust)
+    m.plug(m.shader, "Sheen Tint", tone)
+    return m.done(tone, 0.9, 0.0, normal)
 
 
 def painted(name, color, gold, size, star=(0.0, 0.0, 0.42), ring=None):
@@ -162,10 +166,25 @@ def painted(name, color, gold, size, star=(0.0, 0.0, 0.42), ring=None):
 
 def leather(name, color=(0.10, 0.045, 0.02), shine=0.5, dust=0.35):
     m = Mix(name)
-    worn = m.blend(m.ramp(m.noise(18, 6), 0.45, 0.75), color, tuple(min(1, c * 1.8) for c in color))
+    scuffs = m.ramp(m.noise(18, 6), 0.45, 0.75)
+    worn = m.blend(scuffs, color, tuple(min(1, c * 1.8) for c in color))
+    # Seams, where an object has them: a groove with a row of stitches at both sides.
+    near = m.attribute("seam")
+    groove = m.ramp(near, 0.0182, 0.0197)
+    way = m.tree.nodes.new("ShaderNodeSeparateXYZ")
+    m.tree.links.new(m.place(), way.inputs[0])
+    dash = m.math("GREATER_THAN", m.math("SINE", m.math("MULTIPLY", m.math("ADD", m.math("ADD", way.outputs[0], way.outputs[1]), way.outputs[2]), 950)), -0.2)
+    thread = m.math("MULTIPLY", dash, m.math("MULTIPLY", m.ramp(near, 0.0148, 0.0155), m.ramp(near, 0.0172, 0.0165)))
+    worn = m.blend(m.math("MULTIPLY", groove, 0.75), worn, tuple(c * 0.25 for c in color))
+    worn = m.blend(thread, worn, (0.3, 0.2, 0.11))
+    # Mud dries on whatever comes near the ground.
+    mud = m.math("MULTIPLY", m.ramp(m.math("ADD", way.outputs[2], m.math("MULTIPLY", m.noise(16, 8, rough=0.7), 0.2)), 0.16, 0.08), 0.6)
+    tone = m.blend(mud, m.dusty(worn, dust), (0.27, 0.185, 0.11))
+    rough = m.math("ADD", m.math("ADD", m.math("MULTIPLY", m.noise(22), 0.3), 0.72 - shine * 0.5), m.math("MULTIPLY", mud, 0.4), True)
     grain = m.node("ShaderNodeTexVoronoi", Vector=m.place(), Scale=260.0)
-    normal = m.bump(grain.outputs[0], 0.25, 0.001, m.bump(m.noise(40, 5), 0.3, 0.004))
-    return m.done(m.dusty(worn, dust), m.math("ADD", m.math("MULTIPLY", m.noise(22), 0.35), 0.75 - shine * 0.6), 0.0, normal)
+    normal = m.bump(grain.outputs[0], 0.35, 0.0012, m.bump(m.noise(40, 5), 0.35, 0.005))
+    normal = m.bump(m.math("SUBTRACT", thread, m.math("MULTIPLY", groove, 2)), 0.8, 0.0012, normal)
+    return m.done(tone, rough, 0.0, normal)
 
 
 def steel(name="steel", color=(0.42, 0.42, 0.43), rough=0.28, rust=0.25, hammered=0.35):

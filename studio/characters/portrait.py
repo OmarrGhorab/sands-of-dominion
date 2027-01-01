@@ -45,7 +45,10 @@ for name in args.names:
     if mounted:
         look.shoot(args.folder / f"{name}.png", (0, -0.2, 1.42 if mount.top(0) < 1.8 else 1.62), 7.6 if mount.top(0) < 1.8 else 8.8, turn=-50, pitch=7)
     else:
-        look.shoot(args.folder / f"{name}.png", (0, 0, 1.0), 5.2)
+        # Far enough away that the tip of the weapon is in the picture too.
+        tall = max((ob.matrix_world @ v.co).z for ob in look.shown() for v in ob.data.vertices)
+        high = max(2.68, tall + 0.5)
+        look.shoot(args.folder / f"{name}.png", (0, 0, high / 2 - 0.33), high / 36 * 70)
     if args.close:
         look.shoot(args.folder / f"{name}.close.png", (0, 0, 1.6), 1.9, turn=-20, pitch=4)
     print("##", name, round(time.time() - start, 1), flush=True)

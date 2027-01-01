@@ -48,12 +48,15 @@
 [dir="rtl"] .sod-cards.has-before:not(.has-after) .sod-scroll-view { mask-image: linear-gradient(90deg, #000 calc(100% - 3.5em), transparent); }
 .sod-card { --sod-icon-cut: var(--sod-raised); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; flex: none; inline-size: 6.7em; block-size: 100%; padding: 0.4em; text-align: center; background: var(--sod-raised); border: 1px solid var(--sod-border); transition: background var(--sod-fast), border-color var(--sod-fast); }
 .sod-card > .sod-icon { inline-size: 3em; block-size: 3em; color: var(--sod-highlight); }
+.sod-face { display: block; object-fit: cover; }
+.sod-card > .sod-face { inline-size: 4.2em; block-size: 3.6em; border: 1px solid var(--sod-border); }
 .sod-card strong { display: grid; align-items: center; line-height: 1.12; min-block-size: 1.15em; }
 .sod-card:hover { border: 2px solid var(--sod-trim); padding: calc(0.4em - 1px); background: #433727; }
 .sod-card.is-active { --sod-icon-cut: var(--sod-action); color: var(--sod-on-action); background: var(--sod-action); border-color: var(--sod-highlight); }
 .sod-card.is-active .sod-icon, .sod-card.is-active .sod-cost { color: var(--sod-on-action); }
 .sod-card.is-locked { --sod-icon-cut: var(--sod-sunken); background: #1a1712; border-color: #5f4a2d; color: #a8987a; }
 .sod-card.is-locked > .sod-icon { color: #756a55; }
+.sod-card.is-locked > .sod-face { filter: grayscale(0.85) brightness(0.55); }
 .sod-cost { display: flex; align-items: center; justify-content: center; gap: 0.6em; color: var(--sod-text-second); font-variant-numeric: lining-nums tabular-nums; line-height: 1.2; }
 .sod-cost > span { display: inline-flex; align-items: center; gap: 0.3em; }
 .sod-cost .sod-icon { inline-size: 1.15em; block-size: 1.15em; }
@@ -72,6 +75,8 @@
 .sod-details { --sod-icon-cut: var(--sod-background); flex: 1 1 16em; display: grid; grid-template: auto 1fr / auto minmax(0, 1fr); gap: 0.3em 1em; max-inline-size: 26em; align-content: start; min-inline-size: 11em; }
 .sod-details-icon { --sod-icon-cut: var(--sod-raised); grid-row: 1; display: grid; place-items: center; inline-size: 3.4em; block-size: 3.4em; background: var(--sod-raised); border: 1px solid var(--sod-border); color: var(--sod-highlight); }
 .sod-details-icon .sod-icon { inline-size: 2.6em; block-size: 2.6em; }
+.sod-details-icon .sod-face, .sod-queue-icon .sod-face { inline-size: 100%; block-size: 100%; }
+.sod-details.is-unit .sod-details-icon { inline-size: 5em; block-size: 5em; }
 .sod-details-head h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sod-details-head p { display: flex; align-items: center; gap: 0.35em; line-height: 1.2; }
 .sod-details-head .sod-icon { inline-size: 1em; block-size: 1em; }
@@ -116,7 +121,7 @@
 .sod-unit-cards .sod-scroll-content { display: flex; gap: 0.5em; inline-size: max-content; min-inline-size: 100%; block-size: 100%; align-items: center; justify-content: center; padding-block: 1px 8px; }
 .sod-unit-card { --sod-icon-cut: var(--sod-raised); display: flex; flex-direction: column; align-items: center; gap: 0.3em; inline-size: 5em; padding: 0.5em; background: var(--sod-raised); border: 1px solid var(--sod-border); text-align: center; }
 .sod-unit-card:hover { border-color: var(--sod-highlight); }
-.sod-unit-card .sod-icon { inline-size: 2.6em; block-size: 2.6em; color: var(--sod-highlight); }
+.sod-unit-card .sod-face { inline-size: 100%; aspect-ratio: 1.1; block-size: auto; }
 .sod-unit-card .sod-progress { inline-size: 100%; }
 .sod-unit-card b { font-size: 1.1em; line-height: 1.1; }
 
@@ -208,7 +213,7 @@
 .sod-army { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 0.5em; margin-block-end: var(--sod-s4); }
 .sod-army-row { --sod-icon-cut: var(--sod-raised); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.2em 0.8em; inline-size: 100%; padding: 0.5em 0.8em; background: var(--sod-raised); border: 1px solid var(--sod-border); border-radius: var(--sod-radius); }
 button.sod-army-row:hover { border-color: var(--sod-highlight); }
-.sod-army-row .sod-icon { grid-row: 1 / 3; inline-size: 2.4em; block-size: 2.4em; color: var(--sod-highlight); }
+.sod-army-row .sod-face { grid-row: 1 / 3; inline-size: 2.8em; block-size: 2.8em; }
 .sod-army-row .sod-progress { grid-column: 2 / 4; }
 .sod-neighbours { display: grid; gap: var(--sod-s3); margin-block-start: var(--sod-s4); }
 .sod-neighbour { --sod-icon-cut: var(--sod-sunken); display: grid; grid-template-columns: auto minmax(10em, 1fr) auto; align-items: center; gap: 0.5em 1.2em; padding: 0.8em 1.1em; background: var(--sod-sunken); border: 1px solid #55432b; border-radius: var(--sod-radius); }
@@ -258,6 +263,7 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
   .sod-center .sod-tabpanel { padding-block-start: 0.35em; }
   .sod-card { inline-size: 6em; gap: 0.2em; }
   .sod-card > .sod-icon { inline-size: 2.5em; block-size: 2.5em; }
+  .sod-card > .sod-face { inline-size: 3.8em; block-size: 3em; }
   .sod-card strong { font-size: 0.9375em; }
   .sod-lord { inline-size: 21.5em; gap: 0.8em; padding: 1em 1.1em; }
   .sod-lord-portrait { aspect-ratio: 0.72; }
@@ -277,10 +283,10 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
   .sod-production { gap: 0.35em; }
   .sod-production .sod-segment { min-block-size: 2.2em; }
   .sod-details-icon { inline-size: 2.8em; block-size: 2.8em; }
+  .sod-details.is-unit .sod-details-icon { inline-size: 4em; block-size: 4em; }
   .sod-details-icon .sod-icon { inline-size: 2.1em; block-size: 2.1em; }
   .sod-toast { inline-size: 18em; min-block-size: 3.2em; padding: 0.4em 0.6em; }
   .sod-unit-card { padding: 0.35em; inline-size: 4.6em; }
-  .sod-unit-card .sod-icon { inline-size: 2.2em; block-size: 2.2em; }
   .sod-rule { gap: 0.8em; }
   .sod-rule .sod-segment { padding-inline: 0.35em; }
 }

@@ -6,13 +6,23 @@ Newest first. The number links to the pull request.
 
 - Up to ten realms in a match, on maps of up to 320×320 tiles, with two more player colours. The Reckoning, an option for
   skirmishes and rooms: every three days the weakest realm falls and nobody makes peace. Every match now has places, not only
-  a winner, and counts the realms each ruler broke.
+  a winner, and counts the realms each ruler broke ([#12](https://github.com/OmarrGhorab/sands-of-dominion/pull/12)).
+- New faces: everybody has features and an expression of their own, skin with wrinkles and sun, hair, brows and beards of
+  single strands. Turbans and headcloths fold like cloth. Boots with seams, creases and buckles, trousers that crumple into
+  them, gloves, and breastplates with a star. Seven more kinds of soldiers come in two looks.
+- Domes, portals, awnings and single planks have the colours they were designed with.
+- Braziers, ovens and forges burn with the same flames as burning arrows. No more white specks on shadowed walls.
+- Panels show the face of a soldier and the engine itself instead of a sign.
 - Realistic people, riders and animals: skinned figures with real faces, simulated cloth and recorded movement, made in
-  Blender from code. Six kinds of soldiers come in two looks. Burning arrows carry flames from our own gas solver.
-- Wild gazelles walk about and graze, and so do horses and goats on a farm.
+  Blender from code. Six kinds of soldiers come in two looks. Burning arrows carry flames from our own gas solver
+  ([#11](https://github.com/OmarrGhorab/sands-of-dominion/pull/11)).
+- Wild gazelles walk about and graze, and so do horses and goats on a farm
+  ([#11](https://github.com/OmarrGhorab/sands-of-dominion/pull/11)).
 - Groups fall in before they march, keep straight ranks and turn to the same side at the goal. Soldiers of one kind walk in
-  step. Foot soldiers are 4 to 24 % slower than before, at the pace of a real march.
-- Engines follow behind the soldiers of their group instead of standing among them.
+  step. Foot soldiers are 4 to 24 % slower than before, at the pace of a real march
+  ([#11](https://github.com/OmarrGhorab/sands-of-dominion/pull/11)).
+- Engines follow behind the soldiers of their group instead of standing among them
+  ([#11](https://github.com/OmarrGhorab/sands-of-dominion/pull/11)).
 
 ## 2027-01-01
 

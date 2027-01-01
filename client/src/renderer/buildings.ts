@@ -5,7 +5,7 @@ import { records, type View } from "../game/view";
 import { instance } from "./batch";
 import { debrisOf, type Debris } from "./debris";
 import type { Particles } from "./effects";
-import { fireAt, lampAt, smokeAt, dustRing } from "./emitters";
+import { fireAt, smokeAt, dustRing } from "./emitters";
 import { teamColor } from "./palette";
 import { clamp, hash, mix, TILE, yawOfRotation } from "./scale";
 import { cropShape } from "./crops";
@@ -32,9 +32,16 @@ const RUBBLE_SECONDS = 60;
 /** Key of a building's `Building.hp` at full health. */
 const FULL = 255;
 const SMOKING = new Set<BuildingKey>(["bakery", "blacksmith", "armor_workshop", "weapon_workshop", "tavern", "siege_workshop"]);
-/** Buildings whose fire anchors are lamps and braziers, lit without anything burning down. */
+/** Buildings whose fire anchors are lamps and braziers, lit without anything burning down. Ovens and forges burn while they work. */
 const LIT = new Set<BuildingKey>(["shrine", "treasury", "military_academy", "barracks"]);
 const SPINNING = new Set<BuildingKey>(["windmill"]);
+
+const working = (site: Site): boolean => site.workers > 0 && !(site.flags & (BuildingFlag.paused | BuildingFlag.noInput));
+/** Where a point of the model is in the world. */
+function placeOn(site: Site, at: readonly [number, number, number]): [number, number, number] {
+  const [s, c] = [Math.sin(site.yaw), Math.cos(site.yaw)];
+  return [site.cx + at[0] * c + at[2] * s, site.cy + at[1], site.cz - at[0] * s + at[2] * c];
+}
 
 export class Buildings {
   readonly sites = new Map<number, Site>();
@@ -137,6 +144,7 @@ export class Buildings {
         if (site.pace !== open) { site.pace = clamp(site.pace + Math.sign(open - site.pace) * seconds * 0.8, 0, 1); lively = true; }
       }
     }
+    this.light();
     this.emit(seconds);
     for (const ruin of this.ruins) ruin.age += seconds;
     while (this.ruins[0] && this.ruins[0].age > RUBBLE_SECONDS) this.ruins.shift();
@@ -267,6 +275,16 @@ export class Buildings {
     }
   }
 
+  /** Flames in braziers and hearths. */
+  private light(): void {
+    const { rig, library, flames } = this.stage;
+    for (const site of this.sites.values()) {
+      const { key } = BUILDINGS[site.kind]!;
+      if (!(LIT.has(key) || (SMOKING.has(key) && working(site))) || site.progress < 255 || site.fire > 0 || !rig.sees(site.cx, site.cz, 12)) continue;
+      library.get(key).info.anchors?.fire?.forEach((at, i) => { flames.push(...placeOn(site, at), [0, 0, 0], 2.2, hash(site.id * 8 + i)); });
+    }
+  }
+
   /** Chimneys, and fires with their smoke. */
   private emit(seconds: number): void {
     const { rig, settings } = this.stage;
@@ -278,20 +296,13 @@ export class Buildings {
       if (site.progress < 255 || !rig.sees(site.cx, site.cz, 12)) continue;
       const def = BUILDINGS[site.kind]!;
       const { anchors } = this.stage.library.get(def.key).info;
-      const place = (at: readonly [number, number, number]) => {
-        const [s, c] = [Math.sin(site.yaw), Math.cos(site.yaw)];
-        return [site.cx + at[0] * c + at[2] * s, site.cy + at[1], site.cz - at[0] * s + at[2] * c] as const;
-      };
-      if (SMOKING.has(def.key) && site.workers > 0 && !(site.flags & (BuildingFlag.paused | BuildingFlag.noInput))) {
-        for (const at of anchors?.smoke ?? []) if (Math.random() < beats * 6) smokeAt(this.particles, ...place(at), 1);
-      }
-      if (LIT.has(def.key) && site.fire === 0) {
-        for (const at of anchors?.fire ?? []) if (Math.random() < beats * 7) lampAt(this.particles, ...place(at));
+      if (SMOKING.has(def.key) && working(site)) {
+        for (const at of anchors?.smoke ?? []) if (Math.random() < beats * 6) smokeAt(this.particles, ...placeOn(site, at), 1);
       }
       if (site.fire > 0) {
         const heat = site.fire / 255;
         const spots = anchors?.fire?.length ? anchors.fire : ([[0, this.heightOf(site) * 0.8, 0]] as const);
-        for (const at of spots) if (Math.random() < beats * (4 + heat * 7)) fireAt(this.particles, ...place(at), heat, site.w);
+        for (const at of spots) if (Math.random() < beats * (4 + heat * 7)) fireAt(this.particles, ...placeOn(site, at), heat, site.w);
       }
     }
   }

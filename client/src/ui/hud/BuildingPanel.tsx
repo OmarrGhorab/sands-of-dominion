@@ -5,7 +5,7 @@ import { BuildingFlag, InspectRecord } from "../../generated/interface";
 import { FULL, has, type BuildingInfo, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, ProgressBar, ScrollArea, Segmented, Tooltip } from "../components";
+import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, ProgressBar, ScrollArea, Segmented, Tooltip, UnitArt } from "../components";
 import { buildingIcon, goodIcon, type IconName } from "../icons";
 import { Row } from "./TopBar";
 import { useHud, useMe } from "./context";
@@ -54,7 +54,7 @@ function RecruitCard({ unit, building, me }: { unit: UnitKey; building: number; 
     )}>
       <button type="button" class={`sod-card is-recruit${locked ? " is-locked" : ""}`} aria-disabled={locked || undefined}
         onClick={(event) => { if (locked) { audio.play("denied"); return; } audio.play("click"); void orders.send(commands.recruit(building, kind, event.shiftKey ? 5 : 1)); }}>
-        <Icon name={`unit.${unit}`} /><strong>{text.unit(kind)}</strong><CostLine cost={def.cost} stock={me.goods} limit={3} />
+        <UnitArt kind={kind} /><strong>{text.unit(kind)}</strong><CostLine cost={def.cost} stock={me.goods} limit={3} />
       </button>
     </Tooltip>
   );
@@ -67,7 +67,7 @@ function Queue({ record, building }: { record: Int32Array; building: number }): 
   const kind = InspectRecord.queueKind(record, 0);
   return (
     <div class="sod-queue">
-      <span class="sod-queue-icon"><Icon name={`unit.${UNITS[kind]?.key ?? "militia"}`} /><span class="sod-badge">{text.number(length)}</span></span>
+      <span class="sod-queue-icon">{UNITS[kind] && <UnitArt kind={kind} />}<span class="sod-badge">{text.number(length)}</span></span>
       <div><span>{text.t("recruit.training", { name: UNITS[kind] ? text.unit(kind) : "" })}</span><ProgressBar thin tone="action" label={text.t("recruit.progress")} value={InspectRecord.queueProgress(record, 0)} max={FULL} /></div>
       <IconButton size="small" icon="cross" label={text.t("recruit.cancel")} onClick={() => void orders.send(commands.cancelRecruit(building))} />
     </div>

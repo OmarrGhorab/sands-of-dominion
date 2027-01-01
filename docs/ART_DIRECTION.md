@@ -65,6 +65,11 @@ soldier recognizable next to a wall without making doors look wrong.
 - The common soldiers come in two looks (`militia` and `militia_b`): another face, other trousers, other headgear. What they
   carry and the shape from afar stay the same, so a kind can still be told at a glance.
 
+- Every face is made for one character: a family of features (`FACES`), small seeded differences on both sides, and an
+  expression (`MOODS`) that fits the work, so that an archer squints and a medic is calm. Age shows in creases of the skin.
+  Hair, brows and beards are single strands, and none of them goes through what is worn on the head.
+- Panels use `client/public/units`: head and shoulders from the same portrait, in the light of the studio.
+
 ## How assets are made
 
 ```mermaid
@@ -75,12 +80,15 @@ flowchart LR
   end
   subgraph Blender, in Python
     body[MakeHuman base mesh] --> roster[roster.py, riders.py: clothes, armor, tack]
+    face[face.py: features, skin, hair] --> roster
     animals[animal.py: horse, camel, goat, gazelle] --> roster
     mocap[CMU recordings] --> clips[clips.py, gait.py]
     roster --> bake[bake.py: one mesh, three levels, three pictures]
     clips --> bake
+    roster --> headshot[headshot.py: pictures for the panels]
   end
   bake --> figures[client/public/figures]
+  headshot --> units[client/public/units]
   glb --> renderer[client/src/renderer]
   sprites --> renderer
   figures --> renderer

@@ -5,8 +5,8 @@ import { Controller, Diplomacy, Relation } from "../../generated/interface";
 import { FULL, isNomad, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, CostList, Dialog, Emblem, Icon, missing, ProgressBar, Segmented, Tooltip } from "../components";
-import { technologyIcon, unitIcon, type IconName } from "../icons";
+import { Button, CostLine, CostList, Dialog, Emblem, Icon, missing, ProgressBar, Segmented, Tooltip, UnitArt } from "../components";
+import { technologyIcon, type IconName } from "../icons";
 import { RECKONING } from "../screens/skirmish";
 import { EconomyPanel } from "./Economy";
 import { Row } from "./TopBar";
@@ -26,7 +26,7 @@ function MilitaryPanel(): JSX.Element | null {
         <ul class="sod-army">
           {army.map(([kind, units]) => {
             const health = units.reduce((sum, unit) => sum + unit.hp, 0) / units.length;
-            const body = <><Icon name={unitIcon(kind)} /><strong>{text.unit(kind)}</strong><b class="sod-number">{text.number(units.length)}</b><ProgressBar thin label={text.t("unit.health")} value={health} max={FULL} /></>;
+            const body = <><UnitArt kind={kind} /><strong>{text.unit(kind)}</strong><b class="sod-number">{text.number(units.length)}</b><ProgressBar thin label={text.t("unit.health")} value={health} max={FULL} /></>;
             return <li key={kind}>{model.spectating ? <div class="sod-army-row">{body}</div> : <button type="button" class="sod-army-row" onClick={() => { model.select(units.map((unit) => unit.id)); input.focusSelection(); }}>{body}</button>}</li>;
           })}
         </ul>

@@ -55,7 +55,8 @@ What a GLB holds:
 - **UVs in metres.** One unit is 1 m. V runs up walls and along wood grain. Masonry repeats every 1 m, in 0.5 m courses,
   and raised stones sit on that grid.
 - **`COLOR_0`**, a linear tint that multiplies the material. It tells a blue dome from a plain one, a medic's robe from a
-  nomad's, and darkens the foot of walls. Without it, all cloth has one colour.
+  nomad's, and darkens the foot of walls. 0.9 leaves a material as it is. On cloth, plaster and tiles a strong tint is a dye
+  that hides the colour beneath, and the game turns red cloth blue on some buildings.
 - **`foliage`** must be drawn from both sides: leaves are single triangles.
 
 Bloodshot exports no metadata, so `Kit.begin` and `Kit.anchor` add tiny instances named `@pivot:…` and `@anchor:…`. The
