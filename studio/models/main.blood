@@ -1,0 +1,62 @@
+/// Game models, authored in metres and exported as GLB. One tile is 2 m. Each part is an instance named after
+/// the game material it uses (stone, wood, plaster, cloth, ...); the client supplies the real materials.
+namespace bloodshot.sod_models
+
+pub struct Part { pub material: str, pub mesh: bloodshot.Mesh3D }
+
+priv struct Rig { priv parts: Vec<str>, priv ids: Vec<bloodshot.MeshId> }
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("model", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let eye = bloodshot.v3(12.0, 12.0, 12.0)
+            let cam = bloodshot.Camera3D.photograph(eye, bloodshot.v3(0.0, 3.0, 0.0), 18.0, 0.024, 0.050, 0.0)
+            stage.scene3d.begin(cam, bloodshot.Trace3D { spp: 4u32, bounces: 2u32, environment: bloodshot.v3(1.0, 1.0, 1.0) })
+            for i in 0..r.ids.len() {
+                stage.scene3d.instance(r.ids[i], bloodshot.Transform3D {}, preview(r.parts[i]))
+                stage.scene3d.set_instance_name(r.parts[i])
+            }
+        }
+    }
+}
+
+/// Stand-in colours. They also keep each part's exported material distinct.
+priv fn preview(material: str) -> bloodshot.Material3D {
+    let c = match material {
+        "stone" => bloodshot.v3(0.56, 0.36, 0.15)
+        "wood" => bloodshot.v3(0.07, 0.03, 0.02)
+        "cloth" => bloodshot.v3(0.35, 0.03, 0.03)
+        _ => bloodshot.v3(0.5, 0.5, 0.5)
+    }
+    bloodshot.Material3D { albedo: c, roughness: 0.9 }
+}
+
+priv fn model(index: u32) -> Vec<Part> {
+    match index {
+        _ => round_tower()
+    }
+}
+
+priv fn film(index: u32) -> bloodshot.Scene<Rig> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Rig { parts: [], ids: [] }
+    for part in move model(index) {
+        rig.ids.push(g.add(part.mesh))
+        rig.parts.push(part.material.clone())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Model")
+    seq.seek(bloodshot.ms(100))
+    bloodshot.Scene<Rig> {
+        title: "Sands of Dominion models", duration_ns: bloodshot.ms(100), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+priv fn controls(mut p: bloodshot.FilmParams) -> u32 fails { bloodshot.Error } {
+    p.float(bloodshot.FloatParam { name: "model", domain: .Look, initial: 0.0, min: 0.0, max: 63.0, help: "Model index" })?.to_u32()
+}
+priv fn bind(mut p: bloodshot.FilmParams) -> Result<u32, bloodshot.Error> { try { .Ok(controls(mut p)?) } catch { e => .Err(e) } }
+priv fn build(index: u32) -> Result<bloodshot.Scene<Rig>, bloodshot.Error> { try { .Ok(film(index)?) } catch { e => .Err(e) } }
+
+pub fn main() -> u8 { provide { bloodshot.FilmHost } { bloodshot.run_parametric_cli(std.os.args(), bind, build) } }

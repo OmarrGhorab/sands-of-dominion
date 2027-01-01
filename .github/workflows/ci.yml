@@ -1,0 +1,92 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache the Blood toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.blood/toolchains
+          key: blood-${{ hashFiles('tools/scripts/install-blood.sh') }}
+      - name: Install the WebAssembly linker
+        run: sudo apt-get update -q && sudo apt-get install -y -q lld-18 clang-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld
+      - name: Install Blood
+        run: tools/scripts/install-blood.sh && echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check
+        working-directory: engine
+      - run: blood lint
+        working-directory: engine
+      - run: blood test
+        working-directory: engine
+      - run: tools/scripts/build-engine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulation
+          path: build/sod.wasm
+          if-no-files-found: error
+
+  client:
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulation
+          path: build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results
+          path: client/test-results
+          if-no-files-found: ignore
+
+  server:
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulation
+          path: build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked

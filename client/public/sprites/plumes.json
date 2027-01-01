@@ -1,0 +1,23 @@
+{
+  "smoke": {
+    "file": "smoke.webp",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 16
+  },
+  "dust": {
+    "file": "dust.webp",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 16
+  },
+  "fire": {
+    "file": "fire.webp",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 16
+  }
+}

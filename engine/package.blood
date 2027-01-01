@@ -1,0 +1,7 @@
+Package {
+    name: "sod-engine"
+    version: "0.1.0"
+    entry: "sod.wasm.root"
+    caps: []
+    ffi: Ffi { symbols: ["sod_*"] }
+}
