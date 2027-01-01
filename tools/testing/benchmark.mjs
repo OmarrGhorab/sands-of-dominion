@@ -36,6 +36,7 @@ const march = (simulation, owner, x, y, order = Command.move, formation = -1) =>
   const code = simulation.command(owner, [order, x * TILE, y * TILE, formation, 0, ids.length, ...ids]);
   if (code !== 0) throw new Error(`The army refused: ${code}`);
 };
+const RECKONING = 2;
 const lords = (size, n, mode = 0) => Simulation.create(wasm, [size, 7, 0, MapKind.riverValley, n, 100, 0, mode, ...Array.from({ length: n }, (_, p) => [2, p, p % 6, 3]).flat()]);
 
 /** Name, warm-up ticks, measured ticks, world, and what happens when measuring starts. */
@@ -49,6 +50,7 @@ const SCENARIOS = [
   ["Battle, 1,000 against 1,000", 20, 1200, () => field(256, [["swordsman", 0, 600, 70, 100], ["archer", 0, 400, 70, 80], ["swordsman", 1, 600, 140, 100], ["archer", 1, 400, 140, 80]]), (s) => { march(s, 0, 150, 105, Command.attackMove); march(s, 1, 80, 105, Command.attackMove); }],
   ["The demonstration settlement", 1200, 1200, () => Simulation.create(wasm, [128, 11, 0, MapKind.showcase, 2, 100, 0, 0, 1, 0, 0, 2, 2, 1, 1, 0])],
   ["Eight lords, 256×256, days 10 to 12", 12_000, 2400, () => lords(256, 8)],
+  ["Ten lords, 320×320, days 10 to 12", 12_000, 2400, () => lords(320, 10, RECKONING)],
   ["Four lords, 192×192, days 30 to 32", 36_000, 2400, () => lords(192, 4)],
 ];
 

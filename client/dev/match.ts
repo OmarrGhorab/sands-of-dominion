@@ -3,7 +3,7 @@ import type { GameLink } from "../src/game/contract";
 import { View } from "../src/game/view";
 import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
 import {
-  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
 import { FULL } from "../src/input/model";
 import type { MatchClock } from "../src/ui/hud";
@@ -14,6 +14,7 @@ import type { MatchClock } from "../src/ui/hud";
  */
 const SIZE = 96;
 const ME = 0;
+const RECKONING_TICK = 14 * 1200;
 const good = (key: GoodKey): number => GOODS.findIndex((def) => def.key === key);
 const goods = (values: Partial<Record<GoodKey, number>>): number[] => GOODS.map(({ key }) => values[key] ?? 0);
 const buildingKind = (key: BuildingKey): number => BUILDINGS.findIndex((def) => def.key === key);
@@ -26,11 +27,11 @@ interface Unit { id: number; kind: number; owner: number; x: number; y: number; 
 interface Building { id: number; kind: number; owner: number; x: number; y: number; rotation: number; hp: number; progress: number; workers: number; flags: number; fire: number; stock: number; good: number; work: number; queue: number[]; queueProgress: number; rally: [number, number] }
 interface Event { kind: number; player: number; a: number; b: number; x: number; y: number }
 
-function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number }): number[] {
+function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number; place?: number; conquests?: number }): number[] {
   return [
     p.id | (p.team << 8) | (p.controller << 16) | ((p.alive ?? true ? 1 : 0) << 24), (p.personality ?? 0) | ((p.relation ?? 0) << 8) | ((p.offer ?? 0) << 16) | (1 << 24), p.score,
     ...(p.goods ?? goods({})), ...goods({ gold: 12, wood: 6, stone: 9, iron: -1, water: 3, wheat: 8, flour: 2, bread: 6, meat: -2, fruit: 1, cheese: -1 }), ...GOODS.map(({ price }) => price),
-    1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0,
+    1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0, p.place ?? 0, p.conquests ?? 0,
   ];
 }
 
@@ -50,13 +51,18 @@ export class FixtureMatch implements GameLink, MatchClock {
   readonly #players: number[][];
   readonly #timer: number;
 
-  constructor(private readonly viewer: number = ME) {
+  /** `reckoning` seats ten realms in the kind of match in which the weakest falls every few days. */
+  constructor(private readonly viewer: number = ME, private readonly reckoning = false) {
     this.#players = [
       playerWords({ id: 0, team: 0, controller: Controller.human, score: 4820, population: 148, army: 50, happiness: 72, kills: 64, losses: 21, goods: goods({ gold: 2450, wood: 820, stone: 1310, iron: 8, water: 410, wheat: 120, flour: 34, bread: 310, meat: 90, fruit: 140, fish: 0, cheese: 100, swords: 14, spears: 32, bows: 25, crossbows: 4, shields: 12, leather_armor: 6, metal_armor: 9, horses: 5 }) }),
       playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48 }),
       playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14 }),
       playerWords({ id: 3, team: 3, controller: Controller.computer, personality: 5, relation: Relation.ceasefire, alive: false, score: 1220, kills: 12, losses: 33 }),
     ];
+    if (reckoning) {
+      for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
+      Object.assign(this.#players[3]!, { [PlayerRecord.words - 2]: 10 });
+    }
     this.#layGround();
     this.#settle();
     this.#timer = window.setInterval(() => this.#step(), 50);
@@ -71,8 +77,15 @@ export class FixtureMatch implements GameLink, MatchClock {
   close(): void { clearInterval(this.#timer); this.#listeners.clear(); }
   setSpeed(speed: number): void { this.speed.value = speed; }
   setPaused(paused: boolean): void { this.paused.value = paused; }
-  raise(kind: number, x: number, y: number, a = 0, b = 0): void { this.#events.push({ kind, player: ME, a, b, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE }); }
+  raise(kind: number, x: number, y: number, a = 0, b = 0, player = ME): void { this.#events.push({ kind, player: player, a, b, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE }); }
   finish(team: number): void { this.#winner = team; this.#publish(); }
+  /** The player's realm falls. */
+  fall(place: number): void {
+    const me = this.#players[ME]!;
+    me[0]! &= 0xffffff;
+    me[PlayerRecord.words - 2] = place;
+    this.#publish();
+  }
 
   async checkBuild(kind: number, x: number, y: number, rotation: number): Promise<number> {
     const [w, d] = this.#extent(kind, rotation);
@@ -249,7 +262,7 @@ export class FixtureMatch implements GameLink, MatchClock {
       fog[(y * SIZE + x) >> 4]! |= seen << (((y * SIZE + x) & 15) * 2);
     }
     const words = [
-      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), 0, this.#winner, 0,
+      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), 0, this.#winner, this.reckoning ? RECKONING_TICK : 0,
       ...this.#units.flatMap((u) => [u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, 0, share(u.hp) | (share(u.morale) << 8) | (share(u.stamina) << 16) | (u.level << 24)]),
       ...this.#buildings.flatMap((b) => [b.id, b.kind | (b.owner << 8) | (b.rotation << 16) | (b.flags << 24), b.x | (b.y << 16), share(b.hp) | (share(b.progress) << 8) | (b.workers << 16) | (share(b.fire) << 24), b.stock | (b.good << 16) | (share(b.work) << 24)]),
       ...this.#events.flatMap((e) => [this.#tick, e.kind | (e.player << 8) | (e.a << 16), e.x, e.y, e.b]),

@@ -27,11 +27,13 @@ export interface RoomSettings {
   isPrivate: boolean;
   /** Percent of the normal start goods. */
   startGoods: number;
+  /** Every few days the weakest realm falls, and nobody makes peace. */
+  reckoning: boolean;
   spectators: boolean;
 }
-export interface RoomSummary extends RoomSettings { id: string; host: string; players: number; started: boolean }
+export interface RoomSummary extends Omit<RoomSettings, "reckoning"> { id: string; host: string; players: number; started: boolean }
 export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
-export interface Room extends RoomSummary { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
+export interface Room extends RoomSummary, RoomSettings { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
 
 export interface ChatMessage { id: string; from: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean; /** Only allies read it. */ allies?: boolean }
 export interface Invitation { from: string; code: string; room: string }

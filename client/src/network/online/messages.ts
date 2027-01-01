@@ -179,7 +179,11 @@ seed: number | null,
 /**
  * Starting goods, 100 is normal.
  */
-start_scale: number, no_fog: boolean, spectators: boolean, };
+start_scale: number, no_fog: boolean, 
+/**
+ * Every few days the weakest realm falls, and nobody makes peace.
+ */
+reckoning: boolean, spectators: boolean, };
 
 export type RoomSummary = { code: string, name: string, host: string, style: Style, map: number, size: number, start_scale: number, players: number, slots: number, spectators: boolean, 
 /**

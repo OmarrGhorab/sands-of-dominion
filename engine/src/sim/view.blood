@@ -27,7 +27,7 @@ pub fn World.view_bound(w: World) -> u64 {
 pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i32]) -> u64 {
     let spectator = viewer == SPECTATOR
     if !spectator && (viewer < 0 || viewer >= MAX_PLAYERS) { return 0 }
-    let allies = if spectator { 255 } else { w.allies(viewer) }
+    let allies = if spectator { EVERYONE } else { w.allies(viewer) }
     let all = w.no_fog || spectator || (viewer < MAX_PLAYERS && !w.players[ix(viewer)].alive && w.winner != 255)
     let o = Out { at: 0, limit: out.len() }
     for _ in 0..VIEWHEADER_WORDS { put(mut out, mut o, 0) }
@@ -94,7 +94,7 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         put(mut out, mut o, s.to_y)
         put(mut out, mut o, min(65535, s.from_z) | (min(65535, s.to_z) << 16))
     }
-    let who = if spectator { 8u64 } else { ix(viewer) }
+    let who = if spectator { ix(MAX_PLAYERS) } else { ix(viewer) }
     let events: i32 = 0
     let first = std.num.max(w.cache.heard[who], w.cache.happenings_base)
     for i in first - w.cache.happenings_base..w.cache.happenings.len() {
@@ -130,7 +130,7 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
     if o.at > out.len() { return 0 }
     w.cache.heard[who] = w.cache.happenings_base + w.cache.happenings.len()
     w.cache.sent[who] = w.cache.changed_base + w.cache.changed.len()
-    let head: [i32; 16] = [ABI_VERSION.to_i32(), w.tick, viewer, w.size, units, buildings, shots, events, tiles, fog, players, w.season, w.day(), w.weather, w.winner, if w.editing { 1 } else { 0 }]
+    let head: [i32; 16] = [ABI_VERSION.to_i32(), w.tick, viewer, w.size, units, buildings, shots, events, tiles, fog, players, w.season, w.day(), w.weather, w.winner, w.reckoning]
     for i in 0..16 { out[i] = head[i] }
     o.at
 }
@@ -163,7 +163,7 @@ priv fn World.work_share(w: World, slot: i32) -> i32 {
 pub fn World.score(w: World, p: i32) -> i32 {
     let q = w.players[ix(p)]
     if w.nomad(p) { return w.raids_sent(p) }
-    q.population * 10 + q.army * 15 + q.kills * 20 + w.stock(p, GOLD) / 20 + q.happiness * 2
+    q.population * 10 + q.army * 15 + q.kills * 20 + q.conquests * CONQUEST_SCORE + w.stock(p, GOLD) / 20 + q.happiness * 2
 }
 
 priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i32, open: bool) {
@@ -186,6 +186,8 @@ priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i
         if q.researching >= 0 { share(whole - q.research_left, whole) } else { 0 }, q.kills, q.losses, q.buildings_lost, q.objectives
     ]
     for i in 0..13 { put(mut out, mut o, if open { more[i] } else if i == 7 { -1 } else { 0 }) }
+    put(mut out, mut o, q.place)
+    put(mut out, mut o, q.conquests)
 }
 
 /// Details of an own building. Returns 0 for anybody else's.

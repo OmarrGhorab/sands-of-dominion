@@ -32,5 +32,9 @@
   "fire_damage_per_second": 12,
   "fire_spread_chance_percent": 6,
   "morale_break": 20,
-  "veteran_experience": [0, 120, 320, 700]
+  "veteran_experience": [0, 120, 320, 700],
+  "reckoning_first_day": 12,
+  "reckoning_every_days": 3,
+  "spoils_percent": 50,
+  "conquest_score": 500
 }

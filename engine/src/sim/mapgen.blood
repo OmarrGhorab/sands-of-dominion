@@ -192,7 +192,8 @@ priv fn World.connect(mut w: World, ax: i32, ay: i32, bx: i32, by: i32) {
 /// Watchtowers and small villages that belong to nobody until soldiers take them.
 pub fn World.place_neutrals(mut w: World, players: i32) {
     if w.map == MAPKIND_SHOWCASE { return }
-    let n = max(2, min(players, 4))
+    // One between each two neighbours, so that no start is better than another.
+    let n = max(2, players)
     for i in 0..n {
         let a = i * 256 / n + 256 / n / 2 + 32
         let x = w.size / 2 + cosine(a) * w.size * 26 / 100 / 1024

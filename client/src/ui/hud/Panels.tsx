@@ -7,6 +7,7 @@ import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, CostList, Dialog, Emblem, Icon, missing, ProgressBar, Segmented, Tooltip } from "../components";
 import { technologyIcon, unitIcon, type IconName } from "../icons";
+import { RECKONING } from "../screens/skirmish";
 import { EconomyPanel } from "./Economy";
 import { Row } from "./TopBar";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
@@ -41,7 +42,7 @@ const RELATIONS: readonly { key: MessageKey; icon: IconName; tone: string }[] = 
 const OFFER_KEYS: Partial<Record<number, MessageKey>> = { [Diplomacy.offerCeasefire]: "offer.ceasefire", [Diplomacy.offerPeace]: "offer.peace", [Diplomacy.offerAlliance]: "offer.alliance" };
 const GIFTS = [50, 100, 250] as const;
 
-function Neighbour({ player, me, gift }: { player: PlayerInfo; me: PlayerInfo; gift: number }): JSX.Element {
+function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: PlayerInfo; gift: number; place?: number }): JSX.Element {
   const { model, orders, localization: text, nameOf } = useHud();
   const computer = player.controller === Controller.computer;
   const relation = RELATIONS[player.relation] ?? RELATIONS[0]!;
@@ -49,14 +50,14 @@ function Neighbour({ player, me, gift }: { player: PlayerInfo; me: PlayerInfo; g
   const say = (action: Diplomacy, gold?: number) => (): void => void orders.send(commands.diplomacy(player.id, action, gold));
   const ally = player.team === me.team;
   return (
-    <li class={`sod-neighbour${player.alive ? "" : " is-defeated"}`}>
+    <li class={`sod-neighbour${player.alive ? "" : " is-defeated"}${player.id === me.id ? " is-me" : ""}`}>
       <Emblem seat={player.id} personality={computer ? player.personality : undefined} />
       <div class="sod-neighbour-name">
-        <h3>{nameOf(player)}</h3><p class="sod-second">{computer ? text.lordTitle(player.personality) : text.t("diplomacy.human")}</p>
-        <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "skull"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>
+        <h3>{place !== undefined && <b class="sod-number">{text.number(place)}. </b>}{nameOf(player)}</h3><p class="sod-second">{computer ? text.lordTitle(player.personality) : text.t("diplomacy.human")}</p>
+        {(place === undefined || !player.alive) && <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "skull"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>}
       </div>
-      {!isNomad(player) && <div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div>}
-      {player.alive && !ally && !isNomad(player) && !model.spectating && (
+      {!isNomad(player) && <div class="sod-neighbour-figures">{place !== undefined && <div class="sod-stat"><b class="sod-number">{text.number(player.conquests)}</b><span>{text.t("standing.conquests")}</span></div>}<div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div></div>}
+      {player.alive && !ally && !isNomad(player) && !model.spectating && place === undefined && (
         <div class="sod-neighbour-actions">
           {offer && <div class="sod-offer"><span>{text.t(offer)}</span><Button size="small" variant="primary" onClick={say(Diplomacy.accept)}>{text.t("diplomacy.accept")}</Button><Button size="small" onClick={say(Diplomacy.reject)}>{text.t("diplomacy.reject")}</Button></div>}
           {player.relation === Relation.war && <Button size="small" onClick={say(Diplomacy.offerCeasefire)}>{text.t("diplomacy.ceasefire")}</Button>}
@@ -75,6 +76,15 @@ function DiplomacyPanel(): JSX.Element | null {
   const me = useMe();
   const [gift, setGift] = useState<number>(100);
   if (!me) return null;
+  // Nobody makes friends under the reckoning. What counts there is who stands where.
+  if (model.reckoning !== undefined) {
+    return (
+      <>
+        <p>{text.t("reckoning.info", RECKONING)}</p>
+        <ol class="sod-neighbours is-ranking">{model.standings().map(({ player, place }) => <Neighbour key={player.id} player={player} me={me} gift={gift} place={place} />)}</ol>
+      </>
+    );
+  }
   const others = model.players().filter((player) => player.id !== me.id || model.spectating);
   return (
     <>
@@ -138,12 +148,14 @@ const PANELS: Record<PanelName, { title: MessageKey; icon: IconName }> = {
   diplomacy: { title: "panel.diplomacy", icon: "diplomacy" }, research: { title: "panel.research", icon: "research" }, objectives: { title: "panel.objectives", icon: "objectives" },
 };
 
+const STANDINGS: { title: MessageKey; icon: IconName } = { title: "panel.standings", icon: "trophy" };
+
 /** The one open information window. The world stays playable behind it. */
 export function PanelWindow(): JSX.Element | null {
-  const { panel, localization: text } = useHud();
+  const { panel, model, localization: text } = useHud();
   const open = panel.value;
   if (!open) return null;
-  const { title, icon } = PANELS[open];
+  const { title, icon } = open === "diplomacy" && model.reckoning !== undefined ? STANDINGS : PANELS[open];
   return (
     <div class="sod-panel-window">
       <Dialog key={title} modal={false} size={open === "objectives" ? "small" : "large"} title={text.t(title)} icon={icon} onClose={() => { panel.value = undefined; }}>

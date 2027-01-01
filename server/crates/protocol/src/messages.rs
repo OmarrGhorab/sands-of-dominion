@@ -92,6 +92,8 @@ pub struct RoomSettings {
     /// Starting goods, 100 is normal.
     pub start_scale: u16,
     pub no_fog: bool,
+    /// Every few days the weakest realm falls, and nobody makes peace.
+    pub reckoning: bool,
     pub spectators: bool,
 }
 

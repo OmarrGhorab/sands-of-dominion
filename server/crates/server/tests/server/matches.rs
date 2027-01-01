@@ -5,7 +5,8 @@ use protocol::{
     api::{HistoryEntry, LiveMatch},
     generated::{building, command, reject, view_header},
     messages::{
-        Channel, ClientMessage, EndReason, ErrorCode, MatchResult, MatchState, Occupant, Outcome, RoomSettings, ServerMessage,
+        Channel, ClientMessage, EndReason, ErrorCode, MAX_SLOTS, MatchResult, MatchState, Occupant, Outcome, RoomSettings,
+        ServerMessage,
     },
     view::Layout,
     wire::{ClientFrame, THROTTLED},
@@ -608,17 +609,17 @@ async fn private_matches_cannot_be_watched_by_strangers() {
 }
 
 #[tokio::test]
-async fn eight_players_share_a_match() {
+async fn ten_players_share_a_match() {
     let server = Server::start().await;
     let mut clients = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..MAX_SLOTS {
         clients.push(server.connect(&server.guest().await).await);
     }
     let big = RoomSettings { size: 128, ..settings() };
     clients[0]
         .send(&ClientMessage::CreateRoom {
             settings: big,
-            players: 8,
+            players: MAX_SLOTS as u8,
         })
         .await
         .unwrap();
@@ -634,7 +635,7 @@ async fn eight_players_share_a_match() {
         client.send(&ClientMessage::Ready { ready: true }).await.unwrap();
     }
     room(&mut clients[0], |room| {
-        format!("{room:?}").matches("ready: true").count() == 7
+        format!("{room:?}").matches("ready: true").count() == MAX_SLOTS - 1
     })
     .await;
     clients[0].send(&ClientMessage::Start).await.unwrap();
@@ -646,5 +647,5 @@ async fn eight_players_share_a_match() {
         reach(client, 20).await;
     }
     let players: Vec<usize> = clients.iter().map(|client| client.units().len()).collect();
-    assert_eq!(players, [12; 8]);
+    assert_eq!(players, [12; MAX_SLOTS]);
 }

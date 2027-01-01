@@ -9,11 +9,13 @@ import { Stage } from "./stage";
 
 /**
  * The interface workbench: every screen over hand-written data. `?screen=hud` opens a match, `?screen=skirmish` and the
- * other menu screens open directly. `language`, `scale`, `state=quiet|watch|won|lost` and `tutorial` adjust it.
+ * other menu screens open directly. `language`, `scale`, `state=quiet|watch|won|lost`, `reckoning` and `tutorial` adjust it.
  */
 const query = new URLSearchParams(location.search);
 const root = document.getElementById("interface")!;
 const services = createServices(query.has("fresh") ? undefined : localStorage);
+/** The last one counts, so that a test can override the quiet it starts from. */
+const state = query.getAll("state").at(-1);
 const language = query.get("language");
 if (language === "ar" || language === "en") services.settings.update({ language });
 if (query.has("scale")) services.settings.update({ textScale: Number(query.get("scale")) });
@@ -35,7 +37,7 @@ function menu(first?: Parameters<typeof createMenu>[2]): void {
   leave();
   leave = createMenu(root, { ...services, saves, version: "0.1.0", missions, online, onStart: (_, tutorial) => play(tutorial), onMission: () => play(false), onLoad: () => play(false) }, first);
 }
-function play(tutorial: boolean, match = new FixtureMatch(query.get("state") === "watch" ? SPECTATOR : 0), remote = false): void {
+function play(tutorial: boolean, match = new FixtureMatch(state === "watch" ? SPECTATOR : 0, query.has("reckoning")), remote = false): void {
   leave();
   const stage = new Stage(document.body);
   const stop = match.onView((view) => stage.update(view));
@@ -49,7 +51,6 @@ function play(tutorial: boolean, match = new FixtureMatch(query.get("state") ===
   });
   Object.assign(workbench, { match, stage, hud });
   leave = () => { stop(); hud.dispose(); stage.dispose(); match.close(); };
-  const state = query.get("state");
   if (state === "won" || state === "lost") setTimeout(() => match.finish(state === "won" ? 0 : 1), 300);
   if (state !== "quiet") setTimeout(() => { match.raise(EventKind.underAttack, 57, 46); }, 400);
 }

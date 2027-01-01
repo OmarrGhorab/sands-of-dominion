@@ -65,7 +65,9 @@ export const en = {
 
   "overlay.fertility": "Fertile soil", "overlay.water": "Water supply", "overlay.happiness": "Happiness", "overlay.height": "Height", "overlay.defense": "Defense", "overlay.scale": "low to high",
 
-  "panel.economy": "Economy", "panel.goods": "Goods", "panel.people": "People", "panel.trade": "Market", "panel.military": "Army", "panel.diplomacy": "Diplomacy", "panel.research": "Research", "panel.objectives": "Goals",
+  "panel.economy": "Economy", "panel.goods": "Goods", "panel.people": "People", "panel.trade": "Market", "panel.military": "Army", "panel.diplomacy": "Diplomacy", "panel.research": "Research", "panel.objectives": "Goals", "panel.standings": "Standings",
+  "reckoning.title": "The Reckoning", "reckoning.info": "From day {day} on, the weakest realm falls every {count} days until one is left. Nobody makes peace.",
+  "standing.place": "Place {place} of {count}", "standing.next": "The weakest falls in {time}", "standing.weakest": "You are the weakest and fall in {time}", "standing.conquests": "Realms broken", "standing.column": "Place",
   "economy.idle": "Not working",
   "store.treasury": "Treasury", "store.warehouse": "Warehouses", "store.granary": "Granaries", "store.cistern": "Cisterns", "store.armory": "Armories",
   "tax.label": "Taxes", "tax.0": "None", "tax.1": "Low", "tax.2": "Fair", "tax.3": "High", "tax.4": "Harsh",
@@ -96,7 +98,7 @@ export const en = {
   "event.disease": "Disease is spreading", "event.disease.info": "A hospital will help",
   "event.villagerLeft": "Villagers are leaving", "event.villagerLeft.info": "Open the People page to see why",
   "event.trade": "Trade done: {name}, {count}", "event.caravan": "A caravan has arrived", "event.village": "Village captured", "event.research": "Research done: {name}",
-  "event.offer": "An envoy has arrived", "event.offer.info": "Open Diplomacy to answer", "event.relation": "Relations have changed", "event.defeated": "A ruler has fallen", "event.season": "{name} has come",
+  "event.offer": "An envoy has arrived", "event.offer.info": "Open Diplomacy to answer", "event.relation": "Relations have changed", "event.defeated": "{name} has fallen", "event.broken": "{other} has broken {name}", "event.struck": "{name} was the weakest and has fallen", "event.reckoning": "The Reckoning comes tomorrow", "event.reckoning.info": "The weakest realm will fall", "event.season": "{name} has come",
   "event.drought": "Drought", "event.drought.info": "Wells and farms give less until it rains",
 
   "reject.ok": "Ready to build", "reject.unknown": "That isn't possible.", "reject.notYours": "That isn't yours.", "reject.noTarget": "There is nothing there.", "reject.offMap": "Outside the map.", "reject.terrain": "Can't build on this ground.", "reject.occupied": "Something is in the way.", "reject.tooExpensive": "Not enough goods.",
@@ -122,13 +124,13 @@ export const en = {
 
   "menu.title": "Menu", "menu.paused": "Paused", "menu.resume": "Resume", "menu.save": "Save game", "menu.load": "Load game", "menu.settings": "Settings", "menu.restart": "Start over", "menu.restart.info": "You will lose everything since the last save.", "menu.surrender": "Surrender", "menu.surrender.info": "You lose the match and may keep watching.", "menu.quit": "Leave match", "menu.quit.info": "Anything you haven't saved will be lost.",
   "results.victory": "Victory", "results.victory.info": "The last enemy banner has fallen. The sands are yours.", "results.defeat": "Defeat", "results.defeat.info": "Your keep has fallen. The desert remembers those who rise again.", "results.over": "The match is over", "results.over.info": "One side stands alone.",
-  "results.goals": "Every goal is reached. The realm is yours.", "results.player": "Ruler", "results.table": "Table of results", "results.watch": "Look around", "results.leave": "Main menu",
+  "results.goals": "Every goal is reached. The realm is yours.", "results.player": "Ruler", "results.place": "You finished in place {place} of {count}.", "results.table": "Table of results", "results.watch": "Look around", "results.leave": "Main menu",
   "spectate.watching": "Watching", "spectate.hint": "Select a unit or a building to look at it.",
   "chat.title": "Chat", "chat.write": "Write a message", "chat.send": "Send",
 
   "main.nav": "Main menu", "main.tagline": "Build. Trade. Endure.", "main.continue": "Continue", "main.skirmish": "New skirmish", "main.showcase": "The castle by the river", "main.campaign": "Campaign", "main.online": "Multiplayer", "main.tutorial": "Learn to play", "main.load": "Load game", "main.settings": "Settings", "main.credits": "Credits", "main.version": "Version {version}",
   "map.oasis": "Oasis", "map.river": "River valley", "map.desert": "Open desert", "map.pass": "Mountain pass", "map.coast": "Coast", "map.plains": "Green plains", "map.showcase": "Showcase",
-  "size.small": "Small", "size.medium": "Medium", "size.large": "Large", "size.huge": "Huge",
+  "size.small": "Small", "size.medium": "Medium", "size.large": "Large", "size.huge": "Huge", "size.giant": "Vast",
   "goods.50": "Few", "goods.100": "Normal", "goods.200": "Plenty", "goods.400": "Rich",
   "difficulty.beginner": "Beginner", "difficulty.easy": "Easy", "difficulty.normal": "Normal", "difficulty.hard": "Hard", "difficulty.expert": "Expert", "difficulty.legendary": "Legendary",
   "skirmish.title": "New skirmish", "skirmish.map": "Map", "skirmish.size": "Map size", "skirmish.goods": "Starting goods", "skirmish.goods.info": "{gold} gold, {wood} wood and {stone} stone to begin with.", "skirmish.seed": "Map seed", "skirmish.newSeed": "New seed", "skirmish.fog": "Fog of war", "skirmish.fog.info": "You only see what your people can see.",

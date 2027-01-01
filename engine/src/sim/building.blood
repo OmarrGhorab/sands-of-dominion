@@ -234,6 +234,7 @@ pub fn World.hurt_building(mut w: World, slot: i32, damage: i32, by: i32) {
     if b.owner < MAX_PLAYERS && w.tick - b.hit_at > 12 * SECOND { w.alarm(b.owner, b.center_x(), b.center_y()) }
     w.buildings[s].hit_at = w.tick
     w.buildings[s].hp -= damage
+    if b.kind == B_KEEP && b.owner < MAX_PLAYERS && by < MAX_PLAYERS { w.players[ix(b.owner)].besieger = by; w.players[ix(b.owner)].besieged_at = w.tick }
     if w.buildings[s].hp > 0 { return }
     let x = b.center_x()
     let y = b.center_y()

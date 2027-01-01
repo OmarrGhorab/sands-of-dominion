@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 const SIGHT: i32 = 7;
 const SPEED: i32 = 80;
 const TILE: i32 = 1024;
+/// Camps in a row, and rows of camps.
+const CAMPS: i32 = 4;
 
 #[derive(Default)]
 pub struct FakeEngine;
@@ -35,6 +37,7 @@ struct Lord {
     controller: i32,
     team: i32,
     alive: bool,
+    place: i32,
     gold: i32,
 }
 
@@ -104,11 +107,14 @@ impl FakeWorld {
                 controller: lord[0],
                 team: lord[1],
                 alive: lord[0] != controller::NONE,
+                place: 0,
                 gold: 1000,
             });
-            // Three columns and three rows of camps, the middle one empty.
-            let camp = if owner < 4 { owner as i32 } else { owner as i32 + 1 };
-            let home = [size * (1 + 2 * (camp % 3)) / 6, size * (1 + 2 * (camp / 3)) / 6];
+            let camp = owner as i32;
+            let home = [
+                size * (1 + 2 * (camp % CAMPS)) / (2 * CAMPS),
+                size * (1 + 2 * (camp / CAMPS)) / (2 * CAMPS),
+            ];
             for i in 0..12 {
                 world.add_house(owner, i % 5, [home[0] - 4 + i % 4 * 2, home[1] - 3 + i / 4 * 2], 255);
             }
@@ -188,8 +194,19 @@ impl FakeWorld {
         let mut teams: Vec<i32> = self.lords.iter().filter(|lord| lord.alive).map(|lord| lord.team).collect();
         teams.sort_unstable();
         teams.dedup();
+        let team = self.lords[player].team;
+        if !teams.contains(&team) {
+            self.place(team, teams.len() as i32 + 1);
+        }
         if let [winner] = teams[..] {
             self.winner = winner;
+            self.place(winner, 1);
+        }
+    }
+
+    fn place(&mut self, team: i32, place: i32) {
+        for lord in self.lords.iter_mut().filter(|lord| lord.team == team) {
+            lord.place = place;
         }
     }
 }
@@ -335,6 +352,7 @@ impl Simulation for FakeWorld {
             if viewer == OBSERVER || self.lords[viewer as usize].team == lord.team {
                 record[player::GOODS] = lord.gold;
             }
+            record[player::PLACE] = lord.place;
             words.extend(record);
         }
         Ok(words)

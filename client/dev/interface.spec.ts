@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS } from "../src/generated/data";
-import { Command } from "../src/generated/interface";
+import { Command, EventKind } from "../src/generated/interface";
 import { Localization, type Language } from "../src/localization";
 import { signal } from "@preact/signals";
 import type { FixtureMatch } from "./match";
@@ -163,6 +163,24 @@ test("changes language, keys and sliders from the keyboard", async ({ page, open
   const other = text.language.value === "en" ? "ar" : "en";
   await page.getByRole("radio", { name: other === "ar" ? "العربية" : "English" }).click();
   await expect(page.locator("#interface")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
+});
+
+test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
+  await open("screen=hud&reckoning");
+  const standing = page.locator(".sod-goal");
+  await expect(standing).toContainText(text.t("standing.place", { place: 2, count: 10 }));
+  await standing.click();
+  const table = page.getByRole("dialog", { name: text.t("panel.standings") });
+  await expect(table.locator("li")).toHaveCount(10);
+  await expect(table.locator("li").first()).toContainText(text.lord(3));
+  await expect(table.locator("li").last()).toHaveClass(/is-defeated/);
+  // No envoys here.
+  await expect(table.getByRole("button", { name: text.t("diplomacy.peace") })).toHaveCount(0);
+  await page.evaluate((kind) => window.workbench.match.raise(kind, 0, 0, 4, 0, 5), EventKind.playerDefeated);
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("event.broken", { name: text.lord(5), other: text.lord(4) }));
+  await page.evaluate(() => window.workbench.match.fall(7));
+  await expect(page.locator(".sod-results-lead")).toHaveText(text.t("results.place", { place: 7, count: 10 }));
+  expect((await audit(page)).violations).toEqual([]);
 });
 
 test("opens a list above its window", async ({ page, open, text }) => {

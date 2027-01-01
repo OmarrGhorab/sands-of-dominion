@@ -1129,3 +1129,7 @@ pub const FIRE_DAMAGE_PER_SECOND: i32 = 12
 pub const FIRE_SPREAD_CHANCE_PERCENT: i32 = 6
 pub const MORALE_BREAK: i32 = 20
 pub const VETERAN_EXPERIENCE: [i32; 4] = [0, 120, 320, 700]
+pub const RECKONING_FIRST_DAY: i32 = 12
+pub const RECKONING_EVERY_DAYS: i32 = 3
+pub const SPOILS_PERCENT: i32 = 50
+pub const CONQUEST_SCORE: i32 = 500

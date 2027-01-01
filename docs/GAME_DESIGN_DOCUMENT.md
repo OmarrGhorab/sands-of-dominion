@@ -58,10 +58,19 @@ they decide. Only the top two levels also get more income, 10 and 30 percent, an
 
 | Mode | Ends when |
 |---|---|
-| Skirmish, 1 to 7 lords, teams | One team has a keep left |
+| Skirmish, 1 to 9 lords, teams | One team has a keep left |
+| The Reckoning, an option for any match | The weakest has fallen often enough that one is left |
 | Survival | The last of ten waves is beaten, or the castle falls |
 | Campaign | The mission's goals are met |
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
+
+## The Reckoning
+
+Ten castles on one map have two problems: the best plan is to hide, and the last two can take all evening. So from day 12 the
+weakest realm falls every three days. The standings are public, the next date is on the screen, and nobody may make peace.
+Score counts people, soldiers, kills, gold and happiness, and a broken keep is worth as much as fifty people, so there are
+several ways not to be last and the quickest is to take somebody else's place. Ten realms are down to one by day 36, which
+is 36 minutes.
