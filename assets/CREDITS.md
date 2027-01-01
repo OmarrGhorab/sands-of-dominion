@@ -18,7 +18,7 @@ license text of each font lies next to its files.
 
 | What | Used for | Source and license |
 | --- | --- | --- |
-| MakeHuman base mesh, skins, eyebrows and eyelashes | The bodies and faces under `studio/characters` | MakeHuman Community system assets, CC0 |
+| MakeHuman base mesh, skins, eyebrows and eyelashes | The bodies, faces and hands under `studio/characters` | MakeHuman Community system assets, CC0 |
 | CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne | Walking, running, standing and falling | Free for research and commercial projects |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
@@ -30,6 +30,7 @@ Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for 
 | What | Where |
 | --- | --- |
 | Icons, emblems, portraits, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
+| Pictures of orders and formations, modelled and drawn in Blender by `studio/characters/orders.py` | `client/public/orders` |
 | App icon | `client/public/icons` |
 | Every sound effect and background sound, synthesized when the game starts using it | `client/src/audio/synth.ts` |
 | Music, composed while playing from the modes Rast, Hijaz, Ajam and Saba | `client/src/audio/music.ts` |
