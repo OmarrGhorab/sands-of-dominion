@@ -5,6 +5,9 @@ import { applyDelta } from "./delta";
 import type { MatchInfo } from "./messages";
 import { ackFrame, checkBuildFrame, commandsFrame, inflate, inspectFrame, type ServerFrame } from "./wire";
 
+/** The server refuses larger batches, see `MAX_BATCH` in `wire.rs`. */
+const MAX_BATCH = 32;
+
 export interface LinkTransport {
   /** Returns false when there is no connection. */
   frame(bytes: Uint8Array<ArrayBuffer>): boolean;
@@ -118,9 +121,6 @@ export class OnlineLink implements GameLink {
     }
   }
 
-  /** Waits until everything received so far has been shown. */
-  settled(): Promise<void> { return this.#work; }
-
   #show(number: number, base: number, payload: Uint8Array): void {
     // Leftovers from before a new start.
     if (this.#closed || (base !== 0 && (base !== this.#number || !this.#base))) return;
@@ -151,5 +151,3 @@ export class OnlineLink implements GameLink {
     }
   }
 }
-
-const MAX_BATCH = 32;

@@ -17,11 +17,12 @@
 			Referrer-Policy no-referrer
 			Permissions-Policy "camera=(), microphone=(), geolocation=()"
 			Cross-Origin-Opener-Policy same-origin
-			# Browsers may keep these files but must ask whether they changed.
-			Cache-Control no-cache
 		}
-		# Vite puts a hash of the content into these names.
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# Vite puts a hash of the content into the names of assets. For other files browsers ask whether they changed.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@others not path /assets/*
+		header @others Cache-Control no-cache
 		file_server
 	}
 }
