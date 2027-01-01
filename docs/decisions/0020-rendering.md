@@ -1,0 +1,26 @@
+# 0020: How the world is drawn
+
+**Status:** accepted, 2027-01-01
+
+The target is 2,000 soldiers, 1,000 villagers and 500 buildings at 60 FPS, in WebGPU and WebGL 2 from one code base.
+
+**Decisions**
+
+- **One geometry and one material per model.** Game materials are a number in the vertex, looked up in a table. A tower, a
+  soldier or a palm is one instanced draw. Parts (`leg_l`, `sails`) carry a motion code and pivots, and the vertex shader
+  poses them. There are no skeletons and no per-unit scene objects.
+- **Detail textures are painted at start-up** (`detail.ts`, about half a second of CPU) instead of being downloaded or computed per
+  pixel. Mipmaps keep them still when zoomed out.
+- **The ground is one chunk mesh** placed many times and shaped by a height texture. A changed tile changes a few texels. The CPU reads the
+  same numbers, so feet, picks and pixels agree.
+- **Positions ease from where a unit is on screen** to its newest reported position, over the measured time between views.
+- **Particles are formulas.** The CPU writes a puff once; the vertex shader flies it.
+- **Occlusion is baked**: rays per model vertex at load, and a blurred footprint on the ground. No screen-space pass.
+- **Far level of detail** is the simple stand-in shape. It also covers a model that has not loaded.
+- **A lost device** rebuilds all layers on the same canvas from the kept tiles and the last view.
+
+**Assumptions about views**, to check against the engine: `hp`, `progress`, `work`, `fire` and `morale` run from 0 to 255;
+`carrying` is a good id with 0 for nothing; rotation turns clockwise from a front facing south; `Unit.z` matters only with the `on_wall` flag.
+
+**Consequences.** A new game material is a row in `palette.ts`; a new moving part is a rule in `motion.ts`. Everything in
+one material means a longer shader, so keep branches out of it.
