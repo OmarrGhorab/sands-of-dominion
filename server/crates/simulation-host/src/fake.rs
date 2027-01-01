@@ -2,7 +2,7 @@
 //!
 //! It speaks the same interface: units that walk, buildings that cost gold, fog of war, surrender and victory. It is
 //! not a second set of game rules and no player ever meets it.
-use crate::{Engine, OBSERVER, Result, Simulation};
+use crate::{Engine, OBSERVER, Result, Simulation, UNDECIDED};
 use protocol::generated::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -95,7 +95,7 @@ impl FakeWorld {
             houses: Vec::new(),
             next_id: 1,
             fog: BTreeMap::new(),
-            winner: NO_WINNER,
+            winner: UNDECIDED,
             events: Vec::new(),
             viewed: BTreeMap::new(),
         };
@@ -290,7 +290,7 @@ impl Simulation for FakeWorld {
                 moving << 16 | owner | 10,
                 w.at[0],
                 w.at[1],
-                w.facing * 28 << 16,
+                (w.facing * 28) << 16,
                 0x0164_64ff,
             ]);
             words[view_header::UNITS] += 1;
@@ -371,6 +371,3 @@ impl Simulation for FakeWorld {
         }))
     }
 }
-
-/// `winner_team` while the match is undecided.
-pub const NO_WINNER: i32 = 255;

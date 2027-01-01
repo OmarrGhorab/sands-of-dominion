@@ -235,9 +235,11 @@ pub enum ServerFrame {
     },
     Pong {
         sent: u32,
-        tick: u32,
     },
 }
+
+/// A reply code beside the simulation's `Reject` codes: the client sent too much, so nobody judged the request.
+pub const THROTTLED: u32 = 255;
 
 const VIEW: u8 = 0x81;
 const VIEW_DEFLATED: u8 = 0x82;
@@ -268,10 +270,9 @@ impl ServerFrame {
                 out.unsigned(*seq);
                 out.words(words);
             }
-            Self::Pong { sent, tick } => {
+            Self::Pong { sent } => {
                 out.bytes.push(PONG);
                 out.unsigned(*sent);
-                out.unsigned(*tick);
             }
         }
         out.bytes
@@ -294,10 +295,7 @@ impl ServerFrame {
                 seq: input.unsigned()?,
                 words: input.words(1024)?,
             },
-            PONG => Self::Pong {
-                sent: input.unsigned()?,
-                tick: input.unsigned()?,
-            },
+            PONG => Self::Pong { sent: input.unsigned()? },
             other => return Err(WireError::UnknownFrame(other)),
         };
         input.finish()?;

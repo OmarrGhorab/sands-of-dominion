@@ -147,7 +147,13 @@ fn golden_views() -> Vec<Vec<i32>> {
         }
         words[h::UNITS] = units;
         for i in 0..4 {
-            words.extend([1 << 16 | i, 3 << 8 | i, i << 16 | 7, step as i32 * 20 << 8 | 255, random(50)]);
+            words.extend([
+                1 << 16 | i,
+                3 << 8 | i,
+                i << 16 | 7,
+                (step as i32 * 20) << 8 | 255,
+                random(50),
+            ]);
         }
         words[h::BUILDINGS] = 4;
         words.extend([9, 300, -5, 77, 1 << 20, -(1 << 20), i32::MIN]);
@@ -198,7 +204,7 @@ fn golden_vectors_are_current() {
     let server = [
         json!({ "reply": [301, 7], "frame": hex(&ServerFrame::Reply { seq: 301, code: 7 }.encode()) }),
         json!({ "inspected": [5, [1, -2, 300]], "frame": hex(&ServerFrame::Inspected { seq: 5, words: vec![1, -2, 300] }.encode()) }),
-        json!({ "pong": [u32::MAX, 1200], "frame": hex(&ServerFrame::Pong { sent: u32::MAX, tick: 1200 }.encode()) }),
+        json!({ "pong": u32::MAX, "frame": hex(&ServerFrame::Pong { sent: u32::MAX }.encode()) }),
     ];
     let current = serde_json::to_string(&json!({ "views": views, "client": client, "server": server })).unwrap() + "\n";
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden.json");

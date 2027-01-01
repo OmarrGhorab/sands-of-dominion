@@ -33,3 +33,6 @@ pub trait Engine: Send + Sync {
 
 /// The viewer who sees everything. Only for spectators behind a delay.
 pub const OBSERVER: u32 = 255;
+
+/// `winner_team` in a view header while the match is undecided.
+pub const UNDECIDED: i32 = 255;

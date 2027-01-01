@@ -62,14 +62,6 @@ impl Mode {
             Self::Custom => 0,
         }
     }
-
-    /// The team of the n-th player of a queued match.
-    pub fn team(self, player: usize) -> u8 {
-        match self {
-            Self::FreeForAll | Self::Custom => player as u8,
-            _ => (player % 2) as u8,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -131,6 +123,8 @@ pub struct Room {
     pub settings: RoomSettings,
     pub slots: Vec<Slot>,
     pub spectators: Vec<Person>,
+    /// The match this room started, while it runs.
+    pub playing: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -373,6 +367,8 @@ pub enum ServerMessage {
     MatchJoined {
         #[serde(rename = "match")]
         info: MatchInfo,
+        /// Seconds by which the views are late. Only spectators wait.
+        delay: u32,
     },
     MatchState {
         state: MatchState,
