@@ -41,6 +41,8 @@ export class InputController {
   readonly overlay = signal<Overlay>("none");
   /** Off while a menu or the results screen is open. */
   enabled = true;
+  /** Off while the bag covers the world, whose edges are then the edges of the bag. */
+  edges = true;
 
   readonly #held = new Set<Action>();
   readonly #pointers = new Map<number, { x: number; y: number }>();
@@ -287,6 +289,8 @@ export class InputController {
     const focused = event.target as HTMLElement | null;
     const inControl = !!focused?.closest?.("button, input, [role=slider], [role=listbox]");
     if (focused?.tagName === "INPUT" || (inControl && (event.code === "Space" || event.code === "Enter" || event.code === "Tab"))) return;
+    // Tab opens the bag, so Shift+Tab is the way from the world to the buttons around it.
+    if (event.code === "Tab" && event.shiftKey) return;
     const digit = /^Digit([0-9])$/.exec(event.code);
     if (digit) {
       const index = Number(digit[1]);
@@ -296,8 +300,6 @@ export class InputController {
     }
     const action = actionFor(this.o.settings().bindings, event);
     if (!action) return;
-    // Tab only leaves normal keyboard navigation when there are units to cycle through.
-    if (action === "cycleSelection" && this.o.model.selection.peek().units.size < 2) return;
     event.preventDefault();
     if (action.startsWith("camera")) { this.#held.add(action); return; }
     if (!event.repeat || action === "zoomIn" || action === "zoomOut") this.run(action);
@@ -340,7 +342,7 @@ export class InputController {
     let y = (this.#held.has("cameraDown") ? 1 : 0) - (this.#held.has("cameraUp") ? 1 : 0);
     const settings = this.o.settings();
     const mouse = this.#mouse;
-    if (settings.edgeScroll && mouse && this.#panning === undefined && document.hasFocus()) {
+    if (settings.edgeScroll && this.edges && mouse && this.#panning === undefined && document.hasFocus()) {
       if (mouse.x < EDGE) x -= 1; else if (mouse.x > innerWidth - EDGE) x += 1;
       if (mouse.y < EDGE) y -= 1; else if (mouse.y > innerHeight - EDGE) y += 1;
     }

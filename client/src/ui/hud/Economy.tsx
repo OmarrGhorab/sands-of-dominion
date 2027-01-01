@@ -5,10 +5,10 @@ import { BuildingFlag, STORES } from "../../generated/interface";
 import { centerOf, has, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, Icon, ProgressBar, Segmented, Tabs } from "../components";
+import { Button, Icon, ProgressBar, Segmented } from "../components";
 import { buildingIcon, goodIcon, type IconName } from "../icons";
-import { HAPPINESS_KEYS, Row, totalFood } from "./TopBar";
-import { useHud, useMe } from "./context";
+import { HAPPINESS_KEYS, Row, totalFood } from "./Stores";
+import { useHud } from "./context";
 
 const TAX_KEYS = ["tax.0", "tax.1", "tax.2", "tax.3", "tax.4"] as const;
 const RATION_KEYS = ["ration.0", "ration.1", "ration.2", "ration.3", "ration.4"] as const;
@@ -35,8 +35,8 @@ export function RationControl({ level }: { level: number }): JSX.Element {
 const IDLE = BuildingFlag.noWorkers | BuildingFlag.noInput | BuildingFlag.storageFull | BuildingFlag.noResource;
 const STORE_KEYS = ["store.warehouse", "store.granary", "store.cistern", "store.armory"] as const;
 
-function Goods({ me }: { me: PlayerInfo }): JSX.Element {
-  const { model, renderer, localization: text } = useHud();
+export function Goods({ me }: { me: PlayerInfo }): JSX.Element {
+  const { model, renderer, panel, localization: text } = useHud();
   const idle = new Map<number, number>();
   for (const building of model.buildings((_, owner) => owner === me.id)) if (has(building.flags, IDLE)) idle.set(building.kind, (idle.get(building.kind) ?? 0) + 1);
   return (
@@ -72,6 +72,7 @@ function Goods({ me }: { me: PlayerInfo }): JSX.Element {
     const next = list[(at + 1) % list.length];
     if (!next) return;
     model.select([], next.id);
+    panel.value = undefined;
     const { x, y } = centerOf(next, BUILDINGS[kind]!.size);
     renderer.camera.moveTo(x, y);
   }
@@ -79,7 +80,7 @@ function Goods({ me }: { me: PlayerInfo }): JSX.Element {
 
 const HAPPINESS_ICONS: readonly IconName[] = ["good.gold", "food", "good.fruit", "building.house", "good.water", "building.mosque", "command.guard", "jobs", "casualties", "unit.medic"];
 
-function People({ me }: { me: PlayerInfo }): JSX.Element {
+export function People({ me }: { me: PlayerInfo }): JSX.Element {
   const { localization: text } = useHud();
   const trend: MessageKey = me.happiness >= BALANCE.happiness_arrive ? "people.arriving" : me.happiness < BALANCE.happiness_leave ? "people.leaving" : "people.steady";
   return (
@@ -112,7 +113,7 @@ function People({ me }: { me: PlayerInfo }): JSX.Element {
 
 const AMOUNTS = [10, 50, 100] as const;
 
-function Trade({ me }: { me: PlayerInfo }): JSX.Element {
+export function Trade({ me }: { me: PlayerInfo }): JSX.Element {
   const { model, orders, localization: text } = useHud();
   const [amount, setAmount] = useState<number>(10);
   const market = BUILDINGS.findIndex((def) => def.role === "market");
@@ -133,12 +134,4 @@ function Trade({ me }: { me: PlayerInfo }): JSX.Element {
       </ul>
     </>
   );
-}
-
-export function EconomyPanel({ tab }: { tab: "economy" | "people" | "trade" }): JSX.Element | null {
-  const { model, panel, localization: text } = useHud();
-  const me = useMe();
-  if (!me) return null;
-  const tabs = [{ id: "economy", label: text.t("panel.goods"), icon: "storage" }, { id: "people", label: text.t("panel.people"), icon: "population" }, { id: "trade", label: text.t("panel.trade"), icon: "trade" }] as const;
-  return <Tabs label={text.t("panel.economy")} tabs={model.spectating ? tabs.slice(0, 2) : tabs} value={tab} onChange={(next) => { panel.value = next; }}>{tab === "economy" ? <Goods me={me} /> : tab === "people" ? <People me={me} /> : <Trade me={me} />}</Tabs>;
 }

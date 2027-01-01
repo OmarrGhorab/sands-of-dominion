@@ -1,22 +1,73 @@
-/* Design tokens of the approved "Cedar & Brass" system. Components use only these. */
+/* The palettes of the interface. Components use only these names. Panels are dark glass over the world, text is light, and
+   one strong color marks what is chosen. */
+:root, [data-palette="amber"] {
+  --sod-background: #0b0c0d;
+  --sod-glass: rgb(11 12 13 / 0.8);
+  --sod-veil: rgb(8 9 10 / 0.7);
+  --sod-panel: #15171a;
+  --sod-raised: #24282c;
+  --sod-hover: #343a40;
+  --sod-sunken: #0e1012;
+  --sod-line: #33393e;
+  --sod-border: #565e65;
+  --sod-trim: #7f888f;
+  --sod-action: #f2a900;
+  --sod-action-hover: #ffc02e;
+  --sod-on-action: #171204;
+  --sod-tint: rgb(242 169 0 / 0.16);
+  --sod-highlight: #ffffff;
+  --sod-text: #eceeee;
+  --sod-text-second: #aab1b6;
+  --sod-off: #8b9399;
+}
+[data-palette="olive"] {
+  --sod-background: #10120b;
+  --sod-glass: rgb(16 18 11 / 0.8);
+  --sod-veil: rgb(13 15 8 / 0.7);
+  --sod-panel: #1a1d12;
+  --sod-raised: #2b301f;
+  --sod-hover: #3c432c;
+  --sod-sunken: #12140c;
+  --sod-line: #3a4129;
+  --sod-border: #646b4c;
+  --sod-trim: #8b9369;
+  --sod-action: #f08a2c;
+  --sod-action-hover: #ffa24d;
+  --sod-on-action: #1c0f03;
+  --sod-tint: rgb(240 138 44 / 0.17);
+  --sod-highlight: #fbf6e0;
+  --sod-text: #ebe9d8;
+  --sod-text-second: #b0b296;
+  --sod-off: #92957a;
+}
+[data-palette="turquoise"] {
+  --sod-background: #0a1017;
+  --sod-glass: rgb(10 16 23 / 0.8);
+  --sod-veil: rgb(8 13 20 / 0.7);
+  --sod-panel: #121b25;
+  --sod-raised: #1f2d3a;
+  --sod-hover: #2d4052;
+  --sod-sunken: #0c141d;
+  --sod-line: #2b3b4a;
+  --sod-border: #4b6275;
+  --sod-trim: #7390a5;
+  --sod-action: #34cdbb;
+  --sod-action-hover: #62e3d4;
+  --sod-on-action: #04191a;
+  --sod-tint: rgb(52 205 187 / 0.16);
+  --sod-highlight: #f4fbff;
+  --sod-text: #e5eef4;
+  --sod-text-second: #a2b5c3;
+  --sod-off: #869aa9;
+}
 :root {
-  --sod-background: #171510;
-  --sod-panel: #29231a;
-  --sod-raised: #3a3022;
-  --sod-sunken: #1c1812;
-  --sod-border: #80613a;
-  --sod-trim: #a87b42;
-  --sod-action: #d9aa49;
-  --sod-highlight: #f0ce85;
-  --sod-text: #f3e8cc;
-  --sod-text-second: #b8a680;
-  --sod-healthy: #79a45d;
-  --sod-low: #d99842;
-  --sod-danger: #b54b3d;
-  --sod-danger-text: #e58a78;
-  --sod-healthy-text: #9dc681;
-  --sod-on-action: #221b0e;
-  --sod-on-danger: #fff3e4;
+  --sod-healthy: #7fb655;
+  --sod-low: #e89a3c;
+  --sod-danger: #c8412f;
+  --sod-danger-hover: #dd5442;
+  --sod-danger-text: #ff9484;
+  --sod-healthy-text: #a5d67f;
+  --sod-on-danger: #ffffff;
 
   --sod-text-scale: 1;
   /* 14 px at 720 lines, 16 px at 1080, 20 px at 1440 and above; then the player's own scale. */
@@ -27,8 +78,7 @@
   --sod-s4: var(--sod-rem);
   --sod-s6: calc(var(--sod-rem) * 1.5);
 
-  --sod-radius: 3px;
-  --sod-wood: url("./cedar.svg");
+  --sod-radius: 2px;
   --sod-shadow: 0 6px 22px rgb(0 0 0 / 0.5);
   --sod-fast: 110ms ease-out;
 }

@@ -1,7 +1,8 @@
 # Art direction
 
 A living miniature of a desert realm between 1100 and 1300: sandstone, cedar, brass, dyed wool. Earthy and sunlit, never
-grimdark and never cartoonish. The approved interface design is variant A, "Cedar & Brass".
+grimdark and never cartoonish. The interface is dark glass that leaves the screen to the world, see
+[0063](decisions/0063-the-bag.md).
 
 ## Principles
 
@@ -15,16 +16,16 @@ grimdark and never cartoonish. The approved interface design is variant A, "Ceda
 
 ## Color
 
-| Use | Value |
-|---|---|
-| Interface background, panel, raised panel | `#171510`, `#29231A`, `#3A3022` |
-| Borders, trim | `#80613A`, `#A87B42` |
-| Actions, highlights | `#D9AA49`, `#F0CE85` |
-| Text, quiet text | `#F3E8CC`, `#B8A680` |
-| Player colors | `client/src/renderer/palette.ts`, with a second set for color blindness |
+| Interface | Amber (default) | Olive | Turquoise |
+|---|---|---|---|
+| Background, panel, raised panel | `#0B0C0D`, `#15171A`, `#24282C` | `#10120B`, `#1A1D12`, `#2B301F` | `#0A1017`, `#121B25`, `#1F2D3A` |
+| Borders, trim | `#565E65`, `#7F888F` | `#646B4C`, `#8B9369` | `#4B6275`, `#7390A5` |
+| Actions and what is chosen | `#F2A900` | `#F08A2C` | `#34CDBB` |
+| Text, quiet text | `#ECEEEE`, `#AAB1B6` | `#EBE9D8`, `#B0B296` | `#E5EEF4`, `#A2B5C3` |
 
-Player color is worn as dyed cloth: robes, sashes, saddlecloths, shields and flags. Gold borders, leather, mail and skin keep
-their own color, so a blue army still looks like people and not like tokens.
+Player colors are in `client/src/renderer/palette.ts`, with a second set for color blindness. They are worn as dyed cloth:
+robes, sashes, saddlecloths, shields and flags. Gold borders, leather, mail and skin keep their own color, so a blue army still
+looks like people and not like tokens.
 
 ## Light
 
@@ -33,8 +34,8 @@ Weather changes the haze, not the palette. Values are in `client/src/renderer/at
 
 ## Type
 
-Almendra and Aref Ruqaa for titles, Alegreya Sans and Almarai for text, for Latin and Arabic letters. Both directions are
-laid out as equals, see [0031](decisions/0031-fonts-and-digits.md).
+Almendra and Aref Ruqaa for the name of the game, Alegreya Sans and Almarai for everything else, for Latin and Arabic letters.
+Both directions are laid out as equals, see [0031](decisions/0031-fonts-and-digits.md).
 
 ## Scale
 

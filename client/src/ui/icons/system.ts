@@ -61,6 +61,7 @@ export const COMMAND_ICONS = {
 } as const;
 
 export const SYSTEM_ICONS = {
+  bag: line("M17 12V9A7 7 0 0 1 31 9V12", 3.4) + solid("M14 12H34C39 12 41 16 41 21V45H7V21C7 16 9 12 14 12Z") + cut("M7 27H41", 2.4) + hole(box(15, 31, 18, 9)) + solid(box(17, 33, 14, 5)) + solid("M21 23H27V31H21Z") + cut("M21 31H27", 1.6),
   food: place(GOOD_ICONS.bread, 2, 12, 0.92) + place(GOOD_ICONS.fruit, 21, -1, 0.5),
   population: softDisc(12, 17, 6) + softDisc(36, 17, 6) + soft("M1 39C1 29 6 26 12 26S18 27 20 29V39ZM47 39C47 29 42 26 36 26S30 27 28 29V39Z") + disc(24, 15, 8) + solid("M10 44C10 31 16 26 24 26S38 31 38 44Z"),
   happiness: star(24, 21, 9.5) + line("M15 5C3 15 4 34 21 43M33 5C45 15 44 34 27 43", 2.8) + solid("M10 8C4 8 3 13 5 16C9 15 11 12 10 8ZM5 18C1 21 2 26 6 28C8 25 8 21 5 18ZM7 31C4 35 7 39 12 40C13 36 11 33 7 31ZM38 8C44 8 45 13 43 16C39 15 37 12 38 8ZM43 18C47 21 46 26 42 28C40 25 40 21 43 18ZM41 31C44 35 41 39 36 40C35 36 37 33 41 31Z"),

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GameLink, WorldRenderer } from "../game/contract";
 import { BUILDINGS } from "../generated/data";
 import { Command, Reject, UNITS_PER_TILE } from "../generated/interface";
-import { ACTIONS, actionFor, chordLabel, chordOf, defaultBindings, rebind } from "./bindings";
+import { ACTIONS, actionFor, chordLabel, chordOf, defaultBindings, rebind, restoreBindings } from "./bindings";
 import { commands, Orders } from "./orders";
 import { cornerFor, lineTiles, PlacementController } from "./placement";
 
@@ -29,6 +29,13 @@ describe("bindings", () => {
     expect(displaced).toBe("attackMove");
     expect(bindings.stop).toEqual(["KeyF"]);
     expect(bindings.attackMove).toEqual([]);
+  });
+  it("lets a new action take its keys from bindings saved before it existed", () => {
+    const { inventory: _, ...older } = { ...defaultBindings("explorer"), cycleSelection: ["Tab"], stop: ["KeyJ"], patrol: [] };
+    const bindings = restoreBindings(older, "explorer");
+    expect(actionFor(bindings, press("Tab"))).toBe("inventory");
+    expect(bindings.cycleSelection).toEqual(["KeyC"]);
+    expect([bindings.stop, bindings.patrol]).toEqual([["KeyJ"], []]);
   });
   it("labels chords as the keyboard does", () => expect(["Ctrl+KeyA", "ArrowUp", "Shift+F3", undefined].map(chordLabel)).toEqual(["Ctrl+A", "↑", "Shift+F3", "–"]));
 });

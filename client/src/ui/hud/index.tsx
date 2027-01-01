@@ -1,7 +1,6 @@
 import { effect, signal } from "@preact/signals";
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { directAudio } from "../../audio/director";
-import { PERSONALITIES } from "../../generated/data";
 import { ABI_VERSION, Controller } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { InputController } from "../../input/controller";
@@ -9,79 +8,46 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { SaveKind } from "../../saves/store";
-import { IconButton, Loading, Minimap, MinimapPainter, Panel, Portrait, Tabs, usePlayerColor } from "../components";
+import { IconButton, Loading, Minimap, MinimapPainter, Panel, usePlayerColor } from "../components";
 import { PLAYER_COLORS, NEUTRAL_COLOR } from "../art/heraldry";
 import { mount } from "../mount";
 import { OnlineBanner } from "../screens/online/Banner";
 import { titleName } from "../screens/online/Honours";
-import type { IconName } from "../icons";
 import { BuildingPanel } from "./BuildingPanel";
-import { BuildMenu, CATEGORIES, categoryIcon } from "./BuildMenu";
-import { HudContext, useHud, useMe, type Hud, type HudOptions, type PanelName } from "./context";
+import { CATEGORIES, type BuildCategory } from "./BuildMenu";
+import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from "./context";
 import { Notices, PING_MS } from "./notices";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
-import { PanelWindow } from "./Panels";
+import { Bag } from "./Panels";
+import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
-import { TopBar } from "./TopBar";
 import { UnitPanel } from "./UnitPanel";
 
 export type { HudOptions, MatchClock, MatchSaves, Objective } from "./context";
 
-function CenterPanel(): JSX.Element {
-  const { model, localization: text, buildCategory, showBuild, placement } = useHud();
+/** What is selected, and what it can be told. Gone as soon as nothing is, or while the next click is for a building. */
+function Selection(): JSX.Element | null {
+  const { model, placement, localization: text } = useHud();
   void model.frame.value;
   const { units, building } = model.selection.value;
-  const selecting = (units.size > 0 || building !== undefined) && !showBuild.value;
-  const body: ComponentChildren = selecting ? (units.size ? <UnitPanel /> : <BuildingPanel key={building} id={building!} />) : <BuildMenu category={buildCategory.value} />;
-  if (model.spectating) return <Panel class="sod-center">{selecting ? body : <p class="sod-empty">{text.t("spectate.hint")}</p>}</Panel>;
-  const tabs = [
-    ...(units.size || building !== undefined ? [{ id: "selection", label: text.t("units.selection"), icon: (units.size ? "army" : "building.keep") as IconName }] : []),
-    ...CATEGORIES.map((category) => ({ id: category as string, label: text.t(`category.${category}`), icon: categoryIcon(category) })),
-  ];
-  return (
-    <Panel class="sod-center">
-      <Tabs label={text.t("build.label")} tabs={tabs} value={selecting ? "selection" : buildCategory.value} onChange={(tab) => {
-        showBuild.value = tab !== "selection";
-        if (tab !== "selection") buildCategory.value = tab; else placement.cancel();
-      }}>{body}</Tabs>
-    </Panel>
-  );
+  const nothing = !units.size && (building === undefined || !model.building(building));
+  if (placement.state.value || (nothing && !model.spectating)) return null;
+  return <Panel class="sod-context" label={text.t("units.selection")}>{nothing ? <p class="sod-empty">{text.t("spectate.hint")}</p> : units.size ? <UnitPanel /> : <BuildingPanel key={building} id={building!} />}</Panel>;
 }
 
-const LORD_PANELS: readonly { panel: PanelName; icon: IconName; action: "economy" | "military" | "diplomacy" | "research" }[] = [
-  { panel: "economy", icon: "scales", action: "economy" }, { panel: "military", icon: "army", action: "military" }, { panel: "diplomacy", icon: "diplomacy", action: "diplomacy" }, { panel: "research", icon: "research", action: "research" },
-];
-const TAX_WORDS = ["lord.tax.0", "lord.tax.1", "lord.tax.2", "lord.tax.3", "lord.tax.4"] as const;
-
-function LordPanel(): JSX.Element | null {
-  const { model, panel, togglePanel, settings, localization: text, nameOf } = useHud();
-  const me = useMe();
-  if (!me) return null;
-  const { bindings } = settings.signal.value;
-  const offers = model.players().filter((player) => player.id !== me.id && player.alive && player.offer > 0).length;
-  const open = panel.value === "people" || panel.value === "trade" ? "economy" : panel.value;
-  return (
-    <Panel class="sod-lord">
-      <div class="sod-lord-portrait"><Portrait ruler={me.controller === Controller.computer ? PERSONALITIES[me.personality]! : "player"} /></div>
-      <div class="sod-lord-text">
-        <h2>{nameOf(me)}</h2><p class="sod-second">{text.t("lord.status", { count: me.army, tax: text.t(TAX_WORDS[me.tax] ?? TAX_WORDS[2]) })}</p>
-        <div class="sod-lord-buttons">{LORD_PANELS.map(({ panel: name, icon, action }) => <IconButton key={name} icon={icon} label={text.t(`action.${action}`)} keys={chordLabel(bindings[action][0])} showKeys toggle active={open === name} badge={name === "diplomacy" ? offers : undefined} onClick={() => togglePanel(name)} />)}</div>
-      </div>
-    </Panel>
-  );
-}
-
-function Console(): JSX.Element {
+function WorldMap(): JSX.Element {
   const { model, renderer, notices, input } = useHud();
   const colorOf = usePlayerColor();
   const pings = (): { x: number; y: number; age: number }[] => notices.pings.map(({ x, y, at }) => ({ x, y, age: Math.min(1, (performance.now() - at) / PING_MS) }));
-  return (
-    <div class="sod-console" data-tips-above>
-      <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={pings} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /></Panel>
-      <CenterPanel /><LordPanel />
-    </div>
-  );
+  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={pings} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /></Panel>;
+}
+
+function BagButton(): JSX.Element {
+  const { model, settings, toggleBag, localization: text } = useHud();
+  void model.frame.value;
+  const offers = model.players().filter((player) => player.id !== model.viewer && player.alive && player.offer > 0).length;
+  return <IconButton size="large" icon="bag" label={text.t("action.inventory")} keys={chordLabel(settings.signal.value.bindings.inventory[0])} showKeys badge={model.spectating ? undefined : offers} onClick={toggleBag} />;
 }
 
 function HudRoot({ hud }: { hud: Hud }): JSX.Element {
@@ -89,13 +55,23 @@ function HudRoot({ hud }: { hud: Hud }): JSX.Element {
   return <>{hud.model.view && <Play hud={hud} />}<Loading renderer={hud.renderer} /></>;
 }
 
+/** The world fills the screen. Its corners hold the map, the menu and the bag, and everything else comes when it is called. */
 function Play({ hud }: { hud: Hud }): JSX.Element {
+  const { menu, panel, settings, online, localization: text } = hud;
   return (
     <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
-      <TopBar />
-      <div class="sod-upper"><Goal /><Hints /></div>
-      <ModeBanner /><OverlayLegend /><Subtitles /><Toasts /><MatchChat /><Console /><PanelWindow /><DragBox /><Performance /><Timeline /><MatchStatus />
-      {hud.online && <OnlineBanner online={hud.online} />}
+      {panel.value ? <Bag /> : (
+        <>
+          <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
+          <div class="sod-top"><OverlayLegend /></div>
+          <div class="sod-end"><IconButton icon="menu" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
+          <div class="sod-bottom" data-tips-above><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
+          <div class="sod-pocket"><MatchChat /><BagButton /></div>
+          <DragBox />
+        </>
+      )}
+      <Toasts /><MatchStatus />
+      {online && <OnlineBanner online={online} />}
       <PauseMenu /><Results />
     </main>
   );
@@ -123,8 +99,9 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const panel: Hud["panel"] = signal(undefined);
   const menu: Hud["menu"] = signal("closed");
   const showPerformance = signal(false);
-  const buildCategory = signal<string>("castle");
-  const showBuild = signal(false);
+  const buildCategory = signal<BuildCategory>("castle");
+  /** Where the bag opens: at the section that was open last. */
+  let section: PanelName = "build";
   let saving = false;
 
   const preview = (): string => {
@@ -148,6 +125,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   };
 
   const togglePanel = (name: PanelName): void => { audio.play(panel.peek() === name ? "close" : "open"); panel.value = panel.peek() === name ? undefined : name; };
+  const toggleBag = (): void => togglePanel(panel.peek() ?? (model.spectating ? "economy" : section));
   const stepSpeed = (by: number): void => {
     if (!clock) return;
     const speeds = [1, 2, 4];
@@ -160,7 +138,11 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       economy: () => togglePanel("economy"), military: () => togglePanel("military"), diplomacy: () => togglePanel("diplomacy"), research: () => togglePanel("research"), objectives: () => togglePanel("objectives"),
       performance: () => { showPerformance.value = !showPerformance.peek(); },
       menu: () => { menu.value = "pause"; },
-      openBuild: () => { if (showBuild.peek() || (!model.selection.peek().units.size && model.selection.peek().building === undefined)) buildCategory.value = CATEGORIES[(CATEGORIES.indexOf(buildCategory.peek() as (typeof CATEGORIES)[number]) + 1) % CATEGORIES.length]!; showBuild.value = true; audio.play("tab"); },
+      inventory: toggleBag,
+      openBuild: () => {
+        if (model.spectating) return;
+        if (panel.peek() === "build") { buildCategory.value = CATEGORIES[(CATEGORIES.indexOf(buildCategory.peek()) + 1) % CATEGORIES.length]!; audio.play("tab"); } else togglePanel("build");
+      },
       demolish: () => { const id = model.selection.peek().building; if (id !== undefined && model.building(id)?.owner === model.viewer) document.querySelector<HTMLElement>(".sod-selection .is-danger")?.click(); },
       jumpToEvent: () => { const place = notices.latest(); if (place) renderer.camera.moveTo(place.x, place.y); },
       pause: () => clock?.setPaused(!clock.paused.peek()), slower: () => stepSpeed(-1), faster: () => stepSpeed(1),
@@ -168,12 +150,17 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },
   });
-  const hud: Hud = { ...options, model, orders, input, placement, notices, panel, menu, showPerformance, buildCategory, showBuild, saveGame, togglePanel, nameOf, titleOf };
+  const hud: Hud = { ...options, model, orders, input, placement, notices, panel, menu, showPerformance, buildCategory, saveGame, toggleBag, nameOf, titleOf };
 
   let savedDay = 0;
   const stops = [
-    effect(() => { void model.selection.value; showBuild.value = false; }),
     effect(() => { input.enabled = menu.value === "closed"; }),
+    effect(() => {
+      input.edges = panel.value === undefined;
+      if (!panel.value) return;
+      section = panel.value;
+      input.aim(undefined);
+    }),
     effect(() => {
       void model.frame.value;
       placement.recheck();

@@ -4,12 +4,9 @@ import type { IconName } from "../icons";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 
-/** Brass studs in the four corners, as on the approved console panels. */
-export const Studs = (): JSX.Element => <span class="sod-studs" aria-hidden="true"><i /><i /><i /><i /></span>;
-
 interface PanelProps { class?: string; label?: string; children: ComponentChildren }
 export function Panel({ class: extra, label, children }: PanelProps): JSX.Element {
-  return <section class={`sod-panel${extra ? ` ${extra}` : ""}`} aria-label={label}><Studs />{children}</section>;
+  return <section class={`sod-panel${extra ? ` ${extra}` : ""}`} aria-label={label}>{children}</section>;
 }
 
 interface TitleProps { icon?: IconName; title: string; onClose?: (() => void) | undefined; id?: string; children?: ComponentChildren }

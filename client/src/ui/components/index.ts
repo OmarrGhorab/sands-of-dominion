@@ -6,7 +6,7 @@ export { Icon } from "./Icon";
 export { KeyCap } from "./KeyCap";
 export { Loading } from "./Loading";
 export { Minimap, MinimapPainter } from "./Minimap";
-export { Panel, PanelTitle, Studs } from "./Panel";
+export { Panel, PanelTitle } from "./Panel";
 export { ProgressBar, toneOf } from "./ProgressBar";
 export { ScrollArea } from "./ScrollArea";
 export { Segmented, Select, type Option } from "./Select";
