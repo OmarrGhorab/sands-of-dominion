@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useId } from "preact/hooks";
+import { useCallback, useId } from "preact/hooks";
 import { PERSONALITIES, UNITS, type PersonalityKey } from "../../generated/data";
 import { emblem, NEUTRAL_COLOR, PLAYER_COLORS, PLAYER_COLORS_COLORBLIND, SEAT_DEVICES } from "../art/heraldry";
 import { cloth, medal } from "../art/honours";
@@ -9,7 +9,7 @@ import { useServices } from "../context";
 
 export function usePlayerColor(): (seat: number) => string {
   const colors = useServices().settings.signal.value.colorblind ? PLAYER_COLORS_COLORBLIND : PLAYER_COLORS;
-  return (seat) => colors[seat] ?? NEUTRAL_COLOR;
+  return useCallback((seat) => colors[seat] ?? NEUTRAL_COLOR, [colors]);
 }
 
 /** The ruler's shield: seat colour plus a device, so that colour is never the only difference. */

@@ -21,9 +21,14 @@ const CHART: Rgb = [72, 64, 50];
 const CHART_WATER: Rgb = [40, 68, 76];
 const isWater = (terrain: number): boolean => terrain >= Terrain.shallow && terrain <= Terrain.deep;
 
-/** One pixel per tile. `color` is asked again for every tile, `alpha` too. */
+/** A new canvas is 300 by 150, so one side alone does not tell whether it has its size already. */
+function square(canvas: HTMLCanvasElement, side: number): void {
+  if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
+}
+
+/** One pixel per tile. `paint` gives red, green, blue and how opaque it is. */
 function paintTiles(size: number, canvas: HTMLCanvasElement, paint: (tile: number) => readonly [number, number, number, number?]): void {
-  if (canvas.width !== size) canvas.width = canvas.height = size;
+  square(canvas, size);
   const image = new ImageData(size, size);
   for (let i = 0; i < size * size; i++) { const [r, g, b, a = 255] = paint(i); image.data[i * 4] = r; image.data[i * 4 + 1] = g; image.data[i * 4 + 2] = b; image.data[i * 4 + 3] = a; }
   canvas.getContext("2d")!.putImageData(image, 0, 0);
@@ -57,7 +62,7 @@ export class MinimapPainter {
     paintTiles(size, this.#known, (i) => [0, 0, 0, view.fogAt(i) === Fog.hidden ? 0 : 255]);
     paintTiles(size, this.#shade, (i) => [14, 12, 9, view.fogAt(i) === Fog.explored ? 120 : 0]);
 
-    if (this.#land.width !== pixels) this.#land.width = this.#land.height = pixels;
+    square(this.#land, pixels);
     const land = this.#land.getContext("2d")!;
     const photo = this.photo();
     land.globalCompositeOperation = "source-over";
@@ -155,7 +160,8 @@ export function Minimap({ model, renderer, colorOf, marks, onOrder }: MinimapPro
       if (!model.view) return;
       const pixels = Math.round(node.clientWidth * Math.min(2, devicePixelRatio));
       if (!pixels) return;
-      if (node.width !== pixels) node.width = node.height = layer.width = layer.height = pixels;
+      square(node, pixels);
+      square(layer, pixels);
       const state = `${model.frame.peek()} ${renderer.aerial?.version} ${pixels}`;
       if (painted !== state) { painter.paint(layer.getContext("2d")!, pixels); painted = state; }
       context.drawImage(layer, 0, 0);

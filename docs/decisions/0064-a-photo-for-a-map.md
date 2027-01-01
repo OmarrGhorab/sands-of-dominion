@@ -15,7 +15,7 @@ computers: 40 times as long as the last photo took. Until the first one exists, 
 map paints the ground itself.
 
 What goes on is gathered by `client/src/ui/hud/happenings.ts` from the same view that everything else reads: fights from
-soldiers who strike or shoot, fires from burning buildings, and news from the engine's events. Blows closer together than 11
+soldiers who strike or shoot, fires from burning buildings, and news from the engine's events. Blows closer together than 16
 tiles are one battle. Each is a mark on the map. What concerns the viewer also turns the frame of the map red, and while it is
 outside the view, a round button at the edge of the screen points to it and moves the camera there.
 

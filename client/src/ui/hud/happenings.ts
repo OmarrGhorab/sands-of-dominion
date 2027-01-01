@@ -7,7 +7,7 @@ import type { MapMark } from "../components";
 type Look = Pick<MapMark, "icon" | "tone" | "alarm" | "title">;
 
 /** Fights and fires closer together than this are one. */
-const NEAR = 11 * UNITS_PER_TILE;
+const NEAR = 16 * UNITS_PER_TILE;
 /** How long a fight or fire stays on the map after the last sign of it. Fights pause between blows. */
 const LINGER_MS = 5000;
 /** How long the rest is worth showing. */
@@ -68,7 +68,7 @@ export class Happenings {
     }
     const now = this.now();
     this.#all = this.#all.filter((one) => one.until > now);
-    this.list.value = this.#all.map(({ id, x, y, icon, tone, alarm, title }) => ({ id, x, y, icon, tone, alarm, title }));
+    if (this.#all.length || this.list.value.length) this.list.value = this.#all.map(({ id, x, y, icon, tone, alarm, title }) => ({ id, x, y, icon, tone, alarm, title }));
   }
 
   /** Joins what is already marked nearby, which drifts along with the fight, or starts a new mark. */
