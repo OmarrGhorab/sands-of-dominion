@@ -50,15 +50,34 @@ export type FriendState = "friends" | "sent" | "received" | "blocked";
  */
 export type Guest = { name: string | null, };
 
-export type HistoryEntry = { id: string, mode: Mode, style: Style, ranked: boolean, map: number, ended: number, ticks: number, reason: EndReason, outcome: Outcome, rating: RatingChange | null, players: Array<HistoryPlayer>, replay: boolean, };
+export type HistoryEntry = { id: string, mode: Mode, style: Style, ranked: boolean, map: number, ended: number, ticks: number, reason: EndReason, outcome: Outcome, 
+/**
+ * 0 if it was never decided.
+ */
+place: number, experience: number, rating: RatingChange | null, players: Array<HistoryPlayer>, replay: boolean, };
 
 export type HistoryPlayer = { user: string | null, name: string, team: number, outcome: Outcome, };
 
-export type LeaderboardEntry = { rank: number, id: string, name: string, rating: number, games: number, victories: number, };
+export type Leaderboard = { season: number, ends: number, entries: Array<LeaderboardEntry>, };
+
+export type LeaderboardEntry = { rank: number, id: string, name: string, avatar: number, look: Look, rating: number, games: number, victories: number, };
 
 export type LeftReason = "left" | "kicked" | "closed";
 
 export type LiveMatch = { id: string, mode: Mode, ranked: boolean, map: number, minutes: number, players: Array<string>, };
+
+/**
+ * What a player has earned and shows to others.
+ */
+export type Look = { 
+/**
+ * Index of a banner.
+ */
+banner: number, 
+/**
+ * Empty for none.
+ */
+title: string, };
 
 export type MatchInfo = { id: string, mode: Mode, style: Style, ranked: boolean, map: number, size: number, 
 /**
@@ -74,7 +93,7 @@ slot: number,
 /**
  * Empty for computer lords.
  */
-user: string | null, name: string, team: number, color: number, personality: number, difficulty: number, };
+user: string | null, name: string, look: Look, team: number, color: number, personality: number, difficulty: number, };
 
 export type MatchResult = { reason: EndReason, winner_team: number | null, ticks: number, players: Array<PlayerResult>, };
 
@@ -94,9 +113,15 @@ missing: Array<Missing>, };
 
 export type Missing = { slot: number, seconds: number, };
 
+export type MissionProgress = { mission: string, 
+/**
+ * Stops at the goal.
+ */
+progress: number, done: boolean, };
+
 export type Mode = "1v1" | "2v2" | "3v3" | "4v4" | "ffa" | "custom";
 
-export type Occupant = { "kind": "open" } | { "kind": "closed" } | { "kind": "human", user: string, name: string, ready: boolean, connected: boolean, 
+export type Occupant = { "kind": "open" } | { "kind": "closed" } | { "kind": "human", user: string, name: string, look: Look, ready: boolean, connected: boolean, 
 /**
  * In ranked duels.
  */
@@ -108,11 +133,27 @@ latency: number, } | { "kind": "computer", personality: number, difficulty: numb
 
 export type Outcome = "victory" | "defeat" | "draw";
 
-export type Person = { id: string, name: string, };
+export type Person = { id: string, name: string, look: Look, };
 
-export type PlayerPage = { profile: Profile, statistics: Statistics, ratings: Array<Rating>, achievements: Array<Earned>, };
+export type PlayerPage = { profile: Profile, statistics: Statistics, ratings: Array<Rating>, achievements: Array<Earned>, 
+/**
+ * The best rating of any season, counted from the end of its placement matches.
+ */
+peak: number | null, 
+/**
+ * Weeks with every mission done.
+ */
+full_weeks: number, };
 
-export type PlayerResult = { slot: number, outcome: Outcome, score: number, kills: number, losses: number, buildings_lost: number, 
+export type PlayerResult = { slot: number, 
+/**
+ * 1 for the winners. 0 if the match ended before the place was decided.
+ */
+place: number, outcome: Outcome, score: number, kills: number, losses: number, buildings_lost: number, 
+/**
+ * Realms brought down.
+ */
+conquests: number, 
 /**
  * Only in ranked matches.
  */
@@ -128,13 +169,20 @@ email: string | null,
 /**
  * Index of a portrait.
  */
-avatar: number, 
+avatar: number, look: Look, 
 /**
- * Index of a banner.
+ * Decides the level.
  */
-banner: number, created: number, };
+experience: number, created: number, };
 
-export type Rating = { mode: Mode, rating: number, deviation: number, games: number, victories: number, };
+/**
+ * Of the current season.
+ */
+export type Rating = { mode: Mode, rating: number, deviation: number, games: number, victories: number, 
+/**
+ * Place on the leaderboard, after the placement matches.
+ */
+rank: number | null, };
 
 export type RatingChange = { before: number, after: number, };
 
@@ -152,6 +200,35 @@ chat: Array<string>, at: number, };
 export type ReportPlayer = { user: string, reason: ReportReason, details: string, };
 
 export type ReportReason = "abuse" | "cheating" | "name" | "spam" | "other";
+
+/**
+ * What a match adds to a player's own progress.
+ */
+export type Reward = { 
+/**
+ * For the match alone, without missions.
+ */
+experience: number, 
+/**
+ * All experience before and after.
+ */
+before: number, after: number, 
+/**
+ * Rated matches in this mode and season, with this one. 0 after an unranked match.
+ */
+ranked_games: number, 
+/**
+ * Weekly missions that moved.
+ */
+missions: Array<MissionProgress>, 
+/**
+ * Every mission of the week is done, with this match.
+ */
+full_week: boolean, 
+/**
+ * What the player may use from now on.
+ */
+banners: Array<number>, titles: Array<string>, achievements: Array<string>, };
 
 export type Room = { code: string, host: string, settings: RoomSettings, slots: Array<Slot>, spectators: Array<Person>, 
 /**
@@ -224,11 +301,15 @@ message: string, } | { "type": "room", room: Room, } | { "type": "room_left", re
 /**
  * People in this queue, you included.
  */
-players: number, } | { "type": "queue_left" } | { "type": "match_found", match: MatchInfo, } | { "type": "match_joined", match: MatchInfo, 
+players: number, 
+/**
+ * People it takes to start. Goes down while somebody waits for a free-for-all.
+ */
+needed: number, } | { "type": "queue_left" } | { "type": "match_found", match: MatchInfo, } | { "type": "match_joined", match: MatchInfo, 
 /**
  * Seconds by which the views are late. Only spectators wait.
  */
-delay: number, } | { "type": "match_state", state: MatchState, } | { "type": "match_ended", id: string, result: MatchResult, } | { "type": "achievement_earned", id: string, } | { "type": "restarting" };
+delay: number, } | { "type": "match_state", state: MatchState, } | { "type": "match_ended", id: string, result: MatchResult, } | { "type": "settled", id: string, result: PlayerResult, reward: Reward, } | { "type": "restarting" };
 
 /**
  * The refresh token travels only in an HttpOnly cookie.
@@ -254,4 +335,9 @@ export type Statistics = { matches: number, victories: number, defeats: number, 
  */
 export type Style = "duel" | "teams" | "free_for_all" | "cooperative";
 
-export type UpdateProfile = { name: string | null, avatar: number | null, banner: number | null, };
+export type UpdateProfile = { name: string | null, avatar: number | null, banner: number | null, title: string | null, };
+
+/**
+ * The missions of this week.
+ */
+export type Week = { missions: Array<MissionProgress>, renews: number, };

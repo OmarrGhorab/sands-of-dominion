@@ -8,7 +8,6 @@ use axum::{
     extract::{ConnectInfo, FromRequest, FromRequestParts, Request},
     http::{HeaderMap, header, request::Parts},
 };
-use protocol::messages::Person;
 use serde::de::DeserializeOwned;
 use std::{
     net::{IpAddr, SocketAddr},
@@ -96,15 +95,6 @@ pub struct User {
     pub name: String,
     pub guest: bool,
     pub moderator: bool,
-}
-
-impl User {
-    pub fn person(&self) -> Person {
-        Person {
-            id: self.id,
-            name: self.name.clone(),
-        }
-    }
 }
 
 impl FromRequestParts<Arc<App>> for User {

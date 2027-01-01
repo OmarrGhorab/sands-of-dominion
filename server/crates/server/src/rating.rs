@@ -12,6 +12,16 @@ pub struct Rating {
     pub volatility: f64,
 }
 
+/// What happened against one opponent.
+#[derive(Clone, Copy, Debug)]
+pub struct Result {
+    pub opponent: Rating,
+    /// 1 for a victory, 0.5 for a draw and 0 for a defeat.
+    pub score: f64,
+    /// How much the result says, above 0. The paper knows only whole games, which are 1.
+    pub weight: f64,
+}
+
 impl Default for Rating {
     fn default() -> Self {
         Self {
@@ -42,20 +52,19 @@ impl Rating {
         }
     }
 
-    /// `results` are opponents with 1 for a victory, 0.5 for a draw and 0 for a defeat.
-    pub fn update(self, results: &[(Self, f64)]) -> Self {
+    pub fn update(self, results: &[Result]) -> Self {
         if results.is_empty() {
             return self;
         }
         let mu = (self.rating - 1500.0) / SCALE;
         let phi = self.deviation / SCALE;
         let (mut information, mut surprise) = (0.0, 0.0);
-        for (opponent, score) in results {
+        for Result { opponent, score, weight } in results {
             let other = opponent.deviation / SCALE;
             let g = 1.0 / (1.0 + 3.0 * other.powi(2) / PI.powi(2)).sqrt();
             let expected = 1.0 / (1.0 + (-g * (mu - (opponent.rating - 1500.0) / SCALE)).exp());
-            information += g.powi(2) * expected * (1.0 - expected);
-            surprise += g * (score - expected);
+            information += weight * g.powi(2) * expected * (1.0 - expected);
+            surprise += weight * g * (score - expected);
         }
         let variance = 1.0 / information;
         let delta = variance * surprise;
@@ -118,12 +127,20 @@ mod tests {
         }
     }
 
+    fn game(opponent: Rating, score: f64) -> Result {
+        Result {
+            opponent,
+            score,
+            weight: 1.0,
+        }
+    }
+
     #[test]
     fn reproduces_the_example_in_the_paper() {
         let opponents = [
-            (player(1400.0, 30.0), 1.0),
-            (player(1550.0, 100.0), 0.0),
-            (player(1700.0, 300.0), 0.0),
+            game(player(1400.0, 30.0), 1.0),
+            game(player(1550.0, 100.0), 0.0),
+            game(player(1700.0, 300.0), 0.0),
         ];
         let after = player(1500.0, 200.0).update(&opponents);
         assert!((after.rating - 1464.06).abs() < 0.01, "{after:?}");
@@ -134,14 +151,14 @@ mod tests {
     #[test]
     fn an_upset_moves_more_than_an_expected_result() {
         let (weak, strong) = (player(1300.0, 80.0), player(1700.0, 80.0));
-        let upset = weak.update(&[(strong, 1.0)]).rating - weak.rating;
-        let expected = strong.update(&[(weak, 1.0)]).rating - strong.rating;
+        let upset = weak.update(&[game(strong, 1.0)]).rating - weak.rating;
+        let expected = strong.update(&[game(weak, 1.0)]).rating - strong.rating;
         assert!(upset > 5.0 * expected && expected > 0.0);
     }
 
     #[test]
     fn extreme_results_stay_finite() {
-        let after = (0..200).fold(player(3500.0, 350.0), |r, _| r.update(&[(player(100.0, 30.0), 0.0)]));
+        let after = (0..200).fold(player(3500.0, 350.0), |r, _| r.update(&[game(player(100.0, 30.0), 0.0)]));
         assert!(after.rating.is_finite() && after.deviation.is_finite() && after.volatility < 1.0);
     }
 }

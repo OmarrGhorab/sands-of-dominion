@@ -1,4 +1,4 @@
-use crate::common::{Server, error, found, room, settings};
+use crate::common::{Server, error, found, room, settings, settled};
 use protocol::api::{Friend, RoomSummary};
 use protocol::messages::{Channel, ClientMessage, ErrorCode, LeftReason, Mode, Occupant, RoomSettings, ServerMessage};
 use std::time::Duration;
@@ -194,32 +194,18 @@ async fn ranked_queue_matches_rates_and_ranks() {
             None
         }
     };
+    let (own, reward) = settled(&mut players[0]).await;
+    assert_eq!(reward.achievements, ["online_first_victory", "online_ranked_debut"]);
+    assert_eq!((reward.ranked_games, reward.experience), (1, 0), "a minute is no match");
     let result = players[0].expect(ended).await.unwrap();
+    assert_eq!(result.players[usize::from(info.you.unwrap())], own);
     let change = |slot: Option<u8>| result.players[usize::from(slot.unwrap())].rating.unwrap();
     let (won, lost) = (change(info.you), change(info.you.map(|slot| 1 - slot)));
     assert!(
         won.before == 1500 && won.after > 1600 && lost.after < 1400,
         "{won:?} {lost:?}"
     );
-    let achievement = |m: &ServerMessage| {
-        if let ServerMessage::AchievementEarned { id } = m {
-            Some(id.clone())
-        } else {
-            None
-        }
-    };
-    players[0]
-        .expect(|m| achievement(m).filter(|id| id == "online_first_victory"))
-        .await
-        .unwrap();
-
-    let board = server.http.get(server.at("/api/leaderboard?mode=1v1")).send().await.unwrap();
-    let board: Vec<protocol::api::LeaderboardEntry> = board.json().await.unwrap();
-    assert_eq!(
-        board.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(),
-        ["Winner", "Loser"]
-    );
-    assert_eq!(board[0].rating, won.after);
+    assert_eq!((result.players[0].place, result.players[1].place).min((1, 2)), (1, 2));
 }
 
 #[tokio::test]

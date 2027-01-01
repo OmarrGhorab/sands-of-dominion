@@ -1,0 +1,76 @@
+{
+  "experience": {
+    "minimum_minutes": 5,
+    "per_minute": 10,
+    "minutes": 40,
+    "outlasting": 300,
+    "conquest": 50,
+    "private_percent": 50,
+    "full_week": 400
+  },
+  "levels": { "first": 500, "step": 100, "top": 50 },
+  "ranked": {
+    "placement_matches": 5,
+    "full_meetings": 3,
+    "season_days": 90,
+    "tiers": [
+      { "key": "bronze", "from": 1200, "divisions": 3 },
+      { "key": "silver", "from": 1350, "divisions": 3 },
+      { "key": "gold", "from": 1500, "divisions": 3 },
+      { "key": "emerald", "from": 1650, "divisions": 3 },
+      { "key": "emir", "from": 1800, "divisions": 1 },
+      { "key": "sultan", "from": 2000, "divisions": 1 }
+    ]
+  },
+  "missions": [
+    [
+      { "key": "matches", "goal": 5, "experience": 500 },
+      { "key": "minutes", "goal": 120, "experience": 500 },
+      { "key": "ranked", "goal": 3, "experience": 600 },
+      { "key": "large", "goal": 2, "experience": 600 }
+    ],
+    [
+      { "key": "kills", "goal": 400, "experience": 500 },
+      { "key": "conquests", "goal": 3, "experience": 600 },
+      { "key": "outlasted", "goal": 12, "experience": 600 }
+    ],
+    [
+      { "key": "victories", "goal": 2, "experience": 700 },
+      { "key": "upper_half", "goal": 3, "experience": 600 },
+      { "key": "podiums", "goal": 2, "experience": 700 },
+      { "key": "ranked_upper_half", "goal": 2, "experience": 700 },
+      { "key": "ranked_victories", "goal": 1, "experience": 800 }
+    ]
+  ],
+  "portraits": ["player", "falcon", "architect", "merchant", "scorpion", "iron_regent", "sand_queen", "raiders"],
+  "banners": [
+    { "key": "sand" },
+    { "key": "cedar" },
+    { "key": "lapis" },
+    { "key": "caravan", "level": 5 },
+    { "key": "oasis", "level": 10 },
+    { "key": "falcon", "level": 20 },
+    { "key": "citadel", "level": 30 },
+    { "key": "dynasty", "level": 50 },
+    { "key": "crescent", "weeks": 1 },
+    { "key": "calendar", "weeks": 8 },
+    { "key": "golden", "tier": "gold" },
+    { "key": "emerald", "tier": "emerald" },
+    { "key": "emir", "tier": "emir" },
+    { "key": "sultan", "tier": "sultan" }
+  ],
+  "titles": [
+    { "key": "wanderer", "level": 3 },
+    { "key": "well_digger", "level": 8 },
+    { "key": "caravan_master", "level": 15 },
+    { "key": "master_builder", "level": 25 },
+    { "key": "sage", "level": 40 },
+    { "key": "legend", "level": 50 },
+    { "key": "steadfast", "weeks": 4 },
+    { "key": "tireless", "weeks": 16 },
+    { "key": "golden_blade", "tier": "gold" },
+    { "key": "emerald_guard", "tier": "emerald" },
+    { "key": "emir", "tier": "emir" },
+    { "key": "sultan", "tier": "sultan" }
+  ]
+}

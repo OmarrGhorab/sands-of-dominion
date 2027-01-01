@@ -2,7 +2,7 @@
 use crate::error::{ErrorCode, Failure, Result};
 use protocol::{
     generated::{controller, map_kind},
-    messages::{MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot, Style},
+    messages::{Look, MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot, Style},
 };
 use uuid::Uuid;
 
@@ -68,6 +68,7 @@ fn seat(player: Player) -> Occupant {
     Occupant::Human {
         user: player.person.id,
         name: player.person.name,
+        look: player.person.look,
         ready: false,
         connected: true,
         rating: player.rating,
@@ -296,10 +297,11 @@ pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
     }
     let mut players: Vec<MatchPlayer> = Vec::new();
     for slot in &room.slots {
-        let (user, name, personality, difficulty) = match &slot.occupant {
+        let (user, name, look, personality, difficulty) = match &slot.occupant {
             Occupant::Human {
                 user,
                 name,
+                look,
                 ready,
                 connected,
                 ..
@@ -307,15 +309,16 @@ pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
                 if !connected || !(*ready || *user == room.host) {
                     return not_ready("not everyone is ready");
                 }
-                (Some(*user), name.clone(), 0, 0)
+                (Some(*user), name.clone(), look.clone(), 0, 0)
             }
-            Occupant::Computer { personality, difficulty } => (None, String::new(), *personality, *difficulty),
+            Occupant::Computer { personality, difficulty } => (None, String::new(), Look::default(), *personality, *difficulty),
             _ => continue,
         };
         players.push(MatchPlayer {
             slot: players.len() as u8,
             user,
             name,
+            look,
             team: slot.team,
             color: slot.color,
             personality,
@@ -358,6 +361,7 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
             slot: i as u8,
             user: Some(person.id),
             name: person.name,
+            look: person.look,
             team: team(i),
             color: i as u8,
             personality: 0,
@@ -414,6 +418,7 @@ pub mod tests {
         Person {
             id: Uuid::from_u128(n),
             name: format!("Player {n}"),
+            look: Look::default(),
         }
     }
 

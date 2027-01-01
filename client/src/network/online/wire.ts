@@ -1,7 +1,7 @@
 /** Binary match frames. The bytes are defined in docs/NETWORK_PROTOCOL.md and `server/crates/protocol/src/wire.rs`. */
 
 /** Must equal `PROTOCOL_VERSION` in `server/crates/protocol`. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** A reply code beside the `Reject` codes: too many requests, nobody judged this one. */
 export const THROTTLED = 255;
 

@@ -1,5 +1,5 @@
 //! Bodies of the REST endpoints under `/api`. docs/NETWORK_PROTOCOL.md lists the routes.
-use crate::messages::{EndReason, ErrorCode, Mode, Outcome, Presence, RatingChange, Style};
+use crate::messages::{EndReason, ErrorCode, Look, MissionProgress, Mode, Outcome, Presence, RatingChange, Style};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -68,11 +68,12 @@ dto! {
         email: Option<String>,
         /// Index of a portrait.
         avatar: i16,
-        /// Index of a banner.
-        banner: i16,
+        look: Look,
+        /// Decides the level.
+        experience: i32,
         created: Millis,
     }
-    UpdateProfile { name: Option<String>, avatar: Option<i16>, banner: Option<i16> }
+    UpdateProfile { name: Option<String>, avatar: Option<i16>, banner: Option<i16>, title: Option<String> }
 
     Statistics {
         matches: i32,
@@ -84,12 +85,42 @@ dto! {
         buildings_lost: i32,
         seconds_played: i32,
     }
-    Rating { mode: Mode, rating: i32, deviation: i32, games: i32, victories: i32 }
-    PlayerPage { profile: Profile, statistics: Statistics, ratings: Vec<Rating>, achievements: Vec<Earned> }
+    /// Of the current season.
+    Rating {
+        mode: Mode,
+        rating: i32,
+        deviation: i32,
+        games: i32,
+        victories: i32,
+        /// Place on the leaderboard, after the placement matches.
+        rank: Option<i32>,
+    }
+    PlayerPage {
+        profile: Profile,
+        statistics: Statistics,
+        ratings: Vec<Rating>,
+        achievements: Vec<Earned>,
+        /// The best rating of any season, counted from the end of its placement matches.
+        peak: Option<i32>,
+        /// Weeks with every mission done.
+        full_weeks: i32,
+    }
+    /// The missions of this week.
+    Week { missions: Vec<MissionProgress>, renews: Millis }
     Earned { id: String, at: Millis }
     Achievement { id: String, earned: Option<Millis> }
 
-    LeaderboardEntry { rank: i32, id: Uuid, name: String, rating: i32, games: i32, victories: i32 }
+    Leaderboard { season: i32, ends: Millis, entries: Vec<LeaderboardEntry> }
+    LeaderboardEntry {
+        rank: i32,
+        id: Uuid,
+        name: String,
+        avatar: i16,
+        look: Look,
+        rating: i32,
+        games: i32,
+        victories: i32,
+    }
 
     Friend { id: Uuid, name: String, state: FriendState, presence: Presence }
     AddFriend { name: String }
@@ -120,6 +151,9 @@ dto! {
         ticks: i32,
         reason: EndReason,
         outcome: Outcome,
+        /// 0 if it was never decided.
+        place: u8,
+        experience: i32,
         rating: Option<RatingChange>,
         players: Vec<HistoryPlayer>,
         replay: bool,
