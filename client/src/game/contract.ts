@@ -1,0 +1,74 @@
+import type { View } from "./view";
+
+/** A running match, local or online. The renderer and the interface never know which. */
+export interface GameLink {
+  /** Called for every view, in tick order. The first one holds every tile. Returns the unsubscribe function. */
+  onView(listener: (view: View) => void): () => void;
+  /** Sends command words (see docs/SIMULATION_DESIGN.md) and resolves to a `Reject` code. */
+  send(words: readonly number[]): Promise<number>;
+  /** An `InspectRecord` of an own building, or undefined. */
+  inspect(building: number): Promise<Int32Array | undefined>;
+  /** The `Reject` code for a placement preview. */
+  checkBuild(kind: number, x: number, y: number, rotation: number): Promise<number>;
+  close(): void;
+}
+
+/** What lies under a screen position. `x` and `y` are simulation units on the ground. */
+export interface Pick { unit?: number; building?: number; x: number; y: number }
+
+export interface Placement {
+  kind: number;
+  rotation: number;
+  /** North-west tiles of each copy, with whether it may be built there. */
+  tiles: readonly { x: number; y: number; allowed: boolean }[];
+}
+
+export type Overlay = "none" | "fertility" | "water" | "happiness" | "height" | "defense";
+export type Quality = "auto" | "low" | "medium" | "high";
+
+/** Draws views. Owns the canvas, the camera and all effects. Knows nothing about rules, menus or input bindings. */
+export interface WorldRenderer {
+  readonly canvas: HTMLCanvasElement;
+  readonly camera: CameraRig;
+  readonly stats: RenderStats;
+  update(view: View): void;
+  setSelection(units: ReadonlySet<number>, building: number | undefined): void;
+  setPlacement(placement: Placement | undefined): void;
+  /** Marks where an order went. */
+  showOrder(x: number, y: number, kind: "move" | "attack"): void;
+  setOverlay(overlay: Overlay): void;
+  setQuality(quality: Quality): void;
+  setReducedMotion(reduced: boolean): void;
+  setColorblind(enabled: boolean): void;
+  pick(clientX: number, clientY: number): Pick | undefined;
+  /** Own units inside a screen rectangle. */
+  pickRect(left: number, top: number, right: number, bottom: number): number[];
+  /** Ground corners of the visible area, for the minimap. */
+  viewBounds(): readonly { x: number; y: number }[];
+  dispose(): void;
+}
+
+export interface CameraRig {
+  /** Ground point at the center of the screen, in simulation units. */
+  readonly x: number;
+  readonly y: number;
+  readonly zoom: number;
+  /** Quarter turns. */
+  readonly rotation: number;
+  moveTo(x: number, y: number, immediate?: boolean): void;
+  /** Screen-relative pan in pixels. */
+  pan(dx: number, dy: number): void;
+  /** Multiplies the zoom, keeping the ground under the pointer in place when given. */
+  zoomBy(factor: number, clientX?: number, clientY?: number): void;
+  rotateBy(quarterTurns: number): void;
+}
+
+export interface RenderStats {
+  backend: "webgpu" | "webgl2";
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  triangles: number;
+  units: number;
+  buildings: number;
+}

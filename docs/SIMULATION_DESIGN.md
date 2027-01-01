@@ -1,0 +1,115 @@
+# Simulation design
+
+The simulation owns every rule. Browser and server run the same `build/sod.wasm`. Hosts do four things: create a world,
+submit commands, advance ticks, and read a **view**. Nothing else crosses the boundary.
+
+```mermaid
+flowchart LR
+  input[Player input or computer player] -->|command words| sim[World: 20 ticks per second]
+  sim -->|view words, filtered for one player| out[Renderer and HUD]
+  sim -->|JSON| save[Saves and replay checkpoints]
+  sim -->|checksum| check[Determinism tests]
+```
+
+Single player: a Web Worker runs the world and posts views. Multiplayer: the server runs the world and sends each player
+their own view; the client has no world. **The renderer and HUD read only views**, so both modes share one client path.
+
+## Generated contract
+
+`shared/schemas/interface.json` defines enums and packed records. `data/*.json` defines balance. Run
+`node tools/code-generation/generate.mjs` after changing either. It writes `engine/src/generated`, `client/src/generated`
+and `server/crates/protocol/src/generated.rs`. Never edit those by hand. An id is the position in its data file.
+
+## Units of measure
+
+- Position: integers, 1024 per tile. One tile is 2 m. `x` grows east, `y` grows south. Map corner is (0, 0).
+- Facing: 0 to 255 for a full turn, 0 is +x, 64 is +y.
+- Height: `Tile.height` is in quarter tiles. `Unit.z` is in 1/1024 tile above the map's zero level.
+- A building's `x, y` is its north-west tile. Rotation is in quarter turns; odd rotations swap width and height.
+- Ids pack a slot in the low 16 bits and a generation above it, so a dead unit's id never returns to life.
+
+## Exports (ABI 2)
+
+All buffers are `i32` words. Every call takes the world handle first. A trap ends the instance: discard it.
+
+| Export | Meaning |
+|---|---|
+| `sod_abi_version() -> u32` | Must equal the generated `ABI_VERSION` |
+| `sod_world_new(config: [i32]) -> u64` | World handle, 0 if the config is invalid |
+| `sod_command(world, player: u32, words: [i32]) -> u32` | Validates and applies between ticks. Returns a `Reject` code; 0 is accepted |
+| `sod_step(world, ticks: u32) -> bool` | Advances |
+| `sod_view(world, viewer: u32, all_tiles: bool, out: mut [i32]) -> u32` | Writes the viewer's view, returns words written, or 0 if `out` is too small |
+| `sod_view_bound(world) -> u32` | Buffer size that always fits `sod_view` |
+| `sod_inspect(world, viewer, building: u32, out: mut [i32]) -> u32` | `Inspect` record for an own building, 0 words otherwise |
+| `sod_check_build(world, player, kind, x, y, rotation: u32) -> u32` | `Reject` code for a placement preview |
+| `sod_save(world) -> u32`, `sod_save_read(world, out: mut [u8]) -> u32` | Prepare a JSON save and its length, then copy it out |
+| `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version |
+| `sod_checksum(world) -> u64` | Hash of all game state |
+| `sod_world_free(world) -> bool` | Releases |
+
+### World config
+
+`[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, reserved]`, then for each player
+`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0.
+
+### Commands
+
+`[command, a, b, c, d, n, id...]`, where the `n` ids are the acting units.
+
+| Command | a | b | c | d |
+|---|---|---|---|---|
+| `move`, `attack_move`, `patrol` | x | y | formation | 1: queue, 2: walk on walls (add) |
+| `attack_unit`, `follow` | unit id | | | 1: queue |
+| `attack_building`, `guard` | building id | | | 1: queue |
+| `hold`, `stop`, `retreat` | | | | |
+| `set_formation` | formation | | | |
+| `build` | kind | x | y | rotation |
+| `build_line` | kind | x0 \| y0 << 16 | x1 \| y1 << 16 | |
+| `demolish`, `repair`, `toggle_gate`, `pour_oil`, `upgrade` | building id | | | |
+| `recruit` | building id | unit kind | count | |
+| `cancel_recruit` | building id | | | |
+| `set_rally` | building id | x | y | |
+| `set_product` | building id | good | | |
+| `set_paused` | building id | 0 or 1 | | |
+| `set_tax`, `set_ration` | level 0 to 4 | | | |
+| `trade` | good | amount, negative sells | | |
+| `diplomacy` | player | `Diplomacy` action | gold for tribute | |
+| `research` | technology | | | |
+
+### View
+
+`ViewHeader`, then these sections in order, with the counts from the header:
+
+1. `units` × `Unit`
+2. `buildings` × `Building`. A building last seen in the fog keeps its remembered record.
+3. `projectiles` × `Projectile`. `progress` runs 0 to 65535 along the flight.
+4. `events` × `Event` since the previous view for this viewer
+5. `tiles` × `Tile`: every tile when `all_tiles`, otherwise tiles that changed since the previous view
+6. `fog_words` words of 2-bit `Fog` values, 16 tiles per word, row by row
+7. `players` × `Player`. Goods, income and happiness are zero unless the viewer shares vision with that player.
+
+A viewer never receives hidden enemy units. `viewer` 255 is the unrestricted spectator; hosts must not hand it to a
+player in a running match.
+
+## World
+
+Entities live in parallel arrays (`x[]`, `hp[]`, ...) with free lists. Systems run in a fixed order each tick: commands,
+construction, population, jobs, production, navigation, movement, combat, projectiles, fire, visibility, computer
+players, victory. Expensive work is spread across ticks by entity id.
+
+## Navigation
+
+One mechanism serves everyone: a flow field per destination and player. Its search grows outward from the goal only
+until the tiles where its users stand are reached, and every tick spends a fixed number of tile expansions, so results
+don't depend on machine speed. Fields are shared by every unit with the same goal and cached.
+
+- Nodes are tile and layer: the ground, and the tops of walls, towers and gatehouses. Stairs join the layers.
+- Own gates are open to allies. Enemy walls are passable at a high cost for armies, so a closed fortress yields a path
+  to its weakest point; a unit that reaches the obstacle attacks it.
+- Units steer along the field and push apart through a per-tile spatial hash. Tile collision is always enforced.
+- Groups aim at formation slots around the goal once they are near it.
+
+## Determinism
+
+Integers only, seeded generator in the world, stable iteration order, no host clock. `engine/tests/checksums.json` pins
+checksums; Blood's own tests, Node, Chromium and Wasmtime must all reproduce them.
