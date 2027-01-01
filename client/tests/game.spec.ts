@@ -178,7 +178,9 @@ test("a map is drawn, saved and played", async ({ page }) => {
   await page.mouse.move(560, 260, { steps: 5 });
   await page.mouse.up();
   await expect.poll(water).toBeGreaterThan(before + 5);
-  const drawn = await water();
+  // A slow machine draws the last tiles of the stroke after the pointer is up.
+  let drawn = 0;
+  await expect.poll(async () => { const last = drawn; return (drawn = await water()) - last; }, { intervals: [1000] }).toBe(0);
   await button("Name and goals").click();
   await page.getByLabel("Name", { exact: true }).fill("Two lakes");
   await button("Done").click();
