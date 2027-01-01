@@ -13,7 +13,7 @@ export type CampaignMission = { mission: string, stars: number, best_ticks: numb
 
 export type ChangePassword = { current: string, new: string, };
 
-export type Channel = "room" | "team" | "match";
+export type Channel = "lobby" | "room" | "team" | "match";
 
 export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
 
@@ -39,13 +39,18 @@ export type Earned = { id: string, at: number, };
 
 export type EndReason = "conquest" | "time_limit" | "abandoned" | "failed";
 
-export type ErrorCode = "invalid_request" | "invalid_credentials" | "not_signed_in" | "session_expired" | "version_mismatch" | "banned" | "muted" | "forbidden" | "not_found" | "name_taken" | "email_taken" | "too_many_requests" | "too_large" | "damaged" | "limit_reached" | "room_full" | "already_playing" | "not_ready" | "server_full" | "unavailable" | "replaced";
+export type ErrorCode = "invalid_request" | "invalid_credentials" | "not_signed_in" | "session_expired" | "version_mismatch" | "banned" | "muted" | "forbidden" | "not_found" | "name_taken" | "email_taken" | "weak_password" | "too_many_requests" | "too_large" | "damaged" | "limit_reached" | "room_full" | "already_playing" | "not_ready" | "server_full" | "unavailable" | "replaced";
 
 export type Friend = { id: string, name: string, state: FriendState, presence: Presence, };
 
 export type FriendState = "friends" | "sent" | "received" | "blocked";
 
-export type HistoryEntry = { id: string, mode: Mode, ranked: boolean, map: number, ended: number, ticks: number, reason: EndReason, outcome: Outcome, rating: RatingChange | null, players: Array<HistoryPlayer>, replay: boolean, };
+/**
+ * A taken or missing name gets a number.
+ */
+export type Guest = { name: string | null, };
+
+export type HistoryEntry = { id: string, mode: Mode, style: Style, ranked: boolean, map: number, ended: number, ticks: number, reason: EndReason, outcome: Outcome, rating: RatingChange | null, players: Array<HistoryPlayer>, replay: boolean, };
 
 export type HistoryPlayer = { user: string | null, name: string, team: number, outcome: Outcome, };
 
@@ -55,7 +60,7 @@ export type LeftReason = "left" | "kicked" | "closed";
 
 export type LiveMatch = { id: string, mode: Mode, ranked: boolean, map: number, minutes: number, players: Array<string>, };
 
-export type MatchInfo = { id: string, mode: Mode, ranked: boolean, map: number, size: number, 
+export type MatchInfo = { id: string, mode: Mode, style: Style, ranked: boolean, map: number, size: number, 
 /**
  * Your player number. Empty when watching.
  */
@@ -91,7 +96,15 @@ export type Missing = { slot: number, seconds: number, };
 
 export type Mode = "1v1" | "2v2" | "3v3" | "4v4" | "ffa" | "custom";
 
-export type Occupant = { "kind": "open" } | { "kind": "closed" } | { "kind": "human", user: string, name: string, ready: boolean, connected: boolean, } | { "kind": "computer", personality: number, difficulty: number, };
+export type Occupant = { "kind": "open" } | { "kind": "closed" } | { "kind": "human", user: string, name: string, ready: boolean, connected: boolean, 
+/**
+ * In ranked duels.
+ */
+rating: number, 
+/**
+ * Milliseconds to the server and back.
+ */
+latency: number, } | { "kind": "computer", personality: number, difficulty: number, };
 
 export type Outcome = "victory" | "defeat" | "draw";
 
@@ -125,7 +138,10 @@ export type Rating = { mode: Mode, rating: number, deviation: number, games: num
 
 export type RatingChange = { before: number, after: number, };
 
-export type Register = { name: string, email: string, password: string, };
+/**
+ * Without an email nobody can prove later that a forgotten account is theirs.
+ */
+export type Register = { name: string, email: string | null, password: string, };
 
 export type Report = { id: string, by: string, user: string, name: string, reason: ReportReason, details: string, 
 /**
@@ -137,9 +153,13 @@ export type ReportPlayer = { user: string, reason: ReportReason, details: string
 
 export type ReportReason = "abuse" | "cheating" | "name" | "spam" | "other";
 
-export type Room = { code: string, host: string, settings: RoomSettings, slots: Array<Slot>, spectators: Array<Person>, };
+export type Room = { code: string, host: string, settings: RoomSettings, slots: Array<Slot>, spectators: Array<Person>, 
+/**
+ * The match this room started, while it runs.
+ */
+playing: string | null, };
 
-export type RoomSettings = { name: string, 
+export type RoomSettings = { name: string, style: Style, 
 /**
  * Listed for everyone. Private rooms are joined by code.
  */
@@ -161,7 +181,11 @@ seed: number | null,
  */
 start_scale: number, no_fog: boolean, spectators: boolean, };
 
-export type RoomSummary = { code: string, name: string, host: string, map: number, size: number, players: number, slots: number, spectators: boolean, };
+export type RoomSummary = { code: string, name: string, host: string, style: Style, map: number, size: number, start_scale: number, players: number, slots: number, spectators: boolean, 
+/**
+ * The match has begun. It can be watched if `spectators` is set.
+ */
+playing: boolean, };
 
 export type Sanction = { user: string, kind: SanctionKind, hours: number, reason: string, report: string | null, };
 
@@ -188,7 +212,11 @@ message: string, } | { "type": "room", room: Room, } | { "type": "room_left", re
 /**
  * People in this queue, you included.
  */
-players: number, } | { "type": "queue_left" } | { "type": "match_found", match: MatchInfo, } | { "type": "match_joined", match: MatchInfo, } | { "type": "match_state", state: MatchState, } | { "type": "match_ended", id: string, result: MatchResult, } | { "type": "achievement_earned", id: string, } | { "type": "restarting" };
+players: number, } | { "type": "queue_left" } | { "type": "match_found", match: MatchInfo, } | { "type": "match_joined", match: MatchInfo, 
+/**
+ * Seconds by which the views are late. Only spectators wait.
+ */
+delay: number, } | { "type": "match_state", state: MatchState, } | { "type": "match_ended", id: string, result: MatchResult, } | { "type": "achievement_earned", id: string, } | { "type": "restarting" };
 
 /**
  * The refresh token travels only in an HttpOnly cookie.
@@ -199,10 +227,19 @@ export type SessionSummary = { id: string, created: number, last_used: number, c
 
 export type SharedMap = { id: string, name: string, description: string, author: string, size: number, sha256: string, bytes: number, downloads: number, public: boolean, updated: number, };
 
-export type SignIn = { email: string, password: string, };
+export type SignIn = { 
+/**
+ * Name or email.
+ */
+login: string, password: string, };
 
 export type Slot = { occupant: Occupant, team: number, color: number, };
 
 export type Statistics = { matches: number, victories: number, defeats: number, draws: number, kills: number, losses: number, buildings_lost: number, seconds_played: number, };
+
+/**
+ * What kind of game a room is for. It deals the teams, which the host may then change.
+ */
+export type Style = "duel" | "teams" | "free_for_all" | "cooperative";
 
 export type UpdateProfile = { name: string | null, avatar: number | null, banner: number | null, };

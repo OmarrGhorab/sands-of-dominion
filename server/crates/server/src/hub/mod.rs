@@ -18,6 +18,7 @@ use protocol::{
     wire::ClientFrame,
 };
 use queue::{Queue, Waiting};
+use room::Player;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{Mutex, MutexGuard, PoisonError},
@@ -56,11 +57,23 @@ struct State {
 struct Connected {
     conn: u64,
     person: Person,
+    rating: i32,
+    latency: u16,
     out: Outbox,
     circle: Circle,
     presence: Presence,
     /// The match whose views this connection receives.
     attached: Option<Uuid>,
+}
+
+impl Connected {
+    fn player(&self) -> Player {
+        Player {
+            person: self.person.clone(),
+            rating: self.rating,
+            latency: self.latency,
+        }
+    }
 }
 
 struct Live {
@@ -102,7 +115,7 @@ impl Hub {
     }
 
     /// Registers a connection. An older one of the same person is closed. Returns the connection's number.
-    pub fn connect(&self, person: Person, circle: Circle, out: Outbox) -> Result<u64> {
+    pub fn connect(&self, person: Person, rating: i32, circle: Circle, out: Outbox) -> Result<u64> {
         let mut state = self.lock();
         if state.closing {
             return Err(Failure::new(ErrorCode::Unavailable, "the server is restarting"));
@@ -132,6 +145,8 @@ impl Hub {
         let connected = Connected {
             conn,
             person,
+            rating,
+            latency: 0,
             out,
             circle,
             presence: Presence::Offline,
@@ -140,6 +155,21 @@ impl Hub {
         state.people.insert(user, connected);
         state.refresh_presence(user);
         Ok(conn)
+    }
+
+    pub fn set_latency(&self, user: Uuid, conn: u64, latency: u16) {
+        let mut state = self.lock();
+        let Some(person) = state.people.get_mut(&user).filter(|person| person.conn == conn) else {
+            return;
+        };
+        // Small changes are noise, and every update goes to the whole room.
+        if person.latency.abs_diff(latency) < 15 {
+            return;
+        }
+        person.latency = latency;
+        if let Some(code) = state.room_of.get(&user).cloned() {
+            state.change_room(&code, |room| room::set_latency(room, user, latency));
+        }
     }
 
     /// The socket closed. Returns whether a room waits for this person.
@@ -220,10 +250,7 @@ impl Hub {
 
     pub fn public_rooms(&self) -> Vec<RoomSummary> {
         let state = self.lock();
-        let listed = state
-            .rooms
-            .values()
-            .filter(|room| room.settings.public && room.playing.is_none());
+        let listed = state.rooms.values().filter(|room| room.settings.public);
         let mut rooms: Vec<RoomSummary> = listed
             .map(|room| {
                 let count = |test: fn(&Occupant) -> bool| room.slots.iter().filter(|slot| test(&slot.occupant)).count() as u8;
@@ -235,6 +262,9 @@ impl Hub {
                     code: room.code.clone(),
                     name: room.settings.name.clone(),
                     host: host.unwrap_or_default(),
+                    style: room.settings.style,
+                    start_scale: room.settings.start_scale,
+                    playing: room.playing.is_some(),
                     map: room.settings.map,
                     size: room.settings.size,
                     players: count(|o| matches!(o, Occupant::Human { .. } | Occupant::Computer { .. })),
@@ -279,12 +309,12 @@ impl Hub {
     /// Everything a client may ask for that needs no database. `Start` returns the match to launch.
     pub fn handle(&self, user: Uuid, message: ClientMessage) -> Result<Option<Setup>> {
         let mut state = self.lock();
-        let person = state.people.get(&user).map(|p| p.person.clone()).ok_or_else(not_here)?;
+        let player = state.people.get(&user).map(Connected::player).ok_or_else(not_here)?;
         match message {
             ClientMessage::CreateRoom { settings, players } => {
                 state.require_free(user)?;
                 let code = std::iter::repeat_with(room::random_code).find(|code| !state.rooms.contains_key(code));
-                let room = room::open(person, settings, players, code.expect("the iterator never ends"))?;
+                let room = room::open(player, settings, players, code.expect("the iterator never ends"))?;
                 state.leave_room(user, LeftReason::Left);
                 state.room_of.insert(user, room.code.clone());
                 let code = room.code.clone();
@@ -298,7 +328,7 @@ impl Hub {
                     return Ok(None);
                 }
                 let room = state.rooms.get_mut(&code).ok_or_else(|| Failure::not_found("room"))?;
-                room::join(room, person, spectate)?;
+                room::join(room, player, spectate)?;
                 state.leave_room(user, LeftReason::Left);
                 state.room_of.insert(user, code.clone());
                 state.change_room(&code, |_| {});
@@ -308,7 +338,7 @@ impl Hub {
             ClientMessage::SetSlot { slot, occupant } => {
                 state.try_room(user, |room| room::set_slot(room, user, slot, occupant))?;
             }
-            ClientMessage::TakeSlot { slot } => state.try_room(user, |room| room::take_slot(room, person, slot))?,
+            ClientMessage::TakeSlot { slot } => state.try_room(user, |room| room::take_slot(room, player, slot))?,
             ClientMessage::SetBanner { slot, team, color } => {
                 state.try_room(user, |room| room::set_banner(room, user, slot, team, color))?;
             }
@@ -327,7 +357,7 @@ impl Hub {
             ClientMessage::Invite { user: other } => {
                 let room = state.room(user)?;
                 let message = ServerMessage::Invitation {
-                    from: person,
+                    from: player.person,
                     code: room.code.clone(),
                     room: room.settings.name.clone(),
                 };
@@ -396,7 +426,10 @@ impl Hub {
     pub fn chat(&self, user: Uuid, channel: Channel, text: String) -> Result<()> {
         let mut state = self.lock();
         let from = state.people.get(&user).map(|p| p.person.clone()).ok_or_else(not_here)?;
-        let audience: Vec<Uuid> = if channel == Channel::Room {
+        let audience: Vec<Uuid> = if channel == Channel::Lobby {
+            let free = state.people.values().filter(|person| person.presence == Presence::Online);
+            free.map(|person| person.person.id).collect()
+        } else if channel == Channel::Room {
             let room = state.room(user)?;
             if room.playing.is_some() && room.spectators.iter().any(|person| person.id == user) {
                 return Err(Failure::new(ErrorCode::Forbidden, "spectators cannot chat during the match"));

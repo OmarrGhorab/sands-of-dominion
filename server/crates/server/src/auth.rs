@@ -19,7 +19,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
-use protocol::api::{self, Profile, Register, SessionSummary, SignIn};
+use protocol::api::{self, Guest, Profile, Register, SessionSummary, SignIn};
 use rand::Rng;
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row, postgres::PgRow};
@@ -47,8 +47,8 @@ const SIGN_IN_IP: Limit = Limit {
     count: 30,
     seconds: 900,
 };
-const SIGN_IN_EMAIL: Limit = Limit {
-    name: "sign_in_email",
+const SIGN_IN_LOGIN: Limit = Limit {
+    name: "sign_in_login",
     count: 8,
     seconds: 900,
 };
@@ -120,10 +120,13 @@ fn check_email(email: &str) -> Result<()> {
 
 fn check_password(password: &str, name: &str, email: &str) -> Result<()> {
     if !(8..=128).contains(&password.chars().count()) {
-        return Err(Failure::invalid("a password has 8 to 128 characters"));
+        return Err(Failure::new(ErrorCode::WeakPassword, "a password has 8 to 128 characters"));
     }
     if [name, email].iter().any(|taken| password.eq_ignore_ascii_case(taken)) {
-        return Err(Failure::invalid("the password must differ from the name and email"));
+        return Err(Failure::new(
+            ErrorCode::WeakPassword,
+            "the password must differ from the name and email",
+        ));
     }
     Ok(())
 }
@@ -171,7 +174,8 @@ pub async fn create_user(
 /// Creates a user with a made-up name such as `Guest 48213`.
 pub async fn create_numbered(db: &PgPool, prefix: &str, google: Option<&str>) -> Result<Uuid> {
     for _ in 0..20 {
-        let name = format!("{prefix} {}", rand::random_range(10_000..10_000_000));
+        let prefix: String = prefix.chars().take(12).collect();
+        let name = format!("{} {}", prefix.trim_end(), rand::random_range(10_000..10_000_000));
         match create_user(db, &name, None, None, google).await.map_err(taken) {
             Err(failure) if failure.code == ErrorCode::NameTaken => {}
             result => return result,
@@ -187,9 +191,12 @@ pub async fn register(
     Json(body): Json<Register>,
 ) -> Result<Response> {
     app.limiter.take(&REGISTER, network(ip)).await?;
-    let (name, email) = (clean_name(&body.name)?, body.email.trim());
-    check_email(email)?;
-    check_password(&body.password, &name, email)?;
+    let name = clean_name(&body.name)?;
+    let email = body.email.as_deref().map(str::trim);
+    if let Some(email) = email {
+        check_email(email)?;
+    }
+    check_password(&body.password, &name, email.unwrap_or(""))?;
     let password = hash_password(body.password).await?;
     let user = match current.filter(|user| user.guest) {
         // A guest who registers keeps matches, saves and friends.
@@ -204,31 +211,43 @@ pub async fn register(
                 .map_err(taken)?;
             guest.id
         }
-        None => create_user(&app.db, &name, Some(email), Some(&password), None)
+        None => create_user(&app.db, &name, email, Some(&password), None)
             .await
             .map_err(taken)?,
     };
     open_session(&app, user).await
 }
 
-pub async fn guest(State(app): State<Arc<App>>, ClientIp(ip): ClientIp) -> Result<Response> {
+pub async fn guest(State(app): State<Arc<App>>, ClientIp(ip): ClientIp, Json(body): Json<Guest>) -> Result<Response> {
     app.limiter.take(&GUEST, network(ip)).await?;
-    let user = create_numbered(&app.db, "Guest", None).await?;
+    let name = body.name.map(|name| clean_name(&name)).transpose()?;
+    let user = match &name {
+        Some(name) => create_user(&app.db, name, None, None, None).await.map_err(taken),
+        None => Err(Failure::new(ErrorCode::NameTaken, "")),
+    };
+    let user = match user {
+        Err(failure) if failure.code == ErrorCode::NameTaken => {
+            create_numbered(&app.db, name.as_deref().unwrap_or("Guest"), None).await?
+        }
+        user => user?,
+    };
     open_session(&app, user).await
 }
 
 pub async fn sign_in(State(app): State<Arc<App>>, ClientIp(ip): ClientIp, Json(body): Json<SignIn>) -> Result<Response> {
     app.limiter.take(&SIGN_IN_IP, network(ip)).await?;
-    app.limiter.take(&SIGN_IN_EMAIL, body.email.trim().to_lowercase()).await?;
-    let found: Option<(Uuid, Option<String>)> = sqlx::query_as("SELECT id, password_hash FROM users WHERE email = $1::citext")
-        .bind(body.email.trim())
-        .fetch_optional(&app.db)
-        .await?;
+    let login = body.login.trim();
+    app.limiter.take(&SIGN_IN_LOGIN, login.to_lowercase()).await?;
+    let found: Option<(Uuid, Option<String>)> =
+        sqlx::query_as("SELECT id, password_hash FROM users WHERE email = $1::citext OR name = $1::citext")
+            .bind(login)
+            .fetch_optional(&app.db)
+            .await?;
     let (user, stored) = found.map_or((None, None), |(id, hash)| (Some(id), hash));
     let right = body.password.len() <= 1024 && verify_password(body.password, stored).await?;
     match user.filter(|_| right) {
         Some(user) => open_session(&app, user).await,
-        None => Err(Failure::new(ErrorCode::InvalidCredentials, "wrong email or password")),
+        None => Err(Failure::new(ErrorCode::InvalidCredentials, "wrong name or password")),
     }
 }
 
@@ -420,7 +439,7 @@ pub async fn change_password(
     user: User,
     Json(body): Json<api::ChangePassword>,
 ) -> Result<StatusCode> {
-    app.limiter.take(&SIGN_IN_EMAIL, user.id).await?;
+    app.limiter.take(&SIGN_IN_LOGIN, user.id).await?;
     let (stored, email): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT password_hash, email::text FROM users WHERE id = $1")
             .bind(user.id)

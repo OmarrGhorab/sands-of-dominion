@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use protocol::delta::{apply, encode};
 use protocol::generated::{ABI_VERSION, building, event, player, projectile, tile, unit, view_header as h};
 use protocol::wire::{ClientFrame, ServerFrame};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Records with unique ids in the first word, and a mix of small and wild numbers elsewhere.
 fn records(words: usize, max: usize) -> impl Strategy<Value = Vec<Vec<i32>>> {
@@ -206,13 +206,32 @@ fn golden_vectors_are_current() {
         json!({ "inspected": [5, [1, -2, 300]], "frame": hex(&ServerFrame::Inspected { seq: 5, words: vec![1, -2, 300] }.encode()) }),
         json!({ "pong": u32::MAX, "frame": hex(&ServerFrame::Pong { sent: u32::MAX }.encode()) }),
     ];
-    let current = serde_json::to_string(&json!({ "views": views, "client": client, "server": server })).unwrap() + "\n";
+    let current = json!({ "views": views, "client": client, "server": server });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden.json");
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
-        std::fs::write(path, &current).unwrap();
+        std::fs::write(path, current.to_string() + "\n").unwrap();
+    }
+    let mut stored: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // Compressed bytes may differ between processors, so those only have to decode to the same payload.
+    for (ours, theirs) in current["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(stored["views"].as_array_mut().unwrap())
+    {
+        let text = theirs["frame"].as_str().unwrap();
+        let bytes: Vec<u8> = (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect();
+        let Ok(ServerFrame::View { payload, .. }) = ServerFrame::decode(&bytes) else {
+            panic!("not a view")
+        };
+        assert_eq!(hex(&payload), ours["payload"].as_str().unwrap());
+        theirs["frame"] = ours["frame"].clone();
     }
     assert!(
-        std::fs::read_to_string(path).unwrap() == current,
+        stored == current,
         "the wire format changed: raise PROTOCOL_VERSION and run again with UPDATE_GOLDEN=1"
     );
 }

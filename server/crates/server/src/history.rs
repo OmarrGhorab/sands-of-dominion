@@ -10,7 +10,7 @@ use axum::{
     response::IntoResponse,
 };
 use protocol::api::{HistoryEntry, HistoryPlayer, LeaderboardEntry};
-use protocol::messages::{EndReason, Mode, Outcome, RatingChange};
+use protocol::messages::{EndReason, Mode, Outcome, RatingChange, Style};
 use serde::Deserialize;
 use sqlx::{Row, postgres::PgRow};
 use std::{collections::HashMap, sync::Arc};
@@ -43,7 +43,7 @@ pub async fn history(
     Query(page): Query<Page>,
 ) -> Result<axum::Json<Vec<HistoryEntry>>> {
     let rows = sqlx::query(
-        "SELECT m.id, m.mode, m.ranked, m.map, m.ticks, m.reason, p.outcome, p.rating_before, p.rating_after,
+        "SELECT m.id, m.mode, m.ranked, m.map, m.ticks, m.reason, m.setup->'info'->>'style' AS style, p.outcome, p.rating_before, p.rating_after,
             (extract(epoch FROM m.ended_at) * 1000)::bigint AS ended,
             EXISTS (SELECT FROM replay_metadata r WHERE r.match_id = m.id) AS replay
          FROM match_players p JOIN matches m ON m.id = p.match_id
@@ -80,6 +80,7 @@ pub async fn history(
         Ok(HistoryEntry {
             id,
             mode: stored::<Mode>(&row, "mode")?,
+            style: stored::<Style>(&row, "style")?,
             ranked: row.try_get("ranked")?,
             map: row.try_get::<i16, _>("map")? as u8,
             ended: row.try_get("ended")?,

@@ -2,7 +2,7 @@
 use loadtest::Client;
 use protocol::{
     api::Session,
-    messages::{ClientMessage, MatchInfo, Room, RoomSettings, ServerMessage},
+    messages::{ClientMessage, MatchInfo, Room, RoomSettings, ServerMessage, Style},
 };
 use server::config::{Config, MatchConfig};
 use simulation_host::{Engine, fake::FakeEngine};
@@ -203,6 +203,7 @@ pub struct Duel {
 pub fn settings() -> RoomSettings {
     RoomSettings {
         name: "Test".into(),
+        style: Style::FreeForAll,
         public: true,
         map: 0,
         size: 64,

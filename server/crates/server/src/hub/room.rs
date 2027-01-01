@@ -2,7 +2,7 @@
 use crate::error::{ErrorCode, Failure, Result};
 use protocol::{
     generated::{controller, map_kind},
-    messages::{MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot},
+    messages::{MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot, Style},
 };
 use uuid::Uuid;
 
@@ -33,21 +33,22 @@ fn check_settings(settings: &mut RoomSettings) -> Result<()> {
     }
 }
 
-pub fn open(host: Person, mut settings: RoomSettings, players: u8, code: String) -> Result<Room> {
+pub fn open(host: Player, mut settings: RoomSettings, players: u8, code: String) -> Result<Room> {
     check_settings(&mut settings)?;
     if !(2..=MAX_SLOTS as u8).contains(&players) {
         return Err(Failure::invalid("a room has 2 to 8 players"));
     }
     let slot = |i: u8| Slot {
         occupant: if i < players { Occupant::Open } else { Occupant::Closed },
-        team: i,
+        team: deal_team(settings.style, i, false),
         color: i,
     };
+    let slots = (0..MAX_SLOTS as u8).map(slot).collect();
     let mut room = Room {
         code,
-        host: host.id,
+        host: host.person.id,
         settings,
-        slots: (0..MAX_SLOTS as u8).map(slot).collect(),
+        slots,
         spectators: Vec::new(),
         playing: None,
     };
@@ -55,12 +56,30 @@ pub fn open(host: Person, mut settings: RoomSettings, players: u8, code: String)
     Ok(room)
 }
 
-fn seat(person: Person) -> Occupant {
+/// Someone who takes a seat.
+#[derive(Clone, Debug)]
+pub struct Player {
+    pub person: Person,
+    pub rating: i32,
+    pub latency: u16,
+}
+
+fn seat(player: Player) -> Occupant {
     Occupant::Human {
-        user: person.id,
-        name: person.name,
+        user: player.person.id,
+        name: player.person.name,
         ready: false,
         connected: true,
+        rating: player.rating,
+        latency: player.latency,
+    }
+}
+
+fn deal_team(style: Style, index: u8, computer: bool) -> u8 {
+    match style {
+        Style::Duel | Style::Teams => index % 2,
+        Style::FreeForAll => index,
+        Style::Cooperative => computer.into(),
     }
 }
 
@@ -80,17 +99,17 @@ pub fn members(room: &Room) -> impl Iterator<Item = Uuid> + '_ {
     players.chain(room.spectators.iter().map(|person| person.id))
 }
 
-pub fn join(room: &mut Room, person: Person, spectate: bool) -> Result<()> {
+pub fn join(room: &mut Room, player: Player, spectate: bool) -> Result<()> {
     if spectate {
         if !room.settings.spectators || room.spectators.len() >= MAX_SPECTATORS {
             return Err(Failure::new(ErrorCode::RoomFull, "no room for spectators"));
         }
-        room.spectators.push(person);
+        room.spectators.push(player.person);
         return Ok(());
     }
     let free = room.slots.iter_mut().find(|slot| slot.occupant == Occupant::Open);
     free.ok_or_else(|| Failure::new(ErrorCode::RoomFull, "the room is full"))?
-        .occupant = seat(person);
+        .occupant = seat(player);
     Ok(())
 }
 
@@ -135,6 +154,11 @@ pub fn update(room: &mut Room, user: Uuid, mut settings: RoomSettings) -> Result
     if !settings.spectators && !room.spectators.is_empty() {
         return Err(Failure::invalid("spectators are in the room"));
     }
+    if settings.style != room.settings.style {
+        for (i, slot) in (0..).zip(&mut room.slots) {
+            slot.team = deal_team(settings.style, i, matches!(slot.occupant, Occupant::Computer { .. }));
+        }
+    }
     room.settings = settings;
     unready(room);
     Ok(())
@@ -155,24 +179,29 @@ pub fn set_slot(room: &mut Room, user: Uuid, index: u8, occupant: Occupant) -> R
         }
         _ => {}
     }
+    let style = room.settings.style;
     let slot = slot_at(room, index)?;
     if matches!(slot.occupant, Occupant::Human { .. }) {
         return Err(Failure::invalid("someone sits there"));
     }
     slot.occupant = occupant;
+    if style == Style::Cooperative {
+        slot.team = deal_team(style, index, matches!(slot.occupant, Occupant::Computer { .. }));
+    }
     unready(room);
     Ok(())
 }
 
-pub fn take_slot(room: &mut Room, person: Person, index: u8) -> Result<()> {
+pub fn take_slot(room: &mut Room, player: Player, index: u8) -> Result<()> {
+    let user = player.person.id;
     if slot_at(room, index)?.occupant != Occupant::Open {
         return Err(Failure::new(ErrorCode::RoomFull, "the slot is not open"));
     }
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, person.id)) {
+    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
         slot.occupant = Occupant::Open;
     }
-    room.spectators.retain(|other| other.id != person.id);
-    slot_at(room, index)?.occupant = seat(person);
+    room.spectators.retain(|other| other.id != user);
+    slot_at(room, index)?.occupant = seat(player);
     Ok(())
 }
 
@@ -207,6 +236,14 @@ pub fn set_ready(room: &mut Room, user: Uuid, value: bool) -> Result<()> {
         }
     }
     Err(Failure::invalid("spectators are always ready"))
+}
+
+pub fn set_latency(room: &mut Room, user: Uuid, value: u16) {
+    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
+        if let Occupant::Human { latency, .. } = &mut slot.occupant {
+            *latency = value;
+        }
+    }
 }
 
 pub fn set_connected(room: &mut Room, user: Uuid, value: bool) {
@@ -262,6 +299,7 @@ pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
                 name,
                 ready,
                 connected,
+                ..
             } => {
                 if !connected || !(*ready || *user == room.host) {
                     return not_ready("not everyone is ready");
@@ -289,6 +327,7 @@ pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
         info: MatchInfo {
             id: Uuid::now_v7(),
             mode: Mode::Custom,
+            style: room.settings.style,
             ranked: false,
             map: room.settings.map,
             size: room.settings.size,
@@ -322,8 +361,14 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
             difficulty: 0,
         })
         .collect();
+    let style = match (mode, count) {
+        (Mode::FreeForAll, _) => Style::FreeForAll,
+        (_, 2) => Style::Duel,
+        _ => Style::Teams,
+    };
     let settings = RoomSettings {
         name: String::new(),
+        style,
         public: true,
         map: rand::random_range(0..map_kind::SHOWCASE as u8),
         size: match count {
@@ -341,6 +386,7 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
         info: MatchInfo {
             id: Uuid::now_v7(),
             mode,
+            style,
             ranked,
             map: settings.map,
             size: settings.size,
@@ -365,9 +411,18 @@ pub mod tests {
         }
     }
 
+    fn player(n: u128) -> Player {
+        Player {
+            person: person(n),
+            rating: 1500,
+            latency: 0,
+        }
+    }
+
     pub fn settings() -> RoomSettings {
         RoomSettings {
             name: "Oasis".into(),
+            style: Style::FreeForAll,
             public: true,
             map: 0,
             size: 64,
@@ -379,8 +434,8 @@ pub mod tests {
     }
 
     fn room() -> Room {
-        let mut room = open(person(1), settings(), 2, random_code()).unwrap();
-        join(&mut room, person(2), false).unwrap();
+        let mut room = open(player(1), settings(), 2, random_code()).unwrap();
+        join(&mut room, player(2), false).unwrap();
         room
     }
 
@@ -429,11 +484,11 @@ pub mod tests {
         let mut room = room();
         let (host, guest) = (Uuid::from_u128(1), Uuid::from_u128(2));
         assert!(set_slot(&mut room, host, 1, Occupant::Closed).is_err());
-        assert!(set_slot(&mut room, host, 2, seat(person(9))).is_err());
+        assert!(set_slot(&mut room, host, 2, seat(player(9))).is_err());
         assert!(set_slot(&mut room, guest, 2, Occupant::Open).is_err());
         assert!(set_slot(&mut room, host, 200, Occupant::Open).is_err());
         assert!(set_banner(&mut room, host, 1, 0, 1).is_err());
-        assert!(take_slot(&mut room, person(2), 0).is_err());
+        assert!(take_slot(&mut room, player(2), 0).is_err());
         set_slot(
             &mut room,
             host,
@@ -453,8 +508,8 @@ pub mod tests {
     #[test]
     fn the_room_outlives_its_host_but_not_its_last_player() {
         let mut room = room();
-        join(&mut room, person(3), true).unwrap();
-        assert!(join(&mut room, person(4), false).is_err());
+        join(&mut room, player(3), true).unwrap();
+        assert!(join(&mut room, player(4), false).is_err());
         assert!(leave(&mut room, Uuid::from_u128(1)));
         assert_eq!(room.host, Uuid::from_u128(2));
         assert!(!leave(&mut room, Uuid::from_u128(2)));
@@ -474,5 +529,21 @@ pub mod tests {
         let teams: Vec<u8> = setup.info.players.iter().map(|p| p.team).collect();
         assert_eq!(teams, [0, 1, 1, 0]);
         assert_eq!(setup.config.len(), 8 + 4 * 4);
+    }
+
+    #[test]
+    fn allies_face_the_computer_together() {
+        let with = |style| RoomSettings { style, ..settings() };
+        let teams = |room: &Room| room.slots.iter().take(3).map(|slot| slot.team).collect::<Vec<_>>();
+        let mut room = open(player(1), with(Style::Cooperative), 3, random_code()).unwrap();
+        join(&mut room, player(2), false).unwrap();
+        let lord = Occupant::Computer {
+            personality: 0,
+            difficulty: 0,
+        };
+        set_slot(&mut room, Uuid::from_u128(1), 2, lord).unwrap();
+        assert_eq!(teams(&room), [0, 0, 1]);
+        update(&mut room, Uuid::from_u128(1), with(Style::Teams)).unwrap();
+        assert_eq!(teams(&room), [0, 1, 0]);
     }
 }

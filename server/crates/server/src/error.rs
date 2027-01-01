@@ -33,7 +33,7 @@ impl Failure {
     fn status(&self) -> StatusCode {
         use ErrorCode::*;
         match self.code {
-            InvalidRequest | Damaged | NotReady => StatusCode::BAD_REQUEST,
+            InvalidRequest | Damaged | NotReady | WeakPassword => StatusCode::BAD_REQUEST,
             InvalidCredentials | NotSignedIn | SessionExpired | Replaced => StatusCode::UNAUTHORIZED,
             Banned | Muted | Forbidden => StatusCode::FORBIDDEN,
             NotFound => StatusCode::NOT_FOUND,

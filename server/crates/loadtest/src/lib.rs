@@ -23,7 +23,11 @@ pub const PATIENCE: Duration = Duration::from_secs(15);
 
 /// A signed-in guest.
 pub async fn guest(http: &reqwest::Client, server: &str) -> Result<Session> {
-    let response = http.post(format!("{server}/api/auth/guest")).send().await?;
+    let response = http
+        .post(format!("{server}/api/auth/guest"))
+        .json(&serde_json::json!({}))
+        .send()
+        .await?;
     if !response.status().is_success() {
         bail!("guest sign-in failed: {}", response.text().await?);
     }

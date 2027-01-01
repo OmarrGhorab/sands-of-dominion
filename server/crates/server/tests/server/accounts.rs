@@ -52,7 +52,7 @@ async fn a_guest_can_become_an_account_and_sign_in_elsewhere() {
         server
             .http
             .post(server.at("/api/auth/sign-in"))
-            .json(&json!({ "email": "S@Example.test", "password": password }))
+            .json(&json!({ "login": "S@Example.test", "password": password }))
     };
     assert_eq!(refused(sign_in("wrong horse")).await, ErrorCode::InvalidCredentials);
     let session: Session = sign_in("correct horse").send().await.unwrap().json().await.unwrap();
@@ -77,6 +77,32 @@ async fn a_guest_can_become_an_account_and_sign_in_elsewhere() {
 }
 
 #[tokio::test]
+async fn a_name_and_a_password_are_enough() {
+    let server = Server::start().await;
+    let post = |path: &str, body: Value| server.http.post(server.at(path)).json(&body);
+    let register = |password: &str| post("/api/auth/register", json!({ "name": "شجرة الدر", "password": password }));
+    assert_eq!(refused(register("short")).await, ErrorCode::WeakPassword);
+    assert!(register("correct horse").send().await.unwrap().status().is_success());
+    let sign_in = post(
+        "/api/auth/sign-in",
+        json!({ "login": "شجرة الدر", "password": "correct horse" }),
+    );
+    assert!(sign_in.send().await.unwrap().status().is_success());
+    let guest: Session = post("/api/auth/guest", json!({ "name": "شجرة الدر" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(
+        guest.profile.guest && guest.profile.name.starts_with("شجرة الدر "),
+        "{}",
+        guest.profile.name
+    );
+}
+
+#[tokio::test]
 async fn refresh_tokens_rotate_and_a_stolen_one_ends_the_session() {
     let server = Server::start().await;
     let refresh = |cookie: &str| {
@@ -85,7 +111,15 @@ async fn refresh_tokens_rotate_and_a_stolen_one_ends_the_session() {
             .post(server.at("/api/auth/refresh"))
             .header(header::COOKIE, cookie)
     };
-    let first = cookie(&server.http.post(server.at("/api/auth/guest")).send().await.unwrap());
+    let first = cookie(
+        &server
+            .http
+            .post(server.at("/api/auth/guest"))
+            .json(&json!({}))
+            .send()
+            .await
+            .unwrap(),
+    );
     let response = refresh(&first).send().await.unwrap();
     let second = cookie(&response);
     assert_ne!(first, second);
@@ -153,7 +187,7 @@ async fn guessing_passwords_is_limited_per_address_and_account() {
             .http
             .post(server.at("/api/auth/sign-in"))
             .header("x-forwarded-for", address);
-        refused(request.json(&json!({ "email": email, "password": "guess guess" })))
+        refused(request.json(&json!({ "login": email, "password": "guess guess" })))
     };
     // Redis is shared with other tests, so the addresses and the email are random.
     let (network, email) = (rand::random::<u16>(), format!("{}@example.test", rand::random::<u64>()));
@@ -182,7 +216,13 @@ async fn guessing_passwords_is_limited_per_address_and_account() {
 #[tokio::test]
 async fn other_websites_are_kept_out() {
     let server = Server::start().await;
-    let guest = |origin: &str| server.http.post(server.at("/api/auth/guest")).header(header::ORIGIN, origin);
+    let guest = |origin: &str| {
+        server
+            .http
+            .post(server.at("/api/auth/guest"))
+            .json(&json!({}))
+            .header(header::ORIGIN, origin)
+    };
     assert_eq!(refused(guest("https://evil.test")).await, ErrorCode::Forbidden);
     let response = guest(ORIGIN).send().await.unwrap();
     assert!(response.status().is_success());

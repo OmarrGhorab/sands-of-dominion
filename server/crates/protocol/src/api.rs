@@ -1,5 +1,5 @@
 //! Bodies of the REST endpoints under `/api`. docs/NETWORK_PROTOCOL.md lists the routes.
-use crate::messages::{EndReason, ErrorCode, Mode, Outcome, Presence, RatingChange};
+use crate::messages::{EndReason, ErrorCode, Mode, Outcome, Presence, RatingChange, Style};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -38,8 +38,15 @@ dto! {
         matches: u32,
     }
 
-    Register { name: String, email: String, password: String }
-    SignIn { email: String, password: String }
+    /// Without an email nobody can prove later that a forgotten account is theirs.
+    Register { name: String, email: Option<String>, password: String }
+    SignIn {
+        /// Name or email.
+        login: String,
+        password: String,
+    }
+    /// A taken or missing name gets a number.
+    Guest { name: Option<String> }
     ChangePassword { current: String, new: String }
     /// Confirms with the password, or with the name for accounts without one.
     DeleteAccount { confirm: String }
@@ -91,17 +98,22 @@ dto! {
         code: String,
         name: String,
         host: String,
+        style: Style,
         map: u8,
         size: u16,
+        start_scale: u16,
         players: u8,
         slots: u8,
         spectators: bool,
+        /// The match has begun. It can be watched if `spectators` is set.
+        playing: bool,
     }
     LiveMatch { id: Uuid, mode: Mode, ranked: bool, map: u8, minutes: u32, players: Vec<String> }
 
     HistoryEntry {
         id: Uuid,
         mode: Mode,
+        style: Style,
         ranked: bool,
         map: u8,
         ended: Millis,

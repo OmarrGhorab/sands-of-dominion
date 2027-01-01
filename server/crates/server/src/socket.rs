@@ -65,7 +65,8 @@ pub async fn upgrade(State(app): State<Arc<App>>, ClientIp(ip): ClientIp, socket
 async fn serve(app: Arc<App>, socket: WebSocket) {
     let (sink, mut incoming) = socket.split();
     let (out, outgoing) = Outbox::new();
-    app.tasks.spawn(write(sink, outgoing, out.closed.clone()));
+    let started = Instant::now();
+    app.tasks.spawn(write(sink, outgoing, started, out.closed.clone()));
     let welcomed = match timeout(HELLO_WITHIN, hello(&app, &mut incoming, &out)).await {
         Ok(result) => result,
         Err(_) => Err(Failure::new(ErrorCode::InvalidRequest, "no hello in time")),
@@ -73,7 +74,7 @@ async fn serve(app: Arc<App>, socket: WebSocket) {
     match welcomed {
         Ok((user, conn)) => {
             metrics::gauge!("sod_connections").increment(1);
-            read(&app, &user, conn, &mut incoming, &out).await;
+            read(&app, &user, conn, started, &mut incoming, &out).await;
             metrics::gauge!("sod_connections").decrement(1);
             leave(&app, user.id, conn);
         }
@@ -109,19 +110,23 @@ async fn hello(app: &App, incoming: &mut SplitStream<WebSocket>, out: &Outbox) -
     }
     let user = auth::identify(&app.db, &token).await?;
     let circle = Circle::load(&app.db, user.id).await?;
-    let conn = app.hub.connect(user.person(), circle, out.clone())?;
+    let rating = game::record::current_rating(&app.db, user.id, Mode::OneVsOne)
+        .await?
+        .rating
+        .round() as i32;
+    let conn = app.hub.connect(user.person(), rating, circle, out.clone())?;
     Ok((user, conn))
 }
 
 type Sink = futures_util::stream::SplitSink<WebSocket, Message>;
 
 /// Runs until every holder of the outbox is gone and the queue is empty, or `closed` is cancelled.
-async fn write(mut sink: Sink, mut outgoing: mpsc::Receiver<Message>, closed: CancellationToken) {
+async fn write(mut sink: Sink, mut outgoing: mpsc::Receiver<Message>, started: Instant, closed: CancellationToken) {
     let mut ping = tokio::time::interval(PING_EVERY);
     loop {
         let message = tokio::select! {
             message = outgoing.recv() => message,
-            _ = ping.tick() => Some(Message::Ping(Default::default())),
+            _ = ping.tick() => Some(Message::Ping(started.elapsed().as_millis().to_le_bytes().to_vec().into())),
             () = closed.cancelled() => None,
         };
         let Some(message) = message else { break };
@@ -147,7 +152,7 @@ struct Allowance {
     signals: Bucket,
 }
 
-async fn read(app: &Arc<App>, user: &User, conn: u64, incoming: &mut SplitStream<WebSocket>, out: &Outbox) {
+async fn read(app: &Arc<App>, user: &User, conn: u64, started: Instant, incoming: &mut SplitStream<WebSocket>, out: &Outbox) {
     let mut allowed = Allowance {
         messages: Bucket::new(10, 30),
         commands: Bucket::new(30, 90),
@@ -175,7 +180,15 @@ async fn read(app: &Arc<App>, user: &User, conn: u64, incoming: &mut SplitStream
             },
             Message::Text(_) => Err(Failure::new(ErrorCode::TooManyRequests, "too many messages")),
             Message::Close(_) => return,
-            Message::Ping(_) | Message::Pong(_) => Ok(()),
+            Message::Pong(sent) => {
+                // The browser returns the time we put into the ping.
+                if let Ok(sent) = sent.as_ref().try_into().map(u128::from_le_bytes) {
+                    let latency = started.elapsed().as_millis().saturating_sub(sent).min(9999);
+                    app.hub.set_latency(user.id, conn, latency as u16);
+                }
+                Ok(())
+            }
+            Message::Ping(_) => Ok(()),
         };
         if let Err(failure) = result {
             // Our own client never sends nonsense, so a stream of it is an attack or a broken program.

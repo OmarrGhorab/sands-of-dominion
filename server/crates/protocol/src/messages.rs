@@ -64,10 +64,23 @@ impl Mode {
     }
 }
 
+/// What kind of game a room is for. It deals the teams, which the host may then change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Style {
+    Duel,
+    Teams,
+    FreeForAll,
+    /// Everyone together against the computer.
+    Cooperative,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "messages.ts")]
 pub struct RoomSettings {
     pub name: String,
+    pub style: Style,
     /// Listed for everyone. Private rooms are joined by code.
     pub public: bool,
     /// A `MapKind`.
@@ -93,6 +106,10 @@ pub enum Occupant {
         name: String,
         ready: bool,
         connected: bool,
+        /// In ranked duels.
+        rating: i32,
+        /// Milliseconds to the server and back.
+        latency: u16,
     },
     Computer {
         personality: u8,
@@ -146,6 +163,7 @@ pub struct MatchPlayer {
 pub struct MatchInfo {
     pub id: Uuid,
     pub mode: Mode,
+    pub style: Style,
     pub ranked: bool,
     pub map: u8,
     pub size: u16,
@@ -230,6 +248,8 @@ pub struct Missing {
 #[serde(rename_all = "snake_case")]
 #[ts(export_to = "messages.ts")]
 pub enum Channel {
+    /// Everyone who is neither in a room nor in a match.
+    Lobby,
     Room,
     Team,
     Match,
@@ -409,6 +429,7 @@ pub enum ErrorCode {
     NotFound,
     NameTaken,
     EmailTaken,
+    WeakPassword,
     TooManyRequests,
     TooLarge,
     Damaged,

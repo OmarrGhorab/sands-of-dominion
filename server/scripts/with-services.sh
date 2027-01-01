@@ -26,7 +26,7 @@ stop() {
 }
 trap stop EXIT
 
-as_owner "$pg_bin/initdb" -D "$work/pg/data" -U postgres --auth=trust --no-sync >/dev/null
+as_owner "$pg_bin/initdb" -D "$work/pg/data" -U postgres --encoding=UTF8 --locale=C.UTF-8 --auth=trust --no-sync >/dev/null
 as_owner "$pg_bin/pg_ctl" -D "$work/pg/data" -l "$work/pg/log" -w \
   -o "-p $pg_port -k $work/pg -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=300" start >/dev/null
 redis-server --port "$redis_port" --bind 127.0.0.1 --save '' --daemonize yes \
