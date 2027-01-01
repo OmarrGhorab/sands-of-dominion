@@ -2,6 +2,7 @@ use crate::common::{Server, error, found, room, settings};
 use protocol::api::{Friend, RoomSummary};
 use protocol::messages::{Channel, ClientMessage, ErrorCode, LeftReason, Mode, Occupant, RoomSettings, ServerMessage};
 use std::time::Duration;
+use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
 fn chat(channel: Channel, text: &str) -> ClientMessage {
@@ -319,6 +320,17 @@ async fn versions_must_match() {
         assert_eq!(error(&mut client).await, ErrorCode::VersionMismatch);
         assert!(!client.receive().await.unwrap());
     }
+    // A browser may answer the server's ping before the page has said hello.
+    let mut client = loadtest::Client::open(&server.url).await.unwrap();
+    client.send_raw(Message::Pong(Default::default())).await.unwrap();
+    client
+        .hello(protocol::PROTOCOL_VERSION, protocol::generated::ABI_VERSION, &session.token)
+        .await
+        .unwrap();
+    client
+        .expect(|message| matches!(message, ServerMessage::Welcome { .. }).then_some(()))
+        .await
+        .unwrap();
     let mut client = loadtest::Client::connect(&server.url, "not a token").await.unwrap();
     assert_eq!(error(&mut client).await, ErrorCode::SessionExpired);
     let mut client = loadtest::Client::open(&server.url).await.unwrap();

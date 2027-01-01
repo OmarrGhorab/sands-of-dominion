@@ -96,9 +96,13 @@ fn leave(app: &Arc<App>, user: Uuid, conn: u64) {
 }
 
 async fn hello(app: &App, incoming: &mut SplitStream<WebSocket>, out: &Outbox) -> Result<(User, u64)> {
-    let first = match incoming.next().await {
-        Some(Ok(Message::Text(text))) => serde_json::from_str(&text).ok(),
-        _ => None,
+    let first = loop {
+        match incoming.next().await {
+            Some(Ok(Message::Text(text))) => break serde_json::from_str(&text).ok(),
+            // Our own first ping may be answered before the page has sent anything.
+            Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+            _ => break None,
+        }
     };
     let Some(ClientMessage::Hello { protocol, abi, token }) = first else {
         return Err(Failure::invalid("the first message must be a hello"));

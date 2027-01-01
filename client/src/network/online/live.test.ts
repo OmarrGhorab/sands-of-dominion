@@ -75,6 +75,14 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     const link = host.links[0]!;
     expect(await link.send([Command.move, 100, 100, 0, 0, 1, 999_999])).not.toBe(Reject.ok);
 
+    const watcher = await player();
+    await watcher.online.spectate(room.code);
+    await until("late views", () => watcher.views.length > 3);
+    expect(watcher.online.delay.value).toBeGreaterThan(0);
+    watcher.links[0]!.close();
+    await watcher.online.leaveRoom();
+    expect(watcher.online.reconnectSeconds.value).toBeUndefined();
+
     // Cut the cable below the client, which must come back by itself with a full view.
     const before = host.views.length;
     sockets[0]!.close();
