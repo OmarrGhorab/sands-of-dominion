@@ -1,0 +1,478 @@
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import type { Overlay, Pick, Placement, Quality, RenderStats, WorldRenderer } from "../game/contract";
+import { records, type View } from "../game/view";
+import { UNITS } from "../generated/data";
+import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
+import { Ambience } from "./ambience";
+import { Atmosphere, SUN } from "./atmosphere";
+import { Buildings } from "./buildings";
+import { Debris } from "./debris";
+import { Particles } from "./effects";
+import { footDust } from "./emitters";
+import { Ground } from "./ground";
+import { Landscape } from "./landscape";
+import { ModelLibrary } from "./library";
+import { Markers } from "./markers";
+import { overlayColors } from "./overlays";
+import { hitBox, hitGround } from "./picking";
+import { Projectiles } from "./projectiles";
+import { Rig } from "./rig";
+import { clamp, METRES_PER_UNIT, TILE } from "./scale";
+import { Scenery } from "./scenery";
+import { createSurfaces, type Settings, type Stage } from "./stage";
+import { Tracks } from "./tracks";
+import { Units } from "./units";
+import { Weather } from "./weather";
+
+export interface RendererOptions {
+  /** Skips the search for a backend. */
+  backend?: "webgpu" | "webgl2";
+  quality?: Quality;
+  reducedMotion?: boolean;
+  colorblind?: boolean;
+}
+
+/** `contract.ts` plus what the interface can use once the contract has it. */
+export interface World extends WorldRenderer {
+  readonly camera: Rig;
+  /** Flag at the rally point of the selected building, in simulation units. */
+  setRally(point: { x: number; y: number } | undefined): void;
+  /** Whether models are still on their way; the scene shows stand-ins meanwhile. */
+  readonly loading: boolean;
+}
+
+const PRESETS: Record<Exclude<Quality, "auto">, Preset> = {
+  low: { pixelRatio: 0.75, shadowSize: 1024, particles: 0.35, plants: 0.4, ambientOcclusion: false },
+  medium: { pixelRatio: 1, shadowSize: 2048, particles: 0.8, plants: 0.8, ambientOcclusion: false },
+  high: { pixelRatio: 2, shadowSize: 4096, particles: 1, plants: 1, ambientOcclusion: true },
+};
+type Preset = Omit<Settings, "reducedMotion" | "colorblind">;
+
+/** Draws `View`s in WebGPU, or in WebGL 2 where that is missing. */
+export async function createWorldRenderer(container: HTMLElement, options: RendererOptions = {}): Promise<World> {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
+  container.append(canvas);
+  const world = new GameRenderer(container, canvas, options);
+  try {
+    await world.start();
+  } catch (error) {
+    world.dispose();
+    throw error;
+  }
+  return world;
+}
+
+/** The layers of one map. Lost with the GPU device and made again from the last views. */
+interface Layers {
+  air: Atmosphere;
+  stage: Stage;
+  landscape: Landscape;
+  scenery: Scenery;
+  buildings: Buildings;
+  units: Units;
+  particles: Particles;
+  debris: Debris;
+  projectiles: Projectiles;
+  markers: Markers;
+  weather: Weather;
+  ambience: Ambience;
+}
+
+class GameRenderer implements World {
+  readonly camera: Rig;
+  readonly stats: RenderStats = { backend: "webgpu", fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, units: 0, buildings: 0 };
+  private renderer!: WebGPURenderer;
+  private readonly scene = new Scene();
+  private readonly sun = new DirectionalLight("#FFD9A0", 4.1);
+  private readonly sky = new HemisphereLight("#AFCBE8", "#B98A52", 1.55);
+  private readonly settings: Settings;
+  private library = new ModelLibrary();
+  private layers: Layers | undefined;
+  private ground: Ground | undefined;
+  private tracks = new Tracks();
+  private readonly observer: ResizeObserver;
+  private quality: Quality;
+  private overlay: Overlay = "none";
+  private lastView: View | undefined;
+  private arrived = 0;
+  private before = 0;
+  private overlayAge = 0;
+  private slow = 0;
+  private disposed = false;
+  private dust = 0;
+
+  constructor(private readonly container: HTMLElement, readonly canvas: HTMLCanvasElement, private readonly options: RendererOptions) {
+    this.camera = new Rig(canvas);
+    this.quality = options.quality ?? "auto";
+    this.settings = { ...PRESETS[this.quality === "auto" ? "medium" : this.quality], reducedMotion: options.reducedMotion ?? false, colorblind: options.colorblind ?? false };
+    this.camera.reducedMotion = this.settings.reducedMotion;
+    this.scene.background = new Color("#1B140C");
+    this.scene.add(this.sun, this.sun.target, this.sky);
+    this.sun.castShadow = true;
+    this.observer = new ResizeObserver(() => this.resize());
+  }
+
+  get loading(): boolean {
+    return this.library.loading;
+  }
+
+  async start(): Promise<void> {
+    await Promise.all([this.openDevice(this.options.backend === "webgl2"), this.library.open()]);
+    this.observer.observe(this.container);
+    this.resize();
+  }
+
+  // Views ----------------------------------------------------------------------------------------------------------------
+
+  update(view: View): void {
+    if (this.disposed) return;
+    const now = performance.now() / 1000;
+    const arrival = this.arrived ? now - this.arrived : 0.1;
+    this.arrived = now;
+    const first = !this.ground || this.ground.size !== view.size;
+    if (first) {
+      this.ground = new Ground(view.size);
+      this.camera.setGround(this.ground);
+      this.tracks = new Tracks();
+      this.closeLayers();
+    }
+    const ground = this.ground!;
+    const changes = ground.apply(view);
+    const layers = (this.layers ??= this.openLayers(ground));
+    this.feed(layers, view, arrival, changes, first);
+    this.lastView = view;
+  }
+
+  private feed(layers: Layers, view: View, arrival: number, changes: { tiles: number[]; surface: boolean }, first: boolean): void {
+    const { words } = view;
+    this.tracks.update(view, arrival);
+    layers.landscape.apply(changes.tiles, changes.surface);
+    layers.scenery.touch(changes.tiles);
+    const moved = layers.buildings.apply(view);
+    if (changes.surface) layers.buildings.reseat();
+    if (moved) {
+      layers.landscape.setOccupied(layers.buildings.tiles());
+      layers.scenery.touch(layers.buildings.tiles());
+    }
+    layers.projectiles.apply(view, arrival);
+    layers.air.setFog(view, first);
+    layers.weather.set(ViewHeaderRecord.season(words, 0), ViewHeaderRecord.weather(words, 0));
+    layers.markers.viewer = view.viewer;
+    let team = -1;
+    const allies = new Set<number>();
+    for (const at of records(view.players)) if (PlayerRecord.id(words, at) === view.viewer) team = PlayerRecord.team(words, at);
+    for (const at of records(view.players)) if (PlayerRecord.team(words, at) === team || PlayerRecord.relation(words, at) === Relation.allied) allies.add(PlayerRecord.id(words, at));
+    layers.markers.friendly = (owner) => allies.has(owner);
+  }
+
+  // Requests from the interface --------------------------------------------------------------------------------------------
+
+  setSelection(units: ReadonlySet<number>, building: number | undefined): void {
+    this.selection = { units, building };
+    if (this.layers) { this.layers.markers.selected = units; this.layers.markers.building = building; }
+  }
+  private selection: { units: ReadonlySet<number>; building: number | undefined } = { units: new Set(), building: undefined };
+
+  setPlacement(placement: Placement | undefined): void {
+    this.layers?.markers.setPlacement(placement);
+    this.layers?.landscape.setGrid(placement !== undefined);
+  }
+
+  setRally(point: { x: number; y: number } | undefined): void {
+    this.layers?.markers.setRally(point);
+  }
+
+  showOrder(x: number, y: number, kind: "move" | "attack"): void {
+    this.layers?.markers.order(x, y, kind);
+  }
+
+  setOverlay(overlay: Overlay): void {
+    this.overlay = overlay;
+    this.paintOverlay();
+  }
+
+  setQuality(quality: Quality): void {
+    this.quality = quality;
+    Object.assign(this.settings, PRESETS[quality === "auto" ? "medium" : quality]);
+    this.applySettings();
+  }
+
+  setReducedMotion(reduced: boolean): void {
+    this.settings.reducedMotion = reduced;
+    this.camera.reducedMotion = reduced;
+  }
+
+  setColorblind(enabled: boolean): void {
+    this.settings.colorblind = enabled;
+    this.layers?.buildings.reseat();
+    this.paintOverlay();
+  }
+
+  // Picking --------------------------------------------------------------------------------------------------------------
+
+  pick(clientX: number, clientY: number): Pick | undefined {
+    const { ground, layers, camera } = this;
+    if (!ground || !layers) return undefined;
+    const box = this.canvas.getBoundingClientRect();
+    const [px, py] = [clientX - box.left, clientY - box.top];
+    if (px < 0 || py < 0 || px > box.width || py > box.height) return undefined;
+    const origin = new Vector3();
+    const direction = new Vector3();
+    camera.ray(px, py, origin, direction);
+    const spot = hitGround(ground, origin, direction, 1200);
+    if (!spot) return undefined;
+    const edge = ground.size * 1024 - 1;
+    const found: Pick = { x: clamp(Math.round(spot.x / METRES_PER_UNIT), 0, edge), y: clamp(Math.round(spot.z / METRES_PER_UNIT), 0, edge) };
+    const groundDistance = spot.distanceTo(origin);
+
+    const at = new Vector3();
+    let nearest = Infinity;
+    for (const track of this.tracks.all.values()) {
+      if (track.gone >= 0 || !camera.sees(track.x, track.z, 6)) continue;
+      const def = UNITS[track.kind]!;
+      const big = def.class === "siege" || def.key === "caravan";
+      const [wide, tall] = big ? [(def.radius ?? 0.8) * 1.5, 2.6] : def.class === "cavalry" ? [0.95, 2.6] : [0.45, 1.85];
+      const foot = camera.project(track.x, track.y, track.z, at);
+      const scale = 1 / camera.metresPerPixel;
+      const [dx, dy] = [Math.abs(px - foot.x), foot.y - py];
+      // A few pixels of slack keep distant soldiers clickable.
+      if (dx > wide * scale + 4 || dy < -wide * scale * 0.5 - 4 || dy > tall * scale * 0.8 + 4) continue;
+      const rank = foot.z + dx * 1e-5;
+      if (rank < nearest) { nearest = rank; found.unit = track.id; }
+    }
+    let close = groundDistance + 0.5;
+    for (const site of layers.buildings.sites.values()) {
+      if (!camera.sees(site.cx, site.cz, 20)) continue;
+      const [w, h] = [(site.w * TILE) / 2, (site.h * TILE) / 2];
+      const t = hitBox(origin, direction, [site.cx - w, site.cy - 0.2, site.cz - h], [site.cx + w, site.cy + Math.max(0.3, layers.buildings.heightOf(site) * 0.94), site.cz + h]);
+      if (t !== undefined && t < close) { close = t; found.building = site.id; }
+    }
+    return found;
+  }
+
+  pickRect(left: number, top: number, right: number, bottom: number): number[] {
+    const box = this.canvas.getBoundingClientRect();
+    const at = new Vector3();
+    const found: number[] = [];
+    for (const track of this.tracks.all.values()) {
+      if (track.owner !== this.lastView?.viewer || track.gone >= 0) continue;
+      this.camera.project(track.x, track.y + 0.9, track.z, at);
+      const [x, y] = [at.x + box.left, at.y + box.top];
+      if (x >= Math.min(left, right) && x <= Math.max(left, right) && y >= Math.min(top, bottom) && y <= Math.max(top, bottom)) found.push(track.id);
+    }
+    return found;
+  }
+
+  viewBounds(): readonly { x: number; y: number }[] {
+    return this.camera.corners().map(({ x, z }) => ({ x: Math.round(x / METRES_PER_UNIT), y: Math.round(z / METRES_PER_UNIT) }));
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.observer.disconnect();
+    this.closeLayers();
+    this.library.dispose();
+    this.sun.dispose();
+    this.sky.dispose();
+    void this.renderer?.setAnimationLoop(null);
+    this.renderer?.dispose();
+    this.canvas.remove();
+  }
+
+  // Device and layers ----------------------------------------------------------------------------------------------------
+
+  private async openDevice(forceWebGL: boolean): Promise<void> {
+    const renderer = new WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL, powerPreference: "high-performance" });
+    this.renderer = renderer;
+    renderer.onDeviceLost = (info: { message?: string; reason?: string | null }) => {
+      if (this.disposed || this.renderer !== renderer) return;
+      console.warn("The graphics device was lost, starting again", info.message ?? "");
+      void this.recover(renderer);
+    };
+    await renderer.init();
+    if (this.disposed) { renderer.dispose(); return; }
+    (this.stats as { backend: string }).backend = "isWebGPUBackend" in renderer.backend ? "webgpu" : "webgl2";
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.92;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    this.applySettings();
+    await renderer.setAnimationLoop((time: number) => this.frame(time / 1000));
+  }
+
+  /** Everything on the GPU is gone. The last state of the world is not: tiles live in `Ground`, the rest in the last view. */
+  private async recover(lost: WebGPURenderer): Promise<void> {
+    const webgl = this.stats.backend === "webgl2";
+    void lost.setAnimationLoop(null);
+    this.closeLayers();
+    if (webgl) await new Promise<void>((resolve) => this.canvas.addEventListener("webglcontextrestored", () => resolve(), { once: true }));
+    if (this.disposed) return;
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    try {
+      await this.openDevice(webgl);
+    } catch (error) {
+      console.error("The graphics device did not come back", error);
+      return;
+    }
+    this.resize();
+    const { ground, lastView } = this;
+    if (!ground || !lastView) return;
+    this.layers = this.openLayers(ground);
+    this.feed(this.layers, lastView, 0.1, { tiles: [...ground.terrain.keys()], surface: true }, true);
+  }
+
+  private openLayers(ground: Ground): Layers {
+    const air = new Atmosphere(ground.size);
+    const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, settings: this.settings, ...createSurfaces(air) };
+    const particles = new Particles(this.scene, air);
+    particles.load().catch((error: unknown) => console.warn("Effect sheets did not load", error));
+    const debris = new Debris(stage);
+    const buildings = new Buildings(stage, particles, debris);
+    const markers = new Markers(stage);
+    markers.selected = this.selection.units;
+    markers.building = this.selection.building;
+    this.camera.moved = true;
+    return {
+      air, stage, particles, debris, buildings, markers,
+      landscape: new Landscape(this.scene, ground, air),
+      scenery: new Scenery(stage, (x, y) => buildings.at(x, y) !== undefined),
+      units: new Units(stage, this.tracks),
+      projectiles: new Projectiles(stage, particles, debris),
+      weather: new Weather(stage, particles),
+      ambience: new Ambience(stage, buildings),
+    };
+  }
+
+  private closeLayers(): void {
+    const { layers } = this;
+    if (!layers) return;
+    this.layers = undefined;
+    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.air]) layer.dispose();
+    for (const surface of [layers.stage.unitSurface, layers.stage.stillSurface, layers.stage.ghostSurface]) surface.dispose();
+  }
+
+  private applySettings(): void {
+    if (this.sun.shadow.mapSize.x !== this.settings.shadowSize) {
+      this.sun.shadow.mapSize.setScalar(this.settings.shadowSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.layers?.scenery.redo();
+    this.resize();
+  }
+
+  private resize(): void {
+    if (!this.renderer || this.disposed) return;
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, this.settings.pixelRatio * Math.max(1, devicePixelRatio > 1 ? 1.25 : 1)));
+    this.renderer.setSize(width, height, false);
+    this.camera.resize(width, height);
+  }
+
+  // Frames ---------------------------------------------------------------------------------------------------------------
+
+  private frame(now: number): void {
+    const real = this.before ? now - this.before : 1 / 60;
+    this.before = now;
+    const started = performance.now();
+    // After a hidden tab or a stall the world carries on; it does not fast-forward.
+    const seconds = clamp(real, 0, 0.1);
+    this.camera.advance(seconds);
+    const { layers, ground, camera } = this;
+    if (!layers || !ground) return;
+    const { air } = layers;
+    air.advance(seconds, camera.camera);
+    layers.weather.update(seconds);
+    if (camera.moved) { this.aimSun(); layers.landscape.cull((x, z, radius) => camera.sees(x, z, radius)); }
+    this.tracks.advance(seconds, (x, z) => this.standAt(x, z));
+    layers.buildings.update(seconds);
+    layers.scenery.update();
+    layers.ambience.update(seconds);
+    const shown = layers.units.update();
+    this.kickDust(seconds, shown);
+    layers.projectiles.update(seconds);
+    layers.debris.update(seconds);
+    layers.markers.update(seconds, shown, layers.buildings, layers.projectiles);
+    layers.particles.update();
+    camera.moved = false;
+    this.overlayAge += seconds;
+    if (this.overlay !== "none" && this.overlayAge > 1) this.paintOverlay();
+
+    this.renderer.render(this.scene, camera.camera);
+    this.measure(real, performance.now() - started);
+  }
+
+  /** People wade: they stand on the river bed but no deeper than their belts. */
+  private standAt(x: number, z: number): number {
+    const ground = this.ground!;
+    return Math.max(ground.heightAt(x, z), ground.waterAt(x, z) - 0.75);
+  }
+
+  private kickDust(seconds: number, shown: ReturnType<Units["update"]>): void {
+    const { layers, settings, ground } = this;
+    if (!layers || !ground || this.camera.currentZoom < 0.45) return;
+    this.dust += seconds * 9 * settings.particles;
+    if (this.dust < 1) return;
+    this.dust = 0;
+    const share = Math.min(1, 50 / Math.max(1, shown.length));
+    for (const track of shown) {
+      if (track.gait < 0.5 || Math.random() > share || ground.isWater((track.x / TILE) | 0, (track.z / TILE) | 0)) continue;
+      const fast = clamp((track.speed - 2) / 4, 0, 1);
+      const heavy = UNITS[track.kind]!.class === "siege" ? 0.3 : 0;
+      if (fast + heavy > 0.05 || Math.random() < 0.25) footDust(layers.particles, track.x, track.y, track.z, fast + heavy);
+    }
+  }
+
+  /** One shadow map over what is on screen, moved in whole texels so that edges stand still while the camera pans. */
+  private aimSun(): void {
+    const { camera, sun } = this;
+    const reach = clamp(camera.reach * 1.06 + 6, 20, 190);
+    const box = sun.shadow.camera;
+    if (Math.abs(box.right - reach) > reach * 0.001) {
+      Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 520 });
+      box.updateProjectionMatrix();
+    }
+    const texel = (reach * 2) / this.settings.shadowSize;
+    const side = new Vector3(0, 1, 0).cross(SUN).normalize();
+    const over = SUN.clone().cross(side);
+    const center = new Vector3(camera.center.x, 0, camera.center.z);
+    const [a, b] = [center.dot(side), center.dot(over)];
+    center.addScaledVector(side, Math.round(a / texel) * texel - a).addScaledVector(over, Math.round(b / texel) * texel - b);
+    sun.target.position.copy(center);
+    sun.position.copy(center).addScaledVector(SUN, 260);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = texel * 1.6;
+    sun.shadow.radius = 1.6;
+  }
+
+  private paintOverlay(): void {
+    const { layers, ground, lastView } = this;
+    this.overlayAge = 0;
+    if (!layers || !ground || !lastView) return;
+    let player: { words: Int32Array; at: number } | undefined;
+    for (const at of records(lastView.players)) if (PlayerRecord.id(lastView.words, at) === lastView.viewer) player = { words: lastView.words, at };
+    layers.landscape.setOverlay(overlayColors(this.overlay, ground, layers.buildings, lastView.viewer, player, this.settings.colorblind));
+  }
+
+  private measure(real: number, cpu: number): void {
+    const { stats, renderer, layers } = this;
+    const { render } = renderer.info;
+    stats.fps = stats.fps ? stats.fps * 0.95 + (1 / Math.max(real, 0.001)) * 0.05 : 1 / Math.max(real, 0.001);
+    stats.frameMs = stats.frameMs * 0.9 + cpu * 0.1;
+    stats.drawCalls = render.drawCalls;
+    stats.triangles = render.triangles;
+    stats.units = layers?.units.drawn ?? 0;
+    stats.buildings = layers?.buildings.drawn ?? 0;
+    if (this.quality !== "auto" || this.loading) return;
+    // Sharpness is the cheapest thing to trade for speed, and the least noticed.
+    this.slow = clamp(this.slow + (real > 1 / 45 ? 1 : real < 1 / 57 ? -0.5 : 0), -240, 60);
+    const ratio = this.settings.pixelRatio;
+    if (this.slow >= 60 && ratio > 0.6) { this.settings.pixelRatio = Math.max(0.6, ratio - 0.1); this.slow = 0; this.resize(); }
+    else if (this.slow <= -240 && ratio < 1.5) { this.settings.pixelRatio = ratio + 0.1; this.slow = 0; this.resize(); }
+  }
+}
+
