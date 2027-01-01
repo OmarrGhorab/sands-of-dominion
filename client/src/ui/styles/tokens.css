@@ -1,0 +1,34 @@
+/* Design tokens of the approved "Cedar & Brass" system. Components use only these. */
+:root {
+  --sod-background: #171510;
+  --sod-panel: #29231a;
+  --sod-raised: #3a3022;
+  --sod-sunken: #1c1812;
+  --sod-border: #80613a;
+  --sod-trim: #a87b42;
+  --sod-action: #d9aa49;
+  --sod-highlight: #f0ce85;
+  --sod-text: #f3e8cc;
+  --sod-text-second: #b8a680;
+  --sod-healthy: #79a45d;
+  --sod-low: #d99842;
+  --sod-danger: #b54b3d;
+  --sod-danger-text: #e58a78;
+  --sod-healthy-text: #9dc681;
+  --sod-on-action: #221b0e;
+  --sod-on-danger: #fff3e4;
+
+  --sod-text-scale: 1;
+  /* 14 px at 720 lines, 16 px at 1080, 20 px at 1440 and above; then the player's own scale. */
+  --sod-rem: calc(clamp(14px, 10px + 0.5556vh, 20px) * var(--sod-text-scale));
+  --sod-s1: calc(var(--sod-rem) * 0.25);
+  --sod-s2: calc(var(--sod-rem) * 0.5);
+  --sod-s3: calc(var(--sod-rem) * 0.75);
+  --sod-s4: var(--sod-rem);
+  --sod-s6: calc(var(--sod-rem) * 1.5);
+
+  --sod-radius: 3px;
+  --sod-wood: url("./cedar.svg");
+  --sod-shadow: 0 6px 22px rgb(0 0 0 / 0.5);
+  --sod-fast: 110ms ease-out;
+}

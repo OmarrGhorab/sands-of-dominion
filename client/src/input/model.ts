@@ -1,0 +1,219 @@
+import { signal } from "@preact/signals";
+import type { GameLink } from "../game/contract";
+import { records, type View } from "../game/view";
+import { UNITS } from "../generated/data";
+import {
+  BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+} from "../generated/interface";
+
+/** Viewer id of the unrestricted spectator. */
+export const SPECTATOR = 255;
+/** Full health, morale, stamina and progress in the packed view records, which hold percentages. */
+export const FULL = 100;
+const FRAME_MS = 200;
+
+export interface Selection { readonly units: ReadonlySet<number>; readonly building: number | undefined }
+const NOTHING: Selection = { units: new Set(), building: undefined };
+
+export interface PlayerInfo {
+  id: number; team: number; controller: number; alive: boolean; personality: number; relation: number; offer: number; visible: boolean; score: number;
+  goods: readonly number[]; income: readonly number[]; prices: readonly number[]; capacity: readonly number[];
+  population: number; housing: number; unemployed: number; jobs: number; army: number; upkeep: number;
+  happiness: number; happinessParts: readonly number[]; tax: number; ration: number; foodDays: number; health: number; security: number; productivity: number;
+  technologies: number; researching: number; researchProgress: number; kills: number; losses: number; buildingsLost: number;
+}
+export interface UnitInfo { id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number }
+export interface BuildingInfo {
+  id: number; kind: number; owner: number; rotation: number; flags: number; x: number; y: number; hp: number; progress: number; workers: number; fire: number; stock: number; good: number; work: number;
+}
+export interface GameEvent { tick: number; kind: number; player: number; a: number; b: number; x: number; y: number }
+
+function readPlayer(words: Int32Array, at: number): PlayerInfo {
+  const r = PlayerRecord;
+  return {
+    id: r.id(words, at), team: r.team(words, at), controller: r.controller(words, at), alive: r.alive(words, at) !== 0, personality: r.personality(words, at), relation: r.relation(words, at),
+    offer: r.offer(words, at), visible: r.visible(words, at) !== 0, score: r.score(words, at),
+    goods: [...r.goods(words, at)], income: [...r.income(words, at)], prices: [...r.prices(words, at)], capacity: [...r.capacity(words, at)],
+    population: r.population(words, at), housing: r.housing(words, at), unemployed: r.unemployed(words, at), jobs: r.jobs(words, at), army: r.army(words, at), upkeep: r.upkeep(words, at),
+    happiness: r.happiness(words, at), happinessParts: [...r.happinessParts(words, at)], tax: r.tax(words, at), ration: r.ration(words, at), foodDays: r.foodDays(words, at),
+    health: r.health(words, at), security: r.security(words, at), productivity: r.productivity(words, at), technologies: r.technologies(words, at),
+    researching: r.researching(words, at), researchProgress: r.researchProgress(words, at), kills: r.kills(words, at), losses: r.losses(words, at), buildingsLost: r.buildingsLost(words, at),
+  };
+}
+function readUnit(words: Int32Array, at: number): UnitInfo {
+  const r = UnitRecord;
+  return { id: r.id(words, at), kind: r.kind(words, at), owner: r.owner(words, at), anim: r.anim(words, at), flags: r.flags(words, at), x: r.x(words, at), y: r.y(words, at), hp: r.hp(words, at), morale: r.morale(words, at), stamina: r.stamina(words, at), level: r.level(words, at) };
+}
+function readBuilding(words: Int32Array, at: number): BuildingInfo {
+  const r = BuildingRecord;
+  return {
+    id: r.id(words, at), kind: r.kind(words, at), owner: r.owner(words, at), rotation: r.rotation(words, at), flags: r.flags(words, at), x: r.x(words, at), y: r.y(words, at), hp: r.hp(words, at),
+    progress: r.progress(words, at), workers: r.workers(words, at), fire: r.fire(words, at), stock: r.stock(words, at), good: r.good(words, at), work: r.work(words, at),
+  };
+}
+
+/**
+ * What the interface knows about a running match: the newest view, the map assembled from tile changes, and the
+ * player's own selection. Components read `frame` to refresh five times a second instead of on all twenty views.
+ */
+export class MatchModel {
+  readonly frame = signal(0);
+  readonly selection = signal<Selection>(NOTHING);
+  readonly groups = signal<readonly (readonly number[])[]>(Array.from({ length: 10 }, () => []));
+  /** The player a spectator looks at. */
+  readonly watched = signal(0);
+
+  view: View | undefined;
+  terrain = new Uint8Array();
+  height = new Uint8Array();
+  feature = new Uint8Array();
+  /** Bumped when a tile changed, so the minimap knows when to repaint the ground. */
+  mapVersion = 0;
+
+  #units: Map<number, number> | undefined;
+  #buildings: Map<number, number> | undefined;
+  #lastFrame = 0;
+  #pending: ReturnType<typeof setTimeout> | undefined;
+  readonly #eventListeners = new Set<(events: readonly GameEvent[]) => void>();
+  readonly #leave: () => void;
+
+  constructor(link: GameLink) {
+    this.#leave = link.onView((view) => this.#receive(view));
+  }
+  dispose(): void { clearTimeout(this.#pending); this.#leave(); }
+
+  onEvents(listener: (events: readonly GameEvent[]) => void): () => void {
+    this.#eventListeners.add(listener);
+    return () => this.#eventListeners.delete(listener);
+  }
+
+  get viewer(): number { return this.view?.viewer ?? SPECTATOR; }
+  get spectating(): boolean { return this.viewer === SPECTATOR; }
+  get size(): number { return this.view?.size ?? 0; }
+  get season(): number { return this.view ? ViewHeaderRecord.season(this.view.words, 0) : 0; }
+  get day(): number { return this.view ? ViewHeaderRecord.day(this.view.words, 0) : 0; }
+  get weather(): number { return this.view ? ViewHeaderRecord.weather(this.view.words, 0) : 0; }
+  get seconds(): number { return (this.view?.tick ?? 0) / TICKS_PER_SECOND; }
+
+  players(): PlayerInfo[] {
+    const view = this.view;
+    return view ? [...records(view.players)].map((at) => readPlayer(view.words, at)).filter((player) => player.controller !== Controller.none) : [];
+  }
+  /** The viewer's own player, or the watched one for a spectator. */
+  me(): PlayerInfo | undefined {
+    const id = this.spectating ? this.watched.value : this.viewer;
+    return this.players().find((player) => player.id === id);
+  }
+
+  unit(id: number): UnitInfo | undefined {
+    const at = this.#unitIndex().get(id);
+    return at === undefined ? undefined : readUnit(this.view!.words, at);
+  }
+  building(id: number): BuildingInfo | undefined {
+    const at = this.#buildingIndex().get(id);
+    return at === undefined ? undefined : readBuilding(this.view!.words, at);
+  }
+  /** Every visible unit for which `keep` holds. `keep` gets kind and owner first, so most records are never unpacked. */
+  units(keep: (kind: number, owner: number) => boolean): UnitInfo[] {
+    const view = this.view;
+    if (!view) return [];
+    const found: UnitInfo[] = [];
+    for (const at of records(view.units)) if (keep(UnitRecord.kind(view.words, at), UnitRecord.owner(view.words, at))) found.push(readUnit(view.words, at));
+    return found;
+  }
+  buildings(keep: (kind: number, owner: number) => boolean): BuildingInfo[] {
+    const view = this.view;
+    if (!view) return [];
+    const found: BuildingInfo[] = [];
+    for (const at of records(view.buildings)) if (keep(BuildingRecord.kind(view.words, at), BuildingRecord.owner(view.words, at))) found.push(readBuilding(view.words, at));
+    return found;
+  }
+  ownArmy(): UnitInfo[] { return this.units((kind, owner) => owner === this.viewer && UNITS[kind]!.class !== "civilian"); }
+
+  /** How the viewer stands towards an owner. Unowned things count as peaceful: they are taken by standing near them, not by attack. */
+  relationTo(owner: number): "own" | "friend" | "enemy" | "neutral" {
+    if (owner === this.viewer) return "own";
+    if (owner === NEUTRAL) return "neutral";
+    const view = this.view;
+    if (!view) return "neutral";
+    let team = -1;
+    for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === this.viewer) team = PlayerRecord.team(view.words, at);
+    for (const at of records(view.players)) {
+      if (PlayerRecord.id(view.words, at) !== owner) continue;
+      if (PlayerRecord.team(view.words, at) === team) return "friend";
+      const relation = PlayerRecord.relation(view.words, at);
+      return relation === Relation.war ? "enemy" : relation === Relation.allied ? "friend" : "neutral";
+    }
+    return "neutral";
+  }
+
+  /** Selects units, or one building when there are none. */
+  select(units: Iterable<number>, building?: number): void {
+    const set = new Set(units);
+    this.selection.value = { units: set, building: set.size ? undefined : building };
+  }
+  clearSelection(): void { if (this.selection.peek().units.size || this.selection.peek().building !== undefined) this.selection.value = NOTHING; }
+  selectedUnits(): UnitInfo[] { return [...this.selection.value.units].flatMap((id) => this.unit(id) ?? []); }
+
+  setGroup(index: number, units: Iterable<number>): void { this.groups.value = this.groups.peek().map((group, i) => (i === index ? [...units] : group)); }
+
+  #receive(view: View): void {
+    this.view = view;
+    this.#units = this.#buildings = undefined;
+    const cells = view.size * view.size;
+    if (this.terrain.length !== cells) {
+      this.terrain = new Uint8Array(cells);
+      this.height = new Uint8Array(cells);
+      this.feature = new Uint8Array(cells);
+    }
+    if (view.tiles.count) {
+      for (const at of records(view.tiles)) {
+        const index = TileRecord.index(view.words, at);
+        this.terrain[index] = TileRecord.terrain(view.words, at);
+        this.height[index] = TileRecord.height(view.words, at);
+        this.feature[index] = TileRecord.feature(view.words, at);
+      }
+      this.mapVersion++;
+    }
+    if (view.events.count) {
+      const r = EventRecord;
+      const events = [...records(view.events)].map((at): GameEvent => ({ tick: r.tick(view.words, at), kind: r.kind(view.words, at), player: r.player(view.words, at), a: r.a(view.words, at), b: r.b(view.words, at), x: r.x(view.words, at), y: r.y(view.words, at) }));
+      for (const listener of this.#eventListeners) listener(events);
+    }
+    const wait = this.#lastFrame + FRAME_MS - performance.now();
+    if (wait <= 0 || this.frame.peek() === 0) this.#refresh();
+    // The last view before a pause or the end of a match must not be skipped.
+    else this.#pending ??= setTimeout(() => this.#refresh(), wait);
+  }
+  #refresh(): void {
+    clearTimeout(this.#pending);
+    this.#pending = undefined;
+    this.#lastFrame = performance.now();
+    this.#dropLost();
+    this.frame.value++;
+  }
+
+  /** Dead units and destroyed buildings leave the selection. */
+  #dropLost(): void {
+    const { units, building } = this.selection.peek();
+    const alive = [...units].filter((id) => this.#unitIndex().has(id));
+    const kept = building !== undefined && this.#buildingIndex().has(building) ? building : undefined;
+    if (alive.length !== units.size || kept !== building) this.selection.value = { units: new Set(alive), building: kept };
+  }
+  #unitIndex(): Map<number, number> { return (this.#units ??= this.#index(this.view?.units, UnitRecord.id)); }
+  #buildingIndex(): Map<number, number> { return (this.#buildings ??= this.#index(this.view?.buildings, BuildingRecord.id)); }
+  #index(section: View["units"] | undefined, id: (words: Int32Array, at: number) => number): Map<number, number> {
+    const index = new Map<number, number>();
+    if (section) for (const at of records(section)) index.set(id(this.view!.words, at), at);
+    return index;
+  }
+}
+
+export const has = (flags: number, flag: number): boolean => (flags & flag) !== 0;
+export const isHolding = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.holding);
+export const tileOf = (units: number): number => Math.floor(units / UNITS_PER_TILE);
+/** Center of a building in simulation units. */
+export function centerOf(building: BuildingInfo, size: readonly [number, number]): { x: number; y: number } {
+  const [width, depth] = building.rotation % 2 ? [size[1], size[0]] : size;
+  return { x: (building.x + width / 2) * UNITS_PER_TILE, y: (building.y + depth / 2) * UNITS_PER_TILE };
+}

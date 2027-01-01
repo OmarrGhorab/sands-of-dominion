@@ -1,0 +1,196 @@
+import { useSignal } from "@preact/signals";
+import type { JSX } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { BUILDINGS } from "../../generated/data";
+import { Reject, ViewHeaderRecord } from "../../generated/interface";
+import { commands } from "../../input/orders";
+import { chordLabel } from "../../input/bindings";
+import type { MessageKey } from "../../localization";
+import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, Panel, ScrollArea, TextField, Toast } from "../components";
+import { SavesView } from "../screens/Saves";
+import { SettingsView } from "../screens/Settings";
+import { useObjectives } from "./Panels";
+import { useHud, useMe } from "./context";
+import { HINTS } from "./hints";
+import { rejectKey } from "./notices";
+
+export function Toasts(): JSX.Element {
+  const { notices, renderer, localization: text } = useHud();
+  return (
+    <div class="sod-toasts" role="log" aria-live="polite" aria-label={text.t("notices.label")}>
+      {notices.list.value.map((notice) => <Toast key={notice.id} icon={notice.icon} tone={notice.tone} title={notice.title()} detail={notice.detail?.()} count={notice.count > 1 ? `\u2066×${notice.count}\u2069` : undefined}
+        onClick={notice.place && (() => { renderer.camera.moveTo(notice.place!.x, notice.place!.y); notices.dismiss(notice.id); })} />)}
+    </div>
+  );
+}
+
+/** Tells the player what the next click will do, and offers the same steps as buttons for touch. */
+export function ModeBanner(): JSX.Element | null {
+  const { placement, input, settings, localization: text } = useHud();
+  const me = useMe();
+  const { bindings } = settings.signal.value;
+  const state = placement.state.value;
+  const target = input.target.value;
+  if (state && me) {
+    const def = BUILDINGS[state.kind]!;
+    const blocked = state.reason !== Reject.ok;
+    const cost = Object.fromEntries(Object.entries(def.cost).map(([good, amount]) => [good, amount * Math.max(1, state.allowed)]));
+    return (
+      <Panel class="sod-banner">
+        <Icon name={`building.${def.key}`} /><strong>{text.building(state.kind)}{state.count > 1 && ` \u2066×${text.number(state.allowed)}\u2069`}</strong>
+        {blocked ? <span class="is-bad"><Icon name="missing" />{text.t(rejectKey(state.reason))}</span> : <CostLine cost={cost} stock={me.goods} limit={3} />}
+        {state.waiting && <Button size="small" variant="primary" disabled={blocked} onClick={() => void placement.confirm(false)}>{text.t("place.build")}</Button>}
+        {def.size[0] !== def.size[1] || !def.drag ? <Button size="small" onClick={() => placement.rotate()}>{text.t("action.rotateBuilding")} <KeyCap>{chordLabel(bindings.rotateBuilding[0])}</KeyCap></Button> : null}
+        <Button size="small" onClick={() => placement.cancel()}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button>
+        <small class="sod-second">{text.t(def.drag ? "place.drag" : "place.shift")}</small>
+      </Panel>
+    );
+  }
+  if (!target) return null;
+  return <Panel class="sod-banner"><Icon name={`command.${target.order}`} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
+}
+
+export function OverlayLegend(): JSX.Element | null {
+  const { input, localization: text } = useHud();
+  const overlay = input.overlay.value;
+  if (overlay === "none") return null;
+  return <Panel class="sod-legend"><Icon name="eye" /><strong>{text.t(`overlay.${overlay}`)}</strong><span class="sod-legend-scale" aria-hidden="true" /><small>{text.t("overlay.scale")}</small><IconButton size="small" icon="cross" label={text.t("close")} onClick={() => input.setOverlay("none")} /></Panel>;
+}
+
+export function DragBox(): JSX.Element | null {
+  const box = useHud().input.dragBox.value;
+  return box ? <div class="sod-drag-box" style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.right - box.left}px`, height: `${box.bottom - box.top}px` }} /> : null;
+}
+
+export function Hints(): JSX.Element | null {
+  const hud = useHud();
+  const { tutorial, settings, model, renderer, localization: text } = hud;
+  const [step, setStep] = useState(0);
+  const start = useRef({ x: renderer.camera.x, y: renderer.camera.y });
+  const frame = model.frame.value;
+  const on = (tutorial ?? false) && settings.signal.value.hints && !model.spectating;
+  useEffect(() => { if (on && HINTS[step]?.done(hud, start.current)) { hud.audio.play("complete"); setStep(step + 1); } }, [frame, on, step]);
+  const hint = HINTS[step];
+  if (!on || !hint) return null;
+  return (
+    <Panel class="sod-hint" label={text.t("hint.title")}>
+      <header><Icon name="tutorial" /><strong>{text.t("hint.title")}</strong><small class="sod-number">{text.t("resource.of", { have: step + 1, limit: HINTS.length })}</small></header>
+      <p role="status">{text.t(hint.key)}</p>
+      <footer><Button size="small" variant="quiet" onClick={() => settings.update({ hints: false })}>{text.t("hint.hide")}</Button><Button size="small" onClick={() => setStep(step + 1)}>{text.t(step === HINTS.length - 1 ? "hint.finish" : "hint.next")}</Button></footer>
+    </Panel>
+  );
+}
+
+export function Subtitles(): JSX.Element | null {
+  const { audio, settings, localization: text } = useHud();
+  const list = audio.subtitles.value;
+  if (!settings.signal.value.subtitles || !list.length) return null;
+  return <div class="sod-subtitles" aria-live="polite">{list.map(({ id, key, side }) => <p key={id}>{side === "left" && <span dir="ltr">‹</span>} {text.t(key)} {side === "right" && <span dir="ltr">›</span>}</p>)}</div>;
+}
+
+export function Performance(): JSX.Element | null {
+  const { renderer, model, showPerformance, localization: text } = useHud();
+  void model.frame.value;
+  if (!showPerformance.value) return null;
+  const { stats } = renderer;
+  const rows: [MessageKey, string][] = [
+    ["perf.backend", stats.backend === "webgpu" ? "WebGPU" : "WebGL 2"], ["perf.fps", text.number(Math.round(stats.fps))], ["perf.frame", `${stats.frameMs.toFixed(1)} ms`], ["perf.draws", text.number(stats.drawCalls)],
+    ["perf.triangles", text.number(stats.triangles)], ["perf.units", text.number(stats.units)], ["perf.buildings", text.number(stats.buildings)], ["perf.tick", text.number(model.view?.tick ?? 0)], ["perf.view", `${((model.view?.words.byteLength ?? 0) / 1024).toFixed(0)} KB`],
+  ];
+  return <dl class="sod-performance">{rows.map(([label, value]) => <div key={label}><dt>{text.t(label)}</dt><dd dir="ltr">{value}</dd></div>)}</dl>;
+}
+
+export function PauseMenu(): JSX.Element | null {
+  const { menu, clock, saves, online, model, orders, saveGame, onQuit, onRestart, localization: text } = useHud();
+  const [confirm, setConfirm] = useState<"quit" | "restart" | "surrender">();
+  const view = menu.value;
+  const close = (): void => { menu.value = "closed"; };
+  const back = (): void => { menu.value = "pause"; };
+  // Time stands still while the menu is open, unless the player had already paused it.
+  const wasPaused = useRef(false);
+  useEffect(() => {
+    if (view === "closed" || !clock) return;
+    wasPaused.current = clock.paused.peek();
+    clock.setPaused(true);
+    return () => { if (!wasPaused.current) clock.setPaused(false); };
+  }, [view === "closed"]);
+  if (view === "closed") return null;
+  if (view === "settings") return <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
+  if ((view === "save" || view === "load") && saves) return <Dialog size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
+  if (confirm) {
+    const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); } }[confirm];
+    return <Dialog size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
+  }
+  return (
+    <Dialog size="small" icon="menu" title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
+      <div class="sod-menu-list">
+        <Button size="large" variant="primary" icon="command.play" autoFocus onClick={close}>{text.t("menu.resume")}</Button>
+        {saves && <><Button size="large" icon="save" onClick={() => { menu.value = "save"; }}>{text.t("menu.save")}</Button><Button size="large" icon="load" onClick={() => { menu.value = "load"; }}>{text.t("menu.load")}</Button></>}
+        <Button size="large" icon="settings" onClick={() => { menu.value = "settings"; }}>{text.t("menu.settings")}</Button>
+        {onRestart && <Button size="large" icon="history" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
+        {online && !model.spectating && <Button size="large" icon="command.rally" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>}
+        <Button size="large" icon="back" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** No winner yet is 255, like every other "nobody" in the contract. */
+const NO_TEAM = 255;
+
+export function Results(): JSX.Element | null {
+  const { model, audio, onQuit, onRestart, localization: text, nameOf } = useHud();
+  const me = useMe();
+  const closed = useSignal(false);
+  const winner = model.view ? ViewHeaderRecord.winnerTeam(model.view.words, 0) : NO_TEAM;
+  const decided = winner >= 0 && winner < NO_TEAM;
+  const won = decided && me?.team === winner;
+  const over = !!me && (decided || (!me.alive && !model.spectating));
+  useEffect(() => { if (over && !model.spectating) audio.setMood(won ? "victory" : "defeat"); }, [over]);
+  if (!over || closed.value) return null;
+  const title = model.spectating ? "results.over" : won ? "results.victory" : "results.defeat";
+  return (
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onRestart && <Button icon="history" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
+      <p class="sod-results-lead">{text.t(`${title}.info`)}</p>
+      <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
+        <table class="sod-results">
+          <thead><tr><th scope="col">{text.t("results.player")}</th>{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
+          <tbody>
+            {model.players().sort((a, b) => b.score - a.score).map((player) => (
+              <tr key={player.id} class={player.id === me.id ? "is-me" : ""}>
+                <th scope="row"><Emblem seat={player.id} personality={player.controller === 2 ? player.personality : undefined} /><span>{nameOf(player)}</span></th>
+                {[player.score, player.visible || player.id === me.id ? player.population : undefined, player.visible || player.id === me.id ? player.army : undefined, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{value === undefined ? "–" : text.number(value)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>
+    </Dialog>
+  );
+}
+
+export function MatchChat(): JSX.Element | null {
+  const { online, localization: text } = useHud();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const end = useRef<HTMLLIElement>(null);
+  const messages = online?.chat.value ?? [];
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [messages.length, open]);
+  if (!online) return null;
+  const send = (): void => { if (draft.trim()) { void online.sendChat(draft.trim()); setDraft(""); } };
+  return (
+    <div class="sod-chat">
+      <IconButton icon="chat" label={text.t("chat.title")} toggle active={open} onClick={() => setOpen(!open)} />
+      {open && <Panel label={text.t("chat.title")}><ScrollArea label={text.t("chat.title")}><ul class="sod-chat-list">{messages.map((message) => <li key={message.id} class={message.system ? "is-system" : ""}>{!message.system && <strong>{message.from}</strong>} <bdi>{message.text}</bdi></li>)}<li ref={end} aria-hidden="true" /></ul></ScrollArea><TextField label={text.t("chat.write")} hideLabel placeholder={text.t("chat.write")} value={draft} onInput={setDraft} onSubmit={send} maxLength={200} /></Panel>}
+    </div>
+  );
+}
+
+export function Goal(): JSX.Element | null {
+  const { panel, localization: text } = useHud();
+  const goals = useObjectives();
+  const next = goals.find((goal) => !goal.done && !goal.failed);
+  if (!next) return null;
+  return <button type="button" class="sod-goal" aria-label={text.t("panel.objectives")} onClick={() => { panel.value = "objectives"; }}><Icon name="objectives" /><span>{next.text}</span><small class="sod-number">{text.t("resource.of", { have: goals.filter((goal) => goal.done).length, limit: goals.length })}</small></button>;
+}
