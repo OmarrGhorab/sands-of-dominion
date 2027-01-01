@@ -35,7 +35,7 @@ export interface MenuOptions extends Services {
 type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
-  return <svg class="sod-backdrop" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACKDROP }} />;
+  return <svg class="sod-backdrop" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACKDROP }} />;
 }
 
 function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => void }): JSX.Element {

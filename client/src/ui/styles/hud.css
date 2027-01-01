@@ -161,7 +161,7 @@
 .sod-reconnect > .sod-icon { inline-size: 2em; block-size: 2em; color: var(--sod-low); }
 
 /* Information windows. */
-.sod-panel-window { position: absolute; inset: calc(var(--bar) + 1em) 1em calc(var(--console) + 1em); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
+.sod-panel-window { position: absolute; inset: calc(var(--bar) + 1em) 1em calc(var(--console) + 1em); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .sod-panel-window > * { max-block-size: 100%; }
 .sod-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr)); gap: var(--sod-s4) var(--sod-s6); }
 .sod-columns > section, .sod-setup > section { min-inline-size: 0; }
@@ -276,17 +276,29 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
   .sod-rule { gap: 0.8em; }
   .sod-rule .sod-segment { padding-inline: 0.35em; }
 }
-/* Tablets held upright: the console wraps into two rows. */
+/* Inactive categories shrink to their icon before the row would overflow. Their names stay for screen readers. */
+.sod-center { container-type: inline-size; }
+@container (max-width: 46em) {
+  .sod-center .sod-tab:not([aria-selected="true"]) > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 1100px) {
-  .sod-hud { --console: 24em; }
-  .sod-console { grid-template: 11.5em 1fr / auto 1fr; }
-  .sod-center { grid-area: 1 / 1 / 2 / 3; }
-  .sod-map { block-size: 100%; }
-  .sod-minimap { block-size: 9em; }
-  .sod-lord { inline-size: auto; }
-  .sod-resource small { display: none; }
-  .sod-resource { padding-inline: 0.2em; }
+  .sod-resource small, .sod-lord-portrait { display: none; }
+  .sod-resource { padding-inline: 0.3em; }
+  .sod-lord { inline-size: 15em; }
   .sod-banner, .sod-legend { inset-inline: 1em; }
+}
+/* Tablets held upright: resources above time, building above map and lord. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .sod-hud { --console: 24.5em; --bar: 6.4em; }
+  .sod-topbar { flex-wrap: wrap; align-content: center; gap: 0 var(--sod-s4); }
+  .sod-resources { flex: 1 0 100%; justify-content: space-between; }
+  .sod-time { flex: 1; justify-content: space-between; }
+  .sod-console { grid-template: minmax(0, 1fr) minmax(0, 1fr) / auto minmax(0, 1fr); }
+  .sod-center { grid-area: 1 / 1 / 2 / 3; }
+  .sod-minimap { block-size: 9.4em; }
+  .sod-lord { inline-size: auto; }
+  .sod-lord-portrait { display: block; }
+  .sod-lord-buttons { justify-content: start; gap: 0.6em; }
 }
 /* Ultrawide: keep the console within reach instead of stretching it. */
 @media (min-aspect-ratio: 21/9) {
