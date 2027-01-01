@@ -1,0 +1,86 @@
+namespace sod.sim
+
+/// Seeded deterministic generator (splitmix64). All randomness in a world comes from its one generator.
+@derive(Eq, Show, Copy, std.Json)
+pub struct Rng { pub state: u64 }
+
+pub fn Rng.new(seed: u64) -> Rng { Rng { state: seed } }
+
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u64 {
+    r.state += 0x9e3779b97f4a7c15
+    let z: u64 = r.state
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+
+/// A value in 0..n. `n` must be at least 1.
+pub fn Rng.below(mut r: Rng, n: i32) -> i32 { (r.next() % n.to_u64()).to_i32() }
+
+/// True in `percent` of calls.
+pub fn Rng.chance(mut r: Rng, percent: i32) -> bool { r.below(100) < percent }
+
+@overflow(wrap)
+@inline
+pub fn mix(h: u64, v: u64) -> u64 { let x = (h ^ v) * 0x9e3779b97f4a7c15; x ^ (x >> 29) }
+
+pub const HASH_SEED: u64 = 0xcbf29ce484222325
+
+/// An index. Negative values become huge, so they trap on use.
+@inline(always)
+pub fn ix(i: i32) -> u64 { i.to_u64() }
+
+@inline
+pub fn min(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+@inline
+pub fn max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+@inline
+pub fn clamp(v: i32, lo: i32, hi: i32) -> i32 { max(lo, min(v, hi)) }
+
+/// Octagonal distance: at most 7 % off, without overflow or a square root.
+@inline
+pub fn length(dx: i32, dy: i32) -> i32 {
+    let a = dx.abs()
+    let b = dy.abs()
+    if a > b { a + b * 3 / 8 } else { b + a * 3 / 8 }
+}
+
+/// 256 steps to a turn, 0 along +x, 64 along +y.
+pub fn heading(dx: i32, dy: i32) -> i32 {
+    let a = dx.abs()
+    let b = dy.abs()
+    if a == 0 && b == 0 { return 0 }
+    let eighth = if a >= b { 32 * b / a } else { 64 - 32 * a / b }
+    let quarter = if dx >= 0 { eighth } else { 128 - eighth }
+    (if dy >= 0 { quarter } else { 256 - quarter }) & 255
+}
+
+/// Smallest difference between two headings, 0 to 128.
+pub fn turn_between(a: i32, b: i32) -> i32 {
+    let d = (a - b) & 255
+    if d > 128 { 256 - d } else { d }
+}
+
+/// The eight neighbours, straight ones first.
+pub const STEP_X: [i32; 8] = [1, 0, -1, 0, 1, -1, -1, 1]
+pub const STEP_Y: [i32; 8] = [0, 1, 0, -1, 1, 1, -1, -1]
+
+/// Smooth noise, 0 to 255. `scale` is the tile size of its grid.
+pub fn noise(seed: u64, x: i32, y: i32, scale: i32) -> i32 {
+    let gx = x / scale
+    let gy = y / scale
+    let fx = (x - gx * scale) * 256 / scale
+    let fy = (y - gy * scale) * 256 / scale
+    let ux = fx * fx / 256 * (768 - 2 * fx) / 256
+    let uy = fy * fy / 256 * (768 - 2 * fy) / 256
+    let a = corner(seed, gx, gy)
+    let b = corner(seed, gx + 1, gy)
+    let c = corner(seed, gx, gy + 1)
+    let d = corner(seed, gx + 1, gy + 1)
+    let top = a * 256 + (b - a) * ux
+    let bottom = c * 256 + (d - c) * ux
+    (top + (bottom - top) / 256 * uy) / 256
+}
+
+priv fn corner(seed: u64, x: i32, y: i32) -> i32 { ((mix(mix(mix(HASH_SEED, seed), x.to_u64()), y.to_u64()) >> 20) & 255).to_i32() }

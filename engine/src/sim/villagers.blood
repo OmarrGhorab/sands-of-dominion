@@ -1,0 +1,352 @@
+/// Villagers: finding work, gathering, carrying, making, building and running from danger.
+namespace sod.sim
+
+pub const JOB_IDLE: i32 = 0
+pub const JOB_TO_WORK: i32 = 1
+pub const JOB_WORK: i32 = 2
+pub const JOB_TO_RESOURCE: i32 = 3
+pub const JOB_GATHER: i32 = 4
+pub const JOB_HAUL: i32 = 5
+pub const JOB_FETCH: i32 = 6
+pub const JOB_BRING: i32 = 7
+pub const JOB_BUILD: i32 = 8
+pub const JOB_REST: i32 = 9
+pub const JOB_FLEE: i32 = 10
+pub const JOB_WAIT: i32 = 11
+
+/// Load of one trip before better carts.
+priv const LOAD: i32 = 10
+/// Seconds of work before a villager goes home for a rest.
+priv const SHIFT: i32 = 150
+
+pub fn World.release_job(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.find_building(w.jobs[s].place)
+    if b >= 0 {
+        w.buildings[ix(b)].assigned = max(0, w.buildings[ix(b)].assigned - 1)
+        if w.jobs[s].state == JOB_WORK || w.jobs[s].state == JOB_WAIT { w.buildings[ix(b)].present = max(0, w.buildings[ix(b)].present - 1) }
+    }
+    w.jobs[s] = Job { rest: w.jobs[s].rest, ..NO_JOB }
+}
+
+priv fn World.set_job(mut w: World, slot: i32, state: i32, timer: i32) {
+    let s = ix(slot)
+    let was = w.jobs[s].state
+    let working = was == JOB_WORK || was == JOB_WAIT
+    let works = state == JOB_WORK || state == JOB_WAIT
+    if working != works {
+        let b = w.find_building(w.jobs[s].place)
+        if b >= 0 { w.buildings[ix(b)].present = max(0, w.buildings[ix(b)].present + if works { 1 } else { -1 }) }
+    }
+    w.jobs[s].state = state
+    w.jobs[s].timer = timer
+}
+
+/// Gives free villagers to sites and workplaces. One pass per second and player.
+pub fn World.assign_work(mut w: World, player: i32) {
+    let free: Vec<i32> = []
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if u.live && u.owner == player && u.kind == U_VILLAGER && w.jobs[ix(s)].place == 0 && w.jobs[ix(s)].state != JOB_FLEE && w.jobs[ix(s)].amount == 0 { free.push(s) }
+    }
+    if free.is_empty() { return }
+    // Sites first, then work in the order the buildings were raised.
+    for pass in 0..2 { for slot in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(slot)]
+        if !b.live || b.owner != player || b.paused || free.is_empty() { continue }
+        let wanted = if pass == 0 { if b.done { 0 } else if BUILDING[ix(b.kind)].build_ticks > 3 * SECOND { 3 } else { 1 } } else if b.done { BUILDING[ix(b.kind)].workers } else { 0 }
+        if b.assigned >= wanted { continue }
+        let best: u64 = 0
+        let best_d: i32 = std.i32.MAX
+        for i in 0..free.len() {
+            let u = w.units[ix(free[i])]
+            let d = b.distance(u.x, u.y)
+            if d < best_d { best_d = d; best = i }
+        }
+        let who = free[best]
+        free[best] = free[free.len() - 1]
+        free.truncate(free.len() - 1)
+        w.buildings[ix(slot)].assigned += 1
+        w.jobs[ix(who)] = Job { place: w.building_id(slot), rest: w.jobs[ix(who)].rest, ..NO_JOB }
+        w.set_job(who, if pass == 0 { JOB_BUILD } else { JOB_TO_WORK }, 0)
+        w.go_to_building(who, slot)
+    } }
+}
+
+/// One villager, a few times per second. `dt` is the ticks since the last call.
+pub fn World.live_day(mut w: World, slot: i32, dt: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let j = w.jobs[s]
+    if (w.tick / dt + slot) % 4 == 0 && j.state != JOB_FLEE && w.danger_near(slot) {
+        let keep = w.find_building(w.players[ix(u.owner)].keep)
+        if j.state == JOB_WORK || j.state == JOB_WAIT { w.set_job(slot, JOB_FLEE, 6 * SECOND) } else { w.jobs[s].state = JOB_FLEE; w.jobs[s].timer = 6 * SECOND }
+        if keep >= 0 { w.go_to_building(slot, keep) }
+        return
+    }
+    let place = w.find_building(j.place)
+    if w.motion[s].failed {
+        // No way there: give the place to somebody else and look around again later.
+        w.motion[s].failed = false
+        w.release_job(slot)
+        return
+    }
+    let going = w.motion[s].going
+    w.units[s].anim = if going { if j.amount > 0 { ANIM_CARRY } else { ANIM_WALK } } else { ANIM_IDLE }
+    match j.state {
+        JOB_IDLE => w.idle(slot, going)
+        JOB_BUILD => {
+            if place < 0 || w.buildings[ix(place)].done { w.release_job(slot); return }
+            if going { return }
+            if !w.beside(slot, place) { w.go_to_building(slot, place); return }
+            w.units[s].anim = ANIM_WORK
+            w.face(slot, w.buildings[ix(place)].center_x(), w.buildings[ix(place)].center_y())
+            w.craft(place, dt)
+        }
+        JOB_TO_WORK => if !going { w.start_shift(slot, place) }
+        JOB_WAIT => {
+            w.jobs[s].timer -= dt
+            if w.jobs[s].timer <= 0 { w.start_shift(slot, place) }
+        }
+        JOB_WORK => w.work(slot, place, dt)
+        JOB_TO_RESOURCE => {
+            if going { return }
+            w.face(slot, (j.tile % w.size) * TILE + 512, (j.tile / w.size) * TILE + 512)
+            w.set_job(slot, JOB_GATHER, if place >= 0 { BUILDING[ix(w.buildings[ix(place)].kind)].work_ticks } else { 0 })
+        }
+        JOB_GATHER => {
+            if place < 0 { w.release_job(slot); return }
+            w.units[s].anim = ANIM_WORK
+            w.jobs[s].timer -= w.pace_of(slot, dt)
+            if w.jobs[s].timer > 0 { return }
+            let b = w.buildings[ix(place)]
+            let def = BUILDING[ix(b.kind)]
+            let left = w.amount[ix(j.tile)].to_i32()
+            if w.feature[ix(j.tile)] == 0 || left == 0 { w.start_shift(slot, place); return }
+            let took = min(left, w.load_of(u.owner, def.batch))
+            w.set_feature(j.tile, w.feature[ix(j.tile)].to_i32(), left - took)
+            w.haul(slot, def.makes[0], took)
+        }
+        JOB_HAUL => {
+            if going { return }
+            w.deliver(slot)
+        }
+        JOB_FETCH => {
+            if going { return }
+            if place < 0 { w.release_job(slot); return }
+            w.pick_up(slot, place)
+        }
+        JOB_BRING => {
+            if going { return }
+            if place < 0 { w.release_job(slot); return }
+            w.buildings[ix(place)].input += 1
+            w.jobs[s].amount = 0
+            w.start_shift(slot, place)
+        }
+        JOB_REST => {
+            if going { return }
+            w.jobs[s].timer -= dt
+            if w.jobs[s].timer > 0 { return }
+            w.jobs[s].rest = 0
+            if place < 0 { w.release_job(slot) } else { w.set_job(slot, JOB_TO_WORK, 0); w.go_to_building(slot, place) }
+        }
+        _ => {
+            w.jobs[s].timer -= dt
+            if w.jobs[s].timer > 0 || w.danger_near(slot) { return }
+            if place < 0 { w.release_job(slot) } else if j.amount > 0 { w.haul(slot, j.good, j.amount) }
+            else { w.set_job(slot, if w.buildings[ix(place)].done { JOB_TO_WORK } else { JOB_BUILD }, 0); w.go_to_building(slot, place) }
+        }
+    }
+}
+
+priv fn World.pace_of(w: World, slot: i32, dt: i32) -> i32 {
+    let q = w.players[ix(w.units[ix(slot)].owner)]
+    max(1, dt * q.productivity / 100)
+}
+
+priv fn World.load_of(w: World, player: i32, batch: i32) -> i32 { max(batch, LOAD * (100 + w.technology(player, E_CARRY)) / 100 * batch / LOAD) }
+
+priv fn World.idle(mut w: World, slot: i32, going: bool) {
+    let s = ix(slot)
+    if going { return }
+    let u = w.units[s]
+    if w.jobs[s].amount > 0 { w.haul(slot, w.jobs[s].good, w.jobs[s].amount); return }
+    // Stroll about the square in front of the keep.
+    if w.rng.below(25) != 0 { return }
+    let keep = w.find_building(w.players[ix(u.owner)].keep)
+    if keep < 0 { return }
+    let b = w.buildings[ix(keep)]
+    let t = w.open_tile(b.x + w.rng.below(b.wide() + 6) - 3, b.y + b.deep() + w.rng.below(5), 4, u.owner, MODE_CIVIL)
+    if t >= 0 { w.go_to_tile(slot, t) }
+}
+
+/// At the workplace with empty hands: decide what the place needs next.
+priv fn World.start_shift(mut w: World, slot: i32, place: i32) {
+    let s = ix(slot)
+    if place < 0 || !w.buildings[ix(place)].done || w.buildings[ix(place)].paused { w.release_job(slot); return }
+    let u = w.units[s]
+    let b = w.buildings[ix(place)]
+    let def = BUILDING[ix(b.kind)]
+    if w.jobs[s].rest > SHIFT * SECOND {
+        let home = w.nearest_home(slot)
+        if home >= 0 { w.set_job(slot, JOB_REST, 8 * SECOND); w.go_to_building(slot, home); return }
+        w.jobs[s].rest = 0
+    }
+    if !w.beside(slot, place) { w.set_job(slot, JOB_TO_WORK, 0); w.go_to_building(slot, place); return }
+    match b.role() {
+        .Gather => {
+            let t = w.find_feature(def.gathers, b.x + b.wide() / 2, b.y + b.deep() / 2, gather_reach(def.gathers) + 6)
+            w.buildings[ix(place)].no_resource = t < 0
+            if t < 0 { w.set_job(slot, JOB_WAIT, 5 * SECOND); return }
+            if w.room_for(u.owner, def.makes[0], place) <= 0 { w.set_job(slot, JOB_WAIT, 4 * SECOND); return }
+            w.set_job(slot, JOB_TO_RESOURCE, 0)
+            w.jobs[s].tile = t
+            w.go_to_tile(slot, t)
+        }
+        .Workshop | .Stable | .SiegeWorkshop | .Comfort => {
+            if def.makes[0] != NONE && w.room_for(u.owner, if b.product == NONE { def.makes[0] } else { b.product }, place) <= 0 { w.set_job(slot, JOB_WAIT, 4 * SECOND); return }
+            if b.input == 0 && uses_something(b.kind) {
+                let good = input_of(b)
+                let store = w.nearest_store(u.owner, good, u.x, u.y)
+                if store < 0 || w.stock(u.owner, good) < input_amount(b, good) {
+                    w.buildings[ix(place)].no_input = true
+                    w.set_job(slot, JOB_WAIT, 4 * SECOND)
+                    return
+                }
+                w.set_job(slot, JOB_FETCH, 0)
+                w.go_to_building(slot, store)
+                return
+            }
+            w.buildings[ix(place)].no_input = false
+            w.set_job(slot, JOB_WORK, if def.work_ticks > 0 { def.work_ticks } else { 20 * SECOND })
+        }
+        _ => {
+            if def.makes[0] != NONE && w.room_for(u.owner, def.makes[0], place) <= 0 { w.set_job(slot, JOB_WAIT, 4 * SECOND); return }
+            w.set_job(slot, JOB_WORK, max(def.work_ticks, 20 * SECOND))
+        }
+    }
+}
+
+pub fn uses_something(kind: i32) -> bool { for g in 0..GOODS { if BUILDING[ix(kind)].uses[ix(g)] > 0 { return true } }; false }
+
+/// What a workshop fetches for its product. Leather comes with the cheese of the livestock farm.
+priv fn input_of(b: Building) -> i32 {
+    if b.product == LEATHER_ARMOR { return CHEESE }
+    if b.product == SHIELDS { return WOOD }
+    if b.kind == B_SIEGE_WORKSHOP { return IRON }
+    for g in 0..GOODS { if BUILDING[ix(b.kind)].uses[ix(g)] > 0 { return g } }
+    WOOD
+}
+priv fn input_amount(b: Building, good: i32) -> i32 { max(1, BUILDING[ix(b.kind)].uses[ix(good)]) }
+
+priv fn World.pick_up(mut w: World, slot: i32, place: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let b = w.buildings[ix(place)]
+    let good = input_of(b)
+    let need = input_amount(b, good)
+    // Siege parts need timber with their iron.
+    let timber = if b.kind == B_SIEGE_WORKSHOP { BUILDING[ix(b.kind)].uses[ix(WOOD)] } else { 0 }
+    if w.stock(u.owner, good) < need || w.stock(u.owner, WOOD) < timber { w.set_job(slot, JOB_TO_WORK, 0); w.go_to_building(slot, place); return }
+    w.earn(u.owner, good, -need)
+    if timber > 0 { w.earn(u.owner, WOOD, -timber) }
+    w.jobs[s].good = good
+    w.jobs[s].amount = need
+    w.set_job(slot, JOB_BRING, 0)
+    w.go_to_building(slot, place)
+}
+
+/// Free space for a good, and the warning light of the place that makes it.
+priv fn World.room_for(mut w: World, player: i32, good: i32, place: i32) -> i32 {
+    let store = GOOD_STORE[ix(good)]
+    let room = if store == NONE { 1000 } else { w.capacity(player, store) - w.stored(player, store) }
+    let full = room <= 0
+    if full && !w.buildings[ix(place)].store_full { w.tell(bit(player), EVENTKIND_STORAGE_FULL, player, good, w.buildings[ix(place)].center_x(), w.buildings[ix(place)].center_y(), 0) }
+    w.buildings[ix(place)].store_full = full
+    room
+}
+
+priv fn World.work(mut w: World, slot: i32, place: i32, dt: i32) {
+    let s = ix(slot)
+    if place < 0 { w.release_job(slot); return }
+    let u = w.units[s]
+    let b = w.buildings[ix(place)]
+    if b.paused { w.release_job(slot); return }
+    let def = BUILDING[ix(b.kind)]
+    if !w.motion[s].going { w.units[s].anim = if def.makes[0] == NONE { ANIM_IDLE } else { ANIM_WORK } }
+    w.jobs[s].rest += dt
+    // Farm hands move about their field.
+    if b.role() is .Farm && !def.shore && !w.motion[s].going && w.rng.below(30) == 0 {
+        w.go_to_tile(slot, w.tile(b.x + w.rng.below(b.wide()), b.y + w.rng.below(b.deep())))
+    }
+    let pace = w.pace_of(slot, dt)
+    if b.role() is .Farm {
+        pace = pace * (100 + w.technology(u.owner, E_FARM_OUTPUT)) / 100
+        if w.weather == WEATHER_RAIN { pace = pace * 125 / 100 } else if w.weather == WEATHER_DROUGHT && !def.shore { pace = pace / 2 }
+        if w.season == SEASON_WINTER && !def.shore { pace = pace * 70 / 100 }
+        pace = max(1, pace)
+    }
+    if b.role() is .Water && w.weather == WEATHER_DROUGHT { pace = max(1, pace / 2) }
+    w.jobs[s].timer -= pace
+    w.buildings[ix(place)].timer = w.jobs[s].timer
+    if w.jobs[s].timer > 0 { return }
+    if b.input > 0 { w.buildings[ix(place)].input -= 1 }
+    if def.makes[0] == NONE { w.start_shift(slot, place); return }
+    let good = if b.product == NONE { def.makes[0] } else { b.product }
+    w.haul(slot, good, def.batch)
+}
+
+/// Carries a load to the nearest store.
+priv fn World.haul(mut w: World, slot: i32, good: i32, amount: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    w.set_job(slot, JOB_HAUL, 0)
+    w.jobs[s].good = good
+    w.jobs[s].amount = amount
+    let store = w.nearest_store(u.owner, good, u.x, u.y)
+    if store < 0 { w.jobs[s].amount = 0; return }
+    w.go_to_building(slot, store)
+}
+
+priv fn World.deliver(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let j = w.jobs[s]
+    if j.amount > 0 {
+        let store = GOOD_STORE[ix(j.good)]
+        let room = max(0, w.capacity(u.owner, store) - w.stored(u.owner, store))
+        // What does not fit is lost, so a full store shows at the workplace before it costs much.
+        w.earn(u.owner, j.good, min(room, j.amount))
+    }
+    w.jobs[s].amount = 0
+    let place = w.find_building(j.place)
+    if place < 0 { w.release_job(slot); return }
+    w.set_job(slot, JOB_TO_WORK, 0)
+    w.go_to_building(slot, place)
+}
+
+priv fn World.nearest_home(w: World, slot: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let best: i32 = -1
+    let best_d: i32 = 30 * TILE
+    for i in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(i)]
+        if b.live && b.done && b.owner == u.owner && b.role() is .House { let d = b.distance(u.x, u.y); if d < best_d { best_d = d; best = i } }
+    }
+    best
+}
+
+/// Is an enemy soldier within a few tiles?
+priv fn World.danger_near(w: World, slot: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let zones = (w.size + ZONE - 1) / ZONE
+    for zy in max(0, (u.y - 6 * TILE) >> 13)..min(zones, ((u.y + 6 * TILE) >> 13) + 1) { for zx in max(0, (u.x - 6 * TILE) >> 13)..min(zones, ((u.x + 6 * TILE) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && v.owner != u.owner && v.kind != U_VILLAGER && v.kind != U_CARAVAN && length(v.x - u.x, v.y - u.y) < 6 * TILE && w.hostile(u.owner, v.owner) { return true }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    false
+}

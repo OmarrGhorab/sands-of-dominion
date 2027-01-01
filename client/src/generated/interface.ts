@@ -36,7 +36,7 @@ export type ProjectileKind = (typeof ProjectileKind)[keyof typeof ProjectileKind
 export const Fog = { hidden: 0, explored: 1, visible: 2 } as const;
 export type Fog = (typeof Fog)[keyof typeof Fog];
 
-export const Command = { none: 0, move: 1, attackMove: 2, attackUnit: 3, attackBuilding: 4, patrol: 5, hold: 6, stop: 7, follow: 8, guard: 9, setFormation: 10, retreat: 11, build: 12, buildLine: 13, demolish: 14, repair: 15, toggleGate: 16, recruit: 17, cancelRecruit: 18, setRally: 19, setProduct: 20, setPaused: 21, setTax: 22, setRation: 23, trade: 24, diplomacy: 25, pourOil: 26, upgrade: 27, research: 28, surrender: 29 } as const;
+export const Command = { none: 0, move: 1, attackMove: 2, attackUnit: 3, attackBuilding: 4, patrol: 5, hold: 6, stop: 7, follow: 8, guard: 9, setFormation: 10, retreat: 11, build: 12, buildLine: 13, demolish: 14, repair: 15, toggleGate: 16, recruit: 17, cancelRecruit: 18, setRally: 19, setProduct: 20, setPaused: 21, setTax: 22, setRation: 23, trade: 24, diplomacy: 25, pourOil: 26, upgrade: 27, research: 28, surrender: 29, autopilot: 30, edit: 31 } as const;
 export type Command = (typeof Command)[keyof typeof Command];
 
 export const Reject = { ok: 0, unknownCommand: 1, notYours: 2, noSuchTarget: 3, offMap: 4, blockedTerrain: 5, occupied: 6, tooExpensive: 7, limitReached: 8, needsFertileGround: 9, needsShore: 10, needsResourceNearby: 11, noPopulation: 12, missingEquipment: 13, queueFull: 14, notAvailable: 15, underAttack: 16, notConnected: 17, defeated: 18, needsBuilding: 19, alreadyDone: 20 } as const;
@@ -52,6 +52,7 @@ export const UnitFlag = { selectedByOwner: 1, onWall: 2, burning: 4, stealth: 8,
 export const BuildingFlag = { gateOpen: 1, paused: 2, noWorkers: 4, noInput: 8, storageFull: 16, noResource: 32, upgraded: 64, connected: 128 } as const;
 export const WEATHER = ["clear","rain","sandstorm","drought"] as const;
 export const HAPPINESS_PARTS = ["tax","ration","variety","housing","water","services","safety","jobs","casualties","health"] as const;
+export const OBJECTIVES = ["defeat_rivals","stock_good","reach_population","survive_until_day","reach_happiness","own_buildings"] as const;
 export const STORES = ["warehouse","granary","cistern","armory"] as const;
 
 /** Readers for packed records: `UnitRecord.hp(words, offset)`. */
@@ -180,7 +181,7 @@ export const PlayerRecord = {
   kills(data: Int32Array, at: number): number { return data[at + 96]!; },
   losses(data: Int32Array, at: number): number { return data[at + 97]!; },
   buildingsLost(data: Int32Array, at: number): number { return data[at + 98]!; },
-  reserved(data: Int32Array, at: number): number { return data[at + 99]!; },
+  objectives(data: Int32Array, at: number): number { return data[at + 99]!; },
 } as const;
 
 export const InspectRecord = {

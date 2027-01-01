@@ -1,0 +1,270 @@
+namespace sod.sim
+
+/// A flat edit-mode map for two humans with keeps in opposite corners, started.
+priv fn arena(seed: u64) -> World {
+    let config: [i32; 16] = [64, seed.to_i32(), 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
+    let .Some(w) = move World.create(config) else { return arena(seed) }
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live { w.remove_unit(s) } }
+    for s in 0..w.buildings.len().to_i32() { if w.buildings[ix(s)].live { w.remove_building(s) } }
+    for t in 0..w.terrain.len() { w.terrain[t] = 0; w.height[t] = 2; w.feature[t] = 0; w.amount[t] = 0 }
+    assert w.tell_edit(EDIT_BUILDING, B_KEEP, 4 | (4 << 16), 0) == REJECT_OK
+    assert w.tell_edit(EDIT_BUILDING, B_KEEP | (1 << 8), 54 | (54 << 16), 0) == REJECT_OK
+    assert w.tell_edit(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    w
+}
+
+priv fn World.tell_edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
+    let words: [i32; 6] = [COMMAND_EDIT, op, a, b, c, 0]
+    w.command(0, words)
+}
+priv fn World.ask(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+    let words: [i32; 6] = [kind, a, b, c, d, 0]
+    w.command(p, words)
+}
+priv fn World.ask_unit(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32, unit: i32) -> i32 {
+    let words: [i32; 7] = [kind, a, b, c, d, 1, w.unit_id(unit)]
+    w.command(p, words)
+}
+priv fn World.run(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+priv fn at(tile: i32) -> i32 { tile * TILE + TILE / 2 }
+priv fn World.alive(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
+
+test "placement rules give their reasons" {
+    let w = arena(1)
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 15, 8, 0) == REJECT_OK
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 16, 8, 0) == REJECT_OCCUPIED
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 63, 8, 0) == REJECT_OFF_MAP
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 40, 40, 0) == REJECT_NOT_CONNECTED
+    assert w.ask(0, COMMAND_BUILD, B_WHEAT_FARM, 20, 8, 0) == REJECT_NEEDS_FERTILE_GROUND
+    assert w.ask(0, COMMAND_BUILD, B_STONE_QUARRY, 20, 8, 0) == REJECT_NEEDS_RESOURCE_NEARBY
+    assert w.ask(0, COMMAND_BUILD, B_FISHING_DOCK, 20, 8, 0) == REJECT_NEEDS_SHORE
+    assert w.ask(0, COMMAND_BUILD, B_KEEP, 20, 8, 0) == REJECT_NOT_AVAILABLE
+    w.terrain[ix(w.tile(20, 20))] = TERRAIN_CLIFF.to_u8()
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 20, 20, 0) == REJECT_BLOCKED_TERRAIN
+    w.goods[ix(WOOD)] = 0
+    assert w.ask(0, COMMAND_BUILD, B_HOUSE, 20, 8, 0) == REJECT_TOO_EXPENSIVE
+}
+
+test "construction takes materials, time and hands, and demolition refunds half" {
+    let w = arena(2)
+    let wood = w.stock(0, WOOD)
+    for _ in 0..4 { let _ = w.spawn(U_VILLAGER, 0, at(12), at(12)) }
+    assert w.ask(0, COMMAND_BUILD, B_WAREHOUSE, 14, 8, 0) == REJECT_OK
+    assert w.stock(0, WOOD) == wood - 15
+    let b = w.building_at(w.tile(14, 8))
+    assert !w.buildings[ix(b)].done
+    w.run(20)
+    assert w.buildings[ix(b)].done && w.buildings[ix(b)].hp == w.buildings[ix(b)].max_hp
+    assert w.ask(1, COMMAND_DEMOLISH, w.building_id(b), 0, 0, 0) == REJECT_NOT_YOURS
+    assert w.ask(0, COMMAND_DEMOLISH, w.building_id(b), 0, 0, 0) == REJECT_OK
+    assert w.stock(0, WOOD) == wood - 15 + 7
+    assert w.building_at(w.tile(14, 8)) < 0
+}
+
+test "villagers cut wood and carry it to the store" {
+    let w = arena(3)
+    for y in 18..24i32 { for x in 10..16i32 { w.set_feature(w.tile(x, y), FEATURE_TREE, 50) } }
+    for _ in 0..3 { let _ = w.spawn(U_VILLAGER, 0, at(12), at(12)) }
+    let _ = w.raise(B_LUMBER_CAMP, 0, 12, 15, 0, true)
+    w.goods[ix(WOOD)] = 0
+    w.run(90)
+    assert w.stock(0, WOOD) > 20
+}
+
+test "grain becomes bread through mill and bakery" {
+    let w = arena(4)
+    for p in 0..2i32 { for g in 0..GOODS { if GOOD_FOOD[ix(g)] { w.goods[ix(p * GOODS + g)] = 30 } } }
+    w.goods[ix(BREAD)] = 0
+    w.goods[ix(STONE)] = 0
+    w.goods[ix(WHEAT)] = 40
+    for _ in 0..4 { let _ = w.spawn(U_VILLAGER, 0, at(12), at(12)) }
+    let _ = w.raise(B_WINDMILL, 0, 12, 4, 0, true)
+    let _ = w.raise(B_BAKERY, 0, 4, 12, 0, true)
+    w.run(120)
+    assert w.stock(0, WHEAT) < 40
+    assert w.stock(0, BREAD) >= 8
+}
+
+test "soldiers walk around walls and through their own gate only" {
+    let w = arena(5)
+    // A wall across the map with one gatehouse of player 0.
+    for x in 0..64i32 { if x < 30 || x > 32 { let _ = w.raise(B_SANDSTONE_WALL, 0, x, 30, 0, true) } }
+    let gate = w.raise(B_GATEHOUSE, 0, 30, 29, 0, true)
+    let mine = w.spawn(U_SPEARMAN, 0, at(20), at(20))
+    assert w.ask_unit(0, COMMAND_MOVE, at(20), at(40), -1, 0, mine) == REJECT_OK
+    w.run(40)
+    let u = w.units[ix(mine)]
+    assert length(u.x - at(20), u.y - at(40)) < 2 * TILE
+    // Shut, nobody comes back.
+    assert w.ask(0, COMMAND_TOGGLE_GATE, w.building_id(gate), 0, 0, 0) == REJECT_OK
+    assert w.ask_unit(0, COMMAND_MOVE, at(20), at(20), -1, 0, mine) == REJECT_OK
+    w.run(40)
+    assert w.units[ix(mine)].y > at(30)
+}
+
+test "archers climb stairs and shoot farther from the wall" {
+    let w = arena(6)
+    for x in 20..30i32 { let _ = w.raise(B_SANDSTONE_WALL, 0, x, 30, 0, true) }
+    let _ = w.raise(B_STAIRS, 0, 24, 29, 0, true)
+    let a = w.spawn(U_ARCHER, 0, at(24), at(24))
+    let ground = w.reach_of(a)
+    assert w.ask_unit(0, COMMAND_MOVE, at(27), at(30), -1, 2, a) == REJECT_OK
+    w.run(15)
+    assert w.units[ix(a)].top && w.units[ix(a)].y >> 10 == 30
+    assert w.reach_of(a) > ground
+}
+
+test "a catapult breaks a wall and an army storms the gap" {
+    let w = arena(7)
+    for x in 0..64i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, x, 40, 0, true) }
+    let c = w.spawn(U_CATAPULT, 0, at(30), at(28))
+    let target = w.building_at(w.tile(30, 40))
+    w.buildings[ix(target)].seen = 255
+    assert w.ask_unit(0, COMMAND_ATTACK_BUILDING, w.building_id(target), 0, 0, 0, c) == REJECT_OK
+    w.run(120)
+    assert w.building_at(w.tile(30, 40)) < 0
+    let s = w.spawn(U_SWORDSMAN, 0, at(30), at(34))
+    assert w.ask_unit(0, COMMAND_MOVE, at(30), at(46), -1, 0, s) == REJECT_OK
+    w.run(30)
+    assert w.units[ix(s)].y > at(43)
+}
+
+test "soldiers without engines hack through what blocks them" {
+    let w = arena(8)
+    for x in 0..64i32 { let _ = w.raise(B_PALISADE, 1, x, 30, 0, true) }
+    for i in 0..8i32 { let s = w.spawn(U_SWORDSMAN, 0, at(20 + i), at(24)); assert w.ask_unit(0, COMMAND_ATTACK_MOVE, at(24), at(40), -1, 0, s) == REJECT_OK }
+    w.run(60)
+    let through: i32 = 0
+    for u in w.units { if u.live && u.kind == U_SWORDSMAN && u.y > at(32) { through += 1 } }
+    assert through >= 6
+}
+
+test "spears beat horses, swords beat clubs" {
+    let w = arena(9)
+    for i in 0..10i32 { let _ = w.spawn(U_SPEARMAN, 0, at(25 + i), at(30)); let _ = w.spawn(U_LIGHT_CAVALRY, 1, at(25 + i), at(35)) }
+    w.run(40)
+    assert w.alive(U_SPEARMAN, 0) > w.alive(U_LIGHT_CAVALRY, 1)
+    for i in 0..10i32 { let _ = w.spawn(U_SWORDSMAN, 0, at(25 + i), at(15)); let _ = w.spawn(U_MILITIA, 1, at(25 + i), at(20)) }
+    w.run(40)
+    assert w.alive(U_MILITIA, 1) == 0 && w.alive(U_SWORDSMAN, 0) >= 5
+}
+
+test "recruits need a villager, gold and equipment" {
+    let w = arena(10)
+    let b = w.building_id(w.raise(B_BARRACKS, 0, 14, 8, 0, true))
+    assert w.ask(0, COMMAND_RECRUIT, b, U_SPEARMAN, 1, 0) == REJECT_NO_POPULATION
+    for _ in 0..3 { let _ = w.spawn(U_VILLAGER, 0, at(12), at(12)) }
+    w.goods[ix(SPEARS)] = 1
+    assert w.ask(0, COMMAND_RECRUIT, b, U_SPEARMAN, 2, 0) == REJECT_MISSING_EQUIPMENT
+    assert w.ask(0, COMMAND_RECRUIT, b, U_ARCHER, 1, 0) == REJECT_NOT_AVAILABLE
+    assert w.stock(0, SPEARS) == 0
+    w.run(10)
+    assert w.alive(U_SPEARMAN, 0) == 1
+}
+
+test "losing the keep loses the match" {
+    let w = arena(11)
+    w.run(2)
+    assert w.winner == 255
+    w.hurt_building(w.find_building(w.players[1].keep), 20000, 0)
+    w.run(2)
+    assert !w.players[1].alive && w.winner == 0
+}
+
+test "offers that meet make peace, and peace stops the fighting" {
+    let w = arena(12)
+    assert w.ask(0, COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_PEACE, 0, 0) == REJECT_OK
+    assert w.ask(1, COMMAND_DIPLOMACY, 0, DIPLOMACY_ACCEPT, 0, 0) == REJECT_OK
+    assert w.relation_of(0, 1) == RELATION_PEACE
+    let _ = w.spawn(U_SWORDSMAN, 0, at(30), at(30))
+    let _ = w.spawn(U_SWORDSMAN, 1, at(31), at(30))
+    w.run(10)
+    assert w.alive(U_SWORDSMAN, 0) == 1 && w.alive(U_SWORDSMAN, 1) == 1
+    assert w.ask(0, COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_ALLIANCE, 0, 0) == REJECT_NEEDS_BUILDING
+}
+
+test "the market moves with the trade" {
+    let w = arena(13)
+    assert w.ask(0, COMMAND_TRADE, STONE, 50, 0, 0) == REJECT_NEEDS_BUILDING
+    let _ = w.raise(B_MARKET, 0, 14, 8, 0, true)
+    let _ = w.spawn(U_VILLAGER, 0, at(13), at(9))
+    w.run(5)
+    w.goods[ix(STONE)] = 0
+    let price = w.quote(STONE, true)
+    assert w.ask(0, COMMAND_TRADE, STONE, 50, 0, 0) == REJECT_OK
+    assert w.quote(STONE, true) > price
+    let gold = w.stock(0, GOLD)
+    assert w.ask(0, COMMAND_TRADE, STONE, -50, 0, 0) == REJECT_OK
+    // Buying and selling back loses the merchants' share.
+    assert w.stock(0, GOLD) > gold && w.stock(0, GOLD) < 1000
+}
+
+test "forged and malformed commands change nothing" (seed: u64) {
+    let w = arena(14)
+    let rng = Rng.new(seed)
+    let own = w.spawn(U_ARCHER, 1, at(40), at(40))
+    let before = w.checksum()
+    assert w.ask_unit(0, COMMAND_MOVE, at(10), at(10), -1, 0, own) == REJECT_NOT_YOURS
+    let short: [i32; 3] = [1, 2, 3]
+    assert w.command(0, short) == REJECT_UNKNOWN_COMMAND
+    assert w.command(9, short) == REJECT_UNKNOWN_COMMAND
+    assert w.checksum() == before
+    // Any numbers at all must be answered, never trap.
+    for _ in 0..400 {
+        let wild: [i32; 7] = [rng.below(32), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), 1, noise_word(mut rng)]
+        if wild[0] != COMMAND_SURRENDER { let _ = w.command(0, wild) }
+        w.step()
+    }
+}
+priv fn noise_word(mut rng: Rng) -> i32 { match rng.below(4) { 0 => rng.below(70), 1 => rng.next().to_i32(), 2 => rng.below(64 * TILE), _ => -rng.below(5) } }
+
+test "a loaded match goes on exactly like the original" (seed: u64) {
+    let config: [i32; 20] = [96, seed.to_i32(), 0, MAPKIND_RIVER_VALLEY, 3, 100, 0, 0, CONTROLLER_COMPUTER, 0, 0, 5, CONTROLLER_COMPUTER, 1, 1, 5, CONTROLLER_COMPUTER, 2, 4, 5]
+    let .Some(a) = move World.create(config) else { assert false; return }
+    for _ in 0..1500 { a.step() }
+    let text = std.json.encode(a)
+    let .Some(b) = move World.load(std.bytes.of_str(text)) else { assert false; return }
+    assert a.checksum() == b.checksum()
+    for _ in 0..600 { a.step(); b.step() }
+    assert a.checksum() == b.checksum()
+    assert World.load(std.bytes.of_str("{}")).is_none()
+    assert World.load(std.bytes.of_str(text[0..text.len() / 2])).is_none()
+}
+
+test "starts are connected and supplied on every map" (seed: u64) {
+    for map in 0..MAPKIND_SHOWCASE {
+        let config: [i32; 24] = [128, seed.to_i32(), 0, map, 4, 100, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 2, 0, 0, 1, 3, 0, 0]
+        let .Some(w) = move World.create(config) else { assert false; return }
+        for p in 0..4i32 {
+            let q = w.players[ix(p)]
+            assert q.alive
+            assert w.find_feature(FEATURE_STONE, q.start_x, q.start_y, 30) >= 0
+            assert w.find_feature(FEATURE_IRON, q.start_x, q.start_y, 30) >= 0
+            assert w.find_feature(FEATURE_TREE, q.start_x, q.start_y, 30) >= 0
+        }
+        // One field from the first start reaches every other.
+        let a = w.players[0]
+        let goal = w.open_tile(a.start_x, a.start_y + 6, 6, 0, MODE_FOOT)
+        let f = w.field_to(goal, false, 0, 0, MODE_FOOT)
+        for _ in 0..40 { w.fields[ix(f)].wanted = true; w.step_navigation() }
+        for p in 1..4i32 {
+            let q = w.players[ix(p)]
+            let t = w.open_tile(q.start_x, q.start_y + 6, 6, p, MODE_FOOT)
+            let step = w.next_step(f, t, false)
+            assert step.known && !step.stuck
+        }
+    }
+}
+
+test "the view hides what the player cannot see" {
+    let config: [i32; 16] = [96, 5, 0, MAPKIND_DESERT, 2, 100, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]
+    let .Some(w) = move World.create(config) else { assert false; return }
+    w.step()
+    let out = Vec.filled<i32>(w.view_bound(), 0)
+    let n = w.write_view(0, true, mut out)
+    assert n > 0 && out[VIEWHEADER_TILES].to_u64() == w.terrain.len()
+    for i in 0..ix(out[VIEWHEADER_UNITS]) { assert (out[VIEWHEADER_WORDS + i * UNIT_WORDS + UNIT_OWNER] >> 8) & 255 == 0 }
+    w.step()
+    let again = w.write_view(0, false, mut out)
+    assert again > 0 && out[VIEWHEADER_TILES] == 0
+}

@@ -1,0 +1,144 @@
+/// Recruiting and caravans.
+namespace sod.sim
+
+/// Recruits waiting at one building.
+priv const QUEUE: u64 = 12
+
+pub fn can_train(kind: i32, unit: i32) -> bool { unit >= 0 && unit < UNITS && (BUILDING[ix(kind)].trains >> unit.to_u32()) & 1 == 1 }
+
+pub fn World.recruit(mut w: World, player: i32, slot: i32, unit: i32, count: i32) -> i32 {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if !b.done || !can_train(b.kind, unit) { return REJECT_NOT_AVAILABLE }
+    let def = UNIT[ix(unit)]
+    let reason = REJECT_OK
+    for _ in 0..clamp(count, 1, 12) {
+        if w.queues[s].len() >= QUEUE { reason = REJECT_QUEUE_FULL; break }
+        if def.limit > 0 {
+            let have: i32 = 0
+            for u in w.units { if u.live && u.owner == player && u.kind == unit { have += 1 } }
+            for q in w.queues[s] { if q == unit { have += 1 } }
+            if have >= def.limit { reason = REJECT_LIMIT_REACHED; break }
+        }
+        if w.stock(player, GOLD) < def.cost[ix(GOLD)] { reason = REJECT_TOO_EXPENSIVE; break }
+        if !w.can_pay(player, def.cost, 1) { reason = REJECT_MISSING_EQUIPMENT; break }
+        // Hired swords bring themselves; everybody else is a villager who takes up arms.
+        if needs_villager(unit) {
+            let who = w.find_recruit(player)
+            if who < 0 { reason = REJECT_NO_POPULATION; break }
+            w.remove_unit(who)
+        }
+        w.pay(player, def.cost, 1)
+        w.queues[s].push(unit)
+    }
+    reason
+}
+
+priv fn needs_villager(unit: i32) -> bool { unit != U_MERCENARY }
+
+/// A villager without work, or the one who matters least.
+priv fn World.find_recruit(w: World, player: i32) -> i32 {
+    let any: i32 = -1
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != player || u.kind != U_VILLAGER { continue }
+        if w.jobs[ix(s)].place == 0 { return s }
+        let b = w.find_building(w.jobs[ix(s)].place)
+        if b >= 0 && !(w.buildings[ix(b)].role() is .Farm | .Workshop) { any = s }
+    }
+    // Never strip the last hands from the fields.
+    if w.players[ix(player)].population > 12 { any } else { -1 }
+}
+
+/// Gives back the last recruit of the queue.
+pub fn World.cancel_recruit(mut w: World, player: i32, slot: i32) -> i32 {
+    let s = ix(slot)
+    let n = w.queues[s].len()
+    if n == 0 { return REJECT_NO_SUCH_TARGET }
+    let unit = w.queues[s][n - 1]
+    w.queues[s].truncate(n - 1)
+    if n == 1 { w.buildings[s].training = 0 }
+    for g in 0..GOODS { w.add_stock(player, g, UNIT[ix(unit)].cost[ix(g)]) }
+    if needs_villager(unit) { let _ = w.arrive(player, U_VILLAGER, slot) }
+    REJECT_OK
+}
+
+pub fn World.step_training(mut w: World) {
+    for slot in 0..w.buildings.len().to_i32() {
+        let s = ix(slot)
+        if !w.buildings[s].live || w.queues[s].is_empty() || w.buildings[s].paused { continue }
+        w.buildings[s].training += 1
+        let unit = w.queues[s][0]
+        if w.buildings[s].training < max(1, UNIT[ix(unit)].train_ticks) { continue }
+        let b = w.buildings[s]
+        let who = w.arrive(b.owner, unit, slot)
+        if who < 0 { continue }
+        w.buildings[s].training = 0
+        w.queues[s].drop_front(1)
+        if w.players[ix(b.owner)].drilled { w.vigor[ix(who)].xp = VETERAN_EXPERIENCE[1]; w.vigor[ix(who)].level = 1 }
+        w.tell(bit(b.owner), EVENTKIND_UNIT_RECRUITED, b.owner, unit, w.units[ix(who)].x, w.units[ix(who)].y, w.unit_id(who))
+        if b.rally { w.give(who, ORDER_MOVE, b.rally_x + w.rng.below(3000) - 1500, b.rally_y + w.rng.below(3000) - 1500, false, 0, b.rally_x, b.rally_y, 0) }
+    }
+}
+
+// ── Caravans ───────────────────────────────────────────────────────────────────────────────────
+/// Every trading post keeps one caravan on the road. It walks to the farthest trading post it may visit, or to the edge
+/// of the map, and comes back with gold for the distance. Enemies can rob it.
+pub fn World.step_caravans(mut w: World) {
+    if w.tick % SECOND != 0 { return }
+    for slot in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(slot)]
+        if !b.live || !b.done || b.paused || b.owner >= MAX_PLAYERS || !(b.role() is .Trade) || b.present == 0 { continue }
+        let mine: i32 = -1
+        for u in 0..w.units.len().to_i32() { if w.units[ix(u)].live && w.units[ix(u)].kind == U_CARAVAN && w.jobs[ix(u)].place == w.building_id(slot) { mine = u } }
+        if mine < 0 {
+            w.buildings[ix(slot)].timer += 1
+            if w.buildings[ix(slot)].timer < 20 { continue }
+            w.buildings[ix(slot)].timer = 0
+            mine = w.arrive(b.owner, U_CARAVAN, slot)
+            if mine < 0 { continue }
+            w.jobs[ix(mine)].place = w.building_id(slot)
+            w.send_caravan(mine, slot)
+        }
+        w.lead_caravan(mine, slot)
+    }
+    for s in 0..w.units.len().to_i32() {
+        if w.units[ix(s)].live && w.units[ix(s)].kind == U_CARAVAN && w.find_building(w.jobs[ix(s)].place) < 0 { w.remove_unit(s) }
+    }
+}
+
+priv fn World.send_caravan(mut w: World, slot: i32, post: i32) {
+    let b = w.buildings[ix(post)]
+    let best: i32 = -1
+    let best_d: i32 = 0
+    for i in 0..w.buildings.len().to_i32() {
+        let o = w.buildings[ix(i)]
+        if !o.live || !o.done || i == post || o.owner == b.owner || w.hostile(b.owner, o.owner) { continue }
+        if !(o.role() is .Trade) && !(o.owner == NEUTRAL && o.kind == B_PUBLIC_SQUARE) { continue }
+        let d = length(o.x - b.x, o.y - b.y)
+        if d > best_d { best_d = d; best = i }
+    }
+    w.jobs[ix(slot)].state = JOB_HAUL
+    if best >= 0 { w.jobs[ix(slot)].amount = best_d; w.go_to_building(slot, best); return }
+    // The far edge of the map: a short trip would pay for nothing.
+    let east = b.x > w.size / 2
+    let t = w.open_tile(if east { 2 } else { w.size - 3 }, b.y, 20, b.owner, MODE_HEAVY)
+    if t < 0 { return }
+    w.jobs[ix(slot)].amount = length(t % w.size - b.x, t / w.size - b.y)
+    w.go_to_tile(slot, t)
+}
+
+priv fn World.lead_caravan(mut w: World, slot: i32, post: i32) {
+    let s = ix(slot)
+    w.units[s].anim = if w.motion[s].going { ANIM_WALK } else { ANIM_IDLE }
+    if w.motion[s].going { return }
+    let b = w.buildings[ix(post)]
+    let u = w.units[s]
+    if w.motion[s].failed { w.remove_unit(slot); return }
+    if w.jobs[s].state == JOB_HAUL { w.jobs[s].state = JOB_BRING; w.jobs[s].good = GOLD; w.go_to_building(slot, post); return }
+    let gold = 15 + w.jobs[s].amount * 9 / 10
+    w.earn(u.owner, GOLD, gold)
+    w.jobs[s].good = 0
+    w.tell(bit(u.owner), EVENTKIND_CARAVAN_ARRIVED, u.owner, GOLD, b.center_x(), b.center_y(), gold)
+    w.send_caravan(slot, post)
+}
