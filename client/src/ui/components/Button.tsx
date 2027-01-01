@@ -53,11 +53,11 @@ export function IconButton({ icon, label, info, onClick, keys, showKeys, active,
   const { audio } = useServices();
   return (
     <Tooltip content={() => <><p class="sod-tip-row"><strong>{label}</strong>{keys && <KeyCap>{keys}</KeyCap>}</p>{info && <p class="sod-second">{info}</p>}</>}>
-      <button type="button" class={`sod-icon-button sod-${size}${active ? " is-active" : ""}${danger ? " is-danger" : ""}`} aria-label={label} aria-pressed={toggle ? !!active : undefined} aria-disabled={disabled || undefined}
+      <button type="button" class={`sod-icon-button sod-${size}${active ? " is-active" : ""}${danger ? " is-danger" : ""}`} aria-pressed={toggle ? !!active : undefined} aria-disabled={disabled || undefined}
         onClick={(event) => { if (disabled) { audio.play("denied"); return; } audio.play("click"); onClick(event); }}>
-        <Icon name={icon} mirror={mirror ?? false} />
-        {showKeys && keys && <span class="sod-keys" dir="ltr" aria-hidden="true">{keys}</span>}
-        {!!badge && <span class="sod-badge" aria-hidden="true">{badge}</span>}
+        <Icon name={icon} mirror={mirror ?? false} /><span class="sod-hidden">{label}</span>
+        {showKeys && keys && <span class="sod-keys" dir="ltr">{keys}</span>}
+        {!!badge && <span class="sod-badge">{badge}</span>}
       </button>
     </Tooltip>
   );

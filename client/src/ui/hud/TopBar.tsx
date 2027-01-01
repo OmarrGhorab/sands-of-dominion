@@ -20,8 +20,8 @@ function Item({ icon, label, value, change, low, panel, children }: ItemProps): 
   const { localization: text, togglePanel } = useHud();
   return (
     <Tooltip side="bottom" content={() => <><h3>{label}</h3>{children}</>}>
-      <button type="button" class={`sod-resource${low ? " is-low" : ""}`} aria-label={`${label}: ${value}`} onClick={() => togglePanel(panel)}>
-        <Icon name={icon} /><span class="sod-number">{value}</span>
+      <button type="button" class={`sod-resource${low ? " is-low" : ""}`} onClick={() => togglePanel(panel)}>
+        <Icon name={icon} /><span class="sod-hidden">{label} </span><span class="sod-number">{value}</span>
         {low ? <Icon name="warning" class="sod-resource-warning" /> : change ? <small>{text.signed(change)}</small> : null}
       </button>
     </Tooltip>

@@ -85,13 +85,13 @@ function HudRoot({ hud }: { hud: Hud }): JSX.Element {
   void hud.model.frame.value;
   if (!hud.model.view) return <div class="sod-loading"><Icon name="hourglass" /><p role="status">{hud.localization.t("loading")}</p></div>;
   return (
-    <div class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
+    <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
       <TopBar />
       <div class="sod-upper"><Goal /><Hints /></div>
       <ModeBanner /><OverlayLegend /><Subtitles /><Toasts /><MatchChat /><Console /><PanelWindow /><DragBox /><Performance />
       {hud.online && <OnlineBanner online={hud.online} />}
       <PauseMenu /><Results />
-    </div>
+    </main>
   );
 }
 

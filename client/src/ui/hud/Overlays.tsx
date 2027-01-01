@@ -192,5 +192,5 @@ export function Goal(): JSX.Element | null {
   const goals = useObjectives();
   const next = goals.find((goal) => !goal.done && !goal.failed);
   if (!next) return null;
-  return <button type="button" class="sod-goal" aria-label={text.t("panel.objectives")} onClick={() => { panel.value = "objectives"; }}><Icon name="objectives" /><span>{next.text}</span><small class="sod-number">{text.t("resource.of", { have: goals.filter((goal) => goal.done).length, limit: goals.length })}</small></button>;
+  return <button type="button" class="sod-goal" onClick={() => { panel.value = "objectives"; }}><Icon name="objectives" /><span class="sod-hidden">{text.t("panel.objectives")} </span><span>{next.text}</span><small class="sod-number">{text.t("resource.of", { have: goals.filter((goal) => goal.done).length, limit: goals.length })}</small></button>;
 }

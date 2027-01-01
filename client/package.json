@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:interface": "playwright test --config dev/playwright.config.ts"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",

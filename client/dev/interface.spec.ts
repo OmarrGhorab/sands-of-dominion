@@ -1,0 +1,206 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test as base, type Page } from "@playwright/test";
+import { BUILDINGS } from "../src/generated/data";
+import { Command } from "../src/generated/interface";
+import { Localization, type Language } from "../src/localization";
+import { signal } from "@preact/signals";
+import type { FixtureMatch } from "./match";
+import type { FixtureOnline } from "./online";
+import type { Stage } from "./stage";
+import type { HudHandle } from "../src/ui";
+
+declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline } } }
+
+/** Every test runs in both languages and fails on any page error. */
+const test = base.extend<{ text: Localization; open: (query: string) => Promise<void> }>({
+  text: async ({}, use, info) => use(new Localization(signal(info.project.name as Language))),
+  open: async ({ page }, use, info) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    await use(async (query) => { await page.goto(`/dev/interface.html?fresh&still&state=quiet&language=${info.project.name}&${query}`); await page.evaluate(() => document.fonts.ready); });
+    expect(errors).toEqual([]);
+  },
+});
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const sent = (page: Page): Promise<number[][]> => page.evaluate(() => window.workbench.match.sent);
+/** Screen position of an own unit of a kind. */
+const unitAt = (page: Page, kind: number): Promise<{ x: number; y: number }> => page.evaluate((wanted) => {
+  const { hud, stage } = window.workbench;
+  const unit = hud.model.units((k, owner) => k === wanted && owner === 0)[0]!;
+  const { x, y } = stage.place(unit.x, unit.y);
+  return { x, y: y - 7 };
+}, kind);
+const select = (page: Page, key: string): Promise<void> => page.evaluate((kind) => {
+  const { hud } = window.workbench;
+  hud.model.select([], hud.model.buildings((k, owner) => k === kind && owner === 0)[0]!.id);
+}, BUILDINGS.findIndex((def) => def.key === key));
+
+test("starts a skirmish from the menu and returns", async ({ page, open, text }) => {
+  await open("screen=main");
+  await expect(page.locator("html")).toHaveAttribute("lang", text.language.value);
+  await expect(page.locator("#interface")).toHaveAttribute("dir", text.direction.value);
+  await button(page, text.t("main.skirmish")).click();
+  await page.getByRole("radio", { name: text.t("map.oasis") }).click();
+  await button(page, text.t("skirmish.add")).click();
+  await expect(page.locator(".sod-opponent")).toHaveCount(2);
+  await page.locator(".sod-opponent").first().getByRole("button", { name: /./ }).last().click();
+  await expect(page.locator(".sod-opponent")).toHaveCount(1);
+  await button(page, text.t("skirmish.start")).click();
+  await expect(page.locator(".sod-topbar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, text.t("menu.quit")).click();
+  await page.getByRole("dialog").last().locator(".sod-danger, .is-danger").last().click();
+  await expect(page.locator(".sod-main")).toBeVisible();
+});
+
+test("places buildings and explains what is missing", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const card = (key: string) => page.locator(".sod-card", { hasText: text.building(BUILDINGS.findIndex((def) => def.key === key)) }).first();
+  await page.getByRole("tab", { name: text.t("category.industry") }).click();
+  await card("warehouse").click();
+  await page.mouse.move(520, 330);
+  await expect(page.locator(".sod-banner")).toBeVisible();
+  await page.mouse.click(520, 330);
+  await expect.poll(async () => (await sent(page)).some((words) => words[0] === Command.build)).toBe(true);
+  await page.getByRole("tab", { name: text.t("category.castle") }).click();
+  await card("great_tower").scrollIntoViewIfNeeded();
+  await card("great_tower").hover();
+  await expect(page.getByRole("tooltip")).toContainText("20");
+  await card("great_tower").click({ force: true }); // Locked cards stay focusable but are marked disabled.
+  await expect(page.locator(".sod-banner")).toHaveCount(0);
+});
+
+test("selects and commands soldiers with mouse and keyboard", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const spot = await unitAt(page, 2);
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page.locator(".sod-details h3")).toHaveText(text.unit(2));
+  await page.mouse.dblclick(spot.x, spot.y);
+  await expect(page.locator(".sod-unit-card .sod-number")).toHaveText("12");
+  await page.mouse.click(620, 300, { button: "right" });
+  await page.keyboard.press("KeyF");
+  await expect(page.locator(".sod-banner")).toBeVisible();
+  await page.mouse.click(640, 320);
+  await page.keyboard.press("KeyH");
+  await page.keyboard.press("Control+Digit3");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sod-unit-card")).toHaveCount(0);
+  await page.keyboard.press("Digit3");
+  await expect(page.locator(".sod-unit-card .sod-number")).toHaveText("12");
+  const orders = (await sent(page)).map((words) => words[0]);
+  for (const command of [Command.attackMove, Command.hold]) expect(orders).toContain(command);
+});
+
+test("recruits, sets taxes and closes the gate", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await select(page, "barracks");
+  await page.locator(".sod-card.is-recruit").first().click();
+  await expect(page.locator(".sod-queue")).toBeVisible();
+  await select(page, "keep");
+  await page.locator(".sod-selection").getByRole("radio", { name: text.t("tax.4") }).click();
+  await select(page, "gatehouse");
+  await button(page, text.t("building.closeGate")).click();
+  await expect(button(page, text.t("building.openGate"))).toBeVisible();
+  const words = await sent(page);
+  expect(words.map((one) => one[0])).toEqual([Command.recruit, Command.setTax, Command.toggleGate]);
+  expect(words[1]![1]).toBe(4);
+});
+
+test("opens every information window by key and trades", async ({ page, open, text }) => {
+  await open("screen=hud");
+  for (const [key, title] of [["F2", "panel.military"], ["F3", "panel.diplomacy"], ["F4", "panel.research"], ["KeyO", "panel.objectives"], ["F1", "panel.economy"]] as const) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole("dialog", { name: text.t(title) })).toBeVisible();
+  }
+  await page.getByRole("tab", { name: text.t("panel.trade") }).click();
+  await button(page, text.t("trade.buy")).or(page.locator(".sod-trade li").first().getByRole("button").last()).first().click();
+  expect((await sent(page)).at(-1)![0]).toBe(Command.trade);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("saves, renames, loads and deletes a game", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await page.keyboard.press("Escape");
+  await button(page, text.t("menu.save")).click();
+  await page.locator(".sod-save-new input").fill("First keep");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sod-save-list li")).toContainText("First keep");
+  await open("screen=load");
+  await expect(page.locator(".sod-save-list li")).toHaveCount(1);
+  await page.locator(".sod-save-list li .sod-primary").click();
+  await expect(page.locator(".sod-topbar")).toBeVisible();
+});
+
+test("changes language, keys and sliders from the keyboard", async ({ page, open, text }) => {
+  await open("screen=settings");
+  await page.getByRole("tab", { name: text.t("settings.audio") }).focus();
+  await page.keyboard.press("Enter");
+  const slider = page.getByRole("slider").first();
+  const before = Number(await slider.getAttribute("aria-valuenow"));
+  await slider.focus();
+  await page.keyboard.press(text.direction.value === "rtl" ? "ArrowRight" : "ArrowLeft");
+  expect(Number(await slider.getAttribute("aria-valuenow"))).toBeLessThan(before);
+  await page.getByRole("tab", { name: text.t("settings.controls") }).click();
+  const key = page.locator(".sod-binding").first();
+  await key.click();
+  await page.keyboard.press("KeyJ");
+  await expect(key).toContainText("J");
+  await page.getByRole("tab", { name: text.t("settings.general") }).click();
+  const other = text.language.value === "en" ? "ar" : "en";
+  await page.getByRole("radio", { name: other === "ar" ? "العربية" : "English" }).click();
+  await expect(page.locator("#interface")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
+});
+
+test("signs in, opens a room, chats and starts an online match", async ({ page, open, text }) => {
+  await open("screen=online");
+  await page.getByLabel(text.t("online.name")).fill("Amira");
+  await page.getByLabel(text.t("online.password")).fill("wrongpass");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel(text.t("online.password")).fill("correct horse");
+  await page.keyboard.press("Enter");
+  await button(page, text.t("room.create")).click();
+  await page.getByRole("dialog").last().getByRole("button", { name: text.t("room.create"), exact: true }).last().click();
+  await page.locator(".sod-chat-write input").fill("<b>salam</b>");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sod-room-chat")).toContainText("<b>salam</b>");
+  await page.evaluate(() => window.workbench.online.setComputer(1, { personality: 1, difficulty: 2 }));
+  await page.locator(".sod-room-actions .sod-primary").click();
+  await expect(page.locator(".sod-topbar")).toBeVisible();
+  await expect(page.locator(".sod-speed")).toHaveCount(0);
+});
+
+/** The canvas is the renderer's and lies outside the interface. */
+const audit = (page: Page) => new AxeBuilder({ page }).exclude("body > canvas").analyze();
+
+test("has no accessibility violations on any screen", async ({ page, open }) => {
+  test.slow();
+  for (const query of ["screen=main", "screen=skirmish", "screen=campaign", "screen=load", "screen=settings", "screen=credits", "screen=online", "screen=online&signedin", "screen=hud", "screen=hud&state=won", "screen=hud&tutorial"]) {
+    await open(query);
+    await page.waitForTimeout(query.includes("won") ? 900 : 300);
+    const { violations } = await audit(page);
+    expect.soft(violations.map(({ id, nodes }) => `${query}: ${id} ${nodes.slice(0, 3).map((node) => `${node.target} ${node.any[0]?.message ?? ""}`).join(" | ")}`)).toEqual([]);
+  }
+  for (const key of ["F1", "F2", "F3", "F4"]) {
+    await open("screen=hud");
+    await page.keyboard.press(key);
+    const { violations } = await audit(page);
+    expect.soft(violations.map(({ id, nodes }) => `${key}: ${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+  }
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+  test("confirms a building before placing it", async ({ page, open, text }) => {
+    await open("screen=hud");
+    await page.getByRole("tab", { name: text.t("category.town") }).tap();
+    await page.locator(".sod-card").first().tap();
+    await page.touchscreen.tap(420, 300);
+    await expect(page.locator(".sod-banner .sod-primary")).toBeVisible();
+    expect(await sent(page)).toEqual([]);
+    await page.locator(".sod-banner .sod-primary").tap();
+    await expect.poll(async () => (await sent(page)).length).toBe(1);
+  });
+});
