@@ -1,5 +1,7 @@
 import type { ReadonlySignal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
+import type { Recording } from "../simulation/protocol";
+import type { MatchInfo, MatchResult, MatchState } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
@@ -30,7 +32,8 @@ export interface RoomSummary extends RoomSettings { id: string; host: string; pl
 export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
 export interface Room extends RoomSummary { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
 
-export interface ChatMessage { id: string; from: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean }
+export interface ChatMessage { id: string; from: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean; /** Only allies read it. */ allies?: boolean }
+export interface Invitation { from: string; code: string; room: string }
 export interface Friend { id: string; name: string; status: "offline" | "online" | "in_match"; /** A request waiting for an answer. */ pending?: "incoming" | "outgoing" }
 export interface LeaderboardRow { rank: number; id: string; name: string; rating: number; wins: number; losses: number }
 export interface MatchRow { id: string; playedAt: number; map: number; mode: RoomMode; seconds: number; won: boolean; ratingChange: number; opponents: readonly string[]; hasReplay: boolean }
@@ -45,6 +48,13 @@ export interface OnlineApi {
   readonly reconnectSeconds: ReadonlySignal<number | undefined>;
   /** True while waiting for a ranked opponent. */
   readonly searching: ReadonlySignal<boolean>;
+  /** Pause, votes and missing players of the current match. */
+  readonly matchState: ReadonlySignal<MatchState | undefined>;
+  /** The seconds by which a watched match is behind, 0 for a player. */
+  readonly delay: ReadonlySignal<number>;
+  /** How the current match ended. */
+  readonly matchOver: ReadonlySignal<{ id: string; result: MatchResult } | undefined>;
+  readonly invitations: ReadonlySignal<readonly Invitation[]>;
 
   signIn(name: string, password: string): Promise<void>;
   register(name: string, password: string): Promise<void>;
@@ -61,19 +71,26 @@ export interface OnlineApi {
   /** Host only. `undefined` opens the seat for a player. */
   setComputer(seat: number, computer: { personality: number; difficulty: number } | undefined): Promise<void>;
   kick(seat: number): Promise<void>;
+  /** Asks a friend into the current room. */
+  invite(friend: string): Promise<void>;
+  answerInvitation(invitation: Invitation, accept: boolean): Promise<void>;
   startMatch(): Promise<void>;
   findRanked(): Promise<void>;
   stopSearching(): Promise<void>;
   /** Called with the link of every match that begins or resumes. Returns the unsubscribe function. */
-  onMatch(listener: (link: GameLink) => void): () => void;
+  onMatch(listener: (link: GameLink, match: MatchInfo) => void): () => void;
   spectate(roomId: string): Promise<void>;
   reconnect(): Promise<void>;
+  /** Everybody has to agree before the match pauses or goes on. */
+  votePause(pause: boolean): Promise<void>;
 
-  sendChat(text: string): Promise<void>;
+  sendChat(text: string, allies?: boolean): Promise<void>;
   friends(): Promise<readonly Friend[]>;
   addFriend(name: string): Promise<void>;
   answerFriend(id: string, accept: boolean): Promise<void>;
   removeFriend(id: string): Promise<void>;
   leaderboard(): Promise<readonly LeaderboardRow[]>;
   history(): Promise<readonly MatchRow[]>;
+  /** Rejects with `version_mismatch` when other rules played the match. */
+  replay(match: string): Promise<Recording>;
 }

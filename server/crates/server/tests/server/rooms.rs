@@ -318,7 +318,8 @@ async fn versions_must_match() {
         let mut client = loadtest::Client::open(&server.url).await.unwrap();
         client.hello(protocol, abi, &session.token).await.unwrap();
         assert_eq!(error(&mut client).await, ErrorCode::VersionMismatch);
-        assert!(!client.receive().await.unwrap());
+        // The first ping may still be on its way. Then the server hangs up.
+        while client.receive().await.unwrap() {}
     }
     // A browser may answer the server's ping before the page has said hello.
     let mut client = loadtest::Client::open(&server.url).await.unwrap();

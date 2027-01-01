@@ -2,13 +2,13 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PERSONALITIES } from "../../../generated/data";
 import type { MessageKey } from "../../../localization";
+import type { Recording } from "../../../simulation/protocol";
 import type { Account, Friend, LeaderboardRow, MatchRow, OnlineApi, Room, RoomMode, RoomSettings, RoomSummary } from "../../../network/contract";
 import { Button, Checkbox, Dialog, Emblem, Icon, IconButton, Portrait, ScrollArea, Segmented, Select, Tabs, TextField, type Tab } from "../../components";
 import { useText } from "../../context";
 import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "../names";
 import { SIZES, START_GOODS } from "../skirmish";
 import { MapPicker } from "../Skirmish";
-import { OnlineBanner } from "./Banner";
 import { useAttempt } from "./errors";
 
 const MODES: readonly RoomMode[] = ["duel", "teams", "free_for_all", "cooperative"];
@@ -122,6 +122,19 @@ export function Chat({ online }: { online: OnlineApi }): JSX.Element {
   );
 }
 
+/** Friends who could take one of the open places. */
+function InviteFriends({ online, room }: { online: OnlineApi; room: Room }): JSX.Element | null {
+  const text = useText();
+  const { value: friends } = useLoaded(() => online.friends());
+  const { problem, attempt } = useAttempt();
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
+  const here = new Set(room.seatList.map((seat) => seat.player?.id));
+  const free = friends?.filter((friend) => friend.status === "online" && !friend.pending && !here.has(friend.id)) ?? [];
+  if (!free.length || room.seatList.every((seat) => seat.player || seat.computer)) return null;
+  const invite = (id: string): void => void attempt(async () => { await online.invite(id); setAsked(new Set([...asked, id])); });
+  return <div class="sod-invite"><span class="sod-second">{text.t("room.invite")}</span>{free.map(({ id, name }) => <Button key={id} size="small" icon={asked.has(id) ? "check" : "plus"} disabled={asked.has(id)} onClick={() => invite(id)}><bdi>{name}</bdi></Button>)}<Problem problem={problem} /></div>;
+}
+
 function RoomView({ online, room, account }: { online: OnlineApi; room: Room; account: Account }): JSX.Element {
   const text = useText();
   const { busy, problem, attempt } = useAttempt();
@@ -152,6 +165,7 @@ function RoomView({ online, room, account }: { online: OnlineApi; room: Room; ac
             </li>
           ))}
         </ul>
+        <InviteFriends online={online} room={room} />
         <Problem problem={problem} />
         <div class="sod-room-actions">
           <Button icon="back" onClick={() => void attempt(() => online.leaveRoom())}>{text.t("room.leave")}</Button>
@@ -201,33 +215,33 @@ function Leaderboard({ online, account }: { online: OnlineApi; account: Account 
   if (!rows.length) return <p class="sod-empty">{text.t("board.empty")}</p>;
   return <Table head={["board.rank", "results.player", "board.rating", "board.wins", "board.losses"]}>{rows.map((row) => <tr key={row.id} class={row.id === account.id ? "is-me" : ""}><td>{text.number(row.rank)}</td><th scope="row"><bdi>{row.name}</bdi></th><td>{text.number(row.rating)}</td><td>{text.number(row.wins)}</td><td>{text.number(row.losses)}</td></tr>)}</Table>;
 }
-function History({ online }: { online: OnlineApi }): JSX.Element {
+type OnReplay = ((recording: Recording) => void) | undefined;
+function History({ online, onReplay }: { online: OnlineApi; onReplay: OnReplay }): JSX.Element {
   const text = useText();
+  const { busy, problem: replayProblem, attempt } = useAttempt();
   const { value: rows, problem } = useLoaded<readonly MatchRow[]>(() => online.history());
   if (!rows) return problem ? <Problem problem={problem} /> : <p class="sod-empty" role="status">{text.t("loading")}</p>;
   if (!rows.length) return <p class="sod-empty">{text.t("history.empty")}</p>;
-  return <Table head={["history.when", "history.result", "skirmish.map", "history.against", "history.length", "board.rating"]}>{rows.map((row) => <tr key={row.id}><td>{text.date(row.playedAt)}</td><td class={row.won ? "is-good" : "is-bad"}>{text.t(row.won ? "history.won" : "history.lost")}</td><td>{text.t(MAP_KEYS[row.map] ?? "map.oasis")}</td><th scope="row"><bdi>{row.opponents.join(", ")}</bdi></th><td>{text.duration(row.seconds)}</td><td>{text.signed(row.ratingChange)}</td></tr>)}</Table>;
+  const watch = (id: string): void => void attempt(async () => onReplay!(await online.replay(id)));
+  return <><Problem problem={replayProblem} /><Table head={["history.when", "history.result", "skirmish.map", "history.against", "history.length", "board.rating", "replay.title"]}>{rows.map((row) => <tr key={row.id}><td>{text.date(row.playedAt)}</td><td class={row.won ? "is-good" : "is-bad"}>{text.t(row.won ? "history.won" : "history.lost")}</td><td>{text.t(MAP_KEYS[row.map] ?? "map.oasis")}</td><th scope="row"><bdi>{row.opponents.join(", ")}</bdi></th><td>{text.duration(row.seconds)}</td><td>{text.signed(row.ratingChange)}</td><td>{row.hasReplay && onReplay && <IconButton size="small" icon="command.play" disabled={busy} label={text.t("replay.watch")} onClick={() => watch(row.id)} />}</td></tr>)}</Table></>;
 }
 
 type Page = "lobby" | "friends" | "board" | "history";
 
-export function OnlineScreen({ online, onBack }: { online: OnlineApi; onBack: () => void }): JSX.Element {
+export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; onBack: () => void; onReplay: OnReplay }): JSX.Element {
   const text = useText();
   const [page, setPage] = useState<Page>("lobby");
   const account = online.account.value;
   const room = online.room.value;
   const tabs: readonly Tab<Page>[] = [{ id: "lobby", label: text.t("lobby.title"), icon: "online" }, { id: "friends", label: text.t("friends.title"), icon: "friends" }, { id: "board", label: text.t("board.title"), icon: "trophy" }, { id: "history", label: text.t("history.title"), icon: "history" }];
   return (
-    <>
-      <Dialog size={account ? "large" : "small"} icon="online" title={room ? room.name : text.t("main.online")} onClose={onBack}>
+    <Dialog size={account ? "large" : "small"} icon="online" title={room ? room.name : text.t("main.online")} onClose={onBack}>
         {!account ? <SignIn online={online} /> : room ? <RoomView online={online} room={room} account={account} /> : (
           <>
             <div class="sod-account"><div class="sod-account-portrait"><Portrait ruler="player" /></div><strong><bdi>{account.name}</bdi></strong><span class="sod-second">{account.guest ? text.t("online.guestAccount") : text.t("online.rating", { rating: account.rating })}</span><Button size="small" variant="quiet" onClick={() => void online.signOut()}>{text.t("online.signOut")}</Button></div>
-            <Tabs label={text.t("main.online")} tabs={tabs} value={page} onChange={setPage}>{page === "lobby" ? <Lobby online={online} /> : page === "friends" ? <Friends online={online} /> : page === "board" ? <Leaderboard online={online} account={account} /> : <History online={online} />}</Tabs>
+            <Tabs label={text.t("main.online")} tabs={tabs} value={page} onChange={setPage}>{page === "lobby" ? <Lobby online={online} /> : page === "friends" ? <Friends online={online} /> : page === "board" ? <Leaderboard online={online} account={account} /> : <History online={online} onReplay={onReplay} />}</Tabs>
           </>
         )}
-      </Dialog>
-      <OnlineBanner online={online} />
-    </>
+    </Dialog>
   );
 }

@@ -1,0 +1,71 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+/** Two players, each in a browser of their own, and the real server: `server/scripts/play-test.sh` starts it. */
+test.skip(!process.env["SOD_SERVER"], "needs the server");
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const match = (page: Page) => page.evaluate(() => { const { model } = window.sod.hud; return { viewer: model.viewer, tick: model.view?.tick ?? 0 }; });
+
+async function guest(browser: Browser, name: string, errors: string[]): Promise<Page> {
+  const page = await (await browser.newContext({ viewport: { width: 1100, height: 660 } })).newPage();
+  page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(`${name}: ${message.text()}`); });
+  await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
+  await page.goto("/?sharpness=0.25");
+  await button(page, "Multiplayer").click();
+  await page.getByRole("radio", { name: "Play as guest" }).click();
+  await page.getByLabel("Player name").fill(name);
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Create room")).toBeVisible();
+  return page;
+}
+
+test("two players meet, play, pause, chat, and watch the match again", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  const suffix = Date.now().toString(36).slice(-5);
+  const [host, rival] = await Promise.all([guest(browser, `Amira${suffix}`, errors), guest(browser, `Nura${suffix}`, errors)]);
+
+  await button(host, "Create room").click();
+  await host.getByRole("dialog").last().getByRole("button", { name: "Create room", exact: true }).click();
+  const code = await host.locator(".sod-code").innerText();
+  await rival.getByPlaceholder("Code").fill(code);
+  await rival.keyboard.press("Enter");
+  await button(rival, "I'm ready").click();
+  await button(host, "Start match").click();
+
+  for (const page of [host, rival]) await page.waitForFunction(() => (window.sod?.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 90_000 });
+  expect([(await match(host)).viewer, (await match(rival)).viewer].sort()).toEqual([0, 1]);
+
+  await host.getByRole("button", { name: /^Chat/ }).click();
+  await host.getByPlaceholder("Write a message").fill("salam");
+  await host.keyboard.press("Enter");
+  await rival.getByRole("button", { name: /^Chat/ }).click();
+  await expect(rival.locator(".sod-chat-list")).toContainText("salam");
+
+  // One vote only asks. With both, time stands still until both want to go on.
+  await host.locator(".sod-topbar").click({ position: { x: 5, y: 5 } });
+  await host.keyboard.press("Escape");
+  await button(host, "Ask for a pause").click();
+  await button(rival, "Ask for a pause").click();
+  await expect(rival.locator(".sod-status")).toContainText("The match is paused");
+  const still = (await match(rival)).tick;
+  await button(host, "Go on").click();
+  await button(rival, "Go on").click();
+  await expect.poll(async () => (await match(rival)).tick).toBeGreaterThan(still + 40);
+
+  await rival.keyboard.press("Escape");
+  await button(rival, "Surrender").click();
+  await rival.getByRole("dialog").last().getByRole("button", { name: "Surrender", exact: true }).click();
+  await expect(host.getByRole("dialog", { name: "Victory" })).toBeVisible();
+  await expect(rival.getByRole("dialog", { name: "Defeat" })).toBeVisible();
+
+  await button(host, "Main menu").click();
+  await button(host, "Leave room").click();
+  await host.getByRole("tab", { name: "Past matches" }).click();
+  await button(host, "Watch the replay").click();
+  await host.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 10, undefined, { timeout: 60_000 });
+  await host.getByRole("slider", { name: "Moment of the match" }).press("End");
+  await expect(host.getByRole("dialog", { name: "The match is over" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

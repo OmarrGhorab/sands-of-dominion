@@ -4,12 +4,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { PersonalityKey } from "../../generated/data";
 import type { Language, Localization } from "../../localization";
 import type { OnlineApi } from "../../network/contract";
+import type { Recording } from "../../simulation/protocol";
 import type { SaveStore } from "../../saves/store";
 import { BACKDROP } from "../art/backdrop";
 import { Button, Dialog, Icon, Portrait } from "../components";
 import type { Services } from "../context";
 import type { IconName } from "../icons";
 import { mount } from "../mount";
+import { OnlineBanner } from "./online/Banner";
+import { Invitations } from "./online/Invitations";
 import { OnlineScreen } from "./online/Online";
 import { SavesView } from "./Saves";
 import { SettingsView } from "./Settings";
@@ -33,8 +36,9 @@ export interface MenuOptions extends Services {
   /** Opens the finished castle that shows the whole game at once. */
   onShowcase?: () => void;
   onLoad: (id: string) => void;
+  onReplay?: (recording: Recording) => void;
 }
-type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
+export type Screen = "main" | "skirmish" | "campaign" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
   return <svg class="sod-backdrop" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACKDROP }} />;
@@ -109,7 +113,8 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
       {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
       {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
       {screen.value === "credits" && <Credits text={text} onBack={back} />}
-      {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} />}
+      {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} onReplay={options.onReplay} />}
+      {options.online && <><OnlineBanner online={options.online} /><Invitations online={options.online} onAccepted={() => go("online")} /></>}
     </div>
   );
 }

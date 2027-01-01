@@ -171,6 +171,16 @@ test "losing the keep loses the match" {
     assert !w.players[1].alive && w.winner == 0
 }
 
+test "the houses of a fallen realm stand still, even those under repair" {
+    let w = arena(11)
+    let house = w.raise(B_HOUSE, 1, 40, 40, 0, true)
+    w.buildings[ix(house)].hp = 20
+    w.buildings[ix(house)].repairing = true
+    assert w.ask(1, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK
+    w.run(3)
+    assert w.buildings[ix(house)].owner == NEUTRAL && w.buildings[ix(house)].hp == 20
+}
+
 test "offers that meet make peace, and peace stops the fighting" {
     let w = arena(12)
     assert w.ask(0, COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_PEACE, 0, 0) == REJECT_OK

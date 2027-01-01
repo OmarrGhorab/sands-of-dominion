@@ -31,8 +31,9 @@ type Goal = { text: Text } & (
 interface Plan {
   id: string; speaker?: PersonalityKey; title: Text; briefing: Text;
   map: number; size: number; seed: number; goods?: number;
-  /** All rivals stand together against the player. */
+  /** Rivals stand together against the player, unless they feud. */
   rivals?: readonly Rival[];
+  feud?: boolean;
   goals: readonly Goal[];
 }
 
@@ -51,7 +52,7 @@ function mission(plan: Plan, before: string | undefined): Mission {
       config: [
         plan.size, plan.seed, 0, plan.map, rivals.length + 1, plan.goods ?? 100, 0, MODE_EDIT,
         Controller.human, HUMAN_TEAM, 0, DIFFICULTIES.indexOf("normal"),
-        ...rivals.flatMap((rival) => [Controller.computer, RIVAL_TEAM, PERSONALITIES.indexOf(rival.lord), DIFFICULTIES.indexOf(rival.difficulty)]),
+        ...rivals.flatMap((rival, i) => [Controller.computer, plan.feud ? RIVAL_TEAM + i : RIVAL_TEAM, PERSONALITIES.indexOf(rival.lord), DIFFICULTIES.indexOf(rival.difficulty)]),
       ],
       setup: [
         ...rivals.flatMap((rival, i) => (rival.peace ? [edit(Edit.relation, 0, i + 1, Relation.peace)] : [])),
@@ -86,7 +87,7 @@ const PLANS: readonly Plan[] = [
     goals: [
       { kind: "own_buildings", building: "wheat_farm", amount: 3, text: { en: "Work three wheat farms", ar: "شغّل ثلاث مزارع قمح" } },
       { kind: "own_buildings", building: "bakery", amount: 2, text: { en: "Run two bakeries", ar: "شغّل مخبزين" } },
-      { kind: "stock_good", good: "bread", amount: 200, text: { en: "Store 200 bread", ar: "خزّن 200 رغيف" } },
+      { kind: "stock_good", good: "bread", amount: 150, text: { en: "Store 150 bread", ar: "خزّن 150 رغيفًا" } },
     ],
   },
   {
@@ -124,12 +125,12 @@ const PLANS: readonly Plan[] = [
     id: "bargain", speaker: "merchant", map: MapKind.coast, size: 128, seed: 63, rivals: [{ lord: "merchant", difficulty: "normal", peace: true }, { lord: "scorpion", difficulty: "normal" }],
     title: { en: "The Merchant's Bargain", ar: "صفقة التاجر" },
     briefing: {
-      en: "War is bad for prices, friend. Keep your hands off my caravans and I keep my purse open.\nShow me a coffer with four thousand gold and two trading posts, and the harbour is yours. The Scorpion, sadly, signed nothing.",
-      ar: "الحرب سيئة للأسعار يا صديقي. ابتعد عن قوافلي وسأبقي محفظتي مفتوحة.\nأرني خزينة فيها أربعة آلاف قطعة ذهب ومركزين للتجارة، والميناء لك. أما العقرب فلم يوقّع شيئًا.",
+      en: "War is bad for prices, friend. Keep your hands off my caravans and I keep my purse open.\nShow me a coffer with two and a half thousand gold and two trading posts, and the harbour is yours. The Scorpion, sadly, signed nothing.",
+      ar: "الحرب سيئة للأسعار يا صديقي. ابتعد عن قوافلي وسأبقي محفظتي مفتوحة.\nأرني خزينة فيها ألفان وخمسمئة قطعة ذهب ومركزين للتجارة، والميناء لك. أما العقرب فلم يوقّع شيئًا.",
     },
     goals: [
       { kind: "own_buildings", building: "trading_post", amount: 2, text: { en: "Build two trading posts", ar: "ابنِ مركزين للتجارة" } },
-      { kind: "stock_good", good: "gold", amount: 4000, text: { en: "Hold 4,000 gold", ar: "اجمع 4000 قطعة ذهب" } },
+      { kind: "stock_good", good: "gold", amount: 2500, text: { en: "Hold 2,500 gold", ar: "اجمع 2500 قطعة ذهب" } },
     ],
   },
   {
@@ -145,7 +146,7 @@ const PLANS: readonly Plan[] = [
     ],
   },
   {
-    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, rivals: [{ lord: "iron_regent", difficulty: "normal" }, { lord: "sand_queen", difficulty: "hard" }, { lord: "falcon", difficulty: "normal" }],
+    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, feud: true, rivals: [{ lord: "iron_regent", difficulty: "normal" }, { lord: "sand_queen", difficulty: "hard" }, { lord: "falcon", difficulty: "normal" }],
     title: { en: "The Last Throne", ar: "العرش الأخير" },
     briefing: {
       en: "Three thrones and one river. You have come a long way from a dry well.\nThe desert keeps only one name. Let us find out whose.",

@@ -304,3 +304,10 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 @media (min-aspect-ratio: 21/9) {
   .sod-console { grid-template-columns: auto minmax(0, 96em) auto; justify-content: space-between; }
 }
+
+/* Online matches and replays. */
+.sod-status { --sod-icon-cut: var(--sod-panel); position: absolute; z-index: 11; inset-block-start: calc(var(--bar) + 1em); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 34em; display: flex; align-items: center; gap: 0.8em; padding: 0.6em 1.1em; pointer-events: auto; background: var(--sod-panel); border: 1px solid var(--sod-border); border-radius: 4px; }
+.sod-status > .sod-icon { inline-size: 1.5em; block-size: 1.5em; color: var(--sod-highlight); }
+.sod-timeline { inline-size: min(44em, 100% - 2em); inset-inline: 1em; flex-wrap: nowrap; }
+.sod-timeline .sod-slider-row { flex: 1; grid-template-columns: minmax(8em, 1fr) 4em; }
+.sod-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin-block: 0.7em; }

@@ -43,6 +43,10 @@ export interface HudOptions extends Services {
   names?: (player: number) => string | undefined;
   /** In-match chat and the reconnect banner. */
   online?: OnlineApi;
+  /** A recorded match: its length, and the way to any moment of it. */
+  replay?: { ticks: number; seek(tick: number): void };
+  /** Shows the match that just ended again. */
+  onReplay?: () => void;
   onQuit: () => void;
   onRestart?: () => void;
 }

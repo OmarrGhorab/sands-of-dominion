@@ -19,6 +19,7 @@ const world = await createWorldRenderer(document.querySelector<HTMLElement>("#wo
   quality: (query.get("quality") ?? "medium") as Quality,
   colorblind: query.has("colorblind"),
   reducedMotion: query.has("calm"),
+  sharpness: number("sharpness", 1),
 });
 declare global { interface Window { world: World } }
 window.world = world;

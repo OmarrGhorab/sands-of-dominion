@@ -1,7 +1,9 @@
 import { batch, signal } from "@preact/signals";
 import type { GameLink } from "../../game/contract";
+import { engineVersion } from "../../simulation/load";
+import type { Recorded, Recording } from "../../simulation/protocol";
 import {
-  OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type LeaderboardRow, type MatchRow, type OnlineApi, type Room, type RoomMode,
+  OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type LeaderboardRow, type MatchRow, type OnlineApi, type Room, type RoomMode,
   type RoomSeat, type RoomSettings, type RoomSummary,
 } from "../contract";
 import { Api } from "./api";
@@ -15,9 +17,6 @@ const CHAT_KEPT = 200;
 /** Remembers that this browser has a session, so that strangers cause no failing request on every visit. */
 const SIGNED_IN = "sod.online.signed-in";
 
-export interface Invitation { from: wire.Person; code: string; room: string }
-export interface MatchOver { id: string; result: wire.MatchResult }
-
 /** The server behind the multiplayer screens. Everything beyond `OnlineApi` is for screens that want more. */
 export class Online implements OnlineApi {
   readonly connection = signal<ConnectionState>("offline");
@@ -29,19 +28,16 @@ export class Online implements OnlineApi {
 
   /** Milliseconds to the server and back. */
   readonly latency = signal<number | undefined>(undefined);
-  /** Pause, votes and missing players of the current match. */
   readonly matchState = signal<wire.MatchState | undefined>(undefined);
-  /** The seconds by which a watched match is behind, 0 for a player. */
   readonly delay = signal(0);
-  /** How the last match ended. */
-  readonly matchOver = signal<MatchOver | undefined>(undefined);
+  readonly matchOver = signal<{ id: string; result: wire.MatchResult } | undefined>(undefined);
   readonly invitations = signal<readonly Invitation[]>([]);
   /** Counts up whenever the list of friends should be loaded again. */
   readonly friendsChanged = signal(0);
 
   readonly api: Api;
   readonly #socket: Socket;
-  readonly #listeners = new Set<(link: GameLink) => void>();
+  readonly #listeners = new Set<(link: GameLink, match: wire.MatchInfo) => void>();
   #link: OnlineLink | undefined;
   /** A match that waits for this player to return. */
   #waiting: wire.MatchInfo | undefined;
@@ -106,13 +102,17 @@ export class Online implements OnlineApi {
     if (occupant?.kind === "human") await this.#socket.request({ type: "kick", user: occupant.user });
   }
   invite(friend: string): Promise<void> { return this.#socket.request({ type: "invite", user: friend }); }
+  async answerInvitation(invitation: Invitation, accept: boolean): Promise<void> {
+    this.invitations.value = this.invitations.peek().filter((one) => one !== invitation);
+    if (accept) await this.joinRoom(invitation.code);
+  }
   startMatch(): Promise<void> { return this.#socket.request({ type: "start" }); }
 
   findRanked(): Promise<void> { return this.findMatch("1v1", true); }
   findMatch(mode: wire.Mode, ranked: boolean): Promise<void> { return this.#socket.request({ type: "join_queue", mode, ranked }); }
   stopSearching(): Promise<void> { return this.#socket.request({ type: "leave_queue" }); }
 
-  onMatch(listener: (link: GameLink) => void): () => void {
+  onMatch(listener: (link: GameLink, match: wire.MatchInfo) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
@@ -127,8 +127,8 @@ export class Online implements OnlineApi {
     if (waiting) this.#open(waiting);
   }
 
-  sendChat(text: string, channel?: wire.Channel): Promise<void> {
-    return this.#socket.request({ type: "chat", channel: channel ?? (this.#link?.active && this.#link.info.you !== null ? "match" : this.#room ? "room" : "lobby"), text });
+  sendChat(text: string, allies = false): Promise<void> {
+    return this.#socket.request({ type: "chat", channel: this.#link?.active && this.#link.info.you !== null ? (allies ? "team" : "match") : this.#room ? "room" : "lobby", text });
   }
 
   async friends(): Promise<readonly Friend[]> {
@@ -162,6 +162,12 @@ export class Online implements OnlineApi {
     });
   }
 
+  async replay(match: string): Promise<Recording> {
+    const file = JSON.parse(await this.api.replay(match)) as { engine: string; config: number[]; ticks: number; commands: [number, number, number[]][] };
+    if (file.engine !== await engineVersion()) throw new OnlineError("version_mismatch");
+    return { start: { config: file.config }, ticks: file.ticks, commands: file.commands.map(([tick, player, words]): Recorded => [tick, player, ...words]) };
+  }
+
   #room: wire.Room | undefined;
 
   async #enter({ profile }: wire.Session): Promise<void> {
@@ -193,7 +199,7 @@ export class Online implements OnlineApi {
       case "welcome": return this.#welcome(message);
       case "room": return this.#setRoom(message.room);
       case "room_left": return this.#setRoom(undefined);
-      case "chat": return this.#hear(message.from.name, message.text);
+      case "chat": return this.#hear(message.from.name, message.text, message.channel === "team");
       case "queue": this.searching.value = true; return;
       case "queue_left": this.searching.value = false; return;
       case "match_found":
@@ -204,9 +210,10 @@ export class Online implements OnlineApi {
       case "match_ended":
         this.matchOver.value = { id: message.id, result: message.result };
         if (this.#waiting?.id === message.id) this.#wait(undefined);
+        this.#rated(message.result);
         if (this.#link?.info.id === message.id) { this.#link.ended = true; this.matchState.value = undefined; }
         return;
-      case "invitation": this.invitations.value = [...this.invitations.peek(), { from: message.from, code: message.code, room: message.room }]; return;
+      case "invitation": this.invitations.value = [...this.invitations.peek(), { from: message.from.name, code: message.code, room: message.room }]; return;
       case "presence":
       case "friends_changed": this.friendsChanged.value++; return;
       // The screens read achievements from `matchOver` and the profile. `done` and answers to requests end in the socket.
@@ -240,8 +247,16 @@ export class Online implements OnlineApi {
     this.chat.value = [];
   }
 
-  #hear(from: string, text: string): void {
-    this.chat.value = [...this.chat.peek().slice(1 - CHAT_KEPT), { id: crypto.randomUUID(), from, text, at: Date.now() }];
+  /** Only the match of this player carries a rating for this player. */
+  #rated({ players }: wire.MatchResult): void {
+    const you = this.#link?.info.you;
+    const rating = players.find(({ slot }) => slot === you)?.rating;
+    const account = this.account.peek();
+    if (rating && account) this.account.value = { ...account, rating: rating.after };
+  }
+
+  #hear(from: string, text: string, allies: boolean): void {
+    this.chat.value = [...this.chat.peek().slice(1 - CHAT_KEPT), { id: crypto.randomUUID(), from, text, at: Date.now(), ...(allies ? { allies } : {}) }];
   }
 
   #open(info: wire.MatchInfo): void {
@@ -257,7 +272,7 @@ export class Online implements OnlineApi {
       leave: () => this.#leave(link),
     });
     this.#link = link;
-    for (const listener of this.#listeners) listener(link);
+    for (const listener of this.#listeners) listener(link, info);
   }
 
   #leave(link: OnlineLink): void {

@@ -65,13 +65,53 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
-      - run: npm run e2e:interface
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: browser-results
+          name: client
+          path: client/dist
+          if-no-files-found: error
+
+  # Without a graphics card every picture costs seconds, so the suites run side by side, each on a machine of its own.
+  browser:
+    needs: client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: game
+            run: npx playwright test game.spec.ts
+          - suite: renderer
+            run: npx playwright test renderer.spec.ts --workers=1
+          - suite: interface
+            run: npm run e2e:interface
+    name: browser (${{ matrix.suite }})
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulation
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          name: client
+          path: client/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-${{ matrix.suite }}
           path: client/test-results
           if-no-files-found: ignore
 
@@ -123,6 +163,10 @@ jobs:
         working-directory: client
       - name: The browser's network client works with the server
         run: scripts/client-test.sh
+      - run: npm run build && npx playwright install --with-deps chromium
+        working-directory: client
+      - name: Two browsers play a match against each other
+        run: scripts/play-test.sh
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-audit }
       - name: No known vulnerabilities in the dependencies

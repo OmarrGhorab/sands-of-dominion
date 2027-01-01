@@ -2,11 +2,11 @@ import { useSignal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BUILDINGS } from "../../generated/data";
-import { Reject, ViewHeaderRecord } from "../../generated/interface";
+import { Controller, Reject, ViewHeaderRecord } from "../../generated/interface";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, Panel, ScrollArea, TextField, Toast } from "../components";
+import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, Panel, ScrollArea, Segmented, TextField, Toast } from "../components";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
 import { useObjectives } from "./Panels";
@@ -128,6 +128,7 @@ export function PauseMenu(): JSX.Element | null {
         {saves && <><Button size="large" icon="save" onClick={() => { menu.value = "save"; }}>{text.t("menu.save")}</Button><Button size="large" icon="load" onClick={() => { menu.value = "load"; }}>{text.t("menu.load")}</Button></>}
         <Button size="large" icon="settings" onClick={() => { menu.value = "settings"; }}>{text.t("menu.settings")}</Button>
         {onRestart && <Button size="large" icon="history" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
+        {online && !model.spectating && !online.matchState.value?.loading && <Button size="large" icon="command.pause" disabled={online.matchState.value?.votes.includes(model.viewer)} onClick={() => { void online.votePause(!online.matchState.peek()?.paused); close(); }}>{text.t(online.matchState.value?.paused ? "match.resume" : "match.pause")}</Button>}
         {online && !model.spectating && <Button size="large" icon="command.rally" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>}
         <Button size="large" icon="back" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
       </div>
@@ -139,18 +140,21 @@ export function PauseMenu(): JSX.Element | null {
 const NO_TEAM = 255;
 
 export function Results(): JSX.Element | null {
-  const { model, audio, onQuit, onRestart, localization: text, nameOf } = useHud();
+  const { model, audio, online, onQuit, onRestart, onReplay, localization: text, nameOf } = useHud();
   const me = useMe();
   const closed = useSignal(false);
   const winner = model.view ? ViewHeaderRecord.winnerTeam(model.view.words, 0) : NO_TEAM;
   const decided = winner >= 0 && winner < NO_TEAM;
-  const won = decided && me?.team === winner;
-  const over = !!me && (decided || (!me.alive && !model.spectating));
+  // The server also ends matches that nobody won in the world itself, by time or because everybody left.
+  const result = online?.matchOver.value?.result;
+  const mine = result?.players.find(({ slot }) => slot === model.viewer);
+  const won = mine ? mine.outcome === "victory" : decided && me?.team === winner;
+  const over = !!me && (decided || result !== undefined || (!me.alive && !model.spectating));
   useEffect(() => { if (over && !model.spectating) audio.setMood(won ? "victory" : "defeat"); }, [over]);
   if (!over || closed.value) return null;
-  const title = model.spectating ? "results.over" : won ? "results.victory" : "results.defeat";
+  const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
-    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onRestart && <Button icon="history" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
       <p class="sod-results-lead">{text.t(`${title}.info`)}</p>
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
@@ -165,24 +169,31 @@ export function Results(): JSX.Element | null {
           </tbody>
         </table>
       </div>
+      {mine?.rating && <p>{text.t("results.rating", { before: mine.rating.before, after: mine.rating.after })}</p>}
       <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>
     </Dialog>
   );
 }
 
 export function MatchChat(): JSX.Element | null {
-  const { online, localization: text } = useHud();
+  const { online, model, localization: text } = useHud();
   const [open, setOpen] = useState(false);
+  const [allies, setAllies] = useState(false);
+  const [read, setRead] = useState(0);
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLLIElement>(null);
   const messages = online?.chat.value ?? [];
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [messages.length, open]);
+  useEffect(() => { if (open) setRead(messages.length); }, [messages.length, open]);
   if (!online) return null;
-  const send = (): void => { if (draft.trim()) { void online.sendChat(draft.trim()); setDraft(""); } };
+  const players = model.players();
+  const team = players.find(({ id }) => id === model.viewer)?.team;
+  const hasAllies = players.some((player) => player.id !== model.viewer && player.team === team && player.controller === Controller.human);
+  const send = (): void => { if (draft.trim()) { void online.sendChat(draft.trim(), allies && hasAllies); setDraft(""); } };
   return (
     <div class="sod-chat">
-      <IconButton icon="chat" label={text.t("chat.title")} toggle active={open} onClick={() => setOpen(!open)} />
-      {open && <Panel label={text.t("chat.title")}><ScrollArea label={text.t("chat.title")}><ul class="sod-chat-list">{messages.map((message) => <li key={message.id} class={message.system ? "is-system" : ""}>{!message.system && <strong>{message.from}</strong>} <bdi>{message.text}</bdi></li>)}<li ref={end} aria-hidden="true" /></ul></ScrollArea><TextField label={text.t("chat.write")} hideLabel placeholder={text.t("chat.write")} value={draft} onInput={setDraft} onSubmit={send} maxLength={200} /></Panel>}
+      <IconButton icon="chat" label={text.t("chat.title")} toggle active={open} badge={open ? undefined : Math.max(0, messages.length - read)} onClick={() => setOpen(!open)} />
+      {open && <Panel label={text.t("chat.title")}><ScrollArea label={text.t("chat.title")}><ul class="sod-chat-list">{messages.map((message) => <li key={message.id} class={message.system ? "is-system" : ""}>{!message.system && <strong>{message.from}{message.allies && ` (${text.t("chat.allies")})`}</strong>} <bdi>{message.text}</bdi></li>)}<li ref={end} aria-hidden="true" /></ul></ScrollArea>{hasAllies && <Segmented label={text.t("chat.to")} hideLabel value={allies ? "allies" : "everyone"} options={(["everyone", "allies"] as const).map((value) => ({ value, label: text.t(`chat.${value}`) }))} onChange={(value) => setAllies(value === "allies")} />}<TextField label={text.t("chat.write")} hideLabel placeholder={text.t("chat.write")} value={draft} onInput={setDraft} onSubmit={send} maxLength={200} /></Panel>}
     </div>
   );
 }

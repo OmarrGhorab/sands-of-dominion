@@ -15,7 +15,7 @@ test.describe.configure({ timeout: 240_000 });
 test.beforeAll(async () => {
   server = await createServer({ server: { port: 0 }, logLevel: "error" });
   await server.listen();
-  bench = `http://localhost:${(server.httpServer!.address() as AddressInfo).port}/dev/renderer.html?bare&quality=low`;
+  bench = `http://localhost:${(server.httpServer!.address() as AddressInfo).port}/dev/renderer.html?bare&quality=low&sharpness=0.5`;
 });
 test.afterAll(() => server.close());
 

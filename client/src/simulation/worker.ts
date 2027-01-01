@@ -1,7 +1,7 @@
 import { Reject } from "../generated/interface";
+import { loadEngine } from "./load";
 import { Simulation } from "./module";
 import type { Recorded, Recording, Reply, Request, Start } from "./protocol";
-import wasmUrl from "../../../build/sod.wasm?url";
 
 const TICK_MS = 50;
 /** A view carries everything that happened since the last one, so fast matches need no more views than slow ones. */
@@ -13,10 +13,7 @@ const post = (reply: Reply, transfer: Transferable[] = []): void => postMessage(
 const answer = (id: number, value: unknown, transfer: Transferable[] = []): void => post({ kind: "answer", id, value }, transfer);
 
 let module: Promise<WebAssembly.Module> | undefined;
-const compile = (): Promise<WebAssembly.Module> => (module ??= fetch(wasmUrl).then(async (response) => {
-  if (!response.ok) throw new Error(`The simulation did not load (${response.status})`);
-  return WebAssembly.compile(await response.arrayBuffer());
-}));
+const compile = (): Promise<WebAssembly.Module> => (module ??= loadEngine().then((bytes) => WebAssembly.compile(bytes)));
 
 async function begin(start: Start): Promise<Simulation> {
   if ("save" in start) return Simulation.load(await compile(), start.save);
@@ -41,6 +38,7 @@ class Match {
   #speed = 1;
   #paused = false;
   #whole = true;
+  #jump: Promise<void> = Promise.resolve();
   #due = performance.now();
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -101,7 +99,10 @@ class Match {
   save(): Uint8Array<ArrayBuffer> { return this.#sim.save(); }
   record(): Recording { return this.#replay ?? { start: this.#start, commands: this.#commands, ticks: this.#tick }; }
 
-  async seek(tick: number): Promise<void> {
+  /** One jump after the other: each replaces the world. */
+  seek(tick: number): Promise<void> { return (this.#jump = this.#jump.then(() => this.#seek(tick))); }
+
+  async #seek(tick: number): Promise<void> {
     clearTimeout(this.#timer);
     const goal = Math.max(0, Math.min(tick, this.#replay?.ticks ?? 0));
     const from = this.#checkpoints.filter((one) => one.tick <= goal).at(-1);
