@@ -126,15 +126,15 @@ function Editor({ state }: { state: State }): JSX.Element {
   const erase: Tool = { kind: "erase" };
   return (
     <main class="sod-hud sod-editor">
-      <ToolOptions state={state} />
+      <div class="sod-bottom"><ToolOptions state={state} /></div>
       <div class="sod-console" data-tips-above>
         <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={() => []} onOrder={() => undefined} /></Panel>
         <Panel class="sod-center">
           <Tabs label={text.t("editor.tools")} tabs={PAGES.map(({ id, label, icon }) => ({ id, label: text.t(label), icon }))} value={page.value} onChange={(next) => { page.value = next; tool.value = undefined; placement.cancel(); }}><Palette state={state} /></Tabs>
         </Panel>
-        <Panel class="sod-lord sod-editor-map">
+        <Panel class="sod-editor-map">
           <h2><bdi>{title.value}</bdi>{session.changed.value && " *"}</h2>
-          <div class="sod-lord-buttons">
+          <div>
             <IconButton icon="history" mirror label={text.t("editor.undo")} disabled={!session.canUndo.value} onClick={() => session.undo()} />
             <IconButton icon="command.demolish" label={text.t("editor.erase")} toggle active={same(tool.value, erase)} onClick={() => { placement.cancel(); tool.value = same(tool.peek(), erase) ? undefined : erase; }} />
             <IconButton icon="objectives" label={text.t("editor.rules")} onClick={() => { window.value = "rules"; }} />

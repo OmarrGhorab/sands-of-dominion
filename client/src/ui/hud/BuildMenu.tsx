@@ -1,16 +1,17 @@
 import type { JSX } from "preact";
 import { BUILDINGS, type BuildingDef } from "../../generated/data";
 import type { PlayerInfo } from "../../input/model";
-import { CostLine, CostList, Icon, missing, ScrollArea, Tooltip } from "../components";
+import { CostLine, CostList, Icon, missing, Tabs, Tooltip } from "../components";
 import type { IconName } from "../icons";
-import { Row } from "./TopBar";
-import { useHud, useMe } from "./context";
+import { Row } from "./Stores";
+import { useHud } from "./context";
 
 export const CATEGORIES = ["castle", "industry", "farming", "town", "military", "siege"] as const;
-export const categoryIcon = (category: (typeof CATEGORIES)[number]): IconName => `category.${category}`;
+export type BuildCategory = (typeof CATEGORIES)[number];
+export const categoryIcon = (category: BuildCategory): IconName => `category.${category}`;
 
 /** The keep is placed by the map, so it is never offered. */
-const offered = (category: string): number[] => BUILDINGS.flatMap((def, kind) => (def.category === category && def.role !== "keep" ? [kind] : []));
+const offered = (category: BuildCategory): number[] => BUILDINGS.flatMap((def, kind) => (def.category === category && def.role !== "keep" ? [kind] : []));
 
 export function BuildingFacts({ def }: { def: BuildingDef }): JSX.Element {
   const { localization: text } = useHud();
@@ -24,19 +25,19 @@ export function BuildingFacts({ def }: { def: BuildingDef }): JSX.Element {
 }
 
 function Card({ kind, me, full }: { kind: number; me: PlayerInfo; full: boolean }): JSX.Element {
-  const { localization: text, placement, input, audio } = useHud();
+  const { localization: text, placement, panel, audio } = useHud();
   const def = BUILDINGS[kind]!;
   const locked = full || missing(def.cost, me.goods).length > 0;
-  const active = placement.state.value?.kind === kind;
   const choose = (): void => {
     if (locked) { audio.play("denied"); return; }
     audio.play("click");
-    input.aim(undefined);
-    if (active) placement.cancel(); else placement.begin(kind);
+    // Out of the bag and into the hand: the world has to be in sight again.
+    panel.value = undefined;
+    placement.begin(kind);
   };
   return (
     <Tooltip content={() => <><h3>{text.building(kind)}</h3><p>{text.buildingInfo(kind)}</p><CostList cost={def.cost} stock={me.goods} /><BuildingFacts def={def} />{full && <p class="is-bad">{text.t("reject.limit")}</p>}</>}>
-      <button type="button" class={`sod-card${active ? " is-active" : ""}${locked ? " is-locked" : ""}`} aria-pressed={active} aria-disabled={locked || undefined} onClick={choose}>
+      <button type="button" class={`sod-card${locked ? " is-locked" : ""}`} aria-disabled={locked || undefined} onClick={choose}>
         <Icon name={`building.${def.key}`} /><strong>{text.building(kind)}</strong>
         {full ? <span class="sod-cost is-missing"><Icon name="lock" />{text.t("build.limit")}</span> : <CostLine cost={def.cost} stock={me.goods} />}
       </button>
@@ -44,15 +45,13 @@ function Card({ kind, me, full }: { kind: number; me: PlayerInfo; full: boolean 
   );
 }
 
-export function BuildMenu({ category }: { category: string }): JSX.Element | null {
-  const { model } = useHud();
-  const me = useMe();
-  if (!me) return null;
+export function Build({ me }: { me: PlayerInfo }): JSX.Element {
+  const { model, buildCategory, localization: text } = useHud();
   const built = new Map<number, number>();
   for (const { kind } of model.buildings((_, owner) => owner === me.id)) built.set(kind, (built.get(kind) ?? 0) + 1);
   return (
-    <ScrollArea horizontal class="sod-cards" key={category}>
-      {offered(category).map((kind) => <Card key={kind} kind={kind} me={me} full={(built.get(kind) ?? 0) >= (BUILDINGS[kind]!.limit ?? Infinity)} />)}
-    </ScrollArea>
+    <Tabs label={text.t("build.label")} tabs={CATEGORIES.map((category) => ({ id: category, label: text.t(`category.${category}`), icon: categoryIcon(category) }))} value={buildCategory.value} onChange={(category) => { buildCategory.value = category; }}>
+      <div class="sod-items">{offered(buildCategory.value).map((kind) => <Card key={kind} kind={kind} me={me} full={(built.get(kind) ?? 0) >= (BUILDINGS[kind]!.limit ?? Infinity)} />)}</div>
+    </Tabs>
   );
 }

@@ -3,7 +3,7 @@ export const ACTION_GROUPS = {
   camera: ["cameraUp", "cameraDown", "cameraLeft", "cameraRight", "rotateLeft", "rotateRight", "zoomIn", "zoomOut", "jumpToEvent"],
   army: ["attackMove", "patrol", "hold", "stop", "guard", "retreat", "cycleSelection", "selectArmy"],
   building: ["openBuild", "rotateBuilding", "demolish", "cycleOverlay"],
-  panels: ["economy", "military", "diplomacy", "research", "objectives", "performance"],
+  panels: ["inventory", "economy", "military", "diplomacy", "research", "objectives", "performance"],
   game: ["menu", "pause", "slower", "faster", "quickSave", "quickLoad"],
 } as const;
 export type Action = (typeof ACTION_GROUPS)[keyof typeof ACTION_GROUPS][number];
@@ -16,9 +16,9 @@ export type BindingPreset = "explorer" | "commander";
 
 const SHARED = {
   rotateLeft: ["KeyQ"], rotateRight: ["KeyE"], zoomIn: ["PageUp"], zoomOut: ["PageDown"], jumpToEvent: ["Space"],
-  guard: ["KeyG"], retreat: ["KeyZ"], cycleSelection: ["Tab"], selectArmy: ["Ctrl+KeyA"],
+  guard: ["KeyG"], retreat: ["KeyZ"], cycleSelection: ["KeyC"], selectArmy: ["Ctrl+KeyA"],
   openBuild: ["KeyB"], rotateBuilding: ["KeyR"], demolish: ["Delete"], cycleOverlay: ["KeyV"],
-  economy: ["F1"], military: ["F2"], diplomacy: ["F3"], research: ["F4"], objectives: ["KeyO"], performance: ["Shift+F3"],
+  inventory: ["Tab", "KeyI"], economy: ["F1"], military: ["F2"], diplomacy: ["F3"], research: ["F4"], objectives: ["KeyO"], performance: ["Shift+F3"],
   menu: ["Escape"], slower: ["Minus", "NumpadSubtract"], faster: ["Equal", "NumpadAdd"], quickSave: ["F5"], quickLoad: ["F9"],
 } as const;
 
@@ -27,6 +27,16 @@ export function defaultBindings(preset: BindingPreset): Bindings {
   return preset === "explorer"
     ? { ...SHARED, cameraUp: ["KeyW", "ArrowUp"], cameraDown: ["KeyS", "ArrowDown"], cameraLeft: ["KeyA", "ArrowLeft"], cameraRight: ["KeyD", "ArrowRight"], attackMove: ["KeyF"], patrol: ["KeyT"], hold: ["KeyH"], stop: ["KeyX"], pause: ["KeyP", "Pause"] }
     : { ...SHARED, cameraUp: ["ArrowUp"], cameraDown: ["ArrowDown"], cameraLeft: ["ArrowLeft"], cameraRight: ["ArrowRight"], attackMove: ["KeyA"], patrol: ["KeyP"], hold: ["KeyH"], stop: ["KeyS"], pause: ["Pause", "Backquote"] };
+}
+
+/** Bindings from an earlier visit. An action that is new since then takes its default keys from whatever held them. */
+export function restoreBindings(saved: Partial<Bindings>, preset: BindingPreset): Bindings {
+  const defaults = defaultBindings(preset);
+  const taken = new Set(ACTIONS.filter((action) => !saved[action]).flatMap((action) => defaults[action]));
+  return Object.fromEntries(ACTIONS.map((action) => {
+    const kept = saved[action]?.filter((key) => !taken.has(key));
+    return [action, !kept || (!kept.length && saved[action]?.length) ? defaults[action] : kept];
+  })) as Record<Action, readonly Chord[]>;
 }
 
 type KeyPress = Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;

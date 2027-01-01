@@ -56,7 +56,7 @@ export function IconButton({ icon, label, info, onClick, keys, showKeys, active,
       <button type="button" class={`sod-icon-button sod-${size}${active ? " is-active" : ""}${danger ? " is-danger" : ""}`} aria-pressed={toggle ? !!active : undefined} aria-disabled={disabled || undefined}
         onClick={(event) => { if (disabled) { audio.play("denied"); return; } audio.play("click"); onClick(event); }}>
         <Icon name={icon} mirror={mirror ?? false} /><span class="sod-hidden">{label}</span>
-        {showKeys && keys && <span class="sod-keys" dir="ltr">{keys}</span>}
+        {showKeys && keys && <span class="sod-keys" dir="ltr" aria-hidden="true">{keys}</span>}
         {!!badge && <span class="sod-badge">{badge}</span>}
       </button>
     </Tooltip>

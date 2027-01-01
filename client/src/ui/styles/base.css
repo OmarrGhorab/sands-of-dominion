@@ -14,17 +14,19 @@
 .sod-root:lang(ar) { font-family: "Almarai", "Alegreya Sans", sans-serif; line-height: 1.5; }
 .sod-root :where(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; padding: 0; }
 .sod-root :where(ul, ol) { list-style: none; }
-.sod-root :where(h1, h2, h3) { font-family: "Almendra", "Aref Ruqaa", serif; font-weight: 700; color: var(--sod-highlight); line-height: 1.15; }
-.sod-root:lang(ar) :where(h1, h2, h3) { font-family: "Aref Ruqaa", "Almendra", serif; line-height: 1.5; }
-.sod-root h2 { font-size: 1.5em; }
-.sod-root h3 { font-size: 1.25em; }
+.sod-root :where(h1, h2, h3) { font-weight: 700; color: var(--sod-highlight); line-height: 1.15; }
+.sod-root h1 { font-family: "Almendra", "Aref Ruqaa", serif; }
+.sod-root:lang(ar) h1 { font-family: "Aref Ruqaa", "Almendra", serif; line-height: 1.5; }
+.sod-root h2 { font-size: 1.3em; text-transform: uppercase; letter-spacing: 0.04em; }
+.sod-root h3 { font-size: 1.1em; text-transform: uppercase; letter-spacing: 0.04em; }
+.sod-root:lang(ar) :where(h2, h3) { letter-spacing: 0; line-height: 1.5; }
 .sod-root small { font-size: 0.875em; }
 .sod-root :where(button, input) { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; text-align: inherit; cursor: pointer; border-radius: var(--sod-radius); }
 .sod-root :where([aria-disabled="true"]) { cursor: not-allowed; }
 .sod-root *, .sod-root *::before, .sod-root *::after { box-sizing: border-box; }
 .sod-root em { font-style: normal; }
 
-/* One visible focus mark everywhere, readable on wood, brass and the world alike. */
+/* One visible focus mark everywhere, readable on glass and the world alike. */
 .sod-root :focus { outline: none; }
 .sod-root :focus-visible { outline: 3px solid var(--sod-highlight); outline-offset: 2px; box-shadow: 0 0 0 2px var(--sod-background); z-index: 1; }
 

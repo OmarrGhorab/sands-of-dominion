@@ -51,7 +51,7 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   await expect(rival.locator(".sod-chat-list")).toContainText("salam");
 
   // One vote only asks. With both, time stands still until both want to go on.
-  await host.locator(".sod-topbar").click({ position: { x: 5, y: 5 } });
+  await host.locator(".sod-day").click();
   await host.keyboard.press("Escape");
   await button(host, "Ask for a pause").click();
   await button(rival, "Ask for a pause").click();
@@ -115,7 +115,7 @@ test("a friend watches a castle hold out against the raiders", async ({ browser 
   await friend.getByRole("listitem").filter({ hasText: `Salma${suffix}` }).getByRole("button", { name: "Watch" }).click();
   await friend.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 60_000 });
   // Watching shows every realm and commands none.
-  await expect(friend.locator(".sod-center")).toContainText("Select a unit or a building to look at it.");
+  await expect(friend.locator(".sod-context")).toContainText("Select a unit or a building to look at it.");
   await expect(friend.locator(".sod-cards")).toHaveCount(0);
   const seen = (await match(friend)).tick;
   await expect.poll(async () => (await match(friend)).tick).toBeGreaterThan(seen + 20);

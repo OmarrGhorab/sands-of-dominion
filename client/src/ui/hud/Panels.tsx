@@ -1,37 +1,48 @@
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
-import { BUILDINGS, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { BUILDINGS, PERSONALITIES, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
 import { Controller, Diplomacy, Relation } from "../../generated/interface";
+import { chordLabel } from "../../input/bindings";
 import { FULL, isNomad, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, CostList, Dialog, Emblem, Icon, missing, ProgressBar, Segmented, Tooltip, UnitArt } from "../components";
+import { Button, CostLine, CostList, Emblem, Icon, IconButton, missing, Portrait, ProgressBar, ScrollArea, Segmented, Tabs, Tooltip, UnitArt } from "../components";
 import { technologyIcon, type IconName } from "../icons";
 import { RECKONING } from "../screens/skirmish";
-import { EconomyPanel } from "./Economy";
-import { Row } from "./TopBar";
+import { Build } from "./BuildMenu";
+import { Recruits } from "./BuildingPanel";
+import { Goods, People, Trade } from "./Economy";
+import { Row, Speed, Stores, Watching } from "./Stores";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
 
-function MilitaryPanel(): JSX.Element | null {
-  const { model, input, localization: text } = useHud();
-  const me = useMe();
-  if (!me) return null;
+/** Each kind of soldier the realm has. A click takes them in hand and goes there. */
+function ArmyList({ me }: { me: PlayerInfo }): JSX.Element {
+  const { model, input, panel, localization: text } = useHud();
   const army = [...Map.groupBy(model.units((kind, owner) => owner === me.id && UNITS[kind]!.class !== "civilian"), (unit) => unit.kind)].sort(([a], [b]) => a - b);
+  if (army.length === 0) return <p class="sod-empty">{text.t("military.none")}</p>;
+  const go = (act: () => void): void => { act(); input.focusSelection(); panel.value = undefined; };
+  return (
+    <>
+      <ul class="sod-army">
+        {army.map(([kind, units]) => {
+          const health = units.reduce((sum, unit) => sum + unit.hp, 0) / units.length;
+          const body = <><UnitArt kind={kind} /><strong>{text.unit(kind)}</strong><b class="sod-number">{text.number(units.length)}</b><ProgressBar thin label={text.t("unit.health")} value={health} max={FULL} /></>;
+          return <li key={kind}>{model.spectating ? <div class="sod-army-row">{body}</div> : <button type="button" class="sod-army-row" onClick={() => go(() => model.select(units.map((unit) => unit.id)))}>{body}</button>}</li>;
+        })}
+      </ul>
+      {!model.spectating && <Button size="small" icon="army" onClick={() => go(() => input.run("selectArmy"))}>{text.t("military.selectAll")}</Button>}
+    </>
+  );
+}
+
+function Army({ me }: { me: PlayerInfo }): JSX.Element {
+  const { model, localization: text } = useHud();
   return (
     <>
       <div class="sod-stat-row">
         {([["people.army", me.army], ["military.upkeep", me.upkeep], ["military.kills", me.kills], ["military.losses", me.losses], ["military.buildingsLost", me.buildingsLost]] as const).map(([label, value]) => <div key={label} class="sod-stat"><b class="sod-number">{text.number(value)}</b><span>{text.t(label)}</span></div>)}
       </div>
-      {army.length === 0 ? <p class="sod-empty">{text.t("military.none")}</p> : (
-        <ul class="sod-army">
-          {army.map(([kind, units]) => {
-            const health = units.reduce((sum, unit) => sum + unit.hp, 0) / units.length;
-            const body = <><UnitArt kind={kind} /><strong>{text.unit(kind)}</strong><b class="sod-number">{text.number(units.length)}</b><ProgressBar thin label={text.t("unit.health")} value={health} max={FULL} /></>;
-            return <li key={kind}>{model.spectating ? <div class="sod-army-row">{body}</div> : <button type="button" class="sod-army-row" onClick={() => { model.select(units.map((unit) => unit.id)); input.focusSelection(); }}>{body}</button>}</li>;
-          })}
-        </ul>
-      )}
-      {!model.spectating && army.length > 0 && <Button icon="army" onClick={() => input.run("selectArmy")}>{text.t("military.selectAll")}</Button>}
+      {!model.spectating && BUILDINGS.map((def, kind) => def.trains && <Recruits key={def.key} kind={kind} me={me} />)}
     </>
   );
 }
@@ -71,11 +82,9 @@ function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: Player
   );
 }
 
-function DiplomacyPanel(): JSX.Element | null {
+function Neighbours({ me }: { me: PlayerInfo }): JSX.Element {
   const { model, localization: text } = useHud();
-  const me = useMe();
   const [gift, setGift] = useState<number>(100);
-  if (!me) return null;
   // Nobody makes friends under the reckoning. What counts there is who stands where.
   if (model.reckoning !== undefined) {
     return (
@@ -114,10 +123,8 @@ function Technology({ def, id, me, hasPlace }: { def: TechnologyDef; id: number;
   );
 }
 
-function ResearchPanel(): JSX.Element | null {
+function Research({ me }: { me: PlayerInfo }): JSX.Element {
   const { model, localization: text } = useHud();
-  const me = useMe();
-  if (!me) return null;
   return (
     <div class="sod-columns is-wide">
       {(["school", "military_academy"] as const).map((place) => {
@@ -136,31 +143,48 @@ export function useObjectives(): readonly Objective[] {
   if (objectives) return objectives.value;
   return model.players().filter((player) => me && player.team !== me.team).map((player) => ({ id: String(player.id), text: isNomad(player) ? text.t("objective.raids", { n: player.score, limit: RAIDS.waves }) : text.t("objective.defeat", { name: nameOf(player) }), done: !player.alive }));
 }
-function ObjectivesPanel(): JSX.Element {
+function Goals(): JSX.Element {
   const { localization: text } = useHud();
   const goals = useObjectives();
   if (!goals.length) return <p class="sod-empty">{text.t("objective.none")}</p>;
   return <ul class="sod-goals">{goals.map((goal) => <li key={goal.id} class={goal.failed ? "is-failed" : goal.done ? "is-done" : ""}><span class="sod-checkbox-box"><Icon name={goal.failed ? "cross" : goal.done ? "check" : "objectives"} /></span><span>{goal.text}{goal.optional && <small>{text.t("objective.optional")}</small>}</span></li>)}</ul>;
 }
 
-const PANELS: Record<PanelName, { title: MessageKey; icon: IconName }> = {
-  economy: { title: "panel.economy", icon: "scales" }, people: { title: "panel.economy", icon: "scales" }, trade: { title: "panel.economy", icon: "scales" }, military: { title: "panel.military", icon: "army" },
-  diplomacy: { title: "panel.diplomacy", icon: "diplomacy" }, research: { title: "panel.research", icon: "research" }, objectives: { title: "panel.objectives", icon: "objectives" },
-};
+const SECTIONS: readonly { id: PanelName; label: MessageKey; icon: IconName }[] = [
+  { id: "build", label: "panel.build", icon: "building.keep" }, { id: "military", label: "panel.military", icon: "army" }, { id: "economy", label: "panel.goods", icon: "storage" }, { id: "people", label: "panel.people", icon: "population" },
+  { id: "trade", label: "panel.trade", icon: "trade" }, { id: "diplomacy", label: "panel.diplomacy", icon: "diplomacy" }, { id: "research", label: "panel.research", icon: "research" }, { id: "objectives", label: "panel.objectives", icon: "objectives" },
+];
+const CONTENT: Record<PanelName, (props: { me: PlayerInfo }) => JSX.Element> = { build: Build, military: Army, economy: Goods, people: People, trade: Trade, diplomacy: Neighbours, research: Research, objectives: Goals };
+const TAX_WORDS = ["lord.tax.0", "lord.tax.1", "lord.tax.2", "lord.tax.3", "lord.tax.4"] as const;
 
-const STANDINGS: { title: MessageKey; icon: IconName } = { title: "panel.standings", icon: "trophy" };
-
-/** The one open information window. The world stays playable behind it. */
-export function PanelWindow(): JSX.Element | null {
-  const { panel, model, localization: text } = useHud();
+/**
+ * The bag: everything a ruler manages, over the whole screen, so that the world is free of panels while it is closed.
+ * What the realm has stands on one side, its ruler and army on the other, and what can be chosen in between.
+ */
+export function Bag(): JSX.Element | null {
+  const { model, panel, settings, localization: text, nameOf } = useHud();
+  const me = useMe();
+  const box = useRef<HTMLDivElement>(null);
   const open = panel.value;
-  if (!open) return null;
-  const { title, icon } = open === "diplomacy" && model.reckoning !== undefined ? STANDINGS : PANELS[open];
+  useEffect(() => { if (open) box.current?.focus({ preventScroll: true }); }, [open === undefined]);
+  if (!open || !me) return null;
+  const Content = CONTENT[open];
+  const tabs = SECTIONS.filter(({ id }) => !model.spectating || (id !== "build" && id !== "trade")).map(({ id, label, icon }) => (id === "diplomacy" && model.reckoning !== undefined ? { id, label: text.t("panel.standings"), icon: "trophy" as const } : { id, label: text.t(label), icon }));
   return (
-    <div class="sod-panel-window">
-      <Dialog key={title} modal={false} size={open === "objectives" ? "small" : "large"} title={text.t(title)} icon={icon} onClose={() => { panel.value = undefined; }}>
-        {open === "economy" || open === "people" || open === "trade" ? <EconomyPanel tab={open} /> : open === "military" ? <MilitaryPanel /> : open === "diplomacy" ? <DiplomacyPanel /> : open === "research" ? <ResearchPanel /> : <ObjectivesPanel />}
-      </Dialog>
+    <div ref={box} class="sod-bag" role="dialog" aria-label={text.t("action.inventory")} tabIndex={-1} onKeyDown={(event) => {
+      // The bag itself has the focus after it opens, so that its key also closes it. The arrows lead inside.
+      if (event.target !== box.current || !event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      box.current!.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
+    }}>
+      <Tabs label={text.t("action.inventory")} tabs={tabs} value={open} onChange={(next) => { panel.value = next; }}><ScrollArea key={open} label={text.t("action.inventory")}><Content me={me} /></ScrollArea></Tabs>
+      <div class="sod-bag-tools"><Speed /><IconButton icon="cross" label={text.t("close")} keys={chordLabel(settings.signal.value.bindings.inventory[0])} showKeys onClick={() => { panel.value = undefined; }} /></div>
+      <section class="sod-bag-stores"><ScrollArea><Watching /><h3>{text.t("resource.stock")}</h3><Stores me={me} /></ScrollArea></section>
+      <section class="sod-bag-ruler"><ScrollArea>
+        <div class="sod-lord-portrait"><Portrait ruler={me.controller === Controller.computer ? PERSONALITIES[me.personality]! : "player"} /></div>
+        <h3>{nameOf(me)}</h3><p class="sod-second">{text.t("lord.status", { count: me.army, tax: text.t(TAX_WORDS[me.tax] ?? TAX_WORDS[2]) })}</p>
+        <ArmyList me={me} />
+      </ScrollArea></section>
     </div>
   );
 }

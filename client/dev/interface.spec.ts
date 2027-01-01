@@ -1,16 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
-import { BUILDINGS } from "../src/generated/data";
+import { BUILDINGS, GOODS } from "../src/generated/data";
 import { Command, EventKind } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
-import { Localization, type Language } from "../src/localization";
+import { Localization, type Language, type MessageKey } from "../src/localization";
+import { PALETTES, type SettingsStore } from "../src/ui/settings";
 import { signal } from "@preact/signals";
 import type { FixtureMatch } from "./match";
 import type { FixtureOnline } from "./online";
 import type { Stage } from "./stage";
 import type { HudHandle } from "../src/ui";
 
-declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline } } }
+declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline; services: { settings: SettingsStore } } } }
 
 /** Every test runs in both languages and fails on any page error. */
 const test = base.extend<{ text: Localization; open: (query: string) => Promise<void> }>({
@@ -24,6 +25,8 @@ const test = base.extend<{ text: Localization; open: (query: string) => Promise<
   },
 });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** Its name ends with the number of offers waiting inside. */
+const bagButton = (page: Page, text: Localization) => page.getByRole("button", { name: new RegExp(`^${text.t("action.inventory")}`) });
 const sent = (page: Page): Promise<number[][]> => page.evaluate(() => window.workbench.match.sent);
 /** Screen position of an own unit of a kind. */
 const unitAt = (page: Page, kind: number): Promise<{ x: number; y: number }> => page.evaluate((wanted) => {
@@ -48,7 +51,7 @@ test("starts a skirmish from the menu and returns", async ({ page, open, text })
   await page.locator(".sod-opponent").first().getByRole("button", { name: /./ }).last().click();
   await expect(page.locator(".sod-opponent")).toHaveCount(1);
   await button(page, text.t("skirmish.start")).click();
-  await expect(page.locator(".sod-topbar")).toBeVisible();
+  await expect(page.locator(".sod-map")).toBeVisible();
   await page.keyboard.press("Escape");
   await button(page, text.t("menu.quit")).click();
   await page.getByRole("dialog").last().locator(".sod-danger, .is-danger").last().click();
@@ -58,19 +61,58 @@ test("starts a skirmish from the menu and returns", async ({ page, open, text })
 test("places buildings and explains what is missing", async ({ page, open, text }) => {
   await open("screen=hud");
   const card = (key: string) => page.locator(".sod-card", { hasText: text.building(BUILDINGS.findIndex((def) => def.key === key)) }).first();
+  const bag = page.getByRole("dialog", { name: text.t("action.inventory") });
+  await page.keyboard.press("Tab");
+  await expect(bag).toBeVisible();
   await page.getByRole("tab", { name: text.t("category.industry") }).click();
   await card("warehouse").click();
+  // Whatever is picked leaves the bag, and the world is in sight again.
+  await expect(bag).toHaveCount(0);
   await page.mouse.move(520, 330);
   await expect(page.locator(".sod-banner")).toBeVisible();
   await page.mouse.click(520, 330);
   // The tile, not only the order: the ground right beside it is taken, and there the ghost would rightly stay in hand.
   await expect.poll(async () => (await sent(page)).find((words) => words[0] === Command.build)?.slice(2, 4)).toEqual([41, 52]);
+  await bagButton(page, text).click();
   await page.getByRole("tab", { name: text.t("category.castle") }).click();
-  await card("great_tower").scrollIntoViewIfNeeded();
   await card("great_tower").hover();
   await expect(page.getByRole("tooltip")).toContainText("20");
   await card("great_tower").click({ force: true }); // Locked cards stay focusable but are marked disabled.
+  await expect(bag).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(bag).toHaveCount(0);
   await expect(page.locator(".sod-banner")).toHaveCount(0);
+});
+
+test("leaves the world free, and says only what runs short", async ({ page, open, text }) => {
+  await open("screen=hud");
+  for (const gone of [".sod-context", ".sod-bag", ".sod-resource"]) await expect(page.locator(gone)).toHaveCount(0);
+  // Everything that stays must leave at least nine tenths of the screen to the world.
+  const covered = await page.evaluate(() => [...document.querySelectorAll(".sod-start > *, .sod-end > *, .sod-pocket > *, .sod-bottom > *")].reduce((sum, node) => { const { width, height } = node.getBoundingClientRect(); return sum + width * height; }, 0) / (innerWidth * innerHeight));
+  expect(covered).toBeLessThan(0.1);
+  await page.evaluate(() => window.workbench.match.spend("water", 405));
+  await expect(page.locator(".sod-resource")).toContainText(text.good(GOODS.findIndex((good) => good.key === "water")));
+  await page.locator(".sod-resource").click();
+  await expect(page.getByRole("tab", { name: text.t("panel.goods") })).toHaveAttribute("aria-selected", "true");
+});
+
+test("walks through the bag by keyboard", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const tab = (key: MessageKey) => page.getByRole("tab", { name: text.t(key), exact: true });
+  await page.keyboard.press("KeyB");
+  await expect(tab("panel.build")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(tab("panel.build")).toBeFocused();
+  await page.keyboard.press(text.direction.value === "rtl" ? "ArrowLeft" : "ArrowRight");
+  await expect(tab("panel.military")).toBeFocused();
+  // Inside, Tab moves on instead of closing.
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".sod-bag")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sod-bag")).toHaveCount(0);
+  // It opens where it was closed.
+  await page.keyboard.press("KeyI");
+  await expect(tab("panel.military")).toHaveAttribute("aria-selected", "true");
 });
 
 test("selects and commands soldiers with mouse and keyboard", async ({ page, open, text }) => {
@@ -96,6 +138,11 @@ test("selects and commands soldiers with mouse and keyboard", async ({ page, ope
 
 test("recruits, sets taxes and closes the gate", async ({ page, open, text }) => {
   await open("screen=hud");
+  await page.keyboard.press("F2");
+  const range = page.locator(".sod-recruits").nth(1);
+  await range.locator(".sod-card").first().click();
+  await expect(range.locator(".sod-queue")).toBeVisible();
+  await page.keyboard.press("Escape");
   await select(page, "barracks");
   await page.locator(".sod-card.is-recruit").first().click();
   await expect(page.locator(".sod-queue")).toBeVisible();
@@ -105,15 +152,15 @@ test("recruits, sets taxes and closes the gate", async ({ page, open, text }) =>
   await button(page, text.t("building.closeGate")).click();
   await expect(button(page, text.t("building.openGate"))).toBeVisible();
   const words = await sent(page);
-  expect(words.map((one) => one[0])).toEqual([Command.recruit, Command.setTax, Command.toggleGate]);
-  expect(words[1]![1]).toBe(4);
+  expect(words.map((one) => one[0])).toEqual([Command.recruit, Command.recruit, Command.setTax, Command.toggleGate]);
+  expect(words[2]![1]).toBe(4);
 });
 
-test("opens every information window by key and trades", async ({ page, open, text }) => {
+test("opens every section by key and trades", async ({ page, open, text }) => {
   await open("screen=hud");
-  for (const [key, title] of [["F2", "panel.military"], ["F3", "panel.diplomacy"], ["F4", "panel.research"], ["KeyO", "panel.objectives"], ["F1", "panel.economy"]] as const) {
+  for (const [key, title] of [["F2", "panel.military"], ["F3", "panel.diplomacy"], ["F4", "panel.research"], ["KeyO", "panel.objectives"], ["F1", "panel.goods"]] as const) {
     await page.keyboard.press(key);
-    await expect(page.getByRole("dialog", { name: text.t(title) })).toBeVisible();
+    await expect(page.getByRole("tab", { name: text.t(title), exact: true })).toHaveAttribute("aria-selected", "true");
   }
   await page.getByRole("tab", { name: text.t("panel.trade") }).click();
   await button(page, text.t("trade.buy")).or(page.locator(".sod-trade li").first().getByRole("button").last()).first().click();
@@ -144,7 +191,7 @@ test("saves, renames, exports, deletes, imports and loads a game", async ({ page
   await page.locator("input[type=file]").setInputFiles(file);
   await expect(page.locator(".sod-save-list strong")).toHaveText("Second keep");
   await page.locator(".sod-save-list li .sod-primary").click();
-  await expect(page.locator(".sod-topbar")).toBeVisible();
+  await expect(page.locator(".sod-map")).toBeVisible();
 });
 
 test("changes language, keys and sliders from the keyboard", async ({ page, open, text }) => {
@@ -167,12 +214,25 @@ test("changes language, keys and sliders from the keyboard", async ({ page, open
   await expect(page.locator("#interface")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
 });
 
+test("recolors every screen at once", async ({ page, open, text }) => {
+  await open("screen=settings");
+  const color = () => page.locator(".sod-menu-item.is-primary, .sod-primary").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  const seen = [await color()];
+  for (const palette of ["olive", "turquoise"] as const) {
+    await page.getByRole("radio", { name: text.t(`palette.${palette}`) }).click();
+    await expect.poll(color).not.toBe(seen.at(-1));
+    seen.push(await color());
+  }
+  expect(new Set(seen).size).toBe(PALETTES.length);
+});
+
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
   await open("screen=hud&reckoning");
   const standing = page.locator(".sod-goal");
   await expect(standing).toContainText(text.t("standing.place", { place: 2, count: 10 }));
   await standing.click();
-  const table = page.getByRole("dialog", { name: text.t("panel.standings") });
+  const table = page.locator(".is-ranking");
+  await expect(page.getByRole("tab", { name: text.t("panel.standings") })).toHaveAttribute("aria-selected", "true");
   await expect(table.locator("li")).toHaveCount(10);
   await expect(table.locator("li").first()).toContainText(text.lord(3));
   await expect(table.locator("li").last()).toHaveClass(/is-defeated/);
@@ -207,7 +267,9 @@ test("signs in, opens a room, chats and starts an online match", async ({ page, 
   await expect(page.locator(".sod-room-chat")).toContainText("<b>salam</b>");
   await page.evaluate(() => window.workbench.online.setComputer(1, { personality: 1, difficulty: 2 }));
   await page.locator(".sod-room-actions .sod-primary").click();
-  await expect(page.locator(".sod-topbar")).toBeVisible();
+  await expect(page.locator(".sod-map")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".sod-bag")).toBeVisible();
   await expect(page.locator(".sod-speed")).toHaveCount(0);
 });
 
@@ -291,11 +353,12 @@ test("has no accessibility violations on any screen", async ({ page, open }) => 
     const { violations } = await audit(page);
     expect.soft(violations.map(({ id, nodes }) => `${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   }
-  for (const key of ["F1", "F2", "F3", "F4"]) {
+  for (const palette of PALETTES) for (const key of ["KeyB", "F1", "F2", "F3", "F4"]) {
     await open("screen=hud");
+    await page.evaluate((next) => window.workbench.services.settings.update({ palette: next }), palette);
     await page.keyboard.press(key);
     const { violations } = await audit(page);
-    expect.soft(violations.map(({ id, nodes }) => `${key}: ${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+    expect.soft(violations.map(({ id, nodes }) => `${palette} ${key}: ${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   }
 });
 
@@ -336,6 +399,7 @@ test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
   test("confirms a building before placing it", async ({ page, open, text }) => {
     await open("screen=hud");
+    await bagButton(page, text).tap();
     await page.getByRole("tab", { name: text.t("category.town") }).tap();
     await page.locator(".sod-card").first().tap();
     await page.touchscreen.tap(420, 300);

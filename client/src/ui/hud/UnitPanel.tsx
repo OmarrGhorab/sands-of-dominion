@@ -6,7 +6,7 @@ import { FULL, isHolding, type UnitInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
 import { Icon, IconButton, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
 import type { IconName } from "../icons";
-import { Row } from "./TopBar";
+import { Row } from "./Stores";
 import { useHud } from "./context";
 
 const FORMATIONS: readonly (keyof typeof Formation)[] = ["line", "column", "square", "wedge", "shieldWall", "loose", "defensive"];

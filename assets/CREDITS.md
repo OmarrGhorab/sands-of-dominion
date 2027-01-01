@@ -31,7 +31,6 @@ Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for 
 | --- | --- |
 | Icons, emblems, portraits, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
 | App icon | `client/public/icons` |
-| Wood grain behind the bars | `client/src/ui/styles/cedar.svg` |
 | Every sound effect and background sound, synthesized when the game starts using it | `client/src/audio/synth.ts` |
 | Music, composed while playing from the modes Rast, Hijaz, Ajam and Saba | `client/src/audio/music.ts` |
 

@@ -91,6 +91,7 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   await page.evaluate(() => window.sod.match.setSpeed(4));
   const houses = (await buildings(page, kindOf("house"))).length;
   await look(page, 46, 88);
+  await page.keyboard.press("Tab");
   await page.getByRole("tab", { name: "Town" }).click();
   await page.getByRole("button", { name: /^House/ }).click();
   let at = await tile(page, 44, 90);
@@ -100,6 +101,7 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   await expect.poll(async () => (await buildings(page, kindOf("house"))).every((house) => house.progress === 255), { timeout: 30_000 }).toBe(true);
 
   const walls = (await buildings(page, kindOf("sandstone_wall"))).length;
+  await page.getByRole("button", { name: "Inventory" }).click();
   await page.getByRole("tab", { name: "Castle" }).click();
   await page.getByRole("button", { name: /^Sandstone wall/ }).click();
   at = await tile(page, 42, 94);

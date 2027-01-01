@@ -12,6 +12,7 @@ import type { SaveStore } from "../../saves/store";
 import type { OnlineApi } from "../../network/contract";
 import type { Person } from "../../network/online/messages";
 import type { Services } from "../context";
+import type { BuildCategory } from "./BuildMenu";
 import type { Notices } from "./notices";
 
 export interface Objective { id: string; text: string; done: boolean; failed?: boolean; /** Optional goals do not decide the match. */ optional?: boolean }
@@ -59,7 +60,8 @@ export interface HudOptions extends Services {
   onAgain?: () => void;
 }
 
-export type PanelName = "economy" | "people" | "trade" | "military" | "diplomacy" | "research" | "objectives";
+/** A section of the bag. */
+export type PanelName = "build" | "economy" | "people" | "trade" | "military" | "diplomacy" | "research" | "objectives";
 
 export interface Hud extends HudOptions {
   model: MatchModel;
@@ -67,14 +69,14 @@ export interface Hud extends HudOptions {
   input: InputController;
   placement: PlacementController;
   notices: Notices;
+  /** The open section of the bag, or undefined while it is closed. */
   panel: Signal<PanelName | undefined>;
   menu: Signal<"closed" | "pause" | "save" | "load" | "settings">;
   showPerformance: Signal<boolean>;
-  buildCategory: Signal<string>;
-  /** Shows the build menu although something is selected. */
-  showBuild: Signal<boolean>;
+  buildCategory: Signal<BuildCategory>;
   saveGame(name: string, id?: string): Promise<void>;
-  togglePanel(panel: PanelName): void;
+  /** Opens the bag where it was closed last, or closes it. */
+  toggleBag(): void;
   nameOf(player: PlayerInfo): string;
   /** What a lord is known for, or the title a player has earned. */
   titleOf(player: PlayerInfo): string | undefined;

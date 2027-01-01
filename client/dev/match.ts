@@ -79,6 +79,8 @@ export class FixtureMatch implements GameLink, MatchClock {
   setPaused(paused: boolean): void { this.paused.value = paused; }
   raise(kind: number, x: number, y: number, a = 0, b = 0, player = ME): void { this.#events.push({ kind, player: player, a, b, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE }); }
   finish(team: number): void { this.#winner = team; this.#publish(); }
+  /** The player's stores shrink. */
+  spend(good: GoodKey, amount: number): void { this.#players[ME]![3 + GOODS.findIndex((one) => one.key === good)]! -= amount; this.#publish(); }
   /** The player's realm falls. */
   fall(place: number): void {
     const me = this.#players[ME]!;

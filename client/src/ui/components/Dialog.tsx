@@ -2,7 +2,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
 import type { IconName } from "../icons";
 import { Layer } from "./overlay";
-import { PanelTitle, Studs } from "./Panel";
+import { PanelTitle } from "./Panel";
 import { ScrollArea } from "./ScrollArea";
 
 const FOCUSABLE = "button, input, [tabindex]";
@@ -12,15 +12,13 @@ interface DialogProps {
   title: string;
   icon?: IconName;
   onClose?: (() => void) | undefined;
-  /** A modal blocks the game behind it. Panels such as the economy leave the world playable. */
-  modal?: boolean;
   size?: "small" | "medium" | "large";
   footer?: ComponentChildren;
   children: ComponentChildren;
 }
 
 /** A framed window. Takes focus when it opens, gives it back when it closes, and closes on Escape. */
-export function Dialog({ title, icon, onClose, modal = true, size = "medium", footer, children }: DialogProps): JSX.Element {
+export function Dialog({ title, icon, onClose, size = "medium", footer, children }: DialogProps): JSX.Element {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,7 +32,7 @@ export function Dialog({ title, icon, onClose, modal = true, size = "medium", fo
       event.preventDefault();
       event.stopPropagation();
       onClose();
-    } else if (event.key === "Tab" && modal) {
+    } else if (event.key === "Tab") {
       const nodes = focusable(box.current!);
       const edge = event.shiftKey ? nodes[0] : nodes.at(-1);
       if (document.activeElement === edge || document.activeElement === box.current) {
@@ -43,13 +41,13 @@ export function Dialog({ title, icon, onClose, modal = true, size = "medium", fo
       }
     }
   };
-  const window = (
-    <div ref={box} role="dialog" aria-modal={modal || undefined} aria-labelledby={id} tabIndex={-1} class={`sod-window sod-${size}`} onKeyDown={onKeyDown}>
-      <Studs />
-      <PanelTitle title={title} id={id} {...(icon ? { icon } : {})} onClose={onClose} />
-      <ScrollArea class="sod-window-body">{children}</ScrollArea>
-      {footer && <footer class="sod-window-footer">{footer}</footer>}
-    </div>
+  return (
+    <Layer><div class="sod-veil">
+      <div ref={box} role="dialog" aria-modal aria-labelledby={id} tabIndex={-1} class={`sod-window sod-${size}`} onKeyDown={onKeyDown}>
+        <PanelTitle title={title} id={id} {...(icon ? { icon } : {})} onClose={onClose} />
+        <ScrollArea class="sod-window-body">{children}</ScrollArea>
+        {footer && <footer class="sod-window-footer">{footer}</footer>}
+      </div>
+    </div></Layer>
   );
-  return modal ? <Layer><div class="sod-veil">{window}</div></Layer> : window;
 }

@@ -5,7 +5,7 @@ import { ACTION_GROUPS, chordLabel, chordOf, defaultBindings, rebind, type Actio
 import type { Language, MessageKey } from "../../localization";
 import { Button, Segmented, Slider, Tabs, Toggle, type Tab } from "../components";
 import { useServices } from "../context";
-import { VOLUMES } from "../settings";
+import { PALETTES, VOLUMES, type Palette } from "../settings";
 
 type Page = "general" | "graphics" | "audio" | "controls" | "accessibility";
 const QUALITIES: readonly Quality[] = ["auto", "low", "medium", "high"];
@@ -79,6 +79,7 @@ export function SettingsView(): JSX.Element {
     <Tabs vertical label={text.t("settings.title")} tabs={tabs} value={page} onChange={setPage} class="sod-settings">
       {page === "general" && <>
         <Segmented label={text.t("settings.language")} value={value.language} options={[{ value: "en", label: "English" }, { value: "ar", label: "العربية" }]} onChange={(language: Language) => settings.update({ language })} />
+        <Segmented label={text.t("settings.palette")} value={value.palette} options={PALETTES.map((palette) => ({ value: palette, label: text.t(`palette.${palette}`), art: <i class="sod-palette" data-palette={palette} /> }))} onChange={(palette: Palette) => settings.update({ palette })} />
         <Toggle label={text.t("settings.hints")} info={text.t("settings.hints.info")} checked={value.hints} onChange={(hints) => settings.update({ hints })} />
         <Toggle label={text.t("settings.autosave")} info={text.t("settings.autosave.info")} checked={value.autosave} onChange={(autosave) => settings.update({ autosave })} />
       </>}

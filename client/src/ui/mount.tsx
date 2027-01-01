@@ -20,7 +20,8 @@ export function mount(root: HTMLElement, services: Services, view: ComponentChil
   root.replaceChildren(body, layers);
   layerHost.value = layers;
   const stop = effect(() => {
-    const { textScale, reducedMotion } = settings.signal.value;
+    const { palette, textScale, reducedMotion } = settings.signal.value;
+    root.dataset.palette = palette;
     root.lang = document.documentElement.lang = localization.language.value;
     root.dir = localization.direction.value;
     document.documentElement.style.setProperty("--sod-text-scale", String(textScale));

@@ -7,7 +7,7 @@ import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, ProgressBar, ScrollArea, Segmented, Tooltip, UnitArt } from "../components";
 import { buildingIcon, goodIcon, type IconName } from "../icons";
-import { Row } from "./TopBar";
+import { Row } from "./Stores";
 import { useHud, useMe } from "./context";
 import { RationControl, TaxControl } from "./Economy";
 
@@ -41,11 +41,17 @@ function useInspect(building: number): Int32Array | undefined {
   return record && InspectRecord.id(record, 0) === building ? record : undefined;
 }
 
-function RecruitCard({ unit, building, me }: { unit: UnitKey; building: number; me: PlayerInfo }): JSX.Element {
-  const { localization: text, orders, audio } = useHud();
+/** `buildings` are all that could train the soldier. The one with the least to do gets the order. */
+function RecruitCard({ unit, buildings, me }: { unit: UnitKey; buildings: readonly number[]; me: PlayerInfo }): JSX.Element {
+  const { link, localization: text, orders, audio } = useHud();
   const kind = UNITS.findIndex((def) => def.key === unit);
   const def = UNITS[kind]!;
-  const locked = missing(def.cost, me.goods).length > 0;
+  const locked = !buildings.length || missing(def.cost, me.goods).length > 0;
+  const train = async (count: number): Promise<void> => {
+    const queues = await Promise.all(buildings.map(async (id) => { const record = await link.inspect(id); return { id, length: record ? InspectRecord.queueLength(record, 0) : Infinity }; }));
+    const free = queues.reduce((best, one) => (one.length < best.length ? one : best));
+    void orders.send(commands.recruit(free.id, kind, count));
+  };
   return (
     <Tooltip content={() => (
       <><h3>{text.unit(kind)}</h3><p>{text.unitInfo(kind)}</p><CostList cost={def.cost} stock={me.goods} />
@@ -53,7 +59,7 @@ function RecruitCard({ unit, building, me }: { unit: UnitKey; building: number; 
         <Row label={text.t("unit.upkeep")} value={text.number(def.upkeep)} /><Row label={text.t("unit.training")} value={text.t("seconds", { count: def.train })} /><p class="sod-second">{text.t("recruit.help")}</p></>
     )}>
       <button type="button" class={`sod-card is-recruit${locked ? " is-locked" : ""}`} aria-disabled={locked || undefined}
-        onClick={(event) => { if (locked) { audio.play("denied"); return; } audio.play("click"); void orders.send(commands.recruit(building, kind, event.shiftKey ? 5 : 1)); }}>
+        onClick={(event) => { if (locked) { audio.play("denied"); return; } audio.play("click"); void train(event.shiftKey ? 5 : 1); }}>
         <UnitArt kind={kind} /><strong>{text.unit(kind)}</strong><CostLine cost={def.cost} stock={me.goods} limit={3} />
       </button>
     </Tooltip>
@@ -74,6 +80,23 @@ function Queue({ record, building }: { record: Int32Array; building: number }): 
   );
 }
 
+function Training({ building }: { building: number }): JSX.Element | null {
+  const record = useInspect(building);
+  return record ? <Queue record={record} building={building} /> : null;
+}
+/** One kind of training ground: whom it trains, and who is being trained in all of them. */
+export function Recruits({ kind, me }: { kind: number; me: PlayerInfo }): JSX.Element {
+  const { model, localization: text } = useHud();
+  const ready = model.buildings((k, owner) => k === kind && owner === me.id).filter((building) => building.progress >= FULL).map(({ id }) => id);
+  return (
+    <section class="sod-recruits">
+      <h3><Icon name={buildingIcon(kind)} />{text.building(kind)}{!ready.length && <small>{text.t("research.notBuilt")}</small>}</h3>
+      <div class="sod-items">{BUILDINGS[kind]!.trains!.map((unit) => <RecruitCard key={unit} unit={unit} buildings={ready} me={me} />)}</div>
+      {ready.map((id) => <Training key={id} building={id} />)}
+    </section>
+  );
+}
+
 function Production({ def, building, record }: { def: BuildingDef; building: BuildingInfo; record: Int32Array | undefined }): JSX.Element {
   const { localization: text, orders } = useHud();
   const makes = Array.isArray(def.makes) ? def.makes : def.makes ? [def.makes] : [];
@@ -89,7 +112,7 @@ function Production({ def, building, record }: { def: BuildingDef; building: Bui
 }
 
 export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
-  const { model, renderer, input, orders, localization: text, togglePanel } = useHud();
+  const { model, renderer, input, orders, panel, localization: text } = useHud();
   const me = useMe();
   const record = useInspect(id);
   const [rallyX, rallyY] = record ? [InspectRecord.rallyX(record, 0), InspectRecord.rallyY(record, 0)] : [-1, -1];
@@ -129,14 +152,14 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
       {own && done && me && (
         <>
           <div class="sod-building-main">
-            {def.trains && <ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} building={id} me={me} />)}</ScrollArea>}
+            {def.trains && <ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} buildings={[id]} me={me} />)}</ScrollArea>}
             {!def.trains && (def.role === "keep" || def.role === "treasury") && <div class="sod-rule"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div>}
             {!def.trains && def.role !== "keep" && def.role !== "treasury" && <Production def={def} building={building} record={record} />}
             {!def.trains && !def.makes && !def.stores && def.role !== "keep" && def.role !== "treasury" && <p class="sod-building-info">{text.buildingInfo(building.kind)}</p>}
           </div>
           <div class="sod-commands">
             <div class="sod-command-grid" role="group" aria-label={text.t("units.orders")}>
-              {door && <IconButton icon={door.icon} label={text.t(door.label)} onClick={() => togglePanel(door.panel)} />}
+              {door && <IconButton icon={door.icon} label={text.t(door.label)} onClick={() => { panel.value = door.panel; }} />}
               {def.role === "gate" && <IconButton icon={open ? "lock" : "command.gate"} label={text.t(open ? "building.closeGate" : "building.openGate")} onClick={() => void orders.send(commands.toggleGate(id))} />}
               {def.role === "oil" && <IconButton icon="command.oil" label={text.t("building.pourOil")} info={text.t("building.pourOil.info")} onClick={() => void orders.send(commands.pourOil(id))} />}
               {def.workers && def.makes && <IconButton icon={paused ? "command.play" : "command.pause"} label={text.t(paused ? "building.resume" : "building.pause")} info={text.t("building.pause.info")} toggle active={paused} onClick={() => void orders.send(commands.setPaused(id, !paused))} />}
