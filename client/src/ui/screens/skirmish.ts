@@ -36,11 +36,11 @@ export function seedWords(seed: string): [low: number, high: number] {
 }
 
 /** The world config words described in docs/SIMULATION_DESIGN.md. Seat 0 is the player. */
-export function configWords(setup: SkirmishSetup): number[] {
+export function configWords(setup: SkirmishSetup, mode = 0): number[] {
   const [low, high] = seedWords(setup.seed);
   const normal = DIFFICULTIES.indexOf("normal");
   return [
-    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, 0,
+    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, mode,
     Controller.human, setup.team, 0, normal,
     ...setup.opponents.flatMap((one) => [Controller.computer, one.team, one.personality, one.difficulty]),
   ];

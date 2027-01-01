@@ -7,7 +7,11 @@ export type Start = {
   config: readonly number[];
   /** Edit commands that turn the empty map into a mission, ending with `play`. */
   setup?: readonly (readonly number[])[];
-} | { save: Uint8Array };
+} | {
+  save: Uint8Array;
+  /** The same for a map from the editor: its goals, and `play`. */
+  setup?: readonly (readonly number[])[];
+};
 
 /** Everything needed to watch a match again. */
 export interface Recording { start: Start; commands: readonly Recorded[]; ticks: number }

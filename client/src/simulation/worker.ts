@@ -8,6 +8,8 @@ const TICK_MS = 50;
 const MAX_BEHIND_MS = 250;
 /** Replays keep a save this often, so that jumping back is quick. */
 const CHECKPOINT_TICKS = 2400;
+/** The viewer who sees everything and rules nobody. In the editor its commands count as the first player's. */
+const OBSERVER = 255;
 
 const post = (reply: Reply, transfer: Transferable[] = []): void => postMessage(reply, { transfer });
 const answer = (id: number, value: unknown, transfer: Transferable[] = []): void => post({ kind: "answer", id, value }, transfer);
@@ -16,8 +18,7 @@ let module: Promise<WebAssembly.Module> | undefined;
 const compile = (): Promise<WebAssembly.Module> => (module ??= loadEngine().then((bytes) => WebAssembly.compile(bytes)));
 
 async function begin(start: Start): Promise<Simulation> {
-  if ("save" in start) return Simulation.load(await compile(), start.save);
-  const made = await Simulation.create(await compile(), start.config);
+  const made = "save" in start ? await Simulation.load(await compile(), start.save) : await Simulation.create(await compile(), start.config);
   for (const words of start.setup ?? []) {
     const reason = made.command(0, words);
     if (reason !== Reject.ok) throw new Error(`The map refused a part of itself (${reason}: ${words.join(" ")})`);
@@ -85,7 +86,7 @@ class Match {
   }
 
   send(words: readonly number[]): number {
-    const reason = this.#sim.command(this.#viewer, words);
+    const reason = this.#sim.command(this.#viewer === OBSERVER ? 0 : this.#viewer, words);
     if (reason === Reject.ok) {
       this.#commands.push([this.#tick, this.#viewer, ...words]);
       if (this.#paused) this.publish(0);

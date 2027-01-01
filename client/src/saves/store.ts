@@ -1,6 +1,6 @@
 import { pack, readDetails, unpack, type SaveDetails } from "./envelope";
 
-export type SaveKind = "manual" | "quick" | "auto";
+export type SaveKind = "manual" | "quick" | "auto" | "map";
 export interface SaveEntry extends SaveDetails { id: string; kind: SaveKind; bytes: number }
 interface Row { id: string; kind: SaveKind; file: Uint8Array<ArrayBuffer> }
 
@@ -34,8 +34,17 @@ export class SaveStore {
     }));
   }
 
-  /** Newest first. */
-  async list(): Promise<SaveEntry[]> {
+  /** Saved matches, newest first. */
+  async list(): Promise<SaveEntry[]> { return (await this.#entries()).filter((entry) => entry.kind !== "map"); }
+  /** Maps from the editor, newest first. */
+  async maps(): Promise<SaveEntry[]> { return (await this.#entries()).filter((entry) => entry.kind === "map"); }
+  async entry(id: string): Promise<SaveEntry> {
+    const entry = (await this.#entries()).find((one) => one.id === id);
+    if (!entry) throw new Error(`No save ${id}`);
+    return entry;
+  }
+
+  async #entries(): Promise<SaveEntry[]> {
     const entries = await done((await this.#open()).transaction("entries").objectStore("entries").getAll() as IDBRequest<SaveEntry[]>);
     return entries.sort((a, b) => b.savedAt - a.savedAt);
   }
@@ -55,13 +64,12 @@ export class SaveStore {
   /** Checks a file from disk fully before storing it. */
   async import(file: Uint8Array<ArrayBuffer>): Promise<SaveEntry> {
     await unpack(file);
-    return this.#put(crypto.randomUUID(), "manual", file, readDetails(file));
+    const details = readDetails(file);
+    return this.#put(crypto.randomUUID(), details.editable ? "map" : "manual", file, details);
   }
 
   async rename(id: string, name: string): Promise<void> {
-    const entry = (await this.list()).find((one) => one.id === id);
-    if (!entry) throw new Error(`No save ${id}`);
-    const { id: _, kind, bytes: __, ...details } = entry;
+    const { id: _, kind, bytes: __, ...details } = await this.entry(id);
     await this.#put(id, kind, await pack({ ...details, name }, await this.load(id)), { ...details, name });
   }
   async remove(id: string): Promise<void> {
@@ -81,7 +89,7 @@ export class SaveStore {
   }
 
   async #slot(kind: SaveKind): Promise<string> {
-    if (kind === "manual") return crypto.randomUUID();
+    if (kind === "manual" || kind === "map") return crypto.randomUUID();
     if (kind === "quick") return "quick";
     const autos = (await this.list()).filter((entry) => entry.kind === "auto");
     for (let i = 1; i <= AUTO_SLOTS; i++) if (!autos.some((entry) => entry.id === `auto-${i}`)) return `auto-${i}`;

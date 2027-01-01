@@ -15,11 +15,11 @@ interface SavesViewProps {
 
 const SEASONS = ["season.spring", "season.summer", "season.autumn", "season.winter"] as const;
 
-function download(entry: SaveEntry, file: Uint8Array<ArrayBuffer>): void {
+export function download(name: string, ending: string, file: Uint8Array<ArrayBuffer>): void {
   const url = URL.createObjectURL(new Blob([file], { type: "application/octet-stream" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${entry.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "save"}.sodsave`;
+  link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "save"}.${ending}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
@@ -57,7 +57,7 @@ export function SavesView({ store, onLoad, onSave }: SavesViewProps): JSX.Elemen
             <div class="sod-save-text">
               {editing?.id === entry.id
                 ? <div class="sod-save-rename"><TextField label={text.t("saves.name")} hideLabel value={editing.name} maxLength={40} onInput={(next) => setEditing({ id: entry.id, name: next })} onSubmit={() => void attempt(async () => { await store.rename(entry.id, editing.name.trim() || entry.name); setEditing(undefined); })} /><IconButton size="small" icon="check" label={text.t("saves.rename")} onClick={() => void attempt(async () => { await store.rename(entry.id, editing.name.trim() || entry.name); setEditing(undefined); })} /></div>
-                : <strong><bdi>{entry.name}</bdi>{entry.kind !== "manual" && <em>{text.t(`saves.kind.${entry.kind}`)}</em>}</strong>}
+                : <strong><bdi>{entry.name}</bdi>{(entry.kind === "quick" || entry.kind === "auto") && <em>{text.t(`saves.kind.${entry.kind}`)}</em>}</strong>}
               <small>{text.t("time.day", { day: entry.day, season: text.t(SEASONS[entry.season & 3]!) })} · {text.t(MAP_KEYS[entry.map] ?? "map.oasis")}</small>
               <small>{text.date(entry.savedAt)}</small>
             </div>
@@ -67,7 +67,7 @@ export function SavesView({ store, onLoad, onSave }: SavesViewProps): JSX.Elemen
                 : <>
                   {onSave ? entry.kind === "manual" && <Button size="small" onClick={() => save(entry.id, entry.name)}>{text.t("saves.overwrite")}</Button> : <Button size="small" variant="primary" onClick={() => onLoad(entry.id)}>{text.t("saves.load")}</Button>}
                   <IconButton size="small" icon="credits" label={text.t("saves.rename")} onClick={() => setEditing({ id: entry.id, name: entry.name })} />
-                  <IconButton size="small" icon="saveFile" label={text.t("saves.export")} onClick={() => void attempt(async () => download(entry, await store.export(entry.id)))} />
+                  <IconButton size="small" icon="saveFile" label={text.t("saves.export")} onClick={() => void attempt(async () => download(entry.name, "sodsave", await store.export(entry.id)))} />
                   <IconButton size="small" icon="command.demolish" danger label={text.t("saves.delete")} onClick={() => setDeleting(entry.id)} />
                 </>}
             </div>

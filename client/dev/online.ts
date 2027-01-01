@@ -48,6 +48,9 @@ export class FixtureOnline implements OnlineApi {
   async answerInvitation(invitation: Invitation, accept: boolean): Promise<void> { this.invitations.value = this.invitations.peek().filter((one) => one !== invitation); if (accept) await this.joinRoom(invitation.code); }
   async votePause(pause: boolean): Promise<void> { const state = this.matchState.peek(); if (state) this.matchState.value = state.votes.length ? { ...state, paused: pause, votes: [] } : { ...state, votes: [0] }; }
   async replay(): Promise<Recording> { throw new OnlineError("version_mismatch"); }
+  async maps(): ReturnType<OnlineApi["maps"]> { return [{ id: "s1", name: "Twin Springs", description: "Two wells, one winner", author: "Nura", size: 128, downloads: 41 }]; }
+  async downloadMap(): Promise<Uint8Array<ArrayBuffer>> { throw new OnlineError("unknown"); }
+  async shareMap(): Promise<void> { /* Nobody is there to see it. */ }
   async reconnect(): Promise<void> { this.connection.value = "online"; this.reconnectSeconds.value = undefined; }
 
   async sendChat(text: string, allies = false): Promise<void> { this.chat.value = [...this.chat.peek(), { id: crypto.randomUUID(), from: this.#name, text, at: Date.now(), ...(allies ? { allies } : {}) }]; }

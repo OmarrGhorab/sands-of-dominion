@@ -1,3 +1,5 @@
+import type { MapRules } from "../game/edit";
+
 /**
  * A save file: `SODS`, format version, header length, a JSON header that can be read without unpacking the world, then
  * the engine's own save, gzipped. The header carries a SHA-256 of the packed bytes, so a damaged file is never loaded.
@@ -23,6 +25,10 @@ export interface SaveDetails {
   preview: string;
   /** Campaign mission id, for saves made during one. */
   mission?: string;
+  /** For a map from the editor, and for saves of matches on it. */
+  rules?: MapRules;
+  /** Still open for editing: a map, not a saved match. */
+  editable?: boolean;
 }
 interface Header extends SaveDetails { hash: string }
 

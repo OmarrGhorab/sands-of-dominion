@@ -140,7 +140,7 @@ export function PauseMenu(): JSX.Element | null {
 const NO_TEAM = 255;
 
 export function Results(): JSX.Element | null {
-  const { model, audio, online, onQuit, onRestart, onReplay, localization: text, nameOf } = useHud();
+  const { model, audio, online, objectives, onQuit, onRestart, onReplay, localization: text, nameOf } = useHud();
   const me = useMe();
   const closed = useSignal(false);
   const winner = model.view ? ViewHeaderRecord.winnerTeam(model.view.words, 0) : NO_TEAM;
@@ -155,7 +155,7 @@ export function Results(): JSX.Element | null {
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
     <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = true; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
-      <p class="sod-results-lead">{text.t(`${title}.info`)}</p>
+      <p class="sod-results-lead">{text.t(won && objectives ? "results.goals" : `${title}.info`)}</p>
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
           <thead><tr><th scope="col">{text.t("results.player")}</th>{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>

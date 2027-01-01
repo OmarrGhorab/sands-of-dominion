@@ -1,7 +1,8 @@
 import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
-import { BuildingRecord, Controller, MapKind, PlayerRecord, UnitRecord } from "../generated/interface";
+import { begin, NO_RULES, type MapRules } from "../game/edit";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, PlayerRecord, UnitRecord } from "../generated/interface";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
 import type { MatchInfo } from "../network/online/messages";
@@ -10,7 +11,7 @@ import { createWorldRenderer, type World } from "../renderer";
 import { SaveStore, type SaveEntry } from "../saves/store";
 import { LocalMatch } from "../simulation/local";
 import type { Recording, Start } from "../simulation/protocol";
-import { configWords, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
+import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
 
 declare const __VERSION__: string;
 
@@ -18,6 +19,8 @@ const SEAT = 0;
 /** The viewer who sees every realm. */
 const OBSERVER = 255;
 const TILE = 1024;
+/** Config word 7: a world that stands still and can be edited. */
+const MODE_EDIT = 1;
 
 /** What a match is about, apart from the world itself: enough to restart it, save it and name it. */
 interface Plan {
@@ -26,6 +29,8 @@ interface Plan {
   seed: string;
   tutorial?: boolean;
   mission?: Mission;
+  /** A map from the editor. */
+  rules?: MapRules;
 }
 
 /** The demonstration: a finished castle by the river, an army at its gate, and a quiet rival to practise on. */
@@ -65,6 +70,7 @@ export class App {
       onShowcase: () => void this.play(SHOWCASE),
       onMission: (id) => { const mission = this.#missions.find((one) => one.id === id); if (mission) void this.play(campaign(mission)); },
       onLoad: (id) => void this.load(id), online: this.#online, onReplay: (recording) => void this.replay(recording),
+      onEdit: (map) => void this.edit(map), onPlayMap: (id) => void this.load(id),
     }, first);
   }
 
@@ -73,9 +79,9 @@ export class App {
   async load(id: string): Promise<void> {
     try {
       const save = await this.#saves.load(id);
-      const entry = (await this.#saves.list()).find((one) => one.id === id)!;
-      const mission = this.#missions.find((one) => one.id === entry.mission);
-      await this.play({ start: { save }, map: entry.map, seed: entry.seed, ...(mission ? { mission } : {}) });
+      const { map, seed, rules, editable, mission: played } = await this.#saves.entry(id);
+      const mission = this.#missions.find((one) => one.id === played);
+      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(rules ? { rules } : {}) });
     } catch (error) {
       await this.#failed(error instanceof Error ? error.message : String(error));
     }
@@ -87,21 +93,24 @@ export class App {
     // A ranked opponent who turns up now would tear this match down.
     if (this.#online.searching.peek()) void this.#online.stopSearching().catch(() => undefined);
     const match = new LocalMatch(plan.start, SEAT);
-    const { mission } = plan;
+    const { mission, rules } = plan;
     const goals = signal<readonly Objective[]>([]);
+    const text = this.#services.localization;
+    const words = (): readonly string[] => mission?.goals.map((goal) => goal[text.language.value]) ?? rules?.goals.map((goal) => goalText(text, goal)) ?? [];
+    const hasGoals = words().length > 0;
     let won = false;
-    if (mission) {
+    if (hasGoals) {
       match.onView((view) => {
-        goals.value = objectives(mission, view, this.#services.localization.language.value);
-        if (!won && goals.value.length > 0 && goals.value.every((goal) => goal.done || goal.optional)) { won = true; void this.#saves.completeMission(mission.id).catch(() => undefined); }
+        goals.value = objectives(words(), view);
+        if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#saves.completeMission(mission.id).catch(() => undefined); }
       });
     }
     this.#show(world, match, {
       clock: match, tutorial: plan.tutorial ?? false,
-      ...(mission ? { objectives: goals } : {}),
+      ...(hasGoals ? { objectives: goals } : {}),
       saves: {
         store: this.#saves, capture: () => match.capture(), load: (id) => void this.load(id),
-        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}) },
+        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}), ...(rules ? { rules } : {}) },
       },
       onQuit: () => this.menu(),
       // A continued save can't go back to its beginning, only to the save.
@@ -109,6 +118,48 @@ export class App {
       onReplay: () => void match.record().then((recording) => this.replay(recording)),
     });
     this.#ownTime(match, plan);
+  }
+
+  /** Opens the editor on a fresh map, or on one from the store. */
+  async edit(from: SkirmishSetup | string): Promise<void> {
+    let id = typeof from === "string" ? from : undefined;
+    let start: Start;
+    let about: { map: number; seed: string; name: string; rules?: MapRules };
+    try {
+      if (typeof from === "string") {
+        start = { save: await this.#saves.load(from) };
+        about = await this.#saves.entry(from);
+      } else {
+        start = { config: configWords(from, MODE_EDIT) };
+        about = { map: from.map, seed: from.seed, name: this.#services.localization.t("editor.newName") };
+      }
+    } catch (error) {
+      await this.#failed(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    const world = await this.#world();
+    if (!world) return;
+    const match = new LocalMatch(start, OBSERVER);
+    const { map, seed } = about;
+    const stop = this.#draw(world, match);
+    const editor = createEditor(this.#interface, {
+      ...this.#services, link: match, renderer: world, name: about.name, rules: about.rules ?? NO_RULES,
+      onSave: async (name, rules, preview) => {
+        try {
+          const details = { name, rules, preview, map, seed, savedAt: Date.now(), gameVersion: __VERSION__, simulation: ABI_VERSION, size: editor.model.size, tick: 0, day: 1, season: 0, editable: true };
+          ({ id } = await this.#saves.save(details, await match.capture(), "map", id));
+          return true;
+        } catch (error) {
+          console.error(error);
+          return false;
+        }
+      },
+      onTest: () => void this.load(id!),
+      onQuit: () => this.menu("maps"),
+    });
+    this.#leave = () => { stop(); editor.dispose(); match.close(); world.dispose(); };
+    match.onFailure = (message) => void this.#failed(message);
+    Object.assign(window, { sod: { match, world, hud: editor } });
   }
 
   /** Shows a finished match again, with every realm in sight. */
@@ -147,12 +198,16 @@ export class App {
     return undefined;
   }
 
-  #show(world: World, link: GameLink, options: Omit<HudOptions, "link" | "renderer" | keyof Services>): void {
+  #draw(world: World, link: GameLink): () => void {
     let first = true;
-    const stop = link.onView((view) => {
+    return link.onView((view) => {
       world.update(view);
       if (first) { first = false; lookHome(world, view); }
     });
+  }
+
+  #show(world: World, link: GameLink, options: Omit<HudOptions, "link" | "renderer" | keyof Services>): void {
+    const stop = this.#draw(world, link);
     const hud = createHud(this.#interface, { ...this.#services, ...options, link, renderer: world });
     this.#leave = () => {
       stop();
@@ -204,16 +259,17 @@ function storage(): Storage | undefined {
 
 function lookHome(world: World, view: View): void {
   const { words } = view;
+  const home = view.viewer === OBSERVER ? 0 : view.viewer;
   let x = (view.size * TILE) / 2;
   let y = x;
   const keep = BUILDINGS.findIndex((def) => def.role === "keep");
-  for (const at of records(view.units)) if (UnitRecord.owner(words, at) === view.viewer) { x = UnitRecord.x(words, at); y = UnitRecord.y(words, at); break; }
-  for (const at of records(view.buildings)) if (BuildingRecord.owner(words, at) === view.viewer && BuildingRecord.kind(words, at) === keep) { x = (BuildingRecord.x(words, at) + 3) * TILE; y = (BuildingRecord.y(words, at) + 4) * TILE; }
+  for (const at of records(view.units)) if (UnitRecord.owner(words, at) === home) { x = UnitRecord.x(words, at); y = UnitRecord.y(words, at); break; }
+  for (const at of records(view.buildings)) if (BuildingRecord.owner(words, at) === home && BuildingRecord.kind(words, at) === keep) { x = (BuildingRecord.x(words, at) + 3) * TILE; y = (BuildingRecord.y(words, at) + 4) * TILE; }
   world.camera.moveTo(x, y, true);
 }
 
-function objectives(mission: Mission, view: View, language: "en" | "ar"): Objective[] {
+function objectives(goals: readonly string[], view: View): Objective[] {
   let done = 0;
   for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === view.viewer) done = PlayerRecord.objectives(view.words, at);
-  return mission.goals.map((goal, i) => ({ id: String(i), text: goal[language], done: (done >> i & 1) === 1 }));
+  return goals.map((text, i) => ({ id: String(i), text, done: (done >> i & 1) === 1 }));
 }
