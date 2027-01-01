@@ -1,0 +1,109 @@
+import {
+  Color, DataTexture, LinearFilter, NoColorSpace, RGFormat, UnsignedByteType, Vector3, type Camera,
+  type DataArrayTexture, type Node,
+} from "three/webgpu";
+import {
+  cameraViewMatrix, dot, mix, output, positionWorld, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4,
+} from "three/tsl";
+import type { View } from "../game/view";
+import { createDetail, Layer } from "./detail";
+import { TILE } from "./scale";
+
+const FOG_SECONDS = 0.5;
+
+/** What every material shares: clock, wind, detail textures, fog of war, haze, cloud shadows and the season. */
+export class Atmosphere {
+  readonly detail: DataArrayTexture = createDetail();
+  readonly time = uniform(0);
+  readonly wind = uniform(1);
+  /** Scene-wide multiplier for season and weather. */
+  readonly grade = uniform(new Color(1, 1, 1));
+  readonly haze = uniform(new Color("#E9C794"));
+  readonly hazeAmount = uniform(0.3);
+  readonly clouds = uniform(0.16);
+  /** 1 for the ground to show green, less in a dry season. */
+  readonly lushness = uniform(1);
+  readonly wetness = uniform(0);
+  /** The camera's axes, for everything that turns to face it. */
+  readonly right = uniform(new Vector3(1, 0, 0));
+  readonly up = uniform(new Vector3(0, 1, 0));
+  readonly toCamera = uniform(new Vector3(0, 0, 1));
+  private readonly fogMap: DataTexture;
+  private readonly fogBytes: Uint8Array<ArrayBuffer>;
+  private readonly fogWords: Int32Array;
+  private readonly fogBlend = uniform(1);
+  private readonly mapMetres: number;
+
+  constructor(readonly size: number) {
+    this.mapMetres = size * TILE;
+    this.fogBytes = new Uint8Array(size * size * 2);
+    this.fogWords = new Int32Array((size * size + 15) >> 4).fill(-1);
+    this.fogMap = new DataTexture(this.fogBytes, size, size, RGFormat, UnsignedByteType);
+    this.fogMap.minFilter = this.fogMap.magFilter = LinearFilter;
+    this.fogMap.colorSpace = NoColorSpace;
+    this.fogMap.needsUpdate = true;
+  }
+
+  /** Starts a fade to the fog in a view. Red is where the fade goes, green where it started. */
+  setFog(view: View, immediate: boolean): void {
+    const words = view.words.subarray(view.fog.start, view.fog.start + view.fog.count);
+    if (!immediate && this.fogBlend.value < 1) return;
+    if (words.length === 0 || words.every((word, i) => word === this.fogWords[i])) return;
+    this.fogWords.set(words);
+    const tiles = this.size * this.size;
+    for (let i = 0; i < tiles; i++) {
+      const target = Math.min(255, ((words[i >> 4]! >>> ((i & 15) * 2)) & 3) * 128);
+      this.fogBytes[i * 2 + 1] = immediate ? target : this.fogBytes[i * 2]!;
+      this.fogBytes[i * 2] = target;
+    }
+    this.fogBlend.value = immediate ? 1 : 0;
+    this.fogMap.needsUpdate = true;
+  }
+
+  advance(seconds: number, camera: Camera): void {
+    camera.matrixWorld.extractBasis(this.right.value, this.up.value, this.toCamera.value);
+    this.time.value += seconds;
+    this.fogBlend.value = Math.min(1, this.fogBlend.value + seconds / FOG_SECONDS);
+  }
+
+  layer(uv: Node<"vec2">, layer: number | Node<"int">): Node<"vec4"> {
+    return texture(this.detail, uv).depth(layer as Node<"int">) as unknown as Node<"vec4">;
+  }
+
+  /** 0 hidden, 0.5 explored, 1 in sight. */
+  sight(): Node<"float"> {
+    const at = positionWorld.xz.div(this.mapMetres);
+    const ragged = this.layer(positionWorld.xz.mul(0.04), Layer.cloud).rg.sub(0.5).mul(2.2 / this.size);
+    const fog = texture(this.fogMap, at.add(ragged));
+    return mix(fog.g, fog.r, this.fogBlend) as unknown as Node<"float">;
+  }
+
+  /** The last step of every lit material. */
+  finish(): Node<"vec4"> {
+    const drift = positionWorld.xz.mul(0.006).add(vec2(this.time.mul(0.0035), this.time.mul(0.0014)));
+    const cloud = smoothstep(0.5, 0.66, this.layer(drift, Layer.cloud).r).mul(this.clouds);
+    let color = output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
+    const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
+    color = mix(color, this.haze, far) as unknown as Node<"vec3">;
+    return vec4(this.veil(color), output.a) as unknown as Node<"vec4">;
+  }
+
+  /** Fog of war: explored land turns to faded ink, unknown land to dark parchment. */
+  veil(color: Node<"vec3">): Node<"vec3"> {
+    const sight = this.sight();
+    const ink = dot(color, vec3(0.3, 0.55, 0.15));
+    const memory = mix(vec3(ink), color, 0.35).mul(vec3(0.5, 0.45, 0.4));
+    const seen = mix(memory, color, smoothstep(0.55, 0.95, sight));
+    const mottle = this.layer(positionWorld.xz.mul(0.012), Layer.cloud).g;
+    const unknown = vec3(0.021, 0.016, 0.011).mul(mottle.add(0.5));
+    return mix(unknown, seen, smoothstep(0.06, 0.44, sight)) as unknown as Node<"vec3">;
+  }
+
+  dispose(): void {
+    this.detail.dispose();
+    this.fogMap.dispose();
+  }
+}
+
+export const toViewNormal = (world: Node<"vec3">): Node<"vec3"> => cameraViewMatrix.transformDirection(world) as unknown as Node<"vec3">;
+export const SUN = new Vector3(-0.62, 0.62, 0.42).normalize();
