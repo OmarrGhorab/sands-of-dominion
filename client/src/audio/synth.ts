@@ -136,12 +136,17 @@ function loopable(buffer: AudioBuffer, fade: number): AudioBuffer {
   return looped;
 }
 
+const PEAK = 0.95;
 export async function renderSound(name: Sound, sampleRate: number): Promise<AudioBuffer[]> {
   const recipe: Recipe = RECIPES[name];
   return Promise.all(Array.from({ length: recipe.takes ?? 1 }, async (_, take) => {
     const ctx = new OfflineAudioContext(1, Math.ceil(recipe.seconds * sampleRate), sampleRate);
     recipe.build(new Kit(ctx, recipe.seconds, seeded(SOUNDS.indexOf(name) * 97 + take * 13 + 5)));
     const buffer = await ctx.startRendering();
+    // Layers add up differently in every take. Turn a take down as a whole rather than let it clip.
+    const samples = buffer.getChannelData(0);
+    const peak = samples.reduce((high, value) => Math.max(high, Math.abs(value)), 0);
+    if (peak > PEAK) for (let i = 0; i < samples.length; i++) samples[i]! *= PEAK / peak;
     return BEDS.has(name) ? loopable(buffer, 1) : buffer;
   }));
 }

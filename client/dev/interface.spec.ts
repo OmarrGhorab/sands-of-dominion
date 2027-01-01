@@ -120,7 +120,7 @@ test("opens every information window by key and trades", async ({ page, open, te
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("saves, renames, loads and deletes a game", async ({ page, open, text }) => {
+test("saves, renames, exports, deletes, imports and loads a game", async ({ page, open, text }) => {
   await open("screen=hud");
   await page.keyboard.press("Escape");
   await button(page, text.t("menu.save")).click();
@@ -129,6 +129,18 @@ test("saves, renames, loads and deletes a game", async ({ page, open, text }) =>
   await expect(page.locator(".sod-save-list li")).toContainText("First keep");
   await open("screen=load");
   await expect(page.locator(".sod-save-list li")).toHaveCount(1);
+  await button(page, text.t("saves.rename")).click();
+  await page.locator(".sod-save-rename input").fill("Second keep");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sod-save-list strong")).toHaveText("Second keep");
+  const download = page.waitForEvent("download");
+  await button(page, text.t("saves.export")).click();
+  const file = await (await download).path();
+  await button(page, text.t("saves.delete")).click();
+  await button(page, text.t("saves.delete")).click();
+  await expect(page.locator(".sod-save-list li")).toHaveCount(0);
+  await page.locator("input[type=file]").setInputFiles(file);
+  await expect(page.locator(".sod-save-list strong")).toHaveText("Second keep");
   await page.locator(".sod-save-list li .sod-primary").click();
   await expect(page.locator(".sod-topbar")).toBeVisible();
 });
@@ -189,6 +201,39 @@ test("has no accessibility violations on any screen", async ({ page, open }) => 
     const { violations } = await audit(page);
     expect.soft(violations.map(({ id, nodes }) => `${key}: ${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   }
+});
+
+test("renders every sound and plays music for every mood", async ({ page, open }, info) => {
+  test.skip(info.project.name === "ar", "Sound does not depend on the language");
+  test.slow();
+  await open("screen=main");
+  await page.mouse.click(700, 60);
+  const report = await page.evaluate(async () => {
+    const synth = (await import("/src/audio/synth.ts" as string)) as typeof import("../src/audio/synth");
+    const { Music, STYLES } = (await import("/src/audio/music.ts" as string)) as typeof import("../src/audio/music");
+    const faulty: string[] = [];
+    for (const name of synth.SOUNDS) for (const take of await synth.renderSound(name, 44_100)) {
+      const peak = Math.max(...Array.from({ length: take.numberOfChannels }, (_, i) => take.getChannelData(i).reduce((high, value) => Math.max(high, Math.abs(value)), 0)));
+      if (!(peak > 0.02 && peak <= 1)) faulty.push(`${name} ${peak}`);
+    }
+    const moods: Record<string, number> = {};
+    for (const mood of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
+      const ctx = new AudioContext();
+      const meter = ctx.createAnalyser();
+      meter.fftSize = 32_768;
+      const music = new Music(ctx, meter);
+      music.setMood(mood);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      const samples = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(samples);
+      moods[mood] = samples.reduce((high, value) => Math.max(high, Math.abs(value)), 0);
+      music.dispose();
+      await ctx.close();
+    }
+    return { faulty, moods };
+  });
+  expect(report.faulty).toEqual([]);
+  for (const peak of Object.values(report.moods)) { expect(peak).toBeGreaterThan(0.01); expect(peak).toBeLessThan(1); }
 });
 
 test.describe("touch", () => {
