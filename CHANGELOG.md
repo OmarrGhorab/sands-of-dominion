@@ -28,6 +28,7 @@ Newest first. The number links to the pull request.
 - Ways across the map are found about twice as fast.
 - Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
+- Two more picture levels: Ultra, and Custom with sharpness, shadows, smoke, plants and full models set one by one.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

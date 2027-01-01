@@ -1,3 +1,4 @@
+import type { Quality } from "./quality";
 import type { View } from "./view";
 
 /** A running match, local or online. The renderer and the interface never know which. */
@@ -24,7 +25,6 @@ export interface Placement {
 }
 
 export type Overlay = "none" | "fertility" | "water" | "happiness" | "height" | "defense";
-export type Quality = "auto" | "low" | "medium" | "high";
 
 /** Draws views. Owns the canvas, the camera and all effects. Knows nothing about rules, menus or input bindings. */
 export interface WorldRenderer {

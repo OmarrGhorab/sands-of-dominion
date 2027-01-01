@@ -1,5 +1,5 @@
 import { effect, signal, type Signal } from "@preact/signals";
-import type { Quality } from "../game/contract";
+import type { Quality } from "../game/quality";
 import { defaultBindings, restoreBindings, type Bindings, type BindingPreset } from "../input/bindings";
 import type { Language } from "../localization";
 
