@@ -57,6 +57,13 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | 1 | A world for editing: it stands still and accepts `edit` commands until `play` |
 | 2 | The reckoning, see below |
 
+### Starts
+
+Starts lie on a ring around the middle. Each has stone, iron, woods, fields and game at the same distances and in the same
+directions, because people come and go south of a building. Two realms stand west and east of each other, and one half of the
+map is the other with left and right swapped; a river valley is turned around its middle. Every realm knows the land within
+24 tiles of its keep. See [the decision](decisions/0064-even-starts.md).
+
 ### The reckoning
 
 From the dawn of day `reckoning_first_day`, and every `reckoning_every_days` after it, the side with the lowest score falls,

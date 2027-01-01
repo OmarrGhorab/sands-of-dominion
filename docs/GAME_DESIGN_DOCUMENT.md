@@ -36,7 +36,8 @@ and material resistance, can burn, and leaves a gap where it falls.
 ## War
 
 33 unit kinds. The triangle is readable: spears stop horses, horses reach archers, archers wear down infantry, armor shrugs
-off arrows, and only engines hurt stone quickly. Height adds reach and damage. Attacks from behind hurt more.
+off arrows, and only engines hurt stone quickly. A galloping horse is hard to hit, which is how riders arrive at all. What each
+kind is worth for its price is in [BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more.
 Morale ends most fights: beaten soldiers run home before they die, and commanders hold them together.
 
 ## Lords
@@ -51,8 +52,12 @@ Morale ends most fights: beaten soldiers run home before they die, and commander
 | Queen Tamira, the sand queen | Spreads wide behind mounted archers |
 | The raiders | No castle: ten growing waves |
 
+They send raids, seize villages and towers that nobody holds, and march once their army is large enough, or at once after an
+enemy has lost his. The longer a war lasts, the less they care for safety.
+
 They play by the rules of people: the same commands, the same fog, the same prices. Difficulty changes how often and how well
-they decide. Only the top two levels also get more income, 10 and 30 percent, and the game says so here.
+they decide. The two gentlest levels get less income, 70 and 85 percent, and the top two more, 110 and 130 percent. The game says
+so here.
 
 ## Ways to play
 

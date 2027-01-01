@@ -1,5 +1,5 @@
-import { BALANCE, DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data";
-import { Controller, MapKind, MAX_PLAYERS } from "../../generated/interface";
+import { BALANCE, DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data.ts";
+import { Controller, MapKind, MAX_PLAYERS } from "../../generated/interface.ts";
 
 export interface Opponent { personality: number; difficulty: number; team: number }
 export interface SkirmishSetup {

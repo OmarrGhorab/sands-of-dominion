@@ -146,6 +146,48 @@ test "archers climb stairs and shoot farther from the wall" {
     assert w.reach_of(a) > ground
 }
 
+test "a lone tower is climbed from inside, and left again" {
+    let w = arena(6)
+    let _ = w.raise(B_ROUND_TOWER, 0, 24, 30, 0, true)
+    let a = w.spawn(U_ARCHER, 0, at(25), at(20))
+    assert w.ask_unit(0, COMMAND_MOVE, at(25), at(31), -1, 2, a) == REJECT_OK
+    w.run(15)
+    assert w.units[ix(a)].top && w.units[ix(a)].y >> 10 == 31
+    assert w.ask_unit(0, COMMAND_MOVE, at(25), at(40), -1, 0, a) == REJECT_OK
+    w.run(15)
+    assert !w.units[ix(a)].top && w.units[ix(a)].y >> 10 == 40
+}
+
+test "walls keep soldiers out, but not infiltrators, nor anybody behind a siege tower" {
+    let w = arena(6)
+    for x in 0..64i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, x, 30, 0, true) }
+    let spy = w.spawn(U_INFILTRATOR, 0, at(10), at(24))
+    assert w.ask_unit(0, COMMAND_MOVE, at(10), at(36), -1, 0, spy) == REJECT_OK
+    w.run(20)
+    assert w.units[ix(spy)].y > at(31)
+    let tower = w.spawn(U_SIEGE_TOWER, 0, at(40), at(28))
+    w.run(2)
+    let man = w.spawn(U_SWORDSMAN, 0, at(40), at(22))
+    assert w.ask_unit(0, COMMAND_MOVE, at(40), at(30), -1, 2, man) == REJECT_OK
+    w.run(20)
+    assert w.units[ix(tower)].live && w.units[ix(man)].top && w.units[ix(man)].y >> 10 == 30
+}
+
+test "an army leaves its castle through the gate" {
+    let w = arena(6)
+    for i in 0..21i32 { for p in [(20 + i, 20i32), (20 + i, 40), (20i32, 20 + i), (40, 20 + i)] { if w.building_at(w.tile(p.0, p.1)) < 0 && !(p.1 == 40 && p.0 >= 29 && p.0 <= 31) { let _ = w.raise(B_SANDSTONE_WALL, 0, p.0, p.1, 0, true) } } }
+    let _ = w.raise(B_GATEHOUSE, 0, 29, 39, 0, true)
+    for p in [(19i32, 19i32), (39, 19), (19, 39), (39, 39)] {
+        for y in p.1..p.1 + 3 { for x in p.0..p.0 + 3 { let b = w.building_at(w.tile(x, y)); if b >= 0 { w.remove_building(b) } } }
+        let _ = w.raise(B_ROUND_TOWER, 0, p.0, p.1, 0, true)
+    }
+    let words: Vec<i32> = [COMMAND_ATTACK_MOVE, at(10), at(24), -1, 0, 30]
+    for i in 0..30i32 { words.push(w.unit_id(w.spawn(U_SWORDSMAN, 0, at(25 + i % 10), at(25 + i / 10)))) }
+    assert w.command(0, words) == REJECT_OK
+    w.run(60)
+    for u in w.units { if u.kind == U_SWORDSMAN { assert length(u.x - at(10), u.y - at(24)) < 8 * TILE } }
+}
+
 test "a catapult breaks a wall and an army storms the gap" {
     let w = arena(7)
     for x in 0..64i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, x, 40, 0, true) }
@@ -331,6 +373,38 @@ test "a loaded match goes on exactly like the original" (seed: u64) {
 test "starts are connected and supplied on every map" (seed: u64) { supplied(seed, 128, 4) }
 test "ten realms find room and supplies on every map" { supplied(5, 320, 10) }
 
+test "both lords of a duel open a mine in the first days, on whichever side their iron lies" {
+    for seed in 100..104i32 {
+        let config: [i32; 16] = [128, seed, 0, MAPKIND_OASIS, 2, 100, 0, 0, CONTROLLER_COMPUTER, 0, 0, 2, CONTROLLER_COMPUTER, 1, 0, 2]
+        let .Some(w) = move World.create(config) else { assert false; return }
+        for _ in 0..3 * DAY { w.step() }
+        assert w.count(0, B_IRON_MINE) > 0 && w.count(1, B_IRON_MINE) > 0
+    }
+}
+
+test "in a duel both halves of the map are alike" (seed: u64) {
+    for map in 0..MAPKIND_SHOWCASE {
+        let config: [i32; 16] = [96, seed.to_i32(), 0, map, 2, 100, 0, 0, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
+        let .Some(w) = move World.create(config) else { assert false; return }
+        let a = w.players[0]
+        let b = w.players[1]
+        let same: i32 = 0
+        let all: i32 = 0
+        for dy in -30..31i32 { for dx in -30..31i32 {
+            // The road between the two is laid afterwards, from one to the other.
+            if length(dx, dy) > 30 || !w.inside(a.start_x + dx, a.start_y + dy) { continue }
+            let t = ix(w.tile(a.start_x + dx, a.start_y + dy))
+            let o = ix(w.tile(b.start_x - dx, b.start_y + dy))
+            if w.feature[t].to_i32() == FEATURE_IRON && w.amount[t] == 200 { assert w.feature[o].to_i32() == FEATURE_IRON && w.amount[o] == 200 }
+            // The valley itself is turned around its middle, so only what is promised lies on the same side.
+            if map == MAPKIND_RIVER_VALLEY { continue }
+            all += 1
+            if w.terrain[t] == w.terrain[o] && w.height[t] == w.height[o] { same += 1 }
+        } }
+        assert same * 100 >= all * 97
+    }
+}
+
 priv fn supplied(seed: u64, size: i32, players: i32) {
     for map in 0..MAPKIND_SHOWCASE {
         let config: Vec<i32> = [size, seed.to_i32(), 0, map, players, 100, 0, 0]
@@ -368,6 +442,76 @@ test "the view hides what the player cannot see" {
     w.step()
     let again = w.write_view(0, false, mut out)
     assert again > 0 && out[VIEWHEADER_TILES] == 0
+}
+
+/// A realm ruled by a computer of the given temper, with a stocked castle and nobody thinking for the other side.
+priv fn ruled(seed: u64, temper: i32) -> World {
+    let w = arena(seed)
+    w.players[0].controller = CONTROLLER_COMPUTER
+    w.players[0].personality = temper
+    w.players[0].difficulty = 3
+    w
+}
+priv fn World.men(mut w: World, kind: i32, owner: i32, n: i32, x: i32, y: i32) { for i in 0..n { let _ = w.spawn(kind, owner, at(x + i % 8), at(y + i / 8)) } }
+
+test "a recruit who never walked attacks at once, and finds another way when a house goes up in between" {
+    let w = arena(49)
+    let man = w.spawn(U_SWORDSMAN, 0, at(20), at(20))
+    let _ = w.spawn(U_ARCHER, 1, at(26), at(20))
+    w.run(1)
+    assert w.motion[ix(man)].going && w.motion[ix(man)].field < 0
+    for y in 17..23i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, 24, y, 0, true) }
+    w.run(20)
+    assert w.motion[ix(man)].field >= 0 || !w.units[ix(man)].live
+}
+
+test "masons stay down while their wall is being hit" {
+    let w = arena(50)
+    let b = w.raise(B_HOUSE, 0, 20, 20, 0, true)
+    w.hurt_building(b, 20, 1)
+    let low = w.buildings[ix(b)].hp
+    w.buildings[ix(b)].repairing = true
+    w.run(4)
+    assert w.buildings[ix(b)].hp == low
+    w.run(20)
+    assert w.buildings[ix(b)].hp > low
+}
+
+test "a lord sends the next wave while the last one still fights" {
+    let w = ruled(51, 0)
+    w.tick = 10 * DAY
+    // Three men hang on far from home, which used to keep the whole army waiting.
+    w.men(U_SWORDSMAN, 0, 4, 40, 20)
+    w.minds[0].attacking = true
+    w.minds[0].enemy = 1
+    w.men(U_SWORDSMAN, 0, 24, 14, 14)
+    w.run(8)
+    let marching: i32 = 0
+    for s in 0..w.units.len() { if w.units[s].live && w.units[s].owner == 0 && w.orders[s].kind == ORDER_ATTACK_MOVE { marching += 1 } }
+    assert marching > 20
+}
+
+test "the last two realms do not make peace, except in a mission" {
+    for mission in 0..2i32 {
+        let w = ruled(52, 2)
+        if mission == 1 { w.goals.push(Goal { kind: 0, what: 0, amount: 0 }) }
+        assert w.ask(1, COMMAND_DIPLOMACY, 0, DIPLOMACY_OFFER_PEACE, 0, 0) == REJECT_OK
+        w.run(10)
+        assert w.hostile(0, 1) == (mission == 0)
+    }
+}
+
+test "a lord takes the villages that nobody holds, and the men come home" {
+    let w = ruled(53, 5)
+    let b = w.raise(B_WATCHTOWER, NEUTRAL, 30, 10, 0, true)
+    w.buildings[ix(b)].seen = 1
+    w.men(U_SPEARMAN, 0, 10, 12, 12)
+    w.run(120)
+    assert w.buildings[ix(b)].owner == 0
+    // One may be away as a scout.
+    let out: i32 = 0
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == 0 && w.is_soldier(s) && w.units[ix(s)].x > 26 * TILE { out += 1 } }
+    assert out <= 1
 }
 
 test "raiders come in growing waves and are beaten with the last one" {

@@ -131,12 +131,13 @@ pub fn World.walk(mut w: World, slot: i32) {
             _ => {}
         }
         v = w.tempo(slot, v)
+        // A door or a ladder: the wall keeps feet on the ground out, so the climb begins at its foot.
+        if u.top != way.wtop && d <= TILE + v { w.units[s].top = way.wtop }
         if d <= v + 40 {
             vx = dx
             vy = dy
             w.motion[s].has_way = false
             w.motion[s].form = 0
-            if u.top != way.wtop { w.units[s].top = way.wtop }
         } else {
             vx = dx * v / d
             vy = dy * v / d
@@ -192,9 +193,8 @@ priv fn World.find_way(mut w: World, slot: i32) -> bool {
         w.set_way(slot, m.gx, m.gy, u.top)
         return true
     }
-    let f = w.fields[ix(m.field)]
-    if !f.live || f.owner != u.owner || f.building != m.building || f.tile != m.goal || f.top != m.gtop || f.mode != mode {
-        // The field was given to somebody else while this unit was busy.
+    if m.field < 0 || !w.serves(m.field, slot) {
+        // It ran straight at somebody until now, or the field was given to somebody else while it was busy.
         w.motion[s].field = w.field_to(m.goal, m.gtop, m.building, u.owner, mode)
         return false
     }
@@ -237,6 +237,13 @@ priv fn World.find_way(mut w: World, slot: i32) -> bool {
     }
     w.set_way(slot, x, y, way.top)
     true
+}
+
+/// Does a field lead where this unit is going?
+priv fn World.serves(w: World, field: i32, slot: i32) -> bool {
+    let f = w.fields[ix(field)]
+    let m = w.motion[ix(slot)]
+    f.live && f.owner == w.units[ix(slot)].owner && f.building == m.building && f.tile == m.goal && f.top == m.gtop && f.mode == mode_of(w.units[ix(slot)].kind)
 }
 
 /// Does a straight line lead through water that a detour might avoid?

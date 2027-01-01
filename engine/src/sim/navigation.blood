@@ -27,26 +27,32 @@ priv fn Flow.new(size: i32) -> Flow {
     Flow { pages: Vec.filled<i32>(ix(across * across * 2), -1), cells: [], heap: [] }
 }
 
+/// Where a node lies: its page, and its cell in there.
 @inline
-priv fn page_of(size: i32, tile: i32, top: bool) -> u64 {
-    let across = (size + PAGE - 1) / PAGE
-    ix(((tile / size) / PAGE * across + (tile % size) / PAGE) * 2 + if top { 1 } else { 0 })
-}
+priv fn page_of(across: i32, x: i32, y: i32, top: bool) -> u64 { ix(((y >> 4) * across + (x >> 4)) * 2 + if top { 1 } else { 0 }) }
 @inline
-priv fn cell_of(size: i32, tile: i32) -> i32 { ((tile / size) & 15) * 16 + ((tile % size) & 15) }
+priv fn cell_of(x: i32, y: i32) -> i32 { (y & 15) * PAGE + (x & 15) }
 
-priv fn Flow.get(f: Flow, size: i32, tile: i32, top: bool) -> i32 {
-    let page = f.pages[page_of(size, tile, top)]
-    if page < 0 { UNKNOWN } else { f.cells[ix(page * 256 + cell_of(size, tile))].to_i32() }
+@inline
+priv fn Flow.at(f: Flow, across: i32, x: i32, y: i32, top: bool) -> i32 {
+    let page = f.pages[page_of(across, x, y, top)]
+    if page < 0 { UNKNOWN } else { f.cells[ix(page * 256 + cell_of(x, y))].to_i32() }
 }
+priv fn Flow.get(f: Flow, size: i32, tile: i32, top: bool) -> i32 { f.at((size + PAGE - 1) / PAGE, tile % size, tile / size, top) }
 
-priv fn Flow.set(mut f: Flow, size: i32, tile: i32, top: bool, d: i32) {
-    let p = page_of(size, tile, top)
+/// Notes a distance if it is the shortest so far.
+@inline
+priv fn Flow.shorten(mut f: Flow, across: i32, x: i32, y: i32, top: bool, d: i32) -> bool {
+    if d >= UNKNOWN { return false }
+    let p = page_of(across, x, y, top)
     if f.pages[p] < 0 {
         f.pages[p] = (f.cells.len() / 256).to_i32()
         for _ in 0..256 { f.cells.push(65535u16) }
     }
-    f.cells[ix(f.pages[p] * 256 + cell_of(size, tile))] = d.to_u16()
+    let cell = ix(f.pages[p] * 256 + cell_of(x, y))
+    if d >= f.cells[cell].to_i32() { return false }
+    f.cells[cell] = d.to_u16()
+    true
 }
 
 // A binary heap of distance, then node. Equal distances leave in node order, so every host expands alike.
@@ -144,8 +150,9 @@ priv fn World.link_cost(w: World, ground: i32, top: i32, owner: i32, mode: i32) 
     if ground == top { return if role is .Stairs { 10 } else { 0 } }
     if mode == MODE_CLIMB { return 60 }
     if w.cache.ladder[ix(ground)].to_i32() & w.allies(owner) != 0 { return 20 }
-    // A tower has a door and a ladder inside for its own side.
-    if (role is .Tower || role is .Gate || role is .Keep) && w.friends(owner, b.owner) { 40 } else { 0 }
+    // A tower has a door and a ladder inside for its own side, and so has a gatehouse while it is open. An army goes round
+    // by the gate rather than over a tower one by one.
+    if (role is .Tower || (role is .Gate && !b.shut) || role is .Keep) && w.friends(owner, b.owner) { 300 } else { 0 }
 }
 
 pub fn World.cost(w: World, tile: i32, top: bool, owner: i32, mode: i32) -> i32 { if top { w.top_cost(tile, mode) } else { w.ground_cost(tile, owner, mode) } }
@@ -195,11 +202,11 @@ priv fn World.seed_field(mut w: World, i: i32) {
         if slot < 0 { w.fields[ix(i)].live = false; return }
         let b = w.buildings[ix(slot)]
         for y in b.y..b.y + b.deep() { for x in b.x..b.x + b.wide() {
-            flow.set(w.size, w.tile(x, y), false, 0)
+            let _ = flow.shorten((w.size + PAGE - 1) / PAGE, x, y, false, 0)
             push_heap(mut flow.heap, node(w.tile(x, y), false))
         } }
     } else {
-        flow.set(w.size, f.tile, f.top, 0)
+        let _ = flow.shorten((w.size + PAGE - 1) / PAGE, f.tile % w.size, f.tile / w.size, f.top, 0)
         push_heap(mut flow.heap, node(f.tile, f.top))
     }
     w.cache.flows[ix(i)] = move flow
@@ -208,52 +215,62 @@ priv fn World.seed_field(mut w: World, i: i32) {
 @inline
 priv fn node(tile: i32, top: bool) -> u64 { ix(tile * 2 + if top { 1 } else { 0 }) }
 
-/// Expands the nearest unfinished node. False when nothing is left.
+/// Expands the nearest unfinished node. False when nothing is left. Most of the time of a large match is spent here.
 priv fn World.expand(mut w: World, i: i32) -> bool {
-    let f = w.fields[ix(i)]
     if w.cache.flows[ix(i)].heap.is_empty() { return false }
     w.fields[ix(i)].expanded += 1
+    let f = w.fields[ix(i)]
     let item = pop_heap(mut w.cache.flows[ix(i)].heap)
     let d = (item >> 32).to_i32()
     let tile = ((item & 0xffffffff) >> 1).to_i32()
     let top = item & 1 == 1
-    if d > w.cache.flows[ix(i)].get(w.size, tile, top) { return true }
-    // Stepping from a neighbour onto this node costs what this node costs. Goal tiles are free to touch.
-    let here = if d == 0 { 10 } else { w.cost(tile, top, f.owner, f.mode) }
     let tx = tile % w.size
     let ty = tile / w.size
-    let n: u64 = if d == 0 || here < BREAK { 8 } else { 4 }
-    for k in 0..n {
+    if d > w.cache.flows[ix(i)].at((w.size + PAGE - 1) / PAGE, tx, ty, top) { return true }
+    // Stepping from a neighbour onto this node costs what this node costs. Goal tiles are free to touch.
+    let here = if d == 0 { 10 } else { w.cost(tile, top, f.owner, f.mode) }
+    let climbs = f.mode != MODE_CIVIL && f.mode != MODE_HEAVY
+    let beside: [i32; 4] = [0, 0, 0, 0]
+    for k in 0..4 {
         let nx = tx + STEP_X[k]
         let ny = ty + STEP_Y[k]
         if !w.inside(nx, ny) { continue }
         let next = w.tile(nx, ny)
         let cost = w.cost(next, top, f.owner, f.mode)
-        if cost > 0 {
-            if k < 4 || (cost < BREAK && w.corner_free(tile, k, top, f.owner, f.mode)) {
-                w.relax(i, next, top, d + if k < 4 { here } else { here * 14 / 10 })
-            }
-        }
-        if k < 4 && f.mode != MODE_CIVIL && f.mode != MODE_HEAVY { w.relax_link(i, tile, next, top, d, f.owner, f.mode) }
+        beside[k] = cost
+        if cost > 0 { w.relax(i, nx, ny, top, d + here) }
+        if climbs { w.relax_link(i, tile, next, top, d, f.owner, f.mode) }
     }
-    if f.mode != MODE_CIVIL && f.mode != MODE_HEAVY { w.relax_link(i, tile, tile, top, d, f.owner, f.mode) }
+    if d == 0 || here < BREAK {
+        for k in 4..8 {
+            // A diagonal step needs both tiles beside it free.
+            let a = beside[if STEP_X[k] > 0 { 0 } else { 2 }]
+            let b = beside[if STEP_Y[k] > 0 { 1 } else { 3 }]
+            if a == 0 || a >= BREAK || b == 0 || b >= BREAK { continue }
+            let nx = tx + STEP_X[k]
+            let ny = ty + STEP_Y[k]
+            let cost = w.cost(w.tile(nx, ny), top, f.owner, f.mode)
+            if cost > 0 && cost < BREAK { w.relax(i, nx, ny, top, d + here * 14 / 10) }
+        }
+    }
+    if climbs { w.relax_link(i, tile, tile, top, d, f.owner, f.mode) }
     true
 }
 
 priv fn World.relax_link(mut w: World, i: i32, from: i32, to: i32, top: bool, d: i32, owner: i32, mode: i32) {
+    // One of the two stands on a structure.
+    if w.cache.at[ix(if top { from } else { to })] == 0 { return }
     if w.cost(to, !top, owner, mode) == 0 { return }
     if top && w.cost(to, false, owner, mode) >= BREAK { return }
     if !top && w.top_cost(to, mode) == 0 { return }
     if top && w.top_cost(from, mode) == 0 { return }
     let link = if top { w.link_cost(to, from, owner, mode) } else { w.link_cost(from, to, owner, mode) }
-    if link > 0 { w.relax(i, to, !top, d + link) }
+    if link > 0 { w.relax(i, to % w.size, to / w.size, !top, d + link) }
 }
 
 @inline
-priv fn World.relax(mut w: World, i: i32, tile: i32, top: bool, d: i32) {
-    if d >= UNKNOWN || d >= w.cache.flows[ix(i)].get(w.size, tile, top) { return }
-    w.cache.flows[ix(i)].set(w.size, tile, top, d)
-    push_heap(mut w.cache.flows[ix(i)].heap, (d.to_u64() << 32) | node(tile, top))
+priv fn World.relax(mut w: World, i: i32, x: i32, y: i32, top: bool, d: i32) {
+    if w.cache.flows[ix(i)].shorten((w.size + PAGE - 1) / PAGE, x, y, top, d) { push_heap(mut w.cache.flows[ix(i)].heap, (d.to_u64() << 32) | node(w.tile(x, y), top)) }
 }
 
 /// Spends this tick's search budget on the fields somebody is waiting for.
@@ -271,7 +288,8 @@ pub fn World.step_navigation(mut w: World) {
     }
 }
 
-/// Restarts every field that has looked at these tiles, because what stands there changed.
+/// Restarts every field that has looked at these tiles, because what stands there changed. Whoever still follows one asks
+/// for it again; most have served their time.
 pub fn World.route_changed(mut w: World, x: i32, y: i32, wide: i32, deep: i32) {
     for i in 0..w.fields.len().to_i32() {
         if !w.fields[ix(i)].live { continue }
@@ -281,7 +299,7 @@ pub fn World.route_changed(mut w: World, x: i32, y: i32, wide: i32, deep: i32) {
             let t = w.tile(tx, ty)
             if w.cache.flows[ix(i)].get(w.size, t, false) < UNKNOWN || w.cache.flows[ix(i)].get(w.size, t, true) < UNKNOWN { touched = true }
         } }
-        if touched { w.seed_field(i); w.fields[ix(i)].wanted = true }
+        if touched { w.seed_field(i) }
     }
 }
 

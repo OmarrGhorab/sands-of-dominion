@@ -4,6 +4,16 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Fairer starts. Every castle has its woods, fields and mines on the same sides, rulers know the land around their keep from
+  the first moment, and in a duel one half of the map mirrors the other. Seeds give other maps than before.
+- Cleverer lords: they take villages and towers that nobody holds, send the next wave while the last one still fights, strike
+  back after a won battle, leave by their gates, buy what their workshops cannot deliver, and don't wait for an army they can't
+  pay. Masons stay down while their wall is under attack. Soldiers climb a tower from its foot.
+- New prices and strengths after hundreds of matches between all lords. Riders reach archers, spearmen cost more, hired swords
+  and the academy less. See [BALANCE](docs/BALANCE.md).
+- Every mission, the tutorial and survival are now played to the end in every automatic check.
+- Ways across the map are found about twice as fast.
+- Fixed: a soldier who attacked before ever having walked could end the match with an error.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

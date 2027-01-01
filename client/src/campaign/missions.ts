@@ -1,7 +1,7 @@
-import { BUILDINGS, DIFFICULTIES, GOODS, PERSONALITIES, type BuildingKey, type GoodKey, type PersonalityKey } from "../generated/data";
-import { begin } from "../game/edit";
-import { Controller, MapKind } from "../generated/interface";
-import type { Start } from "../simulation/protocol";
+import { BUILDINGS, DIFFICULTIES, GOODS, PERSONALITIES, type BuildingKey, type GoodKey, type PersonalityKey } from "../generated/data.ts";
+import { begin } from "../game/edit.ts";
+import { Controller, MapKind } from "../generated/interface.ts";
+import type { Start } from "../simulation/protocol.ts";
 
 type Text = Record<"en" | "ar", string>;
 
@@ -109,7 +109,7 @@ const PLANS: readonly Plan[] = [
     goals: [{ kind: "survive_until_day", amount: 12, text: { en: "Keep your castle until day 12", ar: "احتفظ بقلعتك حتى اليوم 12" } }],
   },
   {
-    id: "pass", speaker: "falcon", map: MapKind.mountainPass, size: 128, seed: 42, goods: 150, rivals: [{ lord: "falcon", difficulty: "easy" }],
+    id: "pass", speaker: "falcon", map: MapKind.mountainPass, size: 128, seed: 42, goods: 150, rivals: [{ lord: "falcon", difficulty: "beginner" }],
     title: { en: "The Falcon's Pass", ar: "ممر الصقر" },
     briefing: {
       en: "Every road through these mountains is mine, and every cart pays me for the privilege.\nCome and take the pass, if your soldiers can climb as well as they can hide.",
@@ -118,7 +118,7 @@ const PLANS: readonly Plan[] = [
     goals: [{ kind: "defeat_rivals", text: { en: "Destroy the Falcon's keep", ar: "دمّر حصن الصقر" } }],
   },
   {
-    id: "bargain", speaker: "merchant", map: MapKind.coast, size: 128, seed: 63, rivals: [{ lord: "merchant", difficulty: "normal", peace: true }, { lord: "scorpion", difficulty: "normal" }],
+    id: "bargain", speaker: "merchant", map: MapKind.coast, size: 128, seed: 63, rivals: [{ lord: "merchant", difficulty: "normal", peace: true }, { lord: "scorpion", difficulty: "easy" }],
     title: { en: "The Merchant's Bargain", ar: "صفقة التاجر" },
     briefing: {
       en: "War is bad for prices, friend. Keep your hands off my caravans and I keep my purse open.\nShow me a coffer with two and a half thousand gold and two trading posts, and the harbour is yours. The Scorpion, sadly, signed nothing.",
@@ -142,11 +142,11 @@ const PLANS: readonly Plan[] = [
     ],
   },
   {
-    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, feud: true, rivals: [{ lord: "iron_regent", difficulty: "normal" }, { lord: "sand_queen", difficulty: "hard" }, { lord: "falcon", difficulty: "normal" }],
+    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, feud: true, rivals: [{ lord: "iron_regent", difficulty: "easy" }, { lord: "sand_queen", difficulty: "normal" }, { lord: "falcon", difficulty: "easy", peace: true }],
     title: { en: "The Last Throne", ar: "العرش الأخير" },
     briefing: {
-      en: "Three thrones and one river. You have come a long way from a dry well.\nThe desert keeps only one name. Let us find out whose.",
-      ar: "ثلاثة عروش ونهر واحد. لقد قطعت طريقًا طويلًا منذ البئر الجافة.\nالصحراء لا تحفظ إلا اسمًا واحدًا. فلنعرف لمن سيكون.",
+      en: "Three thrones and one river. You have come a long way from a dry well. The Falcon remembers his pass and keeps the peace, for now.\nThe desert keeps only one name. Let us find out whose.",
+      ar: "ثلاثة عروش ونهر واحد. لقد قطعت طريقًا طويلًا منذ البئر الجافة. والصقر يتذكر ممره ويحفظ السلام، في الوقت الحالي.\nالصحراء لا تحفظ إلا اسمًا واحدًا. فلنعرف لمن سيكون.",
     },
     goals: [{ kind: "defeat_rivals", text: { en: "Destroy every rival keep", ar: "دمّر كل حصون الخصوم" } }],
   },
