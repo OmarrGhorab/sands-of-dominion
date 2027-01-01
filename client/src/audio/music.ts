@@ -39,6 +39,8 @@ export const STYLES: Record<Exclude<Mood, "silence">, Style> = {
 const STEPS = 16;
 const FADE_SECONDS = 3.5;
 const LOOKAHEAD = 0.25;
+/** Drum, strings and flute meet by chance, and then reach 1.15 together. Above 1 the speakers crackle. */
+const LEVEL = 0.75;
 
 export function pitch(mode: keyof typeof MODES, tonic: number, degree: number): number {
   const scale = MODES[mode];
@@ -67,7 +69,7 @@ class Player {
   constructor(private readonly ctx: AudioContext, into: AudioNode, private readonly style: Style, private readonly kit: Instruments) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.out.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE_SECONDS);
+    this.out.gain.linearRampToValueAtTime(LEVEL, ctx.currentTime + FADE_SECONDS);
     this.out.connect(into);
     this.#next = ctx.currentTime + 0.15;
     const filter = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 420, Q: 0.6 });

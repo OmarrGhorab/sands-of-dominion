@@ -13,6 +13,7 @@ Newest first. The number links to the pull request.
   and the academy less. See [BALANCE](docs/BALANCE.md).
 - Every mission, the tutorial and survival are now played to the end in every automatic check.
 - Ways across the map are found about twice as fast.
+- Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
