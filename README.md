@@ -18,6 +18,13 @@ tools/scripts/build-engine.sh
 cd client && npm ci && npm run dev
 ```
 
+To give the game to somebody who only wants to play, pack it into one file. It opens with a double-click in Chrome or Edge and
+plays everything but online matches:
+
+```sh
+(cd client && npm run build) && node tools/scripts/pack-game.mjs "Sands of Dominion.html"
+```
+
 ## Test it
 
 ```sh

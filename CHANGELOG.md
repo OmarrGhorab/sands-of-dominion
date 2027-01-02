@@ -4,6 +4,7 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The game can be packed into one file that plays with a double-click, without a server: `tools/scripts/pack-game.mjs`.
 - The game speaks. Soldiers answer when they are selected and ordered, each kind in its own voice, rulers greet you, offer peace
   and fall with their own words and face, and a narrator warns of attacks, fires and hunger and tells the tutorial. The missions
   are read by the rulers who give them. Speech is English. Arabic players read along, and captions can be turned on in English too.
