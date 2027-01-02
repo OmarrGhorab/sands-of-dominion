@@ -73,13 +73,20 @@ soldier recognizable next to a wall without making doors look wrong.
 - The rulers (`rulers.py`) are made the same way. Each has one color for the wall behind and one thing on the head that is told
   apart at the size of a thumbnail: blue headcloth, feather, spectacles, yellow turban, black veil, crowned helmet, crown, rust veil.
 
-## Orders
+## Pictures of things
 
 Buttons that tell soldiers and buildings what to do show pictures on glass, `client/public/orders`. A formation is the soldiers themselves, in the order they will
 take on the ground; an order is a thing that means it, and every way that is walked is an arrow of gilt bronze. Each picture has
 to be told from the others at 50 pixels, so things are stouter than real ones and there are never more than nine soldiers. They
 wear crimson whatever color the player has. Because a picture has colors of its own, what is chosen shows as a frame of light
-around it. Signs that stand in a line of text stay flat.
+around it.
+
+Everything else that could stand on a table is a picture too, wherever it is named: buildings (`client/public/buildings`) are the
+models of the world photographed in the same light, walls as a stretch of three tiles, fields with their crop. Goods
+(`client/public/goods`) are seen at 25 pixels in lists and prices, so each is one heap of few, stout things. Technologies and
+groups borrow the picture of what they are about. `Icon` decides by name: `PICTURES` in `client/src/ui/icons` lists what is a
+picture, and only signs such as arrows, check marks, warnings and the marks on the small map are drawn flat, in the color of the
+text around them.
 
 ## How assets are made
 
@@ -98,12 +105,15 @@ flowchart LR
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
     face --> rulers[rulers.py: portraits of the rulers]
-    bake --> orders[orders.py, things.py: pictures of orders]
+    bake --> orders[orders.py, goods.py, things.py: pictures of orders and goods]
+    photos[buildings.py: pictures of buildings]
   end
   bake --> figures[client/public/figures]
   headshot --> units[client/public/units]
   rulers --> portraits[client/public/rulers]
-  orders --> buttons[client/public/orders]
+  orders --> buttons[client/public/orders, goods]
+  glb --> photos
+  photos --> cards[client/public/buildings]
   glb --> renderer[client/src/renderer]
   sprites --> renderer
   figures --> renderer

@@ -11,6 +11,8 @@ Newest first. The number links to the pull request.
 - The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
   in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
 - So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
+- Buildings, goods, technologies and the tabs of the inventory show pictures in 3D as well, in lists, prices and notices: each
+  building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

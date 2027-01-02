@@ -1,36 +1,11 @@
-import type { Category, TechnologyKey } from "../../generated/data";
 import {
-  arch, arrow, axe, battlement, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, pickaxe, place, ring, sabre, shield,
-  soft, softDisc, softLine, solid, spear, star, starHole, sword, wheel,
+  arrow, axe, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, place, ring, sabre, soft, softDisc, softLine, solid,
+  spear,
 } from "./parts";
-import { BUILDING_ICONS, GOOD_ICONS, UNIT_ICONS } from "./world";
-
-export const CATEGORY_ICONS: Record<Category, string> = {
-  castle: BUILDING_ICONS.great_tower,
-  industry: BUILDING_ICONS.blacksmith,
-  farming: GOOD_ICONS.wheat,
-  town: BUILDING_ICONS.house,
-  military: place(sword, 24, 22, 1.1, 45) + place(sword, 24, 22, 1.1, -45),
-  siege: UNIT_ICONS.trebuchet,
-};
-
-export const TECHNOLOGY_ICONS: Record<TechnologyKey, string> = {
-  crop_rotation: place(GOOD_ICONS.wheat, 11, 10, 0.55) + line("M7 30A18 18 0 0 1 30 7M41 18A18 18 0 0 1 18 41", 3.4) + solid("M28 1L38 8L28 14ZM20 47L10 40L20 34Z"),
-  better_carts: solid("M5 14H38V31H5Z") + cut("M5 20H38M5 25.500H38", 1.6) + softLine("M38 28L46 24", 3) + wheel(14, 36, 8) + wheel(31, 38, 6),
-  masonry: soft("M3 34H45V44H3Z") + cut("M17 34V44M31 34V44", 1.8) + solid("M24 3C25 14 36 22 42 29L6 29C12 22 23 14 24 3Z") + cut("M24 12V26", 1.6),
-  irrigation: place(GOOD_ICONS.water, 13, 1, 0.48) + place(GOOD_ICONS.water, 2, 7, 0.34) + place(GOOD_ICONS.water, 30, 7, 0.34) + softLine("M2 31c5-4 8 4 14 0s9 4 15 0s9 4 15 0", 3.4) + line("M2 40c5-4 8 4 14 0s9 4 15 0s9 4 15 0", 3.4),
-  coinage: coin(18, 28, 14) + coin(34, 15, 11),
-  tempered_blades: place(sword, 20, 23, 1.1, 30) + flame(36, 32, 0.95),
-  composite_bows: place(bow, 16, 24, 1.28) + place(bow, 29, 24, 1),
-  lamellar_armor: GOOD_ICONS.metal_armor,
-  horse_breeding: place(horse(true), 12, 6, 0.85) + place(horse(), 0, 21, 0.56),
-  counterweights: line("M24 44V12M8 15H40", 3.4) + solid("M2 20H15V33H2Z") + solid("M33 20H46V38H33Z") + softLine("M8.5 15v5M39.5 15v5", 2) + solid("M14 42H34V46H14Z") + disc(24, 11, 4),
-};
 
 const check = line("M7 25L18 37L41 10", 6);
 export const COMMAND_ICONS = {
   stop: solid("M15 21V9a3.5 3.5 0 0 1 7 0V5a3.5 3.5 0 0 1 7 0V8a3.5 3.5 0 0 1 7 0V31C36 40 31 45 25 45C19 45 16 42 13 37L6 26C5 22 9 20 12 23L15 27Z") + cut("M22 9V21M29 9V21", 1.6),
-  guard: solid(battlement(5, 20, 26, 45, 3, 4)) + hole(arch(18, 45, 9, 14)) + place(hole("M0 -16C6 -12.5 11 -12 14.5 -12C14.5 4 10 14 0 19C-10 14 -14.5 4 -14.5 -12C-11 -12 -6 -12.5 0 -16Z") + shield, 34, 18, 0.95),
   demolish: soft("M3 45V31L14 27L19 36L28 30L45 38V45Z") + place(hammer, 27, 17, 0.85, -38) + solid("M7 24l5-4l4 5l-5 3Z") + line("M6 9l5 5M15 5l2 7", 2.6),
   rally: line("M14 46V3", 3.4) + solid("M15 4H42L34 13L42 22H15Z") + soft("M4 44H24V47H4Z"),
   pause: solid("M10 6H20V42H10ZM28 6H38V42H28Z"),
@@ -40,9 +15,6 @@ export const COMMAND_ICONS = {
 
 export const SYSTEM_ICONS = {
   bag: line("M17 12V9A7 7 0 0 1 31 9V12", 3.4) + solid("M14 12H34C39 12 41 16 41 21V45H7V21C7 16 9 12 14 12Z") + cut("M7 27H41", 2.4) + hole(box(15, 31, 18, 9)) + solid(box(17, 33, 14, 5)) + solid("M21 23H27V31H21Z") + cut("M21 31H27", 1.6),
-  food: place(GOOD_ICONS.bread, 2, 12, 0.92) + place(GOOD_ICONS.fruit, 21, -1, 0.5),
-  population: softDisc(12, 17, 6) + softDisc(36, 17, 6) + soft("M1 39C1 29 6 26 12 26S18 27 20 29V39ZM47 39C47 29 42 26 36 26S30 27 28 29V39Z") + disc(24, 15, 8) + solid("M10 44C10 31 16 26 24 26S38 31 38 44Z"),
-  happiness: star(24, 21, 9.5) + line("M15 5C3 15 4 34 21 43M33 5C45 15 44 34 27 43", 2.8) + solid("M10 8C4 8 3 13 5 16C9 15 11 12 10 8ZM5 18C1 21 2 26 6 28C8 25 8 21 5 18ZM7 31C4 35 7 39 12 40C13 36 11 33 7 31ZM38 8C44 8 45 13 43 16C39 15 37 12 38 8ZM43 18C47 21 46 26 42 28C40 25 40 21 43 18ZM41 31C44 35 41 39 36 40C35 36 37 33 41 31Z"),
   hourglass: solid("M8 3H40V8H8ZM8 40H40V45H8Z") + line("M12 8C12 18 21 20 21 24S12 30 12 40M36 8C36 18 27 20 27 24S36 30 36 40", 2.6) + solid("M16 14H32C30 19 25 20 24 23C23 20 18 19 16 14ZM24 28C27 32 32 33 33 40H15C16 33 21 32 24 28Z"),
   menu: solid("M20 2H28L29.5 8L35 10.500L40.5 7L45 13L41.5 18L43 23L47 24V30L41 31L38.5 36L41 41L36 46L30.5 42.500L28 46H20L18 42L12.5 45L7 40L9.5 35L7 30L1 28.500V21L7 19.500L9 14L6 8.500L12 3.500L17 7Z") + holeDisc(24, 24.5, 10) + ring(24, 24.5, 6, 2.4),
   lock: solid("M8 21H40V45H8Z") + line("M14 21V14A10 10 0 0 1 34 14V21", 4.4) + holeDisc(24, 31, 3.6) + cut("M24 32V39", 3),
@@ -54,10 +26,6 @@ export const SYSTEM_ICONS = {
   info: disc(24, 24, 20) + holeDisc(24, 14, 3.2) + cut("M24 22V36", 5.4),
   coin: coin(24, 24, 19),
   scales: line("M24 6V42M8 13H40", 3) + solid("M14 41H34V46H14Z") + disc(24, 6, 3.4) + softLine("M10 13L4 29M10 13L16 29M38 13L32 29M38 13L44 29", 1.8) + solid("M2 29H18C17 35 14 37 10 37S3 35 2 29ZM30 29H46C45 35 42 37 38 37S31 35 30 29Z"),
-  army: CATEGORY_ICONS.military,
-  diplomacy: solid("M10 4H38C42 4 43 8 41 11H36V38H12V11H7C5 8 6 4 10 4Z") + cut("M17 14H31M17 20H31M17 26H26", 2) + solid("M8 38H32C32 42 34 45 38 45H13C9 45 8 41 8 38Z") + hole("M33 26L45 12L48 15L37 30Z") + solid("M35 27L46 13L47.5 15L37 29Z"),
-  research: place(BUILDING_ICONS.school, 0, 8, 0.9) + star(24, 9, 8),
-  objectives: line("M10 46V3", 3.4) + solid("M11 4H42V28H11Z") + starHole(26.5, 16, 8.5),
   save: solid("M6 6H35L42 13V42H6Z") + hole(box(14, 6, 18, 12)) + solid(box(25, 8, 4, 8)) + hole(box(12, 25, 24, 17)) + softLine("M16 30H32M16 36H28", 2.4),
   saveFile: soft("M6 30H14V40H34V30H42V46H6Z") + line("M24 4V28", 5) + solid("M12 20H36L24 34Z"),
   load: solid("M4 10H18L22 15H43V21H4Z") + soft("M4 23H47L41 42H4Z") + line("M24 26V36", 3) + solid("M17 32L24 40L31 32Z"),
@@ -79,7 +47,6 @@ export const SYSTEM_ICONS = {
   heart: solid("M24 43C10 33 4 25 4 17C4 6 18 3 24 13C30 3 44 6 44 17C44 25 38 33 24 43Z"),
   morale: line("M12 46V3", 3.4) + solid("M13 5C22 1 30 11 42 6V25C30 30 22 20 13 24Z"),
   stamina: solid("M28 2L8 27H21L18 46L40 19H26Z"),
-  worker: place(pickaxe, 24, 24, 1.05, 30),
   archer: place(bow, 18, 24, 1.15) + place(arrow, 26, 24, 1, 90),
   chat: solid("M4 6H44V33H23L12 44V33H4Z") + cut("M12 15H36M12 23H28", 2.6),
   friends: softDisc(32, 16, 7) + soft("M20 42C20 30 25 26 32 26S46 30 46 42Z") + disc(17, 15, 8) + solid("M2 43C2 31 8 26 17 26S32 31 32 43Z"),
@@ -95,10 +62,6 @@ export const SYSTEM_ICONS = {
   spread: line("M6 42L42 6M6 24V42H24M24 6H42V24", 3.6),
   rider: horse(),
   foot: place(spear, 24, 24, 1.05) + softLine("M10 44V16M38 44V16", 3),
-  trade: solid("M30 4L46 15L30 26V19H6V11H30Z") + soft("M18 22L2 33L18 44V37H42V29H18Z"),
   send: solid("M3 6L46 24L3 42L10 26L28 24L10 22Z"),
   sort: line("M8 12H40M8 24H30M8 36H20", 4),
-  storage: BUILDING_ICONS.warehouse,
-  jobs: place(hammer, 24, 24, 1.05, 24),
-  casualties: place(sword, 24, 20, 0.9, 180) + soft("M6 44C10 34 38 34 42 44Z"),
 } as const;
