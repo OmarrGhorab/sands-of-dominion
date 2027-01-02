@@ -54,9 +54,11 @@ The same duels in four worlds, without and with the mechanic `weather`:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | without | 79 of 120 | 44 % | 61 % | 39 % | 39 % | 69 % | 49 % |
 | with | 84 of 120 | 36 % | 64 % | 36 % | 45 % | 68 % | 51 % |
+| with nights as well | 72 of 120 | 31 % | 57 % | 38 % | 44 % | 68 % | 63 % |
 
-Each temper plays 40 of these matches, so a difference below 10 points says nothing. Weather crowns nobody
-and keeps nobody from deciding a match. People have not played it against each other yet, which is why ranked matches go without.
+Each temper plays 40 of these matches, so a difference below 10 points says nothing. Weather crowns nobody and keeps nobody
+from deciding a match. Together with nights, which move raids and attacks into the dark, the sand queen gains and fewer
+matches end within sixty days. People have not played it against each other yet, which is why ranked matches go without.
 
 One of the four worlds, a desert, favors the first seat with and without weather (18 to 2 and 21 to 1). Another desert doesn't
 (7 to 10), so it is that one map and not the land.
