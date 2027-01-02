@@ -284,6 +284,23 @@ test("recolors every screen at once", async ({ page, open, text }) => {
   expect(new Set(seen).size).toBe(PALETTES.length);
 });
 
+test("a player sets every detail of the picture alone", async ({ page, open, text }) => {
+  await open("screen=settings");
+  await page.getByRole("tab", { name: text.t("settings.graphics") }).click();
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await page.getByRole("radio", { name: text.t("quality.ultra") }).click();
+  await page.getByRole("radio", { name: text.t("quality.custom") }).click();
+  // The own choice starts from the level that was set before.
+  const plants = page.getByRole("slider", { name: text.t("detail.plants") });
+  await expect(plants).toHaveAttribute("aria-valuenow", "1.3");
+  await plants.focus();
+  await page.keyboard.press("Home");
+  await page.getByRole("radiogroup", { name: text.t("detail.shadows") }).getByRole("radio", { name: text.t("quality.low") }).click();
+  await page.getByRole("switch", { name: text.t("detail.full") }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sod.settings")!).quality);
+  expect(saved).toEqual({ sharpness: 2, shadows: 1024, particles: 1.5, plants: 0, simpler: 0.45 });
+});
+
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
   await open("screen=hud&reckoning");
   const standing = page.locator(".sod-goal");

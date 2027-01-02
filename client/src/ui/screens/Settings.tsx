@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
-import type { Quality } from "../../game/contract";
+import { detailOf, LEVELS, pixelRatio, sharpnessFor, type Detail, type Level } from "../../game/quality";
 import { ACTION_GROUPS, chordLabel, chordOf, defaultBindings, rebind, type Action, type BindingPreset } from "../../input/bindings";
 import type { Language, MessageKey } from "../../localization";
 import { Button, Segmented, Slider, Tabs, Toggle, type Tab } from "../components";
@@ -8,7 +8,29 @@ import { useServices } from "../context";
 import { PALETTES, VOLUMES, type Palette } from "../settings";
 
 type Page = "general" | "graphics" | "audio" | "controls" | "accessibility";
-const QUALITIES: readonly Quality[] = ["auto", "low", "medium", "high"];
+const GRADES = Object.keys(LEVELS) as Level[];
+
+function Graphics(): JSX.Element {
+  const { settings, localization: text } = useServices();
+  const { quality } = settings.signal.value;
+  const own = typeof quality === "object";
+  const detail = detailOf(quality), screen = devicePixelRatio;
+  const change = (patch: Partial<Detail>): void => settings.update({ quality: { ...detail, ...patch } });
+  const percent = (share: number): string => text.percent(Math.round(share * 100));
+  return (
+    <>
+      <Segmented label={text.t("settings.quality")} value={own ? "custom" : quality} options={(["auto", ...GRADES, "custom"] as const).map((value) => ({ value, label: text.t(`quality.${value}`) }))} onChange={(next) => settings.update({ quality: next === "custom" ? { ...detail } : next })} />
+      {quality === "auto" && <p class="sod-second">{text.t("settings.quality.info")}</p>}
+      {own && <>
+        <Slider label={text.t("detail.sharpness")} value={pixelRatio(detail.sharpness, screen) / Math.min(screen, 2)} min={0.4} max={1} step={0.05} format={percent} onChange={(share) => change({ sharpness: sharpnessFor(share, screen) })} />
+        <Segmented label={text.t("detail.shadows")} value={detail.shadows} options={GRADES.map((grade) => ({ value: LEVELS[grade].shadows as number, label: text.t(`quality.${grade}`) }))} onChange={(shadows) => change({ shadows })} />
+        <Slider label={text.t("detail.particles")} value={detail.particles} min={0} max={1.5} step={0.05} format={percent} onChange={(particles) => change({ particles })} />
+        <Slider label={text.t("detail.plants")} value={detail.plants} min={0} max={1.3} step={0.05} format={percent} onChange={(plants) => change({ plants })} />
+        <Toggle label={text.t("detail.full")} info={text.t("detail.full.info")} checked={detail.simpler === 0} onChange={(full) => change({ simpler: full ? 0 : LEVELS.medium.simpler })} />
+      </>}
+    </>
+  );
+}
 
 function Controls(): JSX.Element {
   const { settings, localization: text } = useServices();
@@ -84,8 +106,7 @@ export function SettingsView(): JSX.Element {
         <Toggle label={text.t("settings.autosave")} info={text.t("settings.autosave.info")} checked={value.autosave} onChange={(autosave) => settings.update({ autosave })} />
       </>}
       {page === "graphics" && <>
-        <Segmented label={text.t("settings.quality")} value={value.quality} options={QUALITIES.map((quality) => ({ value: quality, label: text.t(`quality.${quality}`) }))} onChange={(quality) => settings.update({ quality })} />
-        <p class="sod-second">{text.t("settings.quality.info")}</p>
+        <Graphics />
       </>}
       {page === "audio" && <>
         <Toggle label={text.t("settings.mute")} checked={value.muted} onChange={(muted) => settings.update({ muted })} />

@@ -18,8 +18,10 @@ The target is 2,000 soldiers, 1,000 villagers and 500 buildings at 60 FPS, in We
 - **Particles are formulas.** The CPU writes a puff once; the vertex shader flies it.
 - **Occlusion is baked**: rays per model vertex at load, and a blurred footprint on the ground. No screen-space pass.
 - **Less detail from high up.** The camera has no perspective, so everything on screen is equally far away and the zoom alone
-  decides. Below 0.45 buildings and plants use coarse copies (`coarse.ts`), made in the browser from the full model: points in
+  decides. Below 0.45 (0.7 at the lowest level, never at the highest) buildings and plants use coarse copies (`coarse.ts`), made in the browser from the full model: points in
   one cell of 0.3 m become one, and every second leaf goes while the others grow. Nothing more to download or to keep in step.
+- **Levels are sets of numbers** (`game/quality.ts`): sharpness, shadows, smoke, plants and the zoom for coarse models. A player's own
+  choice is such a set too, so nothing else knows about levels. Automatic starts at medium and gives up sharpness first.
 - **A stand-in shape** covers a model that has not loaded.
 - **A lost device** rebuilds all layers on the same canvas from the kept tiles and the last view.
 
