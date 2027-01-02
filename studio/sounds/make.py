@@ -18,6 +18,8 @@ HERE = Path(__file__).parent
 OUT = HERE / "../../client/public/sounds"
 RATE = 48000
 STEP = 480
+# The model has learned stretches of this length. Asked for shorter ones it makes noise.
+SECONDS = 30
 
 
 def loudness(x):
@@ -38,26 +40,23 @@ def hits(x, longest, evenly):
             if all(abs(at - other) > long * 0.6 for other in found):
                 found.append(at)
         return [(level[at: at + long].mean(), x[at * STEP: (at + long) * STEP]) for at in found]
-    before = np.array([level[max(0, i - 6): i].min() if i else level[0] for i in range(len(level))])
-    rise = level / (before + level.max() * 0.03)
-    found = []
-    for at in np.argsort(-rise * np.sqrt(level)):
-        if level[at: at + 8].max() < level.max() * 0.25:
-            continue
-        if all(abs(at - other) > 22 for other in found):
-            found.append(at)
+    loud = np.flatnonzero(level > level.max() * 0.02)
     takes = []
-    for at in found:
-        later = [other for other in found if other > at]
-        end = min(at + int(longest * 100), min(later) - 2 if later else len(level))
-        top = level[at:end].max() if end > at else 0
-        quiet = np.flatnonzero(level[at:end] < top * 0.02)
-        after = quiet[quiet > np.argmax(level[at:end])] if len(quiet) else quiet
-        if len(after):
-            end = at + after[0] + 3
-        if end - at >= 10:
-            takes.append((top * min(1, (end - at) / (longest * 40)), x[max(0, at * STEP - 240): end * STEP]))
+    # A new sound begins after an eighth of a second of silence.
+    for run in np.split(loud, np.flatnonzero(np.diff(loud) > 12) + 1):
+        start, end = run[0], min(run[-1] + 3, run[0] + int(longest * 100))
+        if end - start >= 10:
+            takes.append((level[start:end].max() * min(1, (end - start) / (longest * 40)), x[max(0, start * STEP - 240): end * STEP]))
     return takes
+
+
+def steady(x):
+    """The longest stretch without a hole in it, for a bed."""
+    level = loudness(x)
+    smooth = np.convolve(level, np.ones(100) / 100, "same")
+    full = np.flatnonzero(smooth > np.median(smooth) * 0.2)
+    run = max(np.split(full, np.flatnonzero(np.diff(full) > 1) + 1), key=len)
+    return x[run[0] * STEP: run[-1] * STEP]
 
 
 def soft(x, rise, fall):
@@ -71,13 +70,37 @@ def save(name, x, bitrate):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-ac", "1", "-c:a", "libmp3lame", "-b:a", bitrate, "-map_metadata", "-1", str(OUT / f"{name}.mp3")], input=x.astype(np.float32).tobytes(), check=True)
 
 
-def model(args):
+def model(args, wanted):
+    """The model, ready to hear the prompts in `wanted` and nothing else, so that it fits into 16 GB."""
     os.environ["TORCHDYNAMO_DISABLE"] = "1"
     sys.path.insert(0, args.package)
     import torch
     from moss_soundeffect_v2 import MossSoundEffectPipeline
     torch.set_num_threads(4)
-    return MossSoundEffectPipeline.from_pretrained(args.model, torch_dtype=torch.bfloat16, device="cpu")
+    pipe = MossSoundEffectPipeline.from_pretrained(args.model, torch_dtype=torch.bfloat16, device="cpu")
+    engine, read = pipe.engine, {}
+    with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
+        for text, positive in [("", False), *((f"{how['prompt']} duration: {SECONDS:.1f}s", True) for how in wanted)]:
+            read[text] = engine.prompter.encode_prompt(text, positive=positive, device="cpu")
+    engine.prompter.encode_prompt = lambda text, **_: read[text]
+    engine.text_encoder = engine.prompter.text_encoder = None
+    for part in engine.dit.modules():
+        if isinstance(part, torch.nn.Linear):
+            part.to(torch.bfloat16)
+    decoder = engine.vae.float().decode
+
+    def decode(z, step=96, around=24):
+        # In half precision, which the package uses off a graphics card, every sound comes with a rumble and a hiss.
+        # A few seconds at a time, each with its surroundings, give the same as all at once in a tenth of the memory.
+        hop, parts = engine.vae.hop_length, []
+        with torch.autocast("cpu", enabled=False):
+            for at in range(0, z.shape[-1], step):
+                start = max(0, at - around)
+                part = decoder(z[..., start: at + step + around].float())
+                parts.append(part[..., (at - start) * hop: (at - start + step) * hop].clone())
+        return torch.cat(parts, -1)
+    engine.vae.decode = decode
+    return pipe
 
 
 def main():
@@ -91,18 +114,16 @@ def main():
     book = json.loads((HERE / "sounds.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
     args.work.mkdir(parents=True, exist_ok=True)
+    wanted = {name: how for name, how in {**book["hits"], **book["beds"]}.items() if not args.only or name in args.only}
     pipe = None
-    for name, how in {**book["hits"], **book["beds"]}.items():
-        if args.only and name not in args.only:
-            continue
+    for name, how in wanted.items():
         raws = []
         for seed in how.get("seeds", [1]):
             raw = args.work / f"{name}.{seed}.wav"
             if not raw.exists():
-                pipe = pipe or model(args)
+                pipe = pipe or model(args, wanted.values())
                 start = time.time()
-                # Only as long a stretch is computed as is wanted, which takes a third of the time of the usual 30 seconds.
-                x = pipe(prompt=how["prompt"], seconds=how["seconds"], num_inference_steps=args.steps, cfg_scale=4.0, seed=seed, max_inference_seconds=how["seconds"], progress_bar_cmd=lambda steps: steps)
+                x = pipe(prompt=how["prompt"], seconds=SECONDS, num_inference_steps=args.steps, cfg_scale=4.0, seed=seed, progress_bar_cmd=lambda steps: steps)
                 sf.write(raw, x[0].float().cpu().numpy().T, RATE, subtype="PCM_24")
                 print(name, seed, f"made in {time.time() - start:.0f}s", flush=True)
             # The model likes to lay a rumble under everything. `floor` is the lowest pitch that belongs to the sound.
@@ -111,17 +132,22 @@ def main():
         for old in OUT.glob(f"{name}-*.mp3"):
             old.unlink()
         if name in book["beds"]:
-            x = raws[0][RATE // 4: -RATE // 4]
+            x = steady(raws[0][RATE // 4: -RATE // 4])
             x *= 10 ** (how["level"] / 20) / np.sqrt(np.mean(x ** 2))
             x = np.tanh(x * 1.2) / 1.2
             save(f"{name}-1", x, "64k")
             print(f"{name}: bed {len(x) / RATE:.1f}s peak {abs(x).max():.2f}", flush=True)
             continue
         even = how.get("even", False)
-        found = sorted((hit for x in raws for hit in hits(x, how["longest"], even)), key=lambda hit: -hit[0])
-        takes = [take for _, take in found[:how["takes"]]]
+        if "from" in how:
+            takes = [raws[0][int(how["from"] * RATE): int((how["from"] + how["longest"]) * RATE)]]
+        else:
+            found = sorted((hit for x in raws for hit in hits(x, how["longest"], even)), key=lambda hit: -hit[0])
+            takes = [take for _, take in found[:how["takes"]]]
         for i, take in enumerate(takes):
-            take = soft(take, 2400 if even else 48, min(len(take) // 2, 9600 if even else 2400))
+            # One that had to be cut short fades out, the others have died away by themselves.
+            whole = not even and len(take) < (how["longest"] - 0.05) * RATE
+            take = soft(take, 2400 if even else 48, min(len(take) // 2, 2400 if whole else 14400))
             save(f"{name}-{i + 1}", take * 0.85 / abs(take).max(), "96k")
         flag = "" if len(takes) == how["takes"] else f"  <-- wanted {how['takes']}"
         print(f"{name}: {', '.join(f'{len(take) / RATE:.2f}' for take in takes)}{flag}", flush=True)

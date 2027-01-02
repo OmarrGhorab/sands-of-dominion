@@ -44,15 +44,23 @@ def main():
         pipe = AceStepPipeline.from_pretrained(args.model, torch_dtype=torch.bfloat16, local_files_only=True)
         # The decoder adds a hiss in half precision.
         pipe.vae.to(torch.float32)
-        pipe.vae.enable_tiling()
+
+        def decode(z, step=100, around=20):
+            # Four seconds at a time, each with its surroundings, or it needs more memory than is left beside the model.
+            hop, parts = pipe.vae.hop_length, []
+            for at in range(0, z.shape[-1], step):
+                start = max(0, at - around)
+                part = pipe.vae.decode(z[..., start: at + step + around]).sample
+                parts.append(part[..., (at - start) * hop: (at - start + step) * hop].clone())
+            return torch.cat(parts, -1)
     for name, how in wanted.items():
         raw = args.work / f"{name}.wav"
         if not args.finish:
             start = time.time()
             made = pipe(prompt=how["prompt"], lyrics="[Instrumental]", audio_duration=float(how["seconds"]), bpm=how["bpm"], keyscale=how["key"], timesignature="4",
                         generator=torch.Generator("cpu").manual_seed(how.get("seed", args.seed)), output_type="latent").audios
-            x = pipe.vae.decode(made.transpose(1, 2).float()).sample
-            x = x[0].detach().float().numpy().T
+            with torch.no_grad():
+                x = decode(made.transpose(1, 2).float())[0].numpy().T
             sf.write(raw, x / max(1, np.abs(x).max()), pipe.sample_rate, subtype="PCM_24")
             print(name, f"made in {time.time() - start:.0f}s", flush=True)
         finish(raw, name, how)
