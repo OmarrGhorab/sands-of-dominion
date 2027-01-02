@@ -21,8 +21,9 @@ sounded least like one.
 - **Arabic is Egyptian.** People in the game speak as people in Cairo do, and what is spoken is written the same way: the hints,
   the briefings and the words of the rulers. Buttons and explanations stay in formal Arabic. Speech recognizers accept any
   accent, so two classifiers of Arabic dialects listen as well. VoxCPM2 is the one model we found that may be used in a game for
-  sale and that Egyptian listeners rate as Egyptian as real speech ([study](https://arxiv.org/abs/2612.01343)). It keeps the accent when it goes on from a sample
-  whose text it knows, and when a soldier shouts all his battle cries in one breath, to be cut apart afterwards.
+  sale and that Egyptian listeners rate as Egyptian as real speech ([study](https://arxiv.org/abs/2612.01343)). It keeps the
+  accent when it goes on from a sample whose text it knows, and when a soldier says all the short answers in one breath, to be
+  cut apart afterwards.
 - **One voice at a time.** `audio/speech.ts` decides: a soldier's answer gives way to a ruler, the news and a story, and those
   wait for each other for up to nine seconds. Under them, music and the world are turned down.
 - **Nobody needs to hear it.** What the narrator says stands on the screen already. Rulers appear with their face and their
@@ -33,8 +34,8 @@ sounded least like one.
 
 **Alternatives.** Recorded libraries: BigSoundBank and OpenGameArt ask that programs like ours don't download from them, and
 Freesound wants an account. Actors: later, behind the same file names. The browser's own speech: another voice on every
-computer, and none on some. Other models for Arabic:
-OmniVoice, VoiceTut, Habibi, XTTS and Fish Speech don't allow commercial use, and Chatterbox sounds Levantine.
+computer, and none on some. Other models for Arabic: OmniVoice, VoiceTut, Habibi, XTTS and Fish Speech don't allow commercial
+use, and Chatterbox sounds Levantine.
 
 **Consequences.** The makers of these files could not listen to them. A speech recognizer checked every line, a model
 that matches sounds to words checked every sound, and measurements checked level, clipping and likeness to the voice, but

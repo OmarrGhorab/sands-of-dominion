@@ -59,7 +59,7 @@ export const SPEECH = {
   "rider.attack.1": say("Ride them down!", "دوسوا عليهم!"),
   "rider.attack.2": say("Into them!", "خشّوا فيهم!"),
   "rider.attack.3": say("Run while you can!", "اهربوا لو تقدروا!"),
-  "rider.attack.4": say("Spurs, now!", "دوسوا عليهم!"),
+  "rider.attack.4": say("Spurs, now!", "يلا يا فرسان، عليهم!"),
   // Siege crews and engineers.
   "engineer.select.1": say("What shall we knock down?", "عايزنا نهدّ إيه؟"),
   "engineer.select.2": say("Ropes are tight.", "الحبال مشدودة."),
@@ -118,7 +118,7 @@ export const SPEECH = {
   "narrator.caravan": say("A caravan has arrived.", "وصلت قافلة."),
   "narrator.village": say("The village is ours.", "القرية بقت بتاعتنا."),
   "narrator.research": say("Our scholars have finished their work.", "العلما خلّصوا شغلهم."),
-  "narrator.raid": say("Raiders are riding for the castles.", "الغزاة رايحين على القلاع."),
+  "narrator.raid": say("Raiders are riding for the castles.", "الغزاة جايين. خدوا بالكم!"),
   "narrator.offer": say("An envoy has arrived.", "وصل مرسال."),
   "narrator.reckoning": say("The Reckoning comes tomorrow. The weakest realm will fall.", "يوم الحساب بكرة. وأضعف مملكة هتقع."),
   "narrator.drought": say("The rains have failed. Spare the water.", "المطر ما نزلش. وفّروا في المية."),
