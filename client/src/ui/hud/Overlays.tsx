@@ -15,6 +15,7 @@ import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
 import { ClipCard } from "./Clip";
 import { CLAIM_ICONS, useObjectives } from "./Panels";
+import { CALLS } from "./calls";
 import { useHud, useMe } from "./context";
 import { HINTS } from "./hints";
 import { rejectKey } from "./notices";
@@ -52,6 +53,7 @@ export function ModeBanner(): JSX.Element | null {
     );
   }
   if (!target) return null;
+  if (target.order === "call") return <Panel class="sod-banner"><Icon name={CALLS[target.call].icon} /><strong>{text.t(`call.${target.call}`)}</strong><span>{text.t("call.place")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
   return <Panel class="sod-banner"><OrderArt order={target.order} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
 }
 

@@ -40,6 +40,7 @@ export class Online implements OnlineApi {
 
   readonly api: Api;
   readonly #socket: Socket;
+  readonly #callListeners = new Set<(call: wire.Call, spot?: wire.Spot) => void>();
   readonly #listeners = new Set<(link: GameLink, match: wire.MatchInfo) => void>();
   #link: OnlineLink | undefined;
   /** A match that waits for this player to return. */
@@ -140,6 +141,12 @@ export class Online implements OnlineApi {
     if (waiting) this.#open(waiting);
   }
 
+  call(call: wire.Call, spot?: wire.Spot): Promise<void> { return this.#socket.request({ type: "call", call, spot: spot ?? null }); }
+  onCall(listener: (call: wire.Call, spot?: wire.Spot) => void): () => void {
+    this.#callListeners.add(listener);
+    return () => this.#callListeners.delete(listener);
+  }
+
   sendChat(text: string, allies = false): Promise<void> {
     return this.#socket.request({ type: "chat", channel: this.#link?.active && this.#link.info.you !== null ? (allies ? "team" : "match") : this.#room ? "room" : "lobby", text });
   }
@@ -229,6 +236,7 @@ export class Online implements OnlineApi {
       case "room": return this.#setRoom(message.room);
       case "room_left": return this.#setRoom(undefined);
       case "chat": return this.#hear(message.from, message.text, message.channel === "team");
+      case "call": for (const listener of this.#callListeners) listener(message.call, message.spot ?? undefined); return;
       case "queue": this.queue.value = { mode: message.mode, ranked: message.ranked, players: message.players, needed: message.needed, since: Date.now() - message.waiting * 1000 }; return;
       case "queue_left": this.queue.value = undefined; return;
       case "match_found":

@@ -18,6 +18,8 @@ export interface Notice {
   count: number;
   until: number;
   place?: { x: number; y: number } | undefined;
+  /** Worth jumping to with Space. */
+  urgent?: boolean | undefined;
 }
 
 interface Rule {
@@ -104,11 +106,10 @@ export class Notices {
     const rule = RULES[event.kind];
     if (!rule || rule.skip?.(event) || (!rule.everyone && event.player !== this.model.viewer && !this.model.spectating)) return;
     const place = event.x || event.y ? { x: event.x, y: event.y } : undefined;
-    if (rule.urgent && place) this.#latest = place;
     const name = (id: number): string => { const player = this.model.players().find((one) => one.id === id); return player ? this.nameOf(player) : ""; };
     const detail = typeof rule.detail === "function" ? rule.detail(event) : rule.detail;
     const fresh = this.add({
-      group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
+      group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, urgent: rule.urgent, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
       title: () => this.text.t(typeof rule.title === "function" ? rule.title(event) : rule.title, rule.params?.(event, this.text, name)), detail: detail && (() => this.text.t(detail)),
     });
     if (fresh && rule.sound) this.audio.play(typeof rule.sound === "function" ? rule.sound(event) : rule.sound);
@@ -120,6 +121,7 @@ export class Notices {
   /** Returns true for a new entry, false when it joined an existing one. */
   add(notice: Omit<Notice, "id" | "count" | "until">, life = LIFE_MS[notice.tone]): boolean {
     const until = performance.now() + life;
+    if (notice.urgent && notice.place) this.#latest = notice.place;
     const existing = this.list.peek().find((one) => one.group === notice.group);
     if (existing) {
       this.list.value = this.list.peek().map((one) => (one === existing ? { ...one, ...notice, count: one.count + 1, until } : one));

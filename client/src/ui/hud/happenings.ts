@@ -12,6 +12,8 @@ const NEAR = 16 * UNITS_PER_TILE;
 const LINGER_MS = 5000;
 /** How long the rest is worth showing. */
 const EVENT_MS = 9000;
+/** What somebody asks for waits until the other one has a hand free. */
+const CALL_MS = 15_000;
 
 // A mark on the map is too small for a picture, so these are all signs.
 const FIGHT: Look = { icon: "command.attack", tone: "danger", alarm: true, title: "event.battle" };
@@ -25,7 +27,7 @@ const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
 };
 
-interface Happening extends MapMark { kind: number | "fight" | "fire"; until: number }
+interface Happening extends MapMark { kind: number | "fight" | "fire" | "call"; until: number }
 
 /**
  * What goes on in the world at this moment, gathered into few places for the map: fights and fires as long as they can be
@@ -42,6 +44,12 @@ export class Happenings {
   }
   dispose(): void {
     for (const stop of this.#stops) stop();
+  }
+
+  /** A place the other ruler of this castle speaks of. Only the last one counts. */
+  point(place: { x: number; y: number }, look: Look): void {
+    this.#all = this.#all.filter(({ kind }) => kind !== "call");
+    this.#mark("call", place, look, CALL_MS);
   }
 
   #receive(event: GameEvent): void {
