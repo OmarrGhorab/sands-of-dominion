@@ -3,6 +3,7 @@
 pub const ABI_VERSION: u32 = 7;
 pub const TICKS_PER_SECOND: u32 = 20;
 pub const MAX_PLAYERS: usize = 10;
+pub const UNITS_PER_TILE: u32 = 1024;
 
 /// Bits of the mode word of a new world.
 pub mod mode {

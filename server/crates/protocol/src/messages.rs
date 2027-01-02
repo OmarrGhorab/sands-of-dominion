@@ -183,6 +183,30 @@ impl Office {
     }
 }
 
+/// What one ruler of a shared castle tells the other with one click. Each reads it in their own language.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Call {
+    Look,
+    Defend,
+    Attack,
+    Soldiers,
+    Gold,
+    Weapons,
+    People,
+    Yes,
+    No,
+}
+
+/// A place in the world, in simulation units.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Spot {
+    pub x: u32,
+    pub y: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "messages.ts")]
 pub struct Slot {
@@ -462,6 +486,11 @@ pub enum ClientMessage {
         channel: Channel,
         text: String,
     },
+    /// To whoever rules your castle with you.
+    Call {
+        call: Call,
+        spot: Option<Spot>,
+    },
     JoinQueue {
         mode: Mode,
         ranked: bool,
@@ -526,6 +555,11 @@ pub enum ServerMessage {
         channel: Channel,
         from: Person,
         text: String,
+    },
+    /// From whoever rules your castle with you.
+    Call {
+        call: Call,
+        spot: Option<Spot>,
     },
     Presence {
         user: Uuid,

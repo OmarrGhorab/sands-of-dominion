@@ -302,8 +302,13 @@ async fn answer(app: &Arc<App>, user: &User, message: ClientMessage) -> Result<(
             launch(app, castles::besiege(app, person, &castle, side, troops).await?).await
         }
         message => {
-            if matches!(message, ClientMessage::CreateRoom { .. } | ClientMessage::Start) {
-                app.limiter.take(&CREATE, user.id).await?;
+            let limit = match message {
+                ClientMessage::CreateRoom { .. } | ClientMessage::Start => Some(&CREATE),
+                ClientMessage::Call { .. } => Some(&CHAT),
+                _ => None,
+            };
+            if let Some(limit) = limit {
+                app.limiter.take(limit, user.id).await?;
             }
             match app.hub.handle(user.id, message)? {
                 Some(setup) => launch(app, setup).await,

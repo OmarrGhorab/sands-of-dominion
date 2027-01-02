@@ -423,6 +423,7 @@ const rust = `${note("//")}
 pub const ABI_VERSION: u32 = ${schema.abi};
 pub const TICKS_PER_SECOND: u32 = ${tps};
 pub const MAX_PLAYERS: usize = ${schema.max_players};
+pub const UNITS_PER_TILE: u32 = ${perTile};
 
 /// Bits of the mode word of a new world.
 pub mod mode {

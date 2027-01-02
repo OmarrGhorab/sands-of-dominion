@@ -64,7 +64,7 @@ export const ar: Record<MessageKey, Message> = {
   "order.attackMove.info": "يسيرون إلى هناك ويقاتلون كل من يعترضهم.", "order.patrol.info": "يسيرون ذهابًا وإيابًا بين هنا وهناك.", "order.hold.info": "يثبتون ولا يقاتلون إلا من يقترب منهم.", "order.stop.info": "يتركون كل الأوامر.", "order.guard.info": "يلازمون مبنى ويدافعون عنه.", "order.regroup.info": "يتجمعون بتشكيلهم حول من يقف في وسطهم.", "order.retreat.info": "يعودون مسرعين إلى الحصن.", "order.torches.info": "إشعالها أو إطفاؤها. بالمشاعل يرى الجنود طريقهم ليلًا ويراهم غيرهم من بعيد. ومن دونها يسيرون أبطأ، ولا يلاحظهم أحد حتى يقتربوا.",
   "action.openBuild": "فتح المباني", "action.rotateBuilding": "تدوير المبنى", "action.demolish": "هدم المبنى المحدَّد", "action.cycleOverlay": "تبديل طبقة الخريطة",
   "action.inventory": "الحقيبة", "action.economy": "الاقتصاد", "action.military": "الجيش", "action.diplomacy": "الدبلوماسية", "action.research": "الأبحاث", "action.objectives": "الأهداف", "action.performance": "أرقام الأداء",
-  "action.menu": "القائمة", "action.pause": "إيقاف الوقت", "action.slower": "أبطأ", "action.faster": "أسرع", "action.quickSave": "حفظ سريع", "action.quickLoad": "تحميل سريع",
+  "action.menu": "القائمة", "action.showPlace": "أرِ الحاكم الآخر مكانًا", "action.pause": "إيقاف الوقت", "action.slower": "أبطأ", "action.faster": "أسرع", "action.quickSave": "حفظ سريع", "action.quickLoad": "تحميل سريع",
 
   "overlay.fertility": "خصوبة التربة", "overlay.water": "وفرة الماء", "overlay.happiness": "الرضا", "overlay.height": "الارتفاع", "overlay.defense": "الدفاع", "overlay.scale": "من الأدنى إلى الأعلى",
 
@@ -188,6 +188,7 @@ export const ar: Record<MessageKey, Message> = {
   "office.theirs.vizier": "القرار هنا للوزير {name}.", "office.theirs.general": "القرار هنا لقائد الجيش {name}.", "office.alone": "تحكم وحدك",
   "office.away": "{name} غائب", "office.away.info": "كل القرارات لك حتى يعود.", "office.left": "ترك لك {name} القلعة", "office.left.info": "من الآن كل القرارات لك.",
   "office.back": "{name} هنا", "office.back.vizier": "عدت إلى قرارات الوزير.", "office.back.general": "عدت إلى قرارات قائد الجيش.", "reject.office": "هذا من شأن الحاكم الآخر في قلعتك.",
+  "call.title": "أخبر {name}", "call.sent": "إلى {name}: {call}", "call.heard": "{name}: {call}", "call.place": "انقر على المكان", "call.look": "انظر هنا", "call.defend": "دافع عن هذا المكان", "call.attack": "هاجم هنا", "call.soldiers": "نحتاج إلى مزيد من الجنود", "call.gold": "أحتاج إلى ذهب", "call.weapons": "أحتاج إلى أسلحة", "call.people": "أحتاج إلى مزيد من السكان", "call.yes": "سأفعل", "call.no": "ليس الآن",
   "menu.handOver": "اترك القلعة إلى {name}", "menu.handOver.info": "يكمل {name} الحكم وحده، ولن تستطيع العودة إلى هذه المباراة. وعند نهايتها تُحسب نتيجتها لكما معًا.",
   "cloud.title": "في حسابك", "cloud.signIn": "سجّل الدخول من اللعب الجماعي لتحفظ ألعابك في حسابك وتكملها من أي جهاز.", "cloud.none": "لا شيء هنا بعد. يمكن الاحتفاظ هنا بأي حفظ موجود على هذا الجهاز.", "cloud.keep": "احفظ في حسابك", "cloud.kept": "محفوظ في حسابك", "cloud.fetch": "أحضره إلى هذا الجهاز", "cloud.day": "اليوم {day}",
   "account.keep": "احتفظ بهذا الحساب", "account.keep.info": "كلمة المرور تجعل حساب الضيف هذا حسابك على كل أجهزتك. يبقى أصدقاؤك ومبارياتك وخرائطك.", "account.rename": "تغيير الاسم",

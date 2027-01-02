@@ -3,7 +3,7 @@ import type { GameLink } from "../src/game/contract";
 import { BY_FORCE } from "../src/game/ends";
 import { ALL_MECHANICS } from "../src/game/mechanics";
 import type { Recording } from "../src/simulation/protocol";
-import type { Look, MatchInfo, MatchState, Mode, Office, PlayerPage, Report, Sanction, SessionSummary } from "../src/network/online/messages";
+import type { Call, Look, MatchInfo, MatchState, Mode, Office, PlayerPage, Report, Sanction, SessionSummary, Spot } from "../src/network/online/messages";
 import { OnlineError, type Account, type ChatMessage, type CloudSaveRow, type ConnectionState, type Friend, type Invitation, type OnlineApi, type Queue, type Room, type RoomPlayer, type RoomSettings, type RoomSummary } from "../src/network/contract";
 
 const PEOPLE: readonly { name: string; look: Look; portrait: number }[] = [
@@ -101,6 +101,14 @@ export class FixtureOnline implements OnlineApi {
   async downloadMap(): Promise<Uint8Array<ArrayBuffer>> { throw new OnlineError("unknown"); }
   async shareMap(): Promise<void> { /* Nobody is there to see it. */ }
   async reconnect(): Promise<void> { this.connection.value = "online"; this.reconnectSeconds.value = undefined; }
+
+  /** What this player has told the other ruler. */
+  readonly calls: [Call, Spot?][] = [];
+  readonly #callListeners = new Set<(call: Call, spot?: Spot) => void>();
+  async call(call: Call, spot?: Spot): Promise<void> { if (this.calls.length >= 6) throw new OnlineError("rate_limited"); this.calls.push(spot ? [call, spot] : [call]); }
+  onCall(listener: (call: Call, spot?: Spot) => void): () => void { this.#callListeners.add(listener); return () => this.#callListeners.delete(listener); }
+  /** The other ruler calls. */
+  hear(call: Call, spot?: Spot): void { for (const listener of this.#callListeners) listener(call, spot); }
 
   async sendChat(text: string, allies = false): Promise<void> { this.chat.value = [...this.chat.peek(), { id: crypto.randomUUID(), from: this.#name, author: "me", text, at: Date.now(), ...(allies ? { allies } : {}) }]; }
   async friends(): Promise<readonly Friend[]> { return this.#friends; }
