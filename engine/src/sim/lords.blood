@@ -2,7 +2,7 @@
 /// the starting places are, as every player does. Personality is data; difficulty is how often and how well they decide.
 namespace sod.sim
 
-priv const RING: i32 = 12
+pub const RING: i32 = 12
 
 pub fn World.step_lords(mut w: World) {
     for p in 0..MAX_PLAYERS {
@@ -69,11 +69,12 @@ priv fn World.rule(mut w: World, p: i32) {
     if PERSONALITY[ix(w.players[ix(p)].personality)].trade > 50 { w.follow_prices(p) }
     if !w.develop(p, keep) { w.fortify(p, keep) }
     w.raise_army(p)
+    w.tend_ground(p, keep)
     w.command_army(p, keep)
     w.talk(p)
 }
 
-priv fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+pub fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
     let words: [i32; 6] = [kind, a, b, c, d, 0]
     w.command(p, words)
 }
@@ -165,7 +166,7 @@ priv fn World.develop(mut w: World, p: i32, keep: i32) -> bool {
     let q = w.players[ix(p)]
     let skill = DIFFICULTY[ix(q.difficulty)].skill
     let open: i32 = 0
-    for b in w.buildings { if b.live && b.owner == p && !b.done && !(b.role() is .Wall) { open += 1 } }
+    for b in w.buildings { if b.live && b.owner == p && !b.done && !(b.role() is .Wall) && !b.is_trap() { open += 1 } }
     if open >= 1 + skill / 30 { return false }
     for step in 0..42i32 {
         let want = w.wanted(p, step)
@@ -350,6 +351,7 @@ priv fn World.raise_army(mut w: World, p: i32) {
     // One engine for every ten soldiers, once somebody can build them, and more when a war drags on before strong walls.
     let engine = if me.defense > 60 { U_CATAPULT } else { U_BATTERING_RAM }
     if q.army > 9 && have[ix(U_CATAPULT)] + have[ix(U_BATTERING_RAM)] + have[ix(U_TREBUCHET)] < q.army / max(5, 12 - w.day() / 6) && w.trainer(p, engine) >= 0 { pick = engine }
+    if w.wants_sappers(p, have[ix(U_ENGINEER)]) { pick = U_ENGINEER }
     // Until the proper barracks stand, anybody with a club will do.
     if pick < 0 { pick = if w.trainer(p, U_ARCHER) >= 0 && w.stock(p, BOWS) > 0 { U_ARCHER } else { U_MILITIA } }
     let place = w.trainer(p, pick)
@@ -374,11 +376,11 @@ priv fn World.raise_army(mut w: World, p: i32) {
     } }
 }
 
-priv fn World.trainer(w: World, p: i32, unit: i32) -> i32 {
+pub fn World.trainer(w: World, p: i32, unit: i32) -> i32 {
     let best: i32 = -1
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
-        if b.live && b.done && b.owner == p && can_train(b.kind, unit) && (best < 0 || w.queues[ix(s)].len() < w.queues[ix(best)].len()) { best = s }
+        if b.live && b.done && b.owner == p && w.can_train(b.kind, unit) && (best < 0 || w.queues[ix(s)].len() < w.queues[ix(best)].len()) { best = s }
     }
     best
 }
@@ -416,6 +418,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
         let u = w.units[ix(s)]
         if !u.live || u.owner != p || !w.is_soldier(s) || w.vigor[ix(s)].broken || u.top { continue }
         let order = w.orders[ix(s)].kind
+        if order == ORDER_DIG { continue }
         if order == ORDER_IDLE && w.orders[ix(s)].foe == 0 && length(u.x - kx, u.y - ky) > 20 * TILE { strays.push(s) }
         if order == ORDER_ATTACK_MOVE || order == ORDER_ATTACK_BUILDING || length(u.x - kx, u.y - ky) > 32 * TILE { away.push(s); continue }
         home.push(s)
@@ -492,6 +495,7 @@ priv fn World.press_attack(mut w: World, p: i32, away: Vec<i32>, kx: i32, ky: i3
         w.order_units(p, COMMAND_MOVE, kx, ky + 6 * TILE, -1, away)
         return
     }
+    w.sap(p, away)
     let idle: Vec<i32> = []
     for s in away { if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 { idle.push(s) } }
     w.charge_keep(p, enemy, idle)

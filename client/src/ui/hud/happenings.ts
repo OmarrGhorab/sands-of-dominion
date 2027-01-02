@@ -10,6 +10,8 @@ type Look = Pick<MapMark, "icon" | "tone" | "alarm" | "title">;
 const NEAR = 16 * UNITS_PER_TILE;
 /** How long a fight or fire stays on the map after the last sign of it. Fights pause between blows. */
 const LINGER_MS = 5000;
+/** Told only to those whom it concerns, whoever it belongs to. */
+const FOR_ALL = new Set<number>([EventKind.raid, EventKind.tunnelHeard]);
 /** How long the rest is worth showing. */
 const EVENT_MS = 9000;
 
@@ -21,6 +23,8 @@ const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.buildingDestroyed]: { icon: "skull", tone: "danger", alarm: false, title: "event.buildingLost" },
   [EventKind.villageCaptured]: { icon: "command.rally", tone: "good", alarm: false, title: "event.village" },
   [EventKind.raid]: { icon: "warning", tone: "warning", alarm: true, title: "event.raid.info" },
+  [EventKind.tunnelHeard]: { icon: "tunnel", tone: "danger", alarm: true, title: "event.tunnelHeard" },
+  [EventKind.tunnelReady]: { icon: "tunnel", tone: "good", alarm: false, title: "event.tunnelReady" },
   [EventKind.caravanArrived]: { icon: "coin", tone: "good", alarm: false, title: "event.caravan" },
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
 };
@@ -51,7 +55,7 @@ export class Happenings {
     // Blows that nobody sees being struck, such as shots from behind a hill.
     if (event.kind === EventKind.underAttack) { if (mine) this.#mark("fight", event, FIGHT, LINGER_MS * 2); return; }
     const look = EVENTS[event.kind];
-    if (!look || (!mine && event.kind !== EventKind.raid) || (event.kind === EventKind.buildingCompleted && BUILDINGS[event.a]?.drag)) return;
+    if (!look || (!mine && !FOR_ALL.has(event.kind)) || (event.kind === EventKind.buildingCompleted && BUILDINGS[event.a]?.drag)) return;
     this.#mark(event.kind, event, look, EVENT_MS);
   }
 

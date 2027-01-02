@@ -33,7 +33,8 @@ pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32])
     let spectator = viewer == SPECTATOR
     if !spectator && (viewer < 0 || viewer >= MAX_PLAYERS) { return 0 }
     let allies = if spectator { EVERYONE } else { w.allies(viewer) }
-    let all = w.no_fog || spectator || (viewer < MAX_PLAYERS && !w.players[ix(viewer)].alive && w.winner != 255)
+    let god = spectator || (viewer < MAX_PLAYERS && !w.players[ix(viewer)].alive && w.winner != 255)
+    let all = w.no_fog || god
     let o = Out { at: 0, limit: out.len() }
     for _ in 0..VIEWHEADER_WORDS { put(mut out, mut o, 0) }
     let units: i32 = 0
@@ -58,20 +59,22 @@ pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32])
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
         if !b.live { continue }
+        // Traps stay secret even where there is no fog.
+        if !god && b.is_buried(allies) { continue }
         let own = all || bit(b.owner) & allies != 0
         let now = own || w.rect_seen(allies, b)
         if !now && b.seen & allies == 0 { continue }
         buildings += 1
-        let gate = b.role() is .Gate && !b.shut && b.open_until > w.tick
+        let gate = (b.role() is .Gate && !b.shut && b.open_until > w.tick) || (b.role() is .Postern && !b.shut && (god || bit(b.owner) & allies != 0))
         let working = BUILDING[ix(b.kind)].workers > 0 && b.done
         let flags = (if gate { BUILDING_FLAG_GATE_OPEN } else { 0 }) | (if b.level > 0 { BUILDING_FLAG_UPGRADED } else { 0 })
             | (if own { (if b.paused { BUILDING_FLAG_PAUSED } else { 0 }) | (if working && b.assigned == 0 { BUILDING_FLAG_NO_WORKERS } else { 0 }) | (if b.no_input { BUILDING_FLAG_NO_INPUT } else { 0 }) | (if b.store_full { BUILDING_FLAG_STORAGE_FULL } else { 0 }) | (if b.no_resource { BUILDING_FLAG_NO_RESOURCE } else { 0 }) } else { 0 })
             | (if b.role() is .Canal && w.cache.watered[ix(w.tile(b.x, b.y))] { BUILDING_FLAG_CONNECTED } else { 0 })
         put(mut out, mut o, w.building_id(s))
-        put(mut out, mut o, pack(b.kind, b.owner, b.rotation, if now { flags } else { 0 }))
+        put(mut out, mut o, pack(if god { b.kind } else { b.guise(allies) }, b.owner, b.rotation, if now { flags } else { 0 }))
         put(mut out, mut o, b.x | (b.y << 16))
         put(mut out, mut o, if now { w.building_word3(s) } else { w.recall(s, allies) })
-        put(mut out, mut o, if own { (b.input & 0xffff) | ((if b.product == NONE { 0 } else { b.product }) << 16) | (w.work_share(s) << 24) } else { 0 })
+        put(mut out, mut o, if b.kind == B_TUNNEL { if god || w.knows_tunnel(s, allies) { w.tunnel_word(s) } else { 0 } } else if own { (b.input & 0xffff) | ((if b.product == NONE { 0 } else { b.product }) << 16) | (w.work_share(s) << 24) } else { 0 })
     }
     for i in 0..w.ghosts.len() {
         let g = w.ghosts[i]
@@ -250,7 +253,7 @@ priv fn World.sane(w: World) -> bool {
         && n <= ix(MAX_UNITS) && w.motion.len() == n && w.orders.len() == n && w.vigor.len() == n && w.jobs.len() == n && w.later.len() == n
         && w.buildings.len() <= ix(MAX_BUILDINGS) && w.queues.len() == w.buildings.len() && w.remembered.len() == w.buildings.len() * p
         && w.players.len() == p && w.minds.len() == p && w.goods.len() == p * ix(GOODS) && w.income.len() == p * ix(GOODS) && w.flow.len() == p * ix(GOODS)
-        && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64
+        && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64 && w.tunnels.len() <= 64
 }
 
 /// Hash of the state that decides the future.
@@ -272,6 +275,7 @@ pub fn World.checksum(w: World) -> u64 {
     for g in w.goods { h = mix(h, g.to_u64()) }
     for v in w.visible { h = mix(h, v.to_u64()) }
     for f in w.amount { h = mix(h, f.to_u64()) }
+    for t in w.tunnels { h = mix(h, (t.dug.to_u64() << 32) | t.entrance.to_u64()) }
     for c in w.claims { if c.open { h = mix(h, (c.until.to_u64() << 32) | c.team.to_u64()) } }
     h
 }

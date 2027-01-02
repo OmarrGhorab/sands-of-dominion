@@ -9,7 +9,7 @@ const { buildings } = json("data/buildings.json"), { units } = json("data/units.
 const materials = new Set("stone stone_dark plaster wood wood_dark thatch tile metal brass cloth team skin leather foliage trunk wheat water glow dirt hide rock".split(" "));
 const props = `palm_a palm_b palm_c tree_a tree_b bush_a bush_b rock_a rock_b rock_c stone_deposit iron_deposit cliff_a ruin_a ruin_b fruit_tree
   reeds crate barrel cart market_stall banner torch rubble_small rubble_large scaffold boat arrow bolt javelin boulder`.split(/\s+/);
-const joined = ["palisade", "sandstone_wall", "reinforced_wall", "barricade", "aqueduct", "trench", "irrigation_canal"];
+const joined = ["palisade", "sandstone_wall", "reinforced_wall", "barricade", "aqueduct", "trench", "irrigation_canal", "pitch_ditch", "postern"];
 
 /** key: { size in metres, most triangles, moving parts it must have } */
 const wanted = new Map();

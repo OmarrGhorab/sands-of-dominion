@@ -66,7 +66,7 @@ pub fn World.shows_torch(w: World, slot: i32) -> bool { w.units[ix(slot)].torch 
 /// Those who live by not being seen carry no torch unless told to, and people at work have none.
 pub fn World.takes_torch(w: World, kind: i32) -> bool { w.plays(MODE_NIGHTS) && kind != U_VILLAGER && kind != U_SCOUT && !UNIT[ix(kind)].stealth }
 
-/// How far the fires of a building reach, in tiles. Fields, mines and walls lie in the dark.
+/// How far the fires of a building reach, in tiles. Fields, mines and walls lie in the dark, and a trap with a lamp would be none.
 priv fn lamplight(b: Building) -> i32 {
     if b.fire > 30 { return NIGHT_LIGHT_FIRE }
     if !b.done { return 0 }
@@ -74,7 +74,7 @@ priv fn lamplight(b: Building) -> i32 {
         .Keep => NIGHT_LIGHT_KEEP
         .Gate => NIGHT_LIGHT_GATE
         .Tower => if b.owner == NEUTRAL { 0 } else { NIGHT_LIGHT_TOWER }
-        .Wall | .Stairs | .Trench | .Canal | .Farm | .Gather | .Water => 0
+        .Wall | .Stairs | .Trench | .Canal | .Farm | .Gather | .Water | .Pitch | .Spikes | .Postern => 0
         _ => NIGHT_LIGHT_BUILDING
     }
 }

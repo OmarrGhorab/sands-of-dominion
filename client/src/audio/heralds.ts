@@ -10,6 +10,7 @@ const NEWS: Partial<Record<number, SpeechId>> = {
   [EventKind.underAttack]: "narrator.underAttack", [EventKind.wallBreached]: "narrator.wallBreached", [EventKind.fireStarted]: "narrator.fire", [EventKind.storageFull]: "narrator.storageFull",
   [EventKind.foodLow]: "narrator.foodLow", [EventKind.waterLow]: "narrator.waterLow", [EventKind.goldLow]: "narrator.goldLow", [EventKind.disease]: "narrator.disease", [EventKind.villagerLeft]: "narrator.villagerLeft",
   [EventKind.caravanArrived]: "narrator.caravan", [EventKind.villageCaptured]: "narrator.village", [EventKind.researchDone]: "narrator.research", [EventKind.diplomacyOffer]: "narrator.offer",
+  [EventKind.tunnelReady]: "narrator.tunnelReady",
 };
 /** And what everybody hears. */
 const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought" };
@@ -28,6 +29,8 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   if (event.kind === EventKind.playerDefeated) return event.player === viewer ? lineOf(ruler(event.a), "triumph") : lineOf(ruler(event.player), "fall");
   // A claim nobody holds any more is no longer worth a word.
   if (event.kind === EventKind.claim) return event.player === NEUTRAL ? undefined : ruler(event.player)?.team === ruler(viewer)?.team ? "narrator.claimOurs" : "narrator.claim";
+  // Who digs knows it already, and the engine tells only those who heard.
+  if (event.kind === EventKind.tunnelHeard) return event.player === viewer ? undefined : "narrator.tunnelHeard";
   if (TIDINGS[event.kind]) return TIDINGS[event.kind];
   if (event.player !== viewer) return undefined;
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];

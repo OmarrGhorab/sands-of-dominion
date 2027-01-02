@@ -56,6 +56,10 @@
     {"key": "training_grounds", "category": "military", "size": [5, 4], "cost": {"wood": 30, "gold": 80}, "hp": 900, "build": 12, "role": "training", "limit": 1},
     {"key": "command_headquarters", "category": "military", "size": [3, 3], "cost": {"stone": 60, "gold": 250}, "hp": 2600, "build": 20, "role": "barracks", "trains": ["commander", "mounted_commander", "royal_guard", "standard_bearer"], "limit": 1},
     {"key": "military_academy", "category": "military", "size": [4, 4], "cost": {"stone": 60, "gold": 250}, "hp": 2200, "build": 24, "role": "academy", "trains": ["engineer", "medic", "infiltrator", "mercenary"], "limit": 1},
-    {"key": "siege_workshop", "category": "siege", "size": [4, 4], "cost": {"wood": 50, "iron": 10, "gold": 150}, "hp": 1500, "build": 16, "role": "siege_workshop", "workers": 2, "uses": {"wood": 4, "iron": 1}, "makes": ["siege_parts"], "batch": 1, "seconds": 30, "trains": ["catapult", "trebuchet", "battering_ram", "siege_tower", "ballista", "mobile_shield"]}
+    {"key": "siege_workshop", "category": "siege", "size": [4, 4], "cost": {"wood": 50, "iron": 10, "gold": 150}, "hp": 1500, "build": 16, "role": "siege_workshop", "workers": 2, "uses": {"wood": 4, "iron": 1}, "makes": ["siege_parts"], "batch": 1, "seconds": 30, "trains": ["catapult", "trebuchet", "battering_ram", "siege_tower", "ballista", "mobile_shield"], "trains_with": {"tunnels": ["engineer"]}},
+    {"key": "pitch_ditch", "category": "castle", "size": [1, 1], "cost": {"gold": 6}, "hp": 0, "build": 2, "role": "pitch", "drag": true, "vision": 3, "needs": "tunnels"},
+    {"key": "spikes", "category": "castle", "size": [1, 1], "cost": {"wood": 6}, "hp": 60, "build": 2, "role": "spikes", "drag": true, "vision": 3, "needs": "tunnels"},
+    {"key": "postern", "category": "castle", "size": [1, 1], "cost": {"stone": 12, "wood": 4}, "hp": 700, "build": 4, "role": "postern", "top": true, "needs": "tunnels"},
+    {"key": "tunnel", "category": "siege", "size": [2, 2], "cost": {"wood": 20}, "hp": 300, "build": 1, "role": "tunnel", "limit": 3, "vision": 5, "needs": "tunnels"}
   ]
 }

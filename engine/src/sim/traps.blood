@@ -1,0 +1,204 @@
+/// What waits in the ground before a wall: ditches full of pitch, spikes, and gates that look like wall. An enemy learns
+/// of them only by finding them, so neither the view nor the search for a way may tell before.
+namespace sod.sim
+
+/// How far ahead engineers, scouts and infiltrators read the ground, in tiles.
+priv const KEEN_EYES: i32 = 5
+/// Ticks between two burns of a flaming ditch.
+priv const SCORCH: i32 = 10
+/// Ticks until the flames reach the next piece of a ditch.
+priv const CREEP: i32 = 4
+/// The longest ditch that burns as one.
+priv const LONGEST_FIRE: u64 = 600
+/// What flames, known spikes and known pitch add to the cost of a tile. Stays below `BREAK`, for nothing bars the way.
+priv const FLAMES: i32 = 44
+priv const SPIKED: i32 = 36
+priv const PITCHY: i32 = 24
+/// How near somebody without a bow has to be to throw a torch, in tiles.
+priv const TORCH: i32 = 3
+
+@inline
+pub fn Building.is_trap(b: Building) -> bool { b.role() is .Pitch | .Spikes | .Postern }
+
+/// Has nobody in `allies` found out what this is?
+@inline
+pub fn Building.is_secret(b: Building, allies: i32) -> bool { b.is_trap() && (b.known | bit(b.owner)) & allies == 0 }
+/// Does it not show at all?
+@inline
+pub fn Building.is_buried(b: Building, allies: i32) -> bool { b.is_secret(allies) && !(b.role() is .Postern) }
+/// What they take it for: a hidden gate passes for the wall around it.
+@inline
+pub fn Building.guise(b: Building, allies: i32) -> i32 { if b.role() is .Postern && b.is_secret(allies) { B_SANDSTONE_WALL } else { b.kind } }
+
+/// What a trap adds to the cost of its tile for somebody of `owner`: only what his side knows.
+pub fn World.dread(w: World, b: Building, owner: i32) -> i32 {
+    if b.fire > 0 { return FLAMES }
+    if !w.hostile(owner, b.owner) || b.known & w.allies(owner) == 0 { return 0 }
+    if b.role() is .Spikes { SPIKED } else { PITCHY }
+}
+
+/// Would somebody of `owner` rather not walk straight over this tile?
+pub fn World.shuns(w: World, tile: i32, owner: i32) -> bool {
+    let slot = w.building_at(tile)
+    if slot < 0 { return false }
+    let b = w.buildings[ix(slot)]
+    b.role() is .Pitch | .Spikes && w.dread(b, owner) > 0
+}
+
+/// One tick of a trap. It may be gone afterwards.
+pub fn World.watch_trap(mut w: World, slot: i32) {
+    let b = w.buildings[ix(slot)]
+    let beat = w.tick + slot
+    if beat % SECOND == 0 { w.search_trap(slot) }
+    match b.role() {
+        .Spikes => if b.done && beat % 4 == 0 && w.tick >= b.timer { w.spring(slot) }
+        .Pitch => if b.fire > 0 && beat % SCORCH == 0 { w.scorch(slot) }
+        _ => if beat % 8 == 0 { w.betray(slot) }
+    }
+}
+
+pub fn World.discover(mut w: World, slot: i32, players: i32) {
+    let b = w.buildings[ix(slot)]
+    if b.known | players == b.known { return }
+    w.buildings[ix(slot)].known |= players
+    w.route_changed(b.x, b.y, 1, 1)
+}
+
+/// Those with an eye for it find it from a few tiles away, others when it lies at their feet. Spikes they find with the foot.
+priv fn World.search_trap(mut w: World, slot: i32) {
+    let b = w.buildings[ix(slot)]
+    let x = b.center_x()
+    let y = b.center_y()
+    let zones = (w.size + ZONE - 1) / ZONE
+    let found: i32 = 0
+    for zy in max(0, (y - KEEN_EYES * TILE) >> 13)..min(zones, ((y + KEEN_EYES * TILE) >> 13) + 1) { for zx in max(0, (x - KEEN_EYES * TILE) >> 13)..min(zones, ((x + KEEN_EYES * TILE) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let s = o
+            o = w.cache.zone_next[ix(o)]
+            let u = w.units[ix(s)]
+            if !u.live || !w.hostile(b.owner, u.owner) || (b.known | found) & bit(u.owner) != 0 || !w.is_soldier(s) { continue }
+            let reach = if u.kind == U_ENGINEER || u.kind == U_INFILTRATOR || u.kind == U_SCOUT { KEEN_EYES * TILE } else if b.role() is .Spikes { 0 } else { TILE * 3 / 2 }
+            if length(u.x - x, u.y - y) <= reach { found |= bit(u.owner) }
+        }
+    } }
+    w.discover(slot, found)
+}
+
+/// Whoever sees somebody walk through a wall knows that there is a gate.
+priv fn World.betray(mut w: World, slot: i32) {
+    let b = w.buildings[ix(slot)]
+    let t = ix(w.tile(b.x, b.y))
+    if w.visible[t].to_i32() | b.known == b.known { return }
+    let o = w.cache.tile_head[t]
+    while o >= 0 {
+        if w.units[ix(o)].live && !w.units[ix(o)].top { w.discover(slot, w.visible[t].to_i32()); return }
+        o = w.cache.tile_next[ix(o)]
+    }
+}
+
+/// The spikes take the first enemy who steps on them. Engines roll over them unharmed.
+priv fn World.spring(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    let t = w.tile(b.x, b.y)
+    let o = w.cache.tile_head[ix(t)]
+    while o >= 0 {
+        let who = o
+        o = w.cache.tile_next[ix(o)]
+        let u = w.units[ix(who)]
+        let class = UNIT[ix(u.kind)].class
+        if !u.live || u.top || class is .Siege | .Civilian || !w.hostile(b.owner, u.owner) { continue }
+        w.buildings[s].timer = w.tick + SECOND
+        w.buildings[s].input -= 1
+        w.discover(slot, w.visible[ix(t)].to_i32() | bit(u.owner))
+        w.tell_near(EVENTKIND_TRAP_SPRUNG, b.owner, b.kind, u.x, u.y, u.owner)
+        w.hurt_unit(who, if class is .Cavalry { SPIKE_DAMAGE * 3 / 2 } else { SPIKE_DAMAGE }, DamageKind.Pierce, b.owner, -1, false)
+        if w.buildings[s].input <= 0 { w.remove_building(slot) }
+        return
+    }
+}
+
+// ── Fire ───────────────────────────────────────────────────────────────────────────────────────
+/// Sets a ditch on fire, from this piece on along all that is connected to it. Does nothing in the rain.
+pub fn World.light_pitch(mut w: World, slot: i32) {
+    let b = w.buildings[ix(slot)]
+    if w.too_wet() || !b.done || b.fire > 0 { return }
+    let lit: Vec<i32> = [slot]
+    w.buildings[ix(slot)].fire = 255
+    w.buildings[ix(slot)].timer = 0
+    let head: u64 = 0
+    while head < lit.len() && lit.len() < LONGEST_FIRE {
+        let from = w.buildings[ix(lit[head])]
+        head += 1
+        for k in 0..8 {
+            let x = from.x + STEP_X[k]
+            let y = from.y + STEP_Y[k]
+            if !w.inside(x, y) { continue }
+            let n = w.building_at(w.tile(x, y))
+            if n < 0 || !(w.buildings[ix(n)].role() is .Pitch) || !w.buildings[ix(n)].done || w.buildings[ix(n)].fire > 0 { continue }
+            // It smoulders until the flames arrive.
+            w.buildings[ix(n)].fire = 1
+            w.buildings[ix(n)].timer = from.timer + CREEP
+            lit.push(n)
+        }
+    }
+    for s in lit {
+        w.buildings[ix(s)].known = EVERYONE
+        w.route_changed(w.buildings[ix(s)].x, w.buildings[ix(s)].y, 1, 1)
+    }
+    w.tell_near(EVENTKIND_PITCH_LIT, b.owner, lit.len().to_i32(), b.center_x(), b.center_y(), 0)
+}
+
+/// Burns friend and foe alike, and the ditch is empty when the fire is out.
+priv fn World.scorch(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.buildings[s]
+    if b.timer > 0 {
+        w.buildings[s].timer -= SCORCH
+        if w.buildings[s].timer <= 0 { w.buildings[s].fire = 255 }
+        return
+    }
+    w.buildings[s].fire -= 255 * SCORCH / (PITCH_BURN_SECONDS * SECOND) * if w.too_wet() { 4 } else { 1 }
+    if w.buildings[s].fire <= 0 { w.remove_building(slot); return }
+    let o = w.cache.tile_head[ix(w.tile(b.x, b.y))]
+    while o >= 0 {
+        let who = o
+        o = w.cache.tile_next[ix(o)]
+        let u = w.units[ix(who)]
+        if !u.live || u.top { continue }
+        w.units[ix(who)].burning = 4
+        w.hurt_unit(who, PITCH_DAMAGE, DamageKind.Fire, if w.hostile(b.owner, u.owner) { b.owner } else { NEUTRAL }, -1, false)
+    }
+}
+
+/// `light`: the nearest soldier who can reach the ditch shoots a fire arrow at it, or throws a torch.
+pub fn World.order_light(mut w: World, player: i32, slot: i32) -> i32 {
+    let b = w.buildings[ix(slot)]
+    if !(b.role() is .Pitch) || !b.done { return REJECT_NOT_AVAILABLE }
+    if b.fire > 0 { return REJECT_ALREADY_DONE }
+    if w.too_wet() { return REJECT_TOO_WET }
+    let x = b.center_x()
+    let y = b.center_y()
+    let best: i32 = -1
+    let best_d: i32 = std.i32.MAX
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != player || !w.is_soldier(s) || w.vigor[ix(s)].broken { continue }
+        let class = UNIT[ix(u.kind)].class
+        if class is .Siege { continue }
+        let d = length(u.x - x, u.y - y)
+        if d < best_d && d <= if UNIT[ix(u.kind)].projectile != NONE { w.reach_of(s) + TORCH * TILE } else { TORCH * TILE } { best = s; best_d = d }
+    }
+    if best < 0 { return REJECT_NOBODY_NEAR }
+    let u = w.units[ix(best)]
+    w.face(best, x, y)
+    w.units[ix(best)].anim = ANIM_SHOOT
+    w.orders[ix(best)].swing = 10
+    w.next_shot += 1
+    w.shots.push(Shot {
+        id: w.next_shot, kind: PROJECTILEKIND_FIRE_ARROW, owner: player, from_x: u.x, from_y: u.y, from_z: w.unit_z(best) + 800, to_x: x, to_y: y, to_z: w.ground_z(w.tile_of(x, y))
+        age: 0, flight: max(3, best_d / 720), damage: 0, damage_kind: 3, splash: 0, target: 0, vs_cavalry: 100, shooter: w.unit_id(best)
+    })
+    REJECT_OK
+}

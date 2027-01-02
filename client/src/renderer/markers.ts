@@ -5,11 +5,12 @@ import {
 import { BUILDINGS, UNITS } from "../generated/data";
 import { UnitFlag } from "../generated/interface";
 import type { Placement } from "../game/contract";
+import { tunnelOf } from "../game/tunnels";
 import type { Buildings, Site } from "./buildings";
 import { instance } from "./batch";
 import type { Projectiles } from "./projectiles";
 import { Quads } from "./quads";
-import { METRES_PER_UNIT, TILE, yawOfRotation } from "./scale";
+import { METRES_PER_UNIT, mix as between, TILE, yawOfRotation } from "./scale";
 import { Batches, type Stage } from "./stage";
 import type { Track } from "./tracks";
 import { footprint } from "./walls";
@@ -18,12 +19,13 @@ type F = Node<"float">;
 type V4 = Node<"vec4">;
 
 /** Shapes, so that meaning never rests on color alone. */
-const Mark = { ring: 0, dashed: 1, double: 2, corners: 3, move: 4, attack: 5, allowed: 6, blocked: 7, rally: 8 } as const;
+const Mark = { ring: 0, dashed: 1, double: 2, corners: 3, move: 4, attack: 5, allowed: 6, blocked: 7, rally: 8, dot: 9 } as const;
 const MORALE_BROKEN = 20 * 2.55;
 const ORDER_SECONDS = 0.9;
 const BAR_SECONDS = 4;
 
 interface Order { x: number; z: number; kind: "move" | "attack"; age: number }
+type Draw = (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number, phase?: number) => void;
 
 /** Everything drawn for the player rather than for the world: selection, health, orders and placement. */
 export class Markers {
@@ -63,7 +65,7 @@ export class Markers {
     const { rig, ground, settings } = this.stage;
     const palette = settings.colorblind ? SAFE : PLAIN;
     for (const quads of [this.marks, this.bars, this.streaks]) quads.begin();
-    const mark = (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number, phase = 0) => this.marks.push(x, y + 0.08, z, yaw, w, h, shape, phase, color.r, color.g, color.b, alpha);
+    const mark: Draw = (shape, x, y, z, w, h, yaw, color, alpha, phase = 0) => this.marks.push(x, y + 0.08, z, yaw, w, h, shape, phase, color.r, color.g, color.b, alpha);
     const bar = (x: number, y: number, z: number, wide: number, share: number, color: Color, broken: boolean, kind: number) => this.bars.push(x, y, z, wide * rig.metresPerPixel, share, broken ? 1 : 0, kind, rig.metresPerPixel, color.r, color.g, color.b, 1);
 
     for (const track of units) {
@@ -85,7 +87,9 @@ export class Markers {
     }
     for (const site of buildings.sites.values()) {
       const chosen = site.id === this.building;
-      const hurt = site.hp < 255 && (site.hurt < BAR_SECONDS || site.fire > 0);
+      // A ditch has no strength to lose.
+      const hurt = BUILDINGS[site.kind]!.hp > 0 && site.hp < 255 && (site.hurt < BAR_SECONDS || site.fire > 0);
+      this.tunnel(site, mark, palette);
       const rising = site.progress < 255;
       if (!(chosen || hurt || rising) || !rig.sees(site.cx, site.cz, 12)) continue;
       if (chosen) this.outline(site, mark, site.owner === this.viewer ? palette.own : this.friendly(site.owner) ? palette.ally : palette.enemy);
@@ -112,11 +116,26 @@ export class Markers {
     this.ghosts.dispose();
   }
 
-  private outline(site: Site, mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, color: Color): void {
+  private outline(site: Site, mark: Draw, color: Color): void {
     mark(Mark.corners, site.cx, site.cy, site.cz, (site.w * TILE) / 2 + 0.35, (site.h * TILE) / 2 + 0.35, 0, color, 1);
   }
 
-  private place(mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, palette: typeof PLAIN): void {
+  /** The way a tunnel takes, for those who know it: bright as far as it is dug, and what it is meant to bring down. */
+  private tunnel(site: Site, mark: Draw, palette: typeof PLAIN): void {
+    const tunnel = tunnelOf(site);
+    if (!tunnel) return;
+    const { ground } = this.stage;
+    const color = site.owner === this.viewer ? palette.own : this.friendly(site.owner) ? palette.ally : palette.enemy;
+    const [tx, tz] = [(tunnel.x + 0.5) * TILE, (tunnel.y + 0.5) * TILE];
+    const steps = Math.ceil(Math.hypot(tx - site.cx, tz - site.cz) / (TILE * 0.75));
+    for (let i = 1; i < steps; i++) {
+      const [x, z] = [between(site.cx, tx, i / steps), between(site.cz, tz, i / steps)];
+      mark(Mark.dot, x, ground.topAt(x, z), z, 0.36, 0.36, 0, color, i / steps <= tunnel.dug ? 1 : 0.35);
+    }
+    mark(tunnel.ready ? Mark.rally : Mark.dashed, tx, ground.topAt(tx, tz), tz, 1.9, 1.9, 0, color, 1);
+  }
+
+  private place(mark: Draw, palette: typeof PLAIN): void {
     this.ghosts.begin();
     const { placement, rally } = this;
     if (rally) this.ghosts.get("banner").push(instance({ x: rally.x, y: this.stage.ground.topAt(rally.x, rally.z), z: rally.z, red: palette.own.r, green: palette.own.g, blue: palette.own.b, b: 1 }));
@@ -180,8 +199,9 @@ export class Markers {
       const blocked = max(frame, max(smoothstep(0.2, 0.12, cross), hatch.mul(0.4))).mul(0.9).add(0.12);
       const beat = fract(time.mul(0.6));
       const rally = band(beat as unknown as F, 0.05, d as unknown as F).mul(beat.oneMinus()).add(smoothstep(0.3, 0.22, d));
+      const dot = smoothstep(0.95, 0.6, d);
       const pick = (id: number, yes: unknown, no: unknown) => select(abs(shape.sub(id)).lessThan(0.5), yes as F, no as F) as unknown;
-      const alpha = pick(Mark.ring, ring, pick(Mark.dashed, dashes, pick(Mark.double, twin, pick(Mark.corners, corners, pick(Mark.move, chevrons, pick(Mark.attack, strike, pick(Mark.allowed, allowed, pick(Mark.blocked, blocked, rally)))))))) as F;
+      const alpha = pick(Mark.ring, ring, pick(Mark.dashed, dashes, pick(Mark.double, twin, pick(Mark.corners, corners, pick(Mark.move, chevrons, pick(Mark.attack, strike, pick(Mark.allowed, allowed, pick(Mark.blocked, blocked, pick(Mark.rally, rally, dot))))))))) as F;
       return min(alpha, 1).mul(color.a);
     })();
     return material;

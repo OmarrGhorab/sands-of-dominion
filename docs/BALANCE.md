@@ -10,6 +10,7 @@ tables on any machine.
 | Is one seat better than the other? | the last line of the same run, or `balance.mjs mirror 8 45` | 6 minutes |
 | Does a higher difficulty win? | `balance.mjs ladder 2 45` | 6 minutes |
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
+| Do tunnels or another mechanic favor anybody? | `balance.mjs duel 2 60 --with tunnels` | 7 minutes |
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
@@ -44,6 +45,20 @@ Rules of 2027-01-02, hard lords unless a row says otherwise. Cells read won, ope
 
 Before this round of work 43 of 60 were decided, the Merchant won 28 % and the Regent 75 %, and on maps that should have been
 even the first seat won 36 of 50.
+
+### With tunnels and traps
+
+The same duels on the same land, with the option `tunnels` and without: the 60 matches above and 60 more on other land (the line
+`seed:` in `balance.mjs`, 9001 in place of 101).
+
+|  | falcon | architect | merchant | scorpion | iron_regent | sand_queen | decided |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| without | 35 % | 75 % | 49 % | 30 % | 70 % | 41 % | 93 of 120 |
+| with | 38 % | 78 % | 45 % | 25 % | 71 % | 44 % | 89 of 120 |
+
+Nobody moves by more than 5 points, which is less than chance does between two sets of land, and half of the matches still end by day
+31 to 35. What the second set of land does show has nothing to do with tunnels: the Architect won 90 % there either way, and the
+Scorpion 20 to 25 %. Two matches on each pairing are too few to call the six even.
 
 ### Difficulties
 

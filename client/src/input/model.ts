@@ -5,7 +5,7 @@ import { officeOf, type OfficeName } from "../game/offices";
 import { records, type View } from "../game/view";
 import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
 import {
-  BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  BuildingRecord, Command, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../generated/interface";
 
 /** Viewer id of the unrestricted spectator. */
@@ -278,6 +278,8 @@ export class MatchModel {
 export const has = (flags: number, flag: number): boolean => (flags & flag) !== 0;
 export const hasTorch = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.torch);
 export const isHolding = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.holding);
+/** Whether the selected soldiers could open a tunnel. */
+export const canDig = (model: MatchModel): boolean => model.plays("tunnels") && model.may(Command.dig) && model.selectedUnits().some((unit) => unit.owner === model.viewer && UNITS[unit.kind]!.repairs);
 export const tileOf = (units: number): number => Math.floor(units / UNITS_PER_TILE);
 /** Center of a building in simulation units. */
 export function centerOf(building: BuildingInfo, size: readonly [number, number]): { x: number; y: number } {

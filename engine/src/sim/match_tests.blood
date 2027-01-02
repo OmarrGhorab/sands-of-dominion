@@ -27,7 +27,7 @@ pub fn World.ask_unit(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d
 }
 pub fn World.run(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
 priv fn at(tile: i32) -> i32 { tile * TILE + TILE / 2 }
-priv fn World.alive(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
+pub fn World.alive(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
 
 test "placement rules give their reasons" {
     let w = arena(1)
@@ -418,6 +418,7 @@ test "the market moves with the trade" {
 
 test "forged and malformed commands change nothing" (seed: u64) {
     let w = arena(14)
+    w.options |= MODE_TUNNELS
     let rng = Rng.new(seed)
     let own = w.spawn(U_ARCHER, 1, at(40), at(40))
     let before = w.checksum()
@@ -428,7 +429,7 @@ test "forged and malformed commands change nothing" (seed: u64) {
     assert w.checksum() == before
     // Any numbers at all must be answered, never trap.
     for _ in 0..400 {
-        let wild: [i32; 7] = [rng.below(COMMAND_TORCHES + 1), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), 1, noise_word(mut rng)]
+        let wild: [i32; 7] = [rng.below(COMMAND_OFFICE.len().to_i32()), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), 1, noise_word(mut rng)]
         if wild[0] != COMMAND_SURRENDER { let _ = w.command(0, wild) }
         w.step()
     }

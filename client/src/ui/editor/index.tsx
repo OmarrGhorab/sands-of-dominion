@@ -74,7 +74,7 @@ function Palette({ state }: { state: State }): JSX.Element {
       <div class="sod-editor-buildings">
         <div role="group" aria-label={text.t("editor.buildings")}>{CATEGORIES.map((one) => <IconButton key={one} size="small" icon={categoryIcon(one)} label={text.t(`category.${one}`)} toggle active={category.value === one} onClick={() => { category.value = one; }} />)}</div>
         <ScrollArea horizontal class="sod-cards" key={category.value}>
-          {BUILDINGS.map((def, kind) => def.category === category.value && (
+          {BUILDINGS.map((def, kind) => def.category === category.value && !def.needs && (
             <Card key={def.key} active={placement.state.value?.kind === kind} label={text.building(kind)} onClick={() => { audio.play("click"); tool.value = undefined; if (placement.state.peek()?.kind === kind) placement.cancel(); else placement.begin(kind); }}><Icon name={`building.${def.key}`} /></Card>
           ))}
         </ScrollArea>

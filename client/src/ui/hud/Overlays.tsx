@@ -51,7 +51,7 @@ export function ModeBanner(): JSX.Element | null {
     );
   }
   if (!target) return null;
-  return <Panel class="sod-banner"><OrderArt order={target.order} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
+  return <Panel class="sod-banner"><OrderArt order={target.order} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : target.order === "dig" ? "target.wall" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
 }
 
 export function OverlayLegend(): JSX.Element | null {

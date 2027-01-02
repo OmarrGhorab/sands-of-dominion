@@ -22,6 +22,7 @@ export const commands = {
   attackBuilding: (ids: Ids, building: number, flags = 0) => words(Command.attackBuilding, building, 0, 0, flags, ids),
   follow: (ids: Ids, unit: number, flags = 0) => words(Command.follow, unit, 0, 0, flags, ids),
   guard: (ids: Ids, building: number, flags = 0) => words(Command.guard, building, 0, 0, flags, ids),
+  dig: (ids: Ids, building: number) => words(Command.dig, building, 0, 0, 0, ids),
   hold: (ids: Ids) => words(Command.hold, 0, 0, 0, 0, ids),
   stop: (ids: Ids) => words(Command.stop, 0, 0, 0, 0, ids),
   retreat: (ids: Ids) => words(Command.retreat, 0, 0, 0, 0, ids),
@@ -33,6 +34,8 @@ export const commands = {
   repair: (building: number, ids: Ids = []) => words(Command.repair, building, 0, 0, 0, ids),
   toggleGate: (building: number) => words(Command.toggleGate, building),
   pourOil: (building: number) => words(Command.pourOil, building),
+  light: (building: number) => words(Command.light, building),
+  collapse: (building: number) => words(Command.collapse, building),
   upgrade: (building: number) => words(Command.upgrade, building),
   recruit: (building: number, unit: number, count: number) => words(Command.recruit, building, unit, count),
   cancelRecruit: (building: number) => words(Command.cancelRecruit, building),
@@ -70,7 +73,9 @@ export function smartOrder(model: MatchModel, pick: Pick, formation: number, que
     const relation = model.relationTo(target.owner);
     if (relation === "enemy") return { words: commands.attackBuilding(ids, target.id, flags), mark: "attack" };
     if (relation === "own") {
-      if (target.hp < FULL && ids.every((id) => UNITS[model.unit(id)?.kind ?? 0]!.repairs)) return { words: commands.repair(target.id, ids), mark: "move" };
+      const engineers = ids.every((id) => UNITS[model.unit(id)?.kind ?? 0]!.repairs);
+      if (engineers && BUILDINGS[target.kind]!.role === "tunnel") return { words: commands.dig(ids, target.id), mark: "move" };
+      if (target.hp < FULL && engineers) return { words: commands.repair(target.id, ids), mark: "move" };
       if (BUILDINGS[target.kind]!.top) return { words: commands.move(ids, pick.x, pick.y, formation, flags | ON_WALLS), mark: "move" };
     }
   }

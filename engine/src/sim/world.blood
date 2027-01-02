@@ -18,6 +18,7 @@ pub const ORDER_FOLLOW: i32 = 7
 pub const ORDER_GUARD: i32 = 8
 pub const ORDER_RETREAT: i32 = 9
 pub const ORDER_REPAIR: i32 = 10
+pub const ORDER_DIG: i32 = 11
 
 /// Who and where.
 @derive(Copy, std.Json)
@@ -63,6 +64,8 @@ pub struct Building {
     pub product: i32, pub input: i32, pub output: i32, pub timer: i32, pub assigned: i32, pub present: i32, pub level: i32
     pub rally: bool, pub rally_x: i32, pub rally_y: i32, pub hit_at: i32, pub training: i32, pub seen: i32, pub no_input: bool
     pub no_resource: bool, pub store_full: bool, pub capture: i32, pub capturer: i32, pub repairing: bool, pub open_until: i32
+    /// Players who found out what a trap is, see `Building.is_secret`.
+    pub known: i32 = 0
 }
 
 @derive(Copy, std.Json)
@@ -145,6 +148,7 @@ pub struct World {
     /// Word 3 of the building record as each player last saw it.
     pub remembered: Vec<i32>
     pub shots: Vec<Shot>, pub ghosts: Vec<Ghost>, pub fields: Vec<Field>
+    pub tunnels: Vec<Tunnel> = []
     pub cache: Cache
 }
 

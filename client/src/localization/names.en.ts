@@ -67,6 +67,10 @@ export const names: Names = {
     command_headquarters: ["Command headquarters", "Trains commanders, guards and standard bearers."],
     military_academy: ["Military academy", "Trains specialists and researches military improvements."],
     siege_workshop: ["Siege workshop", "Builds catapults, rams and siege towers."],
+    pitch_ditch: ["Pitch ditch", "Buried where no enemy sees it. Burns along its whole length once a fire arrow, hot oil or your word lights it. Drag to lay a line."],
+    spikes: ["Spikes", "Sharp stakes under a cover of sand. Hidden until somebody steps on them, and worn out after three. Drag to lay a line."],
+    postern: ["Hidden gate", "Lets your foot soldiers through. Enemies take it for wall until they come close. Can also be set into a wall that stands."],
+    tunnel: ["Tunnel", "Engineers dig from here to an enemy wall. Once they are under it, the tunnel can be collapsed."],
   },
   unit: {
     villager: ["Villager", "Works, carries and builds."],

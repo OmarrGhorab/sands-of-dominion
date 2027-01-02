@@ -23,7 +23,7 @@ export function RulesDialog({ name, rules, rivals, onChange, onClose }: RulesPro
   const [goal, setGoal] = useState<Goal>({ kind: "stock_good", what: 0, amount: AMOUNT.stock_good.usual });
   const set = (patch: Partial<MapRules>): void => onChange(name, { ...rules, ...patch });
   const range = AMOUNT[goal.kind];
-  const things = goal.kind === "stock_good" ? GOODS.map((_, id) => ({ value: id, label: text.good(id) })) : goal.kind === "own_buildings" ? BUILDINGS.flatMap((def, id) => (def.role === "keep" ? [] : [{ value: id, label: text.building(id) }])) : undefined;
+  const things = goal.kind === "stock_good" ? GOODS.map((_, id) => ({ value: id, label: text.good(id) })) : goal.kind === "own_buildings" ? BUILDINGS.flatMap((def, id) => (def.role === "keep" || def.needs ? [] : [{ value: id, label: text.building(id) }])) : undefined;
   return (
     <Dialog size="large" icon="objectives" title={text.t("editor.rules")} onClose={onClose} footer={<Button variant="primary" onClick={onClose}>{text.t("editor.done")}</Button>}>
       <div class="sod-columns is-wide">

@@ -1,6 +1,7 @@
 import type { CameraRig } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
 import { Anim, BuildingFlag, EventKind, ProjectileKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
+import { tunnelOf } from "../game/tunnels";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
 import type { AudioEngine, Sound } from "./engine";
 import { directSpeech } from "./heralds";
@@ -9,6 +10,7 @@ import type { Mood } from "./music";
 const EVENT_SOUNDS: Partial<Record<number, Sound>> = {
   [EventKind.buildingPlaced]: "place", [EventKind.buildingCompleted]: "complete", [EventKind.buildingDestroyed]: "collapse", [EventKind.wallBreached]: "collapse",
   [EventKind.fireStarted]: "ignite", [EventKind.unitDied]: "cry",
+  [EventKind.tunnelCollapsed]: "collapse", [EventKind.pitchLit]: "ignite", [EventKind.trapSprung]: "cry",
 };
 /** What struck, as an impact names it: a building torn down by its owner, a blow by hand against one, or a projectile. Plain arrows and bolts, which have the first two numbers, are not reported. */
 const IMPACTS: Partial<Record<number, Sound>> = { 0: "collapse", 1: "pick", [ProjectileKind.fireArrow]: "arrowHit", [ProjectileKind.boulder]: "boulder", [ProjectileKind.oil]: "ignite" };
@@ -85,6 +87,9 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
         if ((gates.get(building.id) ?? open) !== open) audio.playAt("gate", building.x, building.y);
         gates.set(building.id, open);
       }
+      // Picks under the ground, where the tunnel has got to.
+      const tunnel = tunnelOf(building);
+      if (tunnel && !tunnel.ready && Math.random() < 0.12) audio.playAt("pick", building.x + (tunnel.x - building.x) * tunnel.dug, building.y + (tunnel.y - building.y) * tunnel.dug);
       if (!near(building.x, building.y)) continue;
       if (key === "market" || key === "public_square" || key === "tavern") market = Math.max(market, 1 - Math.hypot(building.x - x, building.y - y) / HEARING);
       if (building.fire) fire = Math.min(1, fire + 0.35);

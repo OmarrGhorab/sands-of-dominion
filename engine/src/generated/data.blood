@@ -2,7 +2,7 @@
 namespace sod.sim
 
 @derive(Copy, Eq, Show)
-pub enum Role { Wall, Stairs, Gate, Tower, Trench, Oil, Gather, Store, Workshop, Trade, Market, Treasury, Farm, Canal, House, Water, Comfort, Hospital, School, Embassy, Keep, Barracks, Stable, Training, Academy, SiegeWorkshop }
+pub enum Role { Wall, Stairs, Gate, Tower, Trench, Oil, Gather, Store, Workshop, Trade, Market, Treasury, Farm, Canal, House, Water, Comfort, Hospital, School, Embassy, Keep, Barracks, Stable, Training, Academy, SiegeWorkshop, Pitch, Spikes, Postern, Tunnel }
 @derive(Copy, Eq, Show)
 pub enum Class { Civilian, Infantry, Ranged, Cavalry, Support, Siege }
 @derive(Copy, Eq, Show)
@@ -11,7 +11,7 @@ pub enum DamageKind { Blunt, Pierce, Slash, Fire, Siege }
 /// Array index of "no good", "no store" and "no projectile".
 pub const NONE: i32 = 255
 pub const GOODS: i32 = 21
-pub const BUILDINGS: i32 = 56
+pub const BUILDINGS: i32 = 60
 pub const UNITS: i32 = 33
 pub const TECHNOLOGIES: i32 = 10
 
@@ -21,6 +21,8 @@ pub struct BuildingDef {
     pub batch: i32, pub work_ticks: i32, pub workers: i32, pub gathers: i32, pub store: i32, pub capacity: i32
     pub housing: i32, pub happiness: i32, pub limit: i32, pub vision: i32, pub top: bool, pub height: i32
     pub drag: bool, pub fertile: bool, pub shore: bool, pub trains: u64
+    /// The MODE without which it can't be built, 0 if it always can. Then whom it trains only with another.
+    pub needs: i32, pub extra: u64, pub extra_needs: i32
 }
 
 pub struct UnitDef {
@@ -125,6 +127,10 @@ pub const B_TRAINING_GROUNDS: i32 = 52
 pub const B_COMMAND_HEADQUARTERS: i32 = 53
 pub const B_MILITARY_ACADEMY: i32 = 54
 pub const B_SIEGE_WORKSHOP: i32 = 55
+pub const B_PITCH_DITCH: i32 = 56
+pub const B_SPIKES: i32 = 57
+pub const B_POSTERN: i32 = 58
+pub const B_TUNNEL: i32 = 59
 
 // Units
 pub const U_VILLAGER: i32 = 0
@@ -186,7 +192,7 @@ pub const LAYOUT_OPEN: i32 = 0
 pub const LAYOUT_LAYERED: i32 = 1
 pub const LAYOUT_WALLED: i32 = 2
 
-pub const BUILDING: [BuildingDef; 56] = [
+pub const BUILDING: [BuildingDef; 60] = [
         BuildingDef {
             role: .Wall, category: 0
             w: 1, h: 1, hp: 220, build_ticks: 40
@@ -195,7 +201,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Wall, category: 0
@@ -205,7 +212,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: true, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Wall, category: 0
@@ -215,7 +223,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: true, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Stairs, category: 0
@@ -225,7 +234,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: true, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gate, category: 0
@@ -235,7 +245,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: true, height: 5120
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gate, category: 0
@@ -245,7 +256,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 1024
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -255,7 +267,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 14, top: true, height: 5120
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -265,7 +278,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 14, top: true, height: 6144
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -275,7 +289,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 15, top: true, height: 6144
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -285,7 +300,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 18, top: true, height: 9216
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Trench, category: 0
@@ -295,7 +311,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Wall, category: 0
@@ -305,7 +322,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -315,7 +333,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 11, top: true, height: 3072
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Oil, category: 0
@@ -325,7 +344,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Tower, category: 0
@@ -335,7 +355,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 12, top: true, height: 4096
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gather, category: 1
@@ -345,7 +366,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 8, work_ticks: 180, workers: 2
             gathers: 2, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gather, category: 1
@@ -355,7 +377,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 8, work_ticks: 200, workers: 3
             gathers: 3, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gather, category: 1
@@ -365,7 +388,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 4, work_ticks: 280, workers: 3
             gathers: 4, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Store, category: 1
@@ -375,7 +399,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 0, capacity: 400
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Workshop, category: 1
@@ -385,7 +410,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 2, work_ticks: 440, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Workshop, category: 1
@@ -395,7 +421,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 2, work_ticks: 360, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Workshop, category: 1
@@ -405,7 +432,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 2, work_ticks: 440, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Trade, category: 1
@@ -415,7 +443,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Market, category: 1
@@ -425,7 +454,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 2, limit: 2, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Treasury, category: 1
@@ -435,7 +465,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Farm, category: 2
@@ -445,7 +476,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 12, work_ticks: 800, workers: 2
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: true, shore: false, trains: 0
+            drag: false, fertile: true, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Farm, category: 2
@@ -455,7 +487,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 10, work_ticks: 680, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: true, shore: false, trains: 0
+            drag: false, fertile: true, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Farm, category: 2
@@ -465,7 +498,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 8, work_ticks: 640, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: true, shore: false, trains: 0
+            drag: false, fertile: true, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Gather, category: 2
@@ -475,7 +509,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 10, work_ticks: 240, workers: 1
             gathers: 5, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Farm, category: 2
@@ -485,7 +520,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 8, work_ticks: 560, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: true, trains: 0
+            drag: false, fertile: false, shore: true, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Workshop, category: 2
@@ -495,7 +531,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 4, work_ticks: 240, workers: 2
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Workshop, category: 2
@@ -505,7 +542,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 8, work_ticks: 320, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Store, category: 2
@@ -515,7 +553,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 1, capacity: 500
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Canal, category: 2
@@ -525,7 +564,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .House, category: 3
@@ -535,7 +575,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 8, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Water, category: 3
@@ -545,7 +586,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 10, work_ticks: 280, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Store, category: 3
@@ -555,7 +597,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 2, capacity: 400
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Canal, category: 3
@@ -565,7 +608,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: true, fertile: false, shore: false, trains: 0
+            drag: true, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -575,7 +619,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 2, limit: 5, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Hospital, category: 3
@@ -585,7 +630,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 2
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 3, limit: 2, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -595,7 +641,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 3, limit: 2, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -605,7 +652,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 8, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -615,7 +663,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 3, limit: 2, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -625,7 +674,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 5, limit: 2, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .School, category: 3
@@ -635,7 +685,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 3, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Comfort, category: 3
@@ -645,7 +696,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 6, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Embassy, category: 3
@@ -655,7 +707,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Keep, category: 4
@@ -665,7 +718,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 12, happiness: 0, limit: 1, vision: 16, top: true, height: 8192
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Barracks, category: 4
@@ -675,7 +729,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 126
+            drag: false, fertile: false, shore: false, trains: 126, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Barracks, category: 4
@@ -685,7 +740,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 7936
+            drag: false, fertile: false, shore: false, trains: 7936, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Stable, category: 4
@@ -695,7 +751,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 1, work_ticks: 360, workers: 1
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 516096
+            drag: false, fertile: false, shore: false, trains: 516096, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Store, category: 4
@@ -705,7 +762,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 3, capacity: 200
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Training, category: 4
@@ -715,7 +773,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 0
+            drag: false, fertile: false, shore: false, trains: 0, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Barracks, category: 4
@@ -725,7 +784,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 50856064
+            drag: false, fertile: false, shore: false, trains: 50856064, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .Academy, category: 4
@@ -735,7 +795,8 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 1, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 15728640
+            drag: false, fertile: false, shore: false, trains: 15728640, needs: 0
+            extra: 0, extra_needs: 0
         }
         BuildingDef {
             role: .SiegeWorkshop, category: 5
@@ -745,7 +806,52 @@ pub const BUILDING: [BuildingDef; 56] = [
             batch: 1, work_ticks: 600, workers: 2
             gathers: 0, store: 255, capacity: 0
             housing: 0, happiness: 0, limit: 0, vision: 7, top: false, height: 2048
-            drag: false, fertile: false, shore: false, trains: 4227858432
+            drag: false, fertile: false, shore: false, trains: 4227858432, needs: 0
+            extra: 1048576, extra_needs: 128
+        }
+        BuildingDef {
+            role: .Pitch, category: 0
+            w: 1, h: 1, hp: 0, build_ticks: 40
+            cost: [6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            makes: [255, 255, 255]
+            batch: 0, work_ticks: 0, workers: 0
+            gathers: 0, store: 255, capacity: 0
+            housing: 0, happiness: 0, limit: 0, vision: 3, top: false, height: 2048
+            drag: true, fertile: false, shore: false, trains: 0, needs: 128
+            extra: 0, extra_needs: 0
+        }
+        BuildingDef {
+            role: .Spikes, category: 0
+            w: 1, h: 1, hp: 60, build_ticks: 40
+            cost: [0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            makes: [255, 255, 255]
+            batch: 0, work_ticks: 0, workers: 0
+            gathers: 0, store: 255, capacity: 0
+            housing: 0, happiness: 0, limit: 0, vision: 3, top: false, height: 2048
+            drag: true, fertile: false, shore: false, trains: 0, needs: 128
+            extra: 0, extra_needs: 0
+        }
+        BuildingDef {
+            role: .Postern, category: 0
+            w: 1, h: 1, hp: 700, build_ticks: 80
+            cost: [0, 4, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            makes: [255, 255, 255]
+            batch: 0, work_ticks: 0, workers: 0
+            gathers: 0, store: 255, capacity: 0
+            housing: 0, happiness: 0, limit: 0, vision: 7, top: true, height: 2048
+            drag: false, fertile: false, shore: false, trains: 0, needs: 128
+            extra: 0, extra_needs: 0
+        }
+        BuildingDef {
+            role: .Tunnel, category: 5
+            w: 2, h: 2, hp: 300, build_ticks: 20
+            cost: [0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            makes: [255, 255, 255]
+            batch: 0, work_ticks: 0, workers: 0
+            gathers: 0, store: 255, capacity: 0
+            housing: 0, happiness: 0, limit: 3, vision: 5, top: false, height: 2048
+            drag: false, fertile: false, shore: false, trains: 0, needs: 128
+            extra: 0, extra_needs: 0
         }
 ]
 
@@ -1103,7 +1209,7 @@ pub const CHALLENGE_CASTLE_GOLD: i32 = 5000
 pub const CHALLENGE_ARMY_GOLD: i32 = 6000
 pub const CHALLENGE_CASTLE_MEN: i32 = 120
 pub const CHALLENGE_ARMY_MEN: i32 = 160
-pub const CHALLENGE_BUILDING: [i32; 56] = [2, 5, 14, 5, 72, 36, 36, 96, 114, 352, 4, 4, 20, 124, 132, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1]
+pub const CHALLENGE_BUILDING: [i32; 60] = [2, 5, 14, 5, 72, 36, 36, 96, 114, 352, 4, 4, 20, 124, 132, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 pub const CHALLENGE_GARRISON: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, -1, 73, 126, 63, 89, 74, -1, -1, 50, 78, -1, 80, 275, 144, -1, -1, -1, 126, -1, -1]
 pub const CHALLENGE_ARMY: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, 46, 73, 126, 63, 89, 74, -1, 40, 50, 78, 75, 80, 275, 144, 288, 132, 232, 126, 44, -1]
 /// The most of each kind on one side, 0 for no limit.
@@ -1155,6 +1261,14 @@ pub const LAND_DAYS: i32 = 3
 pub const RICHES_GOLD: i32 = 6000
 pub const RICHES_DAYS: i32 = 2
 pub const CONQUEST_SCORE: i32 = 500
+pub const TUNNEL_TILE_SECONDS: i32 = 8
+pub const TUNNEL_DAMAGE: i32 = 4200
+pub const TUNNEL_SHAKE_DAMAGE: i32 = 1600
+pub const TUNNEL_CRUSH_DAMAGE: i32 = 90
+pub const SPIKE_DAMAGE: i32 = 80
+pub const SPIKE_USES: i32 = 3
+pub const PITCH_DAMAGE: i32 = 18
+pub const PITCH_BURN_SECONDS: i32 = 20
 
 // Nights
 pub const NIGHT_FIRST_DAY: i32 = 4

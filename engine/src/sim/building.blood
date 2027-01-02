@@ -62,7 +62,9 @@ pub fn World.check_place(w: World, player: i32, kind: i32, x: i32, y: i32, rotat
         let t = w.tile(tx, ty)
         if player < MAX_PLAYERS && !w.knows(player, t) { return REJECT_NO_SUCH_TARGET }
         let on = w.building_at(t)
-        if on >= 0 && !(bridge && w.buildings[ix(on)].role() is .Trench) { return REJECT_OCCUPIED }
+        // A bridge goes over a ditch, and a hidden gate into a wall that stands.
+        let replaces = on >= 0 && ((bridge && w.buildings[ix(on)].role() is .Trench) || (kind == B_POSTERN && w.buildings[ix(on)].owner == player && w.buildings[ix(on)].done && w.buildings[ix(on)].role() is .Wall))
+        if on >= 0 && !replaces { return REJECT_OCCUPIED }
         let terrain = w.ground(t)
         if terrain == TERRAIN_CLIFF || ((terrain == TERRAIN_WATER || terrain == TERRAIN_DEEP || terrain == TERRAIN_SHALLOW) && !bridge) { return REJECT_BLOCKED_TERRAIN }
         let feature = w.feature[ix(t)].to_i32()
@@ -91,15 +93,18 @@ priv fn World.beside_water(w: World, x: i32, y: i32, wide: i32, deep: i32) -> bo
     false
 }
 
+/// Does this match have that kind of building?
+pub fn World.offers(w: World, kind: i32) -> bool { BUILDING[ix(kind)].needs == 0 || w.plays(BUILDING[ix(kind)].needs) }
+
 /// Everything that decides whether a player may build here now.
 pub fn World.check_build(w: World, player: i32, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
     if w.editing {
-        if kind < 0 || kind >= BUILDINGS { return REJECT_NOT_AVAILABLE }
+        if kind < 0 || kind >= BUILDINGS || !w.offers(kind) { return REJECT_NOT_AVAILABLE }
         let reason = if w.challenge { w.check_castle(kind, x, y, rotation) } else { REJECT_OK }
         return if reason != REJECT_OK { reason } else { w.check_place(NEUTRAL, kind, x, y, rotation & 3) }
     }
     if player < 0 || player >= MAX_PLAYERS || !w.players[ix(player)].alive { return REJECT_DEFEATED }
-    if kind < 0 || kind >= BUILDINGS || kind == B_KEEP { return REJECT_NOT_AVAILABLE }
+    if kind < 0 || kind >= BUILDINGS || kind == B_KEEP || kind == B_TUNNEL || !w.offers(kind) { return REJECT_NOT_AVAILABLE }
     let ground = w.check_place(player, kind, x, y, rotation)
     if ground != REJECT_OK { return ground }
     let def = BUILDING[ix(kind)]
@@ -120,7 +125,7 @@ pub fn World.raise(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation
     let empty = Building {
         gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, rotation: 0, hp: 0, max_hp: 0, built: 0, done: false, paused: false, shut: false, fire: 0
         product: 0, input: 0, output: 0, timer: 0, assigned: 0, present: 0, level: 0, rally: false, rally_x: 0, rally_y: 0, hit_at: -DAY, training: 0, seen: 0
-        no_input: false, no_resource: false, store_full: false, capture: 0, capturer: NEUTRAL, repairing: false, open_until: 0
+        no_input: false, no_resource: false, store_full: false, capture: 0, capturer: NEUTRAL, repairing: false, open_until: 0, known: 0
     }
     if slot >= 0 {
         let last = ix(slot)
@@ -141,7 +146,7 @@ pub fn World.raise(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation
     w.queues[s].clear()
     let b = w.buildings[s]
     for ty in b.y..b.y + b.deep() { for tx in b.x..b.x + b.wide() {
-        // A drawbridge replaces the trench below it.
+        // See `check_place`.
         let under = w.building_at(w.tile(tx, ty))
         if under >= 0 { w.remove_building(under) }
         let t = w.tile(tx, ty)
@@ -172,6 +177,7 @@ pub fn World.finish(mut w: World, slot: i32) {
     let s = ix(slot)
     w.buildings[s].done = true
     let b = w.buildings[s]
+    if b.role() is .Spikes { w.buildings[s].input = SPIKE_USES }
     w.route_changed(b.x, b.y, b.wide(), b.deep())
     if b.role() is .Canal { w.water_fields() }
     // Whoever stands inside the finished walls steps out.
@@ -218,7 +224,7 @@ pub fn World.remove_building(mut w: World, slot: i32) {
     // Those who knew it and cannot see it now go on believing that it stands.
     for p in 0..MAX_PLAYERS {
         if b.seen & bit(p) != 0 && p != b.owner && w.players[ix(p)].alive && !w.rect_visible(p, b) {
-            w.ghosts.push(Ghost { player: p, id, word1: b.kind | (b.owner << 8) | (b.rotation << 16), x: b.x, y: b.y, word3: w.remembered[ix(slot * MAX_PLAYERS + p)] })
+            w.ghosts.push(Ghost { player: p, id, word1: b.guise(w.allies(p)) | (b.owner << 8) | (b.rotation << 16), x: b.x, y: b.y, word3: w.remembered[ix(slot * MAX_PLAYERS + p)] })
         }
     }
 }
@@ -243,7 +249,7 @@ pub fn World.hurt_building(mut w: World, slot: i32, damage: i32, by: i32) {
     let x = b.center_x()
     let y = b.center_y()
     w.tell_near(EVENTKIND_BUILDING_DESTROYED, b.owner, b.kind, x, y, w.building_id(slot))
-    if b.role() is .Wall | .Gate | .Tower && b.done && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_WALL_BREACHED, b.owner, b.kind, x, y, 0) }
+    if b.role() is .Wall | .Gate | .Tower | .Postern && b.done && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_WALL_BREACHED, b.owner, b.kind, x, y, 0) }
     if b.owner < MAX_PLAYERS { w.players[ix(b.owner)].buildings_lost += 1 }
     if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
     w.remove_building(slot)
@@ -295,10 +301,11 @@ pub fn World.step_buildings(mut w: World) {
         let s = ix(slot)
         let b = w.buildings[s]
         if !b.live { continue }
+        if b.is_trap() { w.watch_trap(slot); if !w.buildings[s].live { continue } }
         if b.done && b.shut == false && b.role() is .Gate { w.swing_gate(slot) }
         if (w.tick + slot) % SECOND != 0 { continue }
         if !b.done { w.craft(slot, 5) }
-        if b.fire > 0 { w.burn(slot) }
+        if b.fire > 0 && !(b.role() is .Pitch) { w.burn(slot) }
         // Masons stay down while it is being hit; only engineers work under fire.
         if b.repairing && w.tick - b.hit_at > 5 * SECOND { w.mend(slot, max(1, b.max_hp / 60)) }
         if b.owner == NEUTRAL || b.kind == B_WATCHTOWER || w.counts_as_land(slot) { w.capture(slot) }

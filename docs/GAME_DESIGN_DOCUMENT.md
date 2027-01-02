@@ -37,7 +37,7 @@ goods around it; what lies between the castles is what differs.
 
 ## Economy
 
-- 21 goods, 56 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
+- 21 goods, 60 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
 - Chains are short enough to see: wheat, windmill, bakery, granary. Iron, blacksmith, armory, barracks.
 - One day lasts 60 seconds at normal speed, a season eight days. Droughts and sandstorms change what is wise.
 - The market buys and sells everything. Each trade moves the price 4 percent and the price drifts back, so trading
@@ -49,12 +49,18 @@ Walls are places, not pictures. Soldiers walk on them, archers see and shoot far
 towers join them. Gates open for their own side. Oil stations pour. Moats and trenches stop engines. Every structure has hit points
 and material resistance, can burn, and leaves a gap where it falls.
 
+What the enemy doesn't see is the second line. Pitch ditches lie buried until a fire arrow, hot oil or an order lights them from
+end to end. Spikes wait under the sand. A hidden gate looks like wall from outside. Engineers, scouts and infiltrators find all
+three before anybody is hurt.
+
 ## War
 
-33 unit kinds. The triangle is readable: spears stop horses, horses reach archers, archers wear down infantry, armor shrugs
-off arrows, and only engines hurt stone quickly. A galloping horse is hard to hit, which is how riders arrive at all. What each
-kind is worth for its price is in [BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more.
-Morale ends most fights: beaten soldiers run home before they die, and commanders hold them together.
+33 unit kinds. The triangle is readable: spears stop horses, horses reach archers, archers wear down infantry, armor
+shrugs off arrows, and only engines hurt stone quickly. Engineers bring it down for little gold, and slowly: they dig
+a tunnel below it and burn the props. Who stands on that wall can hear them, and a trench stops them. A galloping
+horse is hard to hit, which is how riders arrive at all. What each kind is worth for its price is in
+[BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more. Morale ends most fights: beaten
+soldiers run home before they die, and commanders hold them together.
 
 ## Nights
 

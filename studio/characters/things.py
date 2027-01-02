@@ -257,6 +257,53 @@ def gateway(w, open_):
     return parts
 
 
+def earth():
+    """Dug soil, in clods."""
+    m = fabric.Mix("earth")
+    grain = m.noise(9, 7, rough=0.75)
+    return m.done(m.blend(m.ramp(grain, 0.35, 0.65), (0.13, 0.068, 0.03), (0.34, 0.2, 0.095)), 0.97, 0.0, m.bump(grain, 1.0, 0.06))
+
+
+def heap(places, seed=8):
+    """Soil as it was thrown out: (x, y, radius, height) of each heap."""
+    rng, soil, parts = np.random.default_rng(seed), earth(), []
+    for x, y, radius, height in places:
+        lump = turned("heap", [(radius * math.cos(a) ** 0.8, height * math.sin(a)) for a in np.linspace(0, math.pi / 2 - 0.02, 14)], soil)
+        co = coordinates(lump.data)
+        ways = rng.normal(0, 1, (9, 3))
+        co[:, :2] *= 1 + 0.07 * sum(np.sin(co @ (way * 9 / radius) + k) for k, way in enumerate(ways))[:, None] / 3
+        set_coordinates(lump.data, co)
+        parts += put([lump], (x, y, 0))
+    return parts
+
+
+def adit(w):
+    """The mouth of a tunnel: two frames of timber, one behind the other, and the dark between them."""
+    parts = [block("dark", (0.8, 0.04, 0.84), (0, 0.19, 0), fabric.plain("dark", (0.004, 0.003, 0.002), 1.0), 0.002)]
+    for y, size in ((0, 1.0), (0.3, 0.93)):
+        parts += [part for s in (-1, 1) for part in put([block("post", (0.15 * size, 0.15, 0.88 * size), (0, 0, 0), w.wood, 0.02)], (s * 0.44, y, 0), (0, s * -4, 0))]
+        parts.append(block("lintel", (1.24 * size, 0.18, 0.16), (0, y, 0.86 * size), w.wood, 0.02))
+    return parts
+
+
+def torch(w):
+    """A stick wound with tow, and the flame on it, hottest at its root."""
+    fire = fabric.Mix("flame")
+    parts_of = fire.node("ShaderNodeSeparateXYZ", Vector=fire.place())
+    height = fire.ramp(fire.math("ADD", parts_of.outputs[2], fire.math("MULTIPLY", fire.noise(6, 4), 0.3)), 0.2, 1.0)
+    fire.tree.links.new(fire.blend(height, (1.0, 0.3, 0.008), (0.75, 0.018, 0.0)), fire.shader.inputs["Emission Color"])
+    fire.shader.inputs["Emission Strength"].default_value = 0.5
+    burning = fire.done((0.05, 0.01, 0.0), 0.6)
+    parts = [finish(gear.sweep("haft", [(0, 0, -0.72), (0, 0, 0.08)], [0.062, 0.075], 14), w.wood, 0),
+             finish(gear.sweep("tow", [(0, 0, -0.08), (0, 0, 0.02), (0, 0, 0.16), (0, 0, 0.24)], [0.09, 0.15, 0.15, 0.08], 18), fabric.smoulder("tow"), 0)]
+    # One tall tongue and two small ones beside it, each leaning with the air.
+    for x, y, tall, wide, lean in ((0, 0, 0.92, 0.2, 0.12), (-0.2, -0.06, 0.6, 0.085, -0.16), (0.21, -0.06, 0.46, 0.075, 0.2)):
+        t = np.linspace(0, 1, 26)
+        path = np.c_[x + lean * np.sin(t * 4.2) * t, np.full(26, y), 0.02 + tall * t]
+        parts.append(finish(gear.sweep("tongue", path, wide * np.sin(np.pi * np.clip(t, 0.05, 1) ** 0.55) ** 0.9 + 0.004, 18), burning, 0))
+    return parts
+
+
 def cauldron(w):
     """An iron pot, tipped, with burning oil running over its lip."""
     iron = fabric.steel("iron", (0.17, 0.17, 0.18), 0.42, 0.25, 0.5)

@@ -38,7 +38,8 @@ interface Rule {
 // A claim to win without a siege has the way in `a` and the ticks left in `b`. It belongs to nobody when it has ended.
 // When a ruler falls `a` is the one who broke the keep, or NEUTRAL, and `b` is set if the reckoning took the realm.
 const building = (event: GameEvent, text: Localization): Record<string, string> => ({ name: BUILDINGS[event.a] ? text.building(event.a) : "" });
-const RULES: Partial<Record<number, Rule>> = {
+/** Some news are good for one side and bad for the other: then whether the event belongs to the viewer decides. */
+const RULES: Partial<Record<number, Rule | ((mine: boolean) => Rule)>> = {
   [EventKind.underAttack]: { tone: "danger", title: "event.underAttack", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
   [EventKind.wallBreached]: { tone: "danger", title: "event.wallBreached", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
   [EventKind.fireStarted]: { tone: "danger", title: "event.fire", detail: "event.jump", icon: "fire", urgent: true, sound: "warning" },
@@ -68,6 +69,13 @@ const RULES: Partial<Record<number, Rule>> = {
     params: (e, text, name) => ({ name: name(e.player), time: text.duration(e.b / TICKS_PER_SECOND) }),
   },
   [EventKind.seasonChanged]: { tone: "info", title: "event.season", icon: "hourglass", params: (e, text) => ({ name: text.t((["season.spring", "season.summer", "season.autumn", "season.winter"] as const)[e.a & 3]!) }), everyone: true },
+  // The engine tells these only to those who may know. They belong to whoever dug the tunnel or laid the trap.
+  [EventKind.tunnelHeard]: { tone: "danger", title: "event.tunnelHeard", detail: "event.tunnelHeard.info", icon: "building.tunnel", everyone: true, urgent: true, sound: "warning" },
+  [EventKind.tunnelReady]: { tone: "good", title: "event.tunnelReady", detail: "event.tunnelReady.info", icon: "building.tunnel", urgent: true, sound: "notify" },
+  [EventKind.tunnelCollapsed]: (mine) => ({ tone: mine ? "good" : "danger", title: mine ? "event.tunnelCollapsed" : "event.undermined", detail: "event.jump", icon: "building.tunnel", everyone: true, urgent: true, sound: mine ? "notify" : "bell" }),
+  [EventKind.tunnelLost]: (mine) => ({ tone: mine ? "danger" : "good", title: mine ? "event.tunnelLost" : "event.tunnelCut", icon: "building.tunnel", everyone: true, sound: mine ? "warning" : "notify" }),
+  [EventKind.trapSprung]: (mine) => ({ tone: mine ? "good" : "danger", title: mine ? "event.trapSprung" : "event.trapped", detail: "event.jump", icon: (e) => buildingIcon(e.a), everyone: true, urgent: true }),
+  [EventKind.pitchLit]: (mine) => ({ tone: mine ? "good" : "danger", title: mine ? "event.pitchLit" : "event.pitchNear", detail: "event.pitchLit.info", icon: "building.pitch_ditch", everyone: true, urgent: true }),
   [EventKind.nightfall]: { tone: "info", title: "event.nightfall", detail: "event.nightfall.info", icon: "moon", everyone: true, sound: "notify" },
   [EventKind.daybreak]: { tone: "info", title: "event.daybreak", icon: "sun", everyone: true, sound: "notify" },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
@@ -94,13 +102,15 @@ export class Notices {
   }
 
   receive(event: GameEvent): void {
-    const rule = RULES[event.kind];
-    if (!rule || rule.skip?.(event) || (!rule.everyone && event.player !== this.model.viewer && !this.model.spectating)) return;
+    const mine = event.player === this.model.viewer;
+    const entry = RULES[event.kind];
+    const rule = typeof entry === "function" ? entry(mine) : entry;
+    if (!rule || rule.skip?.(event) || (!rule.everyone && !mine && !this.model.spectating)) return;
     const place = event.x || event.y ? { x: event.x, y: event.y } : undefined;
     if (rule.urgent && place) this.#latest = place;
     const name = (id: number): string => { const player = this.model.players().find((one) => one.id === id); return player ? this.nameOf(player) : ""; };
     const fresh = this.add({
-      group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
+      group: `${event.kind}:${rule === entry ? "" : mine}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
       title: () => this.text.t(typeof rule.title === "function" ? rule.title(event) : rule.title, rule.params?.(event, this.text, name)), detail: rule.detail && ((key) => () => this.text.t(key))(rule.detail),
     });
     if (fresh && rule.sound) this.audio.play(rule.sound);
@@ -134,5 +144,6 @@ export class Notices {
 const REJECT_KEYS: readonly MessageKey[] = [
   "reject.ok", "reject.unknown", "reject.notYours", "reject.noTarget", "reject.offMap", "reject.terrain", "reject.occupied", "reject.tooExpensive", "reject.limit", "reject.fertile", "reject.shore",
   "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office", "reject.yard",
+  "reject.engineers", "reject.rock", "reject.ditch", "reject.nobody", "reject.wet",
 ];
 export const rejectKey = (reason: Reject): MessageKey => REJECT_KEYS[reason] ?? "reject.unknown";
