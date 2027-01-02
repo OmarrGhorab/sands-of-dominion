@@ -39,8 +39,10 @@ function playerWords(p: { id: number; team: number; controller: number; alive?: 
 /** What a ruler remembers, as the engine packs it. */
 export const memoryWord = (regard: number, deed: Deed, falls = 0, triumphs = 0): number => (regard + 101) | (deed << 8) | (falls << 16) | (triumphs << 24);
 
+/** The place a realm finished in. From this word on everything is known to everybody. */
+const PLACE = PlayerRecord.words - 4;
 /** What the engine tells about a realm that is neither one's own nor an ally's: who it is, its score, and where it finished. */
-const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= words.length - 4 ? word : 0));
+const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= PLACE ? word : 0));
 
 export class FixtureMatch implements GameLink, MatchClock {
   readonly speed = signal(1);
@@ -72,7 +74,7 @@ export class FixtureMatch implements GameLink, MatchClock {
     ];
     if (reckoning) {
       for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
-      Object.assign(this.#players[3]!, { [PlayerRecord.words - 4]: 10 });
+      Object.assign(this.#players[3]!, { [PLACE]: 10 });
     }
     if (viewer === ME) this.#players = this.#players.map((words, id) => (id === ME ? words : veiled(words)));
     this.#layGround();
@@ -108,7 +110,7 @@ export class FixtureMatch implements GameLink, MatchClock {
   fall(place: number): void {
     const me = this.#players[ME]!;
     me[0]! &= 0xffffff;
-    me[PlayerRecord.words - 2] = place;
+    me[PLACE] = place;
     this.#publish();
   }
 

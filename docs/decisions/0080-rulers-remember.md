@@ -31,5 +31,6 @@ a button forgets everything. A memory in the account: it would have to be protec
 advantage.
 
 **Consequences.** A replay carries the memories in its config and shows the same match on any computer. Rulers who hate the player
-attack earlier and together. What that does to the difficulty is in [BALANCE](../BALANCE.md#grudges). In a match with several people the
+attack earlier and pass nearer enemies, but only one at a time takes revenge: when all of them did, a computer in the seat of the
+player fell in every match. What is left of it is in [BALANCE](../BALANCE.md#grudges). In a match with several people the
 rulers remember nobody from before, because the memories belong to one of them.

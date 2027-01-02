@@ -96,6 +96,22 @@ smallest: 2 won, 9 open, 1 lost. Skill decides how quickly and how carefully a l
 Two maps only. One match was decided, on day 45. Most lords wait for the others to move. The Reckoning exists for matches
 like these.
 
+### Grudges
+
+A steward (the regent's temper, hard) keeps the seat of a person for 45 days against three hard rulers, on three worlds with each
+half of the six. Nobody answers their pleas. In the last three rows the rulers bring the same feeling along, as strong as it can get.
+
+| What the rulers feel | won | open | lost |
+| --- | --- | --- | --- |
+| The option is off | 0 | 4 | 2 |
+| Strangers | 0 | 4 | 2 |
+| Hatred | 0 | 2 | 4 |
+| Trust | 1 | 5 | 0 |
+
+Hatred makes a match harder, and that is the point: whoever won without mercy meets somebody who wants it back. It must not decide
+the match. In the first version everybody who hated the player marched on them at once, and the steward fell in all six matches.
+Now only one at a time takes revenge.
+
 ### Soldiers for the same gold
 
 What is left of the one side less what is left of the other, in percent, when both spend the same gold and attack each other
