@@ -4,6 +4,7 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- For trailers, the game can be filmed through a camera with a lens, a low sun and a sky. See `studio/trailer`.
 - The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
   edge of the screen points to it and goes there.
