@@ -133,7 +133,7 @@ export type LandKey = "sands" | "springs" | "river" | "woods" | "ruins";
 export type DutyKey = "hold" | "reserve" | "sally";
 export type ArmyKey = "hammer" | "storm" | "rain";
 /** Siege my castle. Array order of lands and duties is the number in a saved castle; prices are in gold. */
-export const CHALLENGE = {"size":96,"yard":15,"camp":32,"days":10,"castleGold":5000,"armyGold":6000,"castleMen":120,"armyMen":160} as const;
+export const CHALLENGE = {"rules":1,"size":96,"yard":15,"camp":32,"days":10,"castleGold":5000,"armyGold":6000,"castleMen":120,"armyMen":160} as const;
 export const LANDS: readonly { key: LandKey; map: number; seed: number }[] = [{"key":"sands","map":2,"seed":50},{"key":"springs","map":0,"seed":74},{"key":"river","map":5,"seed":72},{"key":"woods","map":6,"seed":45},{"key":"ruins","map":7,"seed":62}];
 export const DUTIES: readonly DutyKey[] = ["hold","reserve","sally"];
 export const CASTLE_PRICES: ReadonlyMap<BuildingKey, number> = new Map<BuildingKey, number>([["palisade",2],["sandstone_wall",5],["reinforced_wall",14],["stairs",5],["gatehouse",72],["drawbridge",36],["watchtower",36],["square_tower",96],["round_tower",114],["great_tower",352],["trench",4],["barricade",4],["arrow_platform",20],["oil_station",124],["siege_platform",132],["keep",0]]);
@@ -142,4 +142,4 @@ export const ARMY_PRICES: ReadonlyMap<UnitKey, number> = new Map<UnitKey, number
 /** The most of each kind on one side, 0 for no limit. */
 export const GARRISON_LIMITS: readonly number[] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,2,0,0,0,3,0,0];
 export const ARMY_LIMITS: readonly number[] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,5,2,4,4,4,0,0];
-export const ARMIES: readonly { key: ArmyKey; troops: Partial<Record<UnitKey, number>> }[] = [{"key":"hammer","troops":{"catapult":5,"battering_ram":2,"shieldman":24,"swordsman":30,"archer":30,"medic":3,"engineer":2}},{"key":"storm","troops":{"siege_tower":3,"catapult":2,"heavy_infantry":20,"swordsman":20,"spearman":20,"crossbowman":12}},{"key":"rain","troops":{"trebuchet":2,"catapult":2,"ballista":3,"mobile_shield":6,"longbowman":50,"halberdier":30}}];
+export const ARMIES: readonly { key: ArmyKey; troops: Partial<Record<UnitKey, number>> }[] = [{"key":"hammer","troops":{"swordsman":30,"shieldman":24,"archer":30,"engineer":2,"medic":3,"catapult":5,"battering_ram":2}},{"key":"storm","troops":{"spearman":20,"swordsman":20,"heavy_infantry":20,"crossbowman":12,"catapult":2,"siege_tower":3}},{"key":"rain","troops":{"halberdier":30,"longbowman":50,"catapult":2,"trebuchet":2,"ballista":3,"mobile_shield":6}}];
