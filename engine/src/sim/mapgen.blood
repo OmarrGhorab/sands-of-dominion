@@ -27,17 +27,16 @@ priv fn first_angle(map: i32, n: i32) -> i32 {
     if n == 2 { if map == MAPKIND_PLAINS { 28 } else { 0 } } else { 32 }
 }
 
-priv fn World.start_of(w: World, i: i32, n: i32) -> (i32, i32) {
-    let size = w.size
-    let map = w.map
-    if w.challenge { return (size / 2, size / 2) }
+priv fn World.start_of(w: World, i: i32, n: i32) -> (i32, i32) { if w.challenge { (w.size / 2, w.size / 2) } else { start_of(w.size, w.map, i, n) } }
+
+pub fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
     if map == MAPKIND_SHOWCASE {
         // The castle stands in the middle by the river, and rivals in the corners far from it.
         let near = HOME + 3
         let far = size - HOME - 4
         return match i { 0 => (size / 2 - 4, size / 2 - 4), 1 => (near, near), 2 => (near, far), _ => (far, if i % 2 == 1 { near } else { far }) }
     }
-    if n == 2 && i == 1 { let first = w.start_of(0, 2); return twin(size, map, first.0, first.1) }
+    if n == 2 && i == 1 { let first = start_of(size, map, 0, 2); return twin(size, map, first.0, first.1) }
     let a = i * 256 / max(1, n) + first_angle(map, n)
     let r = size * 34 / 100
     (clamp(size / 2 + cosine(a) * r / 1024, HOME + 3, size - HOME - 4), clamp(size / 2 + cosine(a - 64) * r / 1024, HOME + 3, size - HOME - 4))
