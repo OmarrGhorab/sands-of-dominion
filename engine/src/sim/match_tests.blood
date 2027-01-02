@@ -448,6 +448,19 @@ test "a loaded match goes on exactly like the original" (seed: u64) {
     assert World.load(std.bytes.of_str(text[0..text.len() / 2])).is_none()
 }
 
+test "a save from before a match had options loads without them, and a view tells them" {
+    let w = arena(8)
+    w.options = MODE_LAND
+    let out = Vec.filled<i32>(w.view_bound(), 0)
+    assert w.write_view(0, false, mut out) > 0 && out[VIEWHEADER_OPTIONS] == MODE_LAND
+    let text = std.json.encode(w)
+    let field = "\"options\":4,"
+    let .Some(from) = std.bytes.rfind(std.bytes.of_str(text), std.bytes.of_str(field)) else { assert false; return }
+    let .Some(old) = move World.load(std.bytes.of_str("${text[0..from]}${text[from + field.len()..text.len()]}")) else { assert false; return }
+    assert old.options == 0 && !old.plays(MODE_LAND) && w.plays(MODE_LAND)
+    assert old.checksum() == w.checksum()
+}
+
 test "starts are connected and supplied on every map" (seed: u64) { supplied(seed, 128, 4) }
 test "ten realms find room and supplies on every map" { supplied(5, 320, 10) }
 

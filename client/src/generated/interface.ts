@@ -6,6 +6,10 @@ export const MAX_PLAYERS = 10;
 export const NEUTRAL = 255;
 export const TICKS_PER_SECOND = 20;
 
+/** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
+export const Mode = {"edit":1,"reckoning":2,"land":4,"riches":8,"siege":1024,"challenge":2048} as const;
+export const Mechanic = {"nights":256} as const;
+
 export const Terrain = { sand: 0, dune: 1, grass: 2, fertile: 3, rock: 4, cliff: 5, shallow: 6, water: 7, deep: 8, road: 9 } as const;
 export type Terrain = (typeof Terrain)[keyof typeof Terrain];
 
@@ -66,7 +70,7 @@ export const COMMAND_OFFICE: readonly number[] = [0,2,2,2,2,2,2,2,2,2,2,2,3,3,3,
 
 /** Readers for packed records: `UnitRecord.hp(words, offset)`. */
 export const ViewHeaderRecord = {
-  words: 26,
+  words: 27,
   abi(data: Int32Array, at: number): number { return data[at + 0]!; },
   tick(data: Int32Array, at: number): number { return data[at + 1]!; },
   viewer(data: Int32Array, at: number): number { return data[at + 2]!; },
@@ -91,8 +95,9 @@ export const ViewHeaderRecord = {
   richesHeld(data: Int32Array, at: number): number { return data[at + 21]!; },
   richesTeam(data: Int32Array, at: number): number { return data[at + 22]!; },
   richesUntil(data: Int32Array, at: number): number { return data[at + 23]!; },
-  night(data: Int32Array, at: number): number { return data[at + 24]!; },
-  nightTurn(data: Int32Array, at: number): number { return data[at + 25]!; },
+  options(data: Int32Array, at: number): number { return data[at + 24]!; },
+  night(data: Int32Array, at: number): number { return data[at + 25]!; },
+  nightTurn(data: Int32Array, at: number): number { return data[at + 26]!; },
 } as const;
 
 export const UnitRecord = {

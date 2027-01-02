@@ -248,6 +248,9 @@ pub const TILE: i32 = ${perTile}
 pub const MAX_PLAYERS: i32 = ${schema.max_players}
 pub const NEUTRAL: i32 = ${schema.neutral}
 
+// Bits of the mode word of a new world
+${Object.entries({ ...schema.modes, ...schema.mechanics }).map(([k, bit]) => `pub const MODE_${upper(k)}: i32 = ${bit}`).join("\n")}
+
 ${Object.entries(schema.enums).map(([name, list]) => `// ${name}\n${consts("i32", list, `${upper(name)}_`)}`).join("\n\n")}
 
 ${Object.entries(schema.flags).map(([name, list]) => list.map((k, i) => `pub const ${upper(name)}_FLAG_${upper(k)}: i32 = ${1 << i}`).join("\n")).join("\n")}
@@ -279,6 +282,10 @@ export const UNITS_PER_TILE = ${perTile};
 export const MAX_PLAYERS = ${schema.max_players};
 export const NEUTRAL = ${schema.neutral};
 export const TICKS_PER_SECOND = ${tps};
+
+/** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
+export const Mode = ${JSON.stringify(schema.modes)} as const;
+export const Mechanic = ${JSON.stringify(schema.mechanics)} as const;
 
 ${Object.entries(schema.enums).map(([n, l]) => tsEnum(n, l)).join("\n\n")}
 
@@ -359,6 +366,13 @@ const rust = `${note("//")}
 pub const ABI_VERSION: u32 = ${schema.abi};
 pub const TICKS_PER_SECOND: u32 = ${tps};
 pub const MAX_PLAYERS: usize = ${schema.max_players};
+
+/// Bits of the mode word of a new world.
+pub mod mode {
+${Object.entries(schema.modes).map(([k, bit]) => `    pub const ${upper(k)}: i32 = ${bit};`).join("\n")}
+    /// All the rules that a match may have or not.
+    pub const MECHANICS: i32 = ${Object.values(schema.mechanics).reduce((all, bit) => all | bit, 0)};
+}
 
 ${["Command", "Reject", "EventKind", "MapKind", "Controller", "Office"].map((n) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n${schema.enums[n].map((k, i) => `    pub const ${upper(k)}: i32 = ${i};`).join("\n")}\n}`).join("\n\n")}
 

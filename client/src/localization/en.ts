@@ -67,6 +67,7 @@ export const en = {
 
   "panel.build": "Build", "panel.goods": "Goods", "panel.people": "People", "panel.trade": "Market", "panel.military": "Army", "panel.diplomacy": "Diplomacy", "panel.research": "Research", "panel.objectives": "Goals", "panel.standings": "Standings",
   "reckoning.title": "The Reckoning", "reckoning.info": "From day {day} on, the weakest realm falls every {count} days until one is left. Nobody makes peace.",
+  "mechanic.nights.title": "Nights", "mechanic.nights.info": "Every few days night falls. Nobody sees far in the dark, torches show where you are, and raiders come.",
   "land.title": "Land wins", "land.info": "Whoever holds most of the free villages and towers for {count} days wins.",
   "riches.title": "Gold wins", "riches.info": "Whoever holds {gold} gold for {count} days wins. A team needs as much for each of its rulers.",
   "claim.ways": "Other ways to win", "claim.land": "Hold {needed} of the free villages and towers for {count} days", "claim.riches": "Hold {needed} gold for {count} days", "claim.soon": "{name}: victory in {time}",

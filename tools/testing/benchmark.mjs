@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { Simulation } from "../../client/src/simulation/module.ts";
 import { edit, Edit } from "../../client/src/game/edit.ts";
-import { Command, MapKind, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
+import { Command, MapKind, Mechanic, Mode, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
 import { UNITS } from "../../client/src/generated/data.ts";
 import { View, records } from "../../client/src/game/view.ts";
 
@@ -36,7 +36,7 @@ const march = (simulation, owner, x, y, order = Command.move, formation = -1) =>
   const code = simulation.command(owner, [order, x * TILE, y * TILE, formation, 0, ids.length, ...ids]);
   if (code !== 0) throw new Error(`The army refused: ${code}`);
 };
-const RECKONING = 2, NIGHTS = 256;
+const RECKONING = Mode.reckoning, NIGHTS = Mechanic.nights;
 const lords = (size, n, mode = 0) => Simulation.create(wasm, [size, 7, 0, MapKind.riverValley, n, 100, 0, mode, ...Array.from({ length: n }, (_, p) => [2, p, p % 6, 3]).flat()]);
 
 /** Name, warm-up ticks, measured ticks, world, and what happens when measuring starts. */

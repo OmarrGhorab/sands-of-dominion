@@ -4,6 +4,18 @@ pub const ABI_VERSION: u32 = 6;
 pub const TICKS_PER_SECOND: u32 = 20;
 pub const MAX_PLAYERS: usize = 10;
 
+/// Bits of the mode word of a new world.
+pub mod mode {
+    pub const EDIT: i32 = 1;
+    pub const RECKONING: i32 = 2;
+    pub const LAND: i32 = 4;
+    pub const RICHES: i32 = 8;
+    pub const SIEGE: i32 = 1024;
+    pub const CHALLENGE: i32 = 2048;
+    /// All the rules that a match may have or not.
+    pub const MECHANICS: i32 = 256;
+}
+
 pub mod command {
     pub const NONE: i32 = 0;
     pub const MOVE: i32 = 1;
@@ -126,7 +138,7 @@ pub mod office {
 }
 
 pub mod view_header {
-    pub const WORDS: usize = 26;
+    pub const WORDS: usize = 27;
     pub const ABI: usize = 0;
     pub const TICK: usize = 1;
     pub const VIEWER: usize = 2;
@@ -151,8 +163,9 @@ pub mod view_header {
     pub const RICHES_HELD: usize = 21;
     pub const RICHES_TEAM: usize = 22;
     pub const RICHES_UNTIL: usize = 23;
-    pub const NIGHT: usize = 24;
-    pub const NIGHT_TURN: usize = 25;
+    pub const OPTIONS: usize = 24;
+    pub const NIGHT: usize = 25;
+    pub const NIGHT_TURN: usize = 26;
 }
 
 pub mod unit {
