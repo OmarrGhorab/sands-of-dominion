@@ -127,11 +127,15 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
   });
-  it("speaks of a drought when it is here", () => {
-    const drought = WEATHER.indexOf("drought");
-    expect(newsOf(event(EventKind.weather, NEUTRAL, drought), 0, players)).toBe("narrator.drought");
-    expect(newsOf({ ...event(EventKind.weather, NEUTRAL, drought), b: 1200 }, 0, players)).toBeUndefined();
-    expect(newsOf(event(EventKind.weather, NEUTRAL, WEATHER.indexOf("clear")), 0, players)).toBeUndefined();
+  it("announces the weather, and says when it is here", () => {
+    const says = (weather: (typeof WEATHER)[number], ticks: number) => newsOf({ ...event(EventKind.weather, NEUTRAL, WEATHER.indexOf(weather)), b: ticks }, 0, players);
+    expect(says("sandstorm", 1200)).toBe("narrator.stormComing");
+    expect(says("sandstorm", 0)).toBe("narrator.storm");
+    expect(says("rain", 1200)).toBe("narrator.rainComing");
+    expect(says("rain", 0)).toBeUndefined();
+    expect(says("drought", 1200)).toBe("narrator.droughtComing");
+    expect(says("drought", 0)).toBe("narrator.drought");
+    expect(says("clear", 0)).toBeUndefined();
   });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");
