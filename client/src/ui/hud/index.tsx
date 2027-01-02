@@ -165,7 +165,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     clock.setSpeed(speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(clock.speed.peek()) + by))]!);
   };
   const input = new InputController({
-    model, renderer, orders, placement, settings: () => settings.value, ordered: (kind) => audio.play(kind === "select" ? "select" : kind === "move" ? "order" : "orderAttack"),
+    model, renderer, orders, placement, settings, ordered: (kind) => audio.play(kind === "select" ? "select" : kind === "move" ? "order" : "orderAttack"),
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },
     actions: {
       economy: () => togglePanel("economy"), military: () => togglePanel("military"), diplomacy: () => togglePanel("diplomacy"), research: () => togglePanel("research"), objectives: () => togglePanel("objectives"),
@@ -201,7 +201,8 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       if (settings.value.autosave && saves && model.day >= savedDay + AUTOSAVE_DAYS && !model.spectating) { savedDay = model.day; void saveGame(text.t("saves.autoName", { day: model.day }), undefined, "auto"); }
     }),
     effect(() => {
-      const { quality, reducedMotion, colorblind } = settings.signal.value;
+      const { quality, reducedMotion, colorblind, cameraTilt } = settings.signal.value;
+      renderer.camera.tilt = cameraTilt;
       renderer.setQuality(quality);
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);

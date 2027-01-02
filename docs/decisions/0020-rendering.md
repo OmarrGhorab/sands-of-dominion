@@ -17,6 +17,10 @@ The target is 2,000 soldiers, 1,000 villagers and 500 buildings at 60 FPS, in We
 - **Positions ease from where a unit is on screen** to its newest reported position, over the measured time between views.
 - **Particles are formulas.** The CPU writes a puff once; the vertex shader flies it.
 - **Occlusion is baked**: rays per model vertex at load, and a blurred footprint on the ground. No screen-space pass.
+- **A camera without perspective that turns and tilts.** Q and E go on to the next quarter, where all four
+  sides of a building look alike. The middle mouse button or two fingers stop anywhere, between 28 and 65 degrees above the
+  horizon: flatter hides the land behind its own hills, steeper shows only roofs. A player can lock the turn, and the tilt is
+  kept in the settings.
 - **Less detail from high up.** The camera has no perspective, so everything on screen is equally far away and the zoom alone
   decides. Below 0.45 (0.7 at the lowest level, never at the highest) buildings and plants use coarse copies (`coarse.ts`), made in the browser from the full model: points in
   one cell of 0.3 m become one, and every second leaf goes while the others grow. Nothing more to download or to keep in step.

@@ -1,4 +1,5 @@
 import { effect, signal, type Signal } from "@preact/signals";
+import { TILT } from "../game/contract";
 import type { Quality } from "../game/quality";
 import { defaultBindings, restoreBindings, type Bindings, type BindingPreset } from "../input/bindings";
 import type { Language } from "../localization";
@@ -25,6 +26,9 @@ export interface Settings {
   edgeScroll: boolean;
   /** 0.5 to 2. */
   cameraSpeed: number;
+  /** Degrees above the horizon, within `TILT`. */
+  cameraTilt: number;
+  lockRotation: boolean;
   preset: BindingPreset;
   bindings: Bindings;
   autosave: boolean;
@@ -32,7 +36,7 @@ export interface Settings {
 }
 
 /** What belongs to the player and not to the screen, the speakers or the graphics card in front of them. */
-export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
+export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "cameraTilt", "lockRotation", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
 export type PersonalSettings = Pick<Settings, (typeof PERSONAL)[number]>;
 
 const KEY = "sod.settings";
@@ -44,7 +48,7 @@ export function defaultSettings(): Settings {
   return {
     language: arabic ? "ar" : "en", palette: "amber", textScale: 1, colorblind: false, reducedMotion: still, subtitles: false, quality: "auto",
     volumes: { master: 0.8, music: 0.6, effects: 0.8, ambience: 0.7, voice: 0.8, interface: 0.7 }, muted: false,
-    edgeScroll: true, cameraSpeed: 1, preset: "explorer", bindings: defaultBindings("explorer"), autosave: true, hints: true,
+    edgeScroll: true, cameraSpeed: 1, cameraTilt: TILT.usual, lockRotation: false, preset: "explorer", bindings: defaultBindings("explorer"), autosave: true, hints: true,
   };
 }
 

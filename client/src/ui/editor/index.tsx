@@ -170,7 +170,7 @@ export function createEditor(root: HTMLElement, options: EditorOptions): { model
   const abort = new AbortController();
   const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR, () => renderer.aerial);
   const input = new InputController({
-    model, renderer, orders, placement, settings: () => settings.value, ordered: () => undefined, closeWindow: () => false,
+    model, renderer, orders, placement, settings, ordered: () => undefined, closeWindow: () => false,
     actions: { menu: () => { if (tool.peek()) tool.value = undefined; else window.value = "leave"; } },
   });
 

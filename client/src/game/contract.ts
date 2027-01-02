@@ -62,19 +62,26 @@ export interface AerialPhoto {
   readonly version: number;
 }
 
+/** How steeply the camera may look down, in degrees above the horizon. */
+export const TILT = { flat: 28, usual: 38, steep: 65 } as const;
+
 export interface CameraRig {
   /** Ground point at the center of the screen, in simulation units. */
   readonly x: number;
   readonly y: number;
   readonly zoom: number;
-  /** Quarter turns. */
+  /** Quarter turns, with a part of one while the player turns it by hand. */
   readonly rotation: number;
+  /** Degrees above the horizon, kept within `TILT`. */
+  tilt: number;
   moveTo(x: number, y: number, immediate?: boolean): void;
   /** Screen-relative pan in pixels. */
   pan(dx: number, dy: number): void;
   /** Multiplies the zoom, keeping the ground under the pointer in place when given. */
   zoomBy(factor: number, clientX?: number, clientY?: number): void;
+  /** On to the next quarter that way, which a turn by hand may have left. */
   rotateBy(quarterTurns: number): void;
+  turnBy(quarterTurns: number): void;
 }
 
 export interface RenderStats {
