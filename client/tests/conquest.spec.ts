@@ -10,7 +10,7 @@ const wasm = new WebAssembly.Module(readFileSync(new URL("../../build/sod.wasm",
 const region = (key: string): number => REGIONS.findIndex((def) => def.key === key);
 const home = region(CONQUEST.home), next = region("tihama");
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
-const castle = (page: Page, name: string) => page.locator(".sod-castle").filter({ hasText: name });
+const castle = (page: Page, name: string) => page.locator(".sod-war-place").filter({ hasText: name });
 
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];

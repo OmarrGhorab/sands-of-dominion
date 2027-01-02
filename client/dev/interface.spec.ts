@@ -619,13 +619,13 @@ test("keeps a save in the account and brings it back", async ({ page, open, text
 test("plans a march on the map of Arabia", async ({ page, open, text }) => {
   const clean = async (): Promise<void> => expect.soft((await audit(page)).violations.map(({ id, nodes }) => `${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
   const region = (key: string) => text.region(REGIONS.findIndex((def) => def.key === key));
-  const castle = (key: string) => page.locator(".sod-castle").filter({ hasText: region(key) });
+  const castle = (key: string) => page.locator(".sod-war-place").filter({ hasText: region(key) });
   await open("screen=conquest");
   await button(page, text.t("conquest.begin")).click();
-  await expect(page.locator(".sod-castle")).toHaveCount(REGIONS.length);
+  await expect(page.locator(".sod-war-place")).toHaveCount(REGIONS.length);
   // Every castle and its name can be seen beside the panel, and west stays west in Arabic.
   const map = (await page.locator(".sod-war-map").boundingBox())!;
-  for (const one of await page.locator(".sod-castle").all()) {
+  for (const one of await page.locator(".sod-war-place").all()) {
     const box = (await one.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(map.x);
     expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width);
@@ -678,7 +678,7 @@ test("the map of Arabia fits a phone", async ({ page, open, text }) => {
     const map = (await page.locator(".sod-war-map").boundingBox())!;
     expect(map.height).toBeGreaterThan(height * 0.3);
     // The land is moved with a finger, and what lies beyond the edge comes into sight.
-    const far = page.locator(".sod-castle").filter({ hasText: text.region(REGIONS.findIndex((def) => def.key === "sohar")) });
+    const far = page.locator(".sod-war-place").filter({ hasText: text.region(REGIONS.findIndex((def) => def.key === "sohar")) });
     if (width === 390) {
       expect((await far.boundingBox())!.x).toBeGreaterThan(width);
       for (let i = 0; i < 3; i++) {

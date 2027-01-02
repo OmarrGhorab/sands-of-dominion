@@ -81,12 +81,12 @@ export function WarMap({ view, selected, targets, onPick }: WarMapProps): JSX.El
           const count = men(region.ready) + men(region.tired);
           const { capital } = REGIONS[id]!;
           return (
-            <button key={id} type="button" class={`sod-castle${id === selected ? " is-selected" : ""}${targets.includes(id) ? " is-target" : ""}${view.march?.to === id ? " is-alarm" : ""}`} aria-pressed={id === selected}
+            <button key={id} type="button" class={`sod-war-place${id === selected ? " is-selected" : ""}${targets.includes(id) ? " is-target" : ""}${view.march?.to === id ? " is-alarm" : ""}`} aria-pressed={id === selected}
               style={{ left: `${PLACES[id]!.x * scale}px`, top: `${PLACES[id]!.y * scale}px`, "--seat": color(region.owner) }} onClick={() => pick(id)} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setWish(PLACES[id]!); }}>
-              <span class="sod-castle-shield"><Emblem seat={region.owner} personality={personalityOf(region.owner)} />{capital && <Icon name="crown" />}</span>
-              <span class="sod-castle-men sod-number" aria-hidden="true">{text.number(count)}</span>
-              {region.standing < 100 && <span class="sod-castle-scar"><i style={{ inlineSize: `${region.standing}%` }} /></span>}
-              <span class="sod-castle-name" dir="auto">{text.region(id)}</span>
+              <span class="sod-war-place-shield"><Emblem seat={region.owner} personality={personalityOf(region.owner)} />{capital && <Icon name="crown" />}</span>
+              <span class="sod-war-place-men sod-number" aria-hidden="true">{text.number(count)}</span>
+              {region.standing < 100 && <span class="sod-war-place-scar"><i style={{ inlineSize: `${region.standing}%` }} /></span>}
+              <span class="sod-war-place-name" dir="auto">{text.region(id)}</span>
               <span class="sod-hidden">{text.t("conquest.region", { owner: nameOf(region.owner), men: count, standing: text.percent(region.standing) })}</span>
             </button>
           );

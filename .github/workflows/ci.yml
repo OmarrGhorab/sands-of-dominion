@@ -89,7 +89,9 @@ jobs:
       matrix:
         include:
           - suite: game
-            run: npx playwright test game.spec.ts conquest.spec.ts
+            run: npx playwright test game.spec.ts
+          - suite: conquest
+            run: npx playwright test conquest.spec.ts
           - suite: renderer
             run: npx playwright test renderer.spec.ts --workers=1
           - suite: offline

@@ -21,17 +21,17 @@
 .sod-road.is-target { stroke: var(--sod-action); stroke-opacity: 1; stroke-width: 5; }
 .sod-road.is-march { stroke: var(--sod-danger); stroke-opacity: 1; stroke-width: 9; stroke-dasharray: none; }
 
-.sod-castle { position: absolute; display: grid; justify-items: center; translate: -50% -1.5em; min-inline-size: 3.6em; color: var(--sod-text); }
-.sod-castle-shield { position: relative; z-index: 1; display: grid; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.7)); transition: scale var(--sod-fast); transform-origin: 50% 100%; }
-.sod-castle-shield > .sod-picture { position: absolute; inset-block-start: -1.05em; inset-inline-start: 50%; translate: -50% 0; inline-size: 1.6em; block-size: 1.6em; }
-.sod-castle:hover .sod-castle-shield, .sod-castle.is-selected .sod-castle-shield { scale: 1.22; }
-.sod-castle-men { z-index: 1; min-inline-size: 2.2em; margin-block-start: -0.35em; padding: 0 0.45em; text-align: center; font-weight: 700; font-size: 0.9375em; line-height: 1.45; background: var(--sod-background); border: 1px solid var(--sod-trim); border-radius: 1em; }
-.sod-castle.is-selected .sod-castle-men { border-color: var(--sod-highlight); }
-.sod-castle.is-target .sod-castle-men { border-color: var(--sod-action); }
-.sod-castle.is-alarm .sod-castle-men { background: var(--sod-danger); color: var(--sod-on-danger); }
-.sod-castle-scar { inline-size: 2.4em; block-size: 5px; margin-block-start: 2px; background: var(--sod-danger); border: 1px solid #000; }
-.sod-castle-scar i { display: block; block-size: 100%; background: var(--sod-healthy); }
-.sod-castle-name { padding-inline: 0.3em; font-size: 0.9375em; font-weight: 700; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000; }
+.sod-war-place { position: absolute; display: grid; justify-items: center; translate: -50% -1.5em; min-inline-size: 3.6em; color: var(--sod-text); }
+.sod-war-place-shield { position: relative; z-index: 1; display: grid; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.7)); transition: scale var(--sod-fast); transform-origin: 50% 100%; }
+.sod-war-place-shield > .sod-picture { position: absolute; inset-block-start: -1.05em; inset-inline-start: 50%; translate: -50% 0; inline-size: 1.6em; block-size: 1.6em; }
+.sod-war-place:hover .sod-war-place-shield, .sod-war-place.is-selected .sod-war-place-shield { scale: 1.22; }
+.sod-war-place-men { z-index: 1; min-inline-size: 2.2em; margin-block-start: -0.35em; padding: 0 0.45em; text-align: center; font-weight: 700; font-size: 0.9375em; line-height: 1.45; background: var(--sod-background); border: 1px solid var(--sod-trim); border-radius: 1em; }
+.sod-war-place.is-selected .sod-war-place-men { border-color: var(--sod-highlight); }
+.sod-war-place.is-target .sod-war-place-men { border-color: var(--sod-action); }
+.sod-war-place.is-alarm .sod-war-place-men { background: var(--sod-danger); color: var(--sod-on-danger); }
+.sod-war-place-scar { inline-size: 2.4em; block-size: 5px; margin-block-start: 2px; background: var(--sod-danger); border: 1px solid #000; }
+.sod-war-place-scar i { display: block; block-size: 100%; background: var(--sod-healthy); }
+.sod-war-place-name { padding-inline: 0.3em; font-size: 0.9375em; font-weight: 700; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000; }
 
 .sod-war-panel { grid-area: 2 / 2 / 3 / 3; z-index: 1; align-self: start; max-block-size: 100%; display: flex; flex-direction: column; min-block-size: 0; background: color-mix(in srgb, var(--sod-panel) 93%, transparent); }
 .sod-war-panel > .sod-panel-title { padding-inline: var(--sod-s4); }
