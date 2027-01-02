@@ -41,6 +41,9 @@ Newest first. The number links to the pull request.
   won or lost by luck.
 - Two more ways to win, as options for skirmishes and rooms: hold most of the free villages and towers for three days, or
   6,000 gold for two. Everybody hears who is about to win and how long is left. Free villages and towers now stand on every map.
+- Soldiers can regroup: U, or the button with the flag, gathers all who are selected around the one in the middle.
+- Achievements for playing alone: missions, skirmishes, survival and a legendary ruler. They show in the profile of the account,
+  and what was finished before signing in counts.
 - After the first match the game starts and plays without a network, and it can be installed like an app.
 - Two more lands: a forest full of lakes and game, and a ruined city with paved streets and cut stone to carry off. Maps of
   512 by 512 tiles for those who want to walk a while.

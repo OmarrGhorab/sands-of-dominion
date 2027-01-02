@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
+import { LOCAL_ACHIEVEMENTS } from "../../../campaign/feats";
 import { PERSONALITIES } from "../../../generated/data";
 import { BANNERS, PORTRAITS, TITLES } from "../../../generated/progression";
 import type { MessageKey } from "../../../localization";
@@ -13,8 +14,8 @@ import { useAttempt } from "./errors";
 import { LADDER_NAMES, LADDERS, LevelBar, RankBadge, rankName, titleName, unlockName } from "./Honours";
 import { Pending, Problem, useLoaded } from "./shared";
 
-/** In the order a player is likely to reach them. */
-const ACHIEVEMENTS = ["online_first_victory", "online_ranked_debut", "online_full_week", "online_team_victory", "online_ten_victories", "online_giant_slayer", "online_last_realm", "online_hundred_victories"] as const;
+/** In the order a player is likely to reach them, first those of single player. */
+const ACHIEVEMENTS = [...LOCAL_ACHIEVEMENTS, "online_first_victory", "online_ranked_debut", "online_full_week", "online_team_victory", "online_ten_victories", "online_giant_slayer", "online_last_realm", "online_hundred_victories"] as const;
 
 export const rulerOf = (portrait: number): (typeof PORTRAITS)[number] => PORTRAITS[portrait] ?? "player";
 const meritOf = ({ profile, full_weeks, peak }: PlayerPage): Merit => ({ experience: profile.experience, fullWeeks: full_weeks, peak: peak ?? undefined });

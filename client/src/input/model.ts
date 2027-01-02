@@ -64,6 +64,13 @@ function readBuilding(words: Int32Array, at: number): BuildingInfo {
 /** A way to win besides the fall of every other keep. `team` holds enough for it now and wins after `seconds` more. */
 export interface Claim { way: "land" | "riches"; needed: number; held: number; team?: number; seconds?: number }
 
+/** The one closest to the middle of all of them. */
+export function middlemost<T extends { x: number; y: number }>(units: readonly T[]): T | undefined {
+  const x = units.reduce((sum, unit) => sum + unit.x, 0) / units.length, y = units.reduce((sum, unit) => sum + unit.y, 0) / units.length;
+  const away = (unit: T): number => (unit.x - x) ** 2 + (unit.y - y) ** 2;
+  return units.length ? units.reduce((best, unit) => (away(unit) < away(best) ? unit : best)) : undefined;
+}
+
 /**
  * What the interface knows about a running match: the newest view, the map assembled from tile changes, and the
  * player's own selection. Components read `frame` to refresh five times a second instead of on all twenty views.

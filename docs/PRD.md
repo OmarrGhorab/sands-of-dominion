@@ -1,6 +1,7 @@
 # Product requirements
 
-A castle-building strategy game for the browser, in English and Arabic. No installation, no account needed to play alone.
+A castle-building strategy game for the browser, in English and Arabic. No installation, no account needed
+to play alone, and no network after the first match.
 
 ## Who it is for
 

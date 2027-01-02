@@ -3,7 +3,7 @@ use axum::{
     Json, Router,
     routing::{get, post},
 };
-use protocol::api::{ApiError, Profile, ServerInfo, Session};
+use protocol::api::{Achievement, ApiError, Profile, ServerInfo, Session};
 use protocol::messages::ErrorCode;
 use reqwest::{RequestBuilder, Response, StatusCode, header};
 use serde_json::{Value, json};
@@ -305,6 +305,17 @@ async fn campaign_progress_keeps_the_best_time() {
         .put(server.at("/api/me/achievements/online_first_victory"))
         .bearer_auth(&session.token);
     assert_eq!(refused(claim).await, ErrorCode::Forbidden);
+    let claim = server.http.put(server.at("/api/me/achievements/single_mission"));
+    assert!(claim.bearer_auth(&session.token).send().await.unwrap().status().is_success());
+    let all: Vec<Achievement> = loadtest::get(&server.http, &server.at("/api/me/achievements"), &session.token)
+        .await
+        .unwrap();
+    let earned: Vec<&str> = all
+        .iter()
+        .filter(|one| one.earned.is_some())
+        .map(|one| one.id.as_str())
+        .collect();
+    assert_eq!(earned, ["single_mission"]);
 }
 
 #[tokio::test]

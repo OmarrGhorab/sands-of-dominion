@@ -10,7 +10,7 @@ import { Row } from "./Stores";
 import { useHud } from "./context";
 
 const FORMATIONS: readonly (keyof typeof Formation)[] = ["line", "column", "square", "wedge", "shieldWall", "loose", "defensive"];
-const ORDERS = ["attackMove", "patrol", "guard", "hold", "stop", "retreat"] as const satisfies readonly Action[];
+const ORDERS = ["attackMove", "patrol", "guard", "hold", "stop", "regroup", "retreat"] as const satisfies readonly Action[];
 const average = (units: readonly UnitInfo[], of: (unit: UnitInfo) => number): number => units.reduce((sum, unit) => sum + of(unit), 0) / units.length;
 
 /** Selected units of one kind: click keeps only them, Shift-click removes them. */
@@ -65,8 +65,8 @@ export function UnitPanel(): JSX.Element | null {
       {own && (
         <div class="sod-commands">
           <div class="sod-command-row" role="group" aria-label={text.t("units.orders")}>
-            {ORDERS.map((action) => <IconButton key={action} icon={<OrderArt order={action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}
-              toggle={action !== "stop" && action !== "retreat"} active={aimed === action || (action === "hold" && units.every(isHolding))} />)}
+            {ORDERS.map((action) => <IconButton key={action} icon={<OrderArt order={action === "regroup" ? "rally" : action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}
+              toggle={action !== "stop" && action !== "regroup" && action !== "retreat"} active={aimed === action || (action === "hold" && units.every(isHolding))} />)}
           </div>
           <div class="sod-command-row" role="group" aria-label={text.t("units.formation")}>
             {FORMATIONS.map((name) => <IconButton key={name} size="small" icon={<OrderArt order={name} />} label={text.t(`formation.${name}`)} info={text.t(`formation.${name}.info`)} toggle active={input.formation.value === Formation[name]} onClick={() => input.setFormation(Formation[name])} />)}
