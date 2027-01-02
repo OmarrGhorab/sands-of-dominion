@@ -98,6 +98,7 @@ class Match {
   inspect(building: number): Int32Array<ArrayBuffer> | undefined { return this.#sim.inspect(this.#viewer, building); }
   checkBuild(kind: number, x: number, y: number, rotation: number): number { return this.#sim.checkBuild(this.#viewer, kind, x, y, rotation); }
   save(): Uint8Array<ArrayBuffer> { return this.#sim.save(); }
+  castle(player: number): Int32Array<ArrayBuffer> { return this.#sim.castle(player); }
   record(): Recording { return this.#replay ?? { start: this.#start, commands: this.#commands, ticks: this.#tick }; }
 
   /** One jump after the other: each replaces the world. */
@@ -144,6 +145,7 @@ onmessage = ({ data }: MessageEvent<Request>): void => {
       case "inspect": answer(data.id, running.inspect(data.building)); break;
       case "checkBuild": answer(data.id, running.checkBuild(data.building, data.x, data.y, data.rotation)); break;
       case "save": { const save = running.save(); answer(data.id, save, [save.buffer]); break; }
+      case "castle": answer(data.id, running.castle(data.player)); break;
       case "record": answer(data.id, running.record()); break;
       case "pace": running.pace(data.speed, data.paused); break;
       case "seek": running.seek(data.tick).catch(fail); break;

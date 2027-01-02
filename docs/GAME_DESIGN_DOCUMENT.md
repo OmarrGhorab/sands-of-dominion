@@ -85,6 +85,7 @@ so here.
 | Gold wins, an option | A side holds 6,000 gold for each of its rulers for two days |
 | Survival | The last of ten waves is beaten, or the castle falls |
 | Campaign | The mission's goals are met |
+| [The war for Arabia](#the-war-for-arabia) | The person holds 12 of the 19 regions, a lord does, or the person's last castle falls |
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
@@ -98,6 +99,25 @@ Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rule
 What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
+
+## The war for Arabia
+
+Nineteen regions, each with a castle of its own that was built for it. One belongs to the person, the others to the lords, who
+each have a capital. The war is played in turns:
+
+1. Every region pays gold and stone. Soldiers want their pay.
+2. The person recruits in any castle, repairs it with stone and gold, and moves men between neighbouring castles. Whoever marched
+   rests until the next turn.
+3. An army sent to a foreign castle besieges it. The person leads that battle in an ordinary match, or leaves it to the
+   commander, whose odds are shown before.
+4. At the end of the turn the lords do the same. They fight one another as well, and remember who attacked them. An attack on
+   the person is a battle to lead, from the walls.
+
+The castle that is left after a battle is the castle on the map, with every gap in its walls and every burnt house, and it is
+the one the next enemy finds. A broken castle pays less and is easier to take, so it matters how much of it the
+catapults leave.
+Regions are added as entries of `data/conquest.json`. Reasons: [0111](decisions/0111-the-war-for-arabia-is-a-second-world.md)
+and [0112](decisions/0112-a-war-is-one-save.md).
 
 ## Land and gold
 

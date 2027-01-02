@@ -30,7 +30,7 @@ import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
 import { UnitPanel } from "./UnitPanel";
 
-export type { HudOptions, MatchClock, MatchSaves, Objective } from "./context";
+export type { BattleOptions, HudOptions, MatchClock, MatchSaves, Objective } from "./context";
 
 /** What is selected, and what it can be told. Gone as soon as nothing is, or while the next click is for a building. */
 function Selection(): JSX.Element | null {

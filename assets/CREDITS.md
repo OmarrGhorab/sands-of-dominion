@@ -44,9 +44,16 @@ Made by `studio/trailer` and not part of the game itself.
 | Pictures of goods, modelled and drawn in Blender by `studio/characters/goods.py`, and of buildings, photographed from the game's own models by `studio/characters/buildings.py` | `client/public/goods`, `client/public/buildings` |
 | The view behind the main menu, rendered from the game's own models and figures by `studio/characters/menu.py`, and the pictures on the buttons of menus, tabs and headings, by `entries.py` | `client/public/menu` |
 | Medals of the ranks, modelled and drawn in Blender by `studio/characters/medals.py` | `client/public/medals` |
+| The map of Arabia, painted by `tools/conquest/paint-map.py` on the coast named below | `client/public/conquest` |
 | App icon | `client/public/icons` |
 | Signals of the interface, synthesized when the game starts | `client/src/audio/synth.ts` |
 | Voices, sounds of the world and music, made with the models below by `studio/voices`, `studio/sounds` and `studio/music` | `client/public/voices`, `client/public/sounds`, `client/public/music` |
+
+## Land
+
+| What | Used for | Source and license |
+| --- | --- | --- |
+| Natural Earth, land at 1:10m, from the world-atlas package by Mike Bostock | The coast in `tools/conquest/coast.json` | Public domain; the package is ISC |
 
 ## Models that made the sound
 

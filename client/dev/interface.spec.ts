@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
+import { REGIONS } from "../src/generated/conquest";
 import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
 import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
@@ -615,11 +616,87 @@ test("keeps a save in the account and brings it back", async ({ page, open, text
   await expect(cloud).toHaveCount(0);
 });
 
+test("plans a march on the map of Arabia", async ({ page, open, text }) => {
+  const clean = async (): Promise<void> => expect.soft((await audit(page)).violations.map(({ id, nodes }) => `${id} ${nodes[0]?.target} ${nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+  const region = (key: string) => text.region(REGIONS.findIndex((def) => def.key === key));
+  const castle = (key: string) => page.locator(".sod-castle").filter({ hasText: region(key) });
+  await open("screen=conquest");
+  await button(page, text.t("conquest.begin")).click();
+  await expect(page.locator(".sod-castle")).toHaveCount(REGIONS.length);
+  // Every castle and its name can be seen beside the panel, and west stays west in Arabic.
+  const map = (await page.locator(".sod-war-map").boundingBox())!;
+  for (const one of await page.locator(".sod-castle").all()) {
+    const box = (await one.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(map.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  }
+  expect((await castle("petra").boundingBox())!.x).toBeLessThan((await castle("sohar").boundingBox())!.x);
+  await clean();
+
+  // A foreign castle offers the attack. The army is put together with the sliders.
+  await castle("tihama").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sod-war-panel h2")).toHaveText(region("tihama"));
+  await clean();
+  await button(page, text.t("conquest.attackFrom", { region: region("yanbu") })).click();
+  await expect(page.getByRole("radio", { name: region("tihama") })).toBeChecked();
+  await button(page, text.t("conquest.march.none")).click();
+  const attack = button(page, text.t("conquest.march.attack", { region: region("tihama") }));
+  await expect(attack).toHaveAttribute("aria-disabled", "true");
+  const swords = page.getByRole("slider", { name: text.unit(UNITS.findIndex((def) => def.key === "swordsman")) });
+  await swords.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press(text.direction.value === "rtl" ? "ArrowLeft" : "ArrowRight");
+  await expect(swords).toHaveAttribute("aria-valuenow", "3");
+  await clean();
+  await attack.click();
+  await expect(page.getByRole("dialog", { name: text.t("conquest.battle.attack", { region: region("tihama") }) })).toBeVisible();
+  await clean();
+
+  // The battle can wait while somebody looks at the map, but nothing else can be ordered.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await castle("yanbu").click();
+  await expect(button(page, text.t("conquest.march"))).toHaveAttribute("aria-disabled", "true");
+  await button(page, text.t("conquest.toBattle")).click();
+  await button(page, text.t("conquest.battle.callOff")).click();
+  await button(page, text.t("conquest.endTurn")).click();
+  await expect(page.locator(".sod-war-facts")).toContainText(text.t("conquest.turn", { turn: 2 }));
+});
+
+test("the map of Arabia fits a phone", async ({ page, open, text }) => {
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await open("screen=conquest");
+    // The second time the war goes on.
+    if (width === 390) await button(page, text.t("conquest.begin")).click();
+    const inside = async (name: string): Promise<void> => {
+      const box = (await page.locator(name).first().boundingBox())!;
+      expect.soft([name, box.x >= 0, box.x + box.width <= width, box.y >= 0, box.y + box.height <= height]).toEqual([name, true, true, true, true]);
+    };
+    for (const name of [".sod-war-bar", ".sod-war-panel", ".sod-war-footer .sod-button", ".sod-war-actions .sod-primary"]) await inside(name);
+    const map = (await page.locator(".sod-war-map").boundingBox())!;
+    expect(map.height).toBeGreaterThan(height * 0.3);
+    // The land is moved with a finger, and what lies beyond the edge comes into sight.
+    const far = page.locator(".sod-castle").filter({ hasText: text.region(REGIONS.findIndex((def) => def.key === "sohar")) });
+    if (width === 390) {
+      expect((await far.boundingBox())!.x).toBeGreaterThan(width);
+      for (let i = 0; i < 3; i++) {
+        await page.mouse.move(map.x + map.width - 20, map.y + map.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(map.x + 20, map.y + map.height / 2, { steps: 4 });
+        await page.mouse.up();
+      }
+      await expect.poll(async () => { const box = (await far.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 const audit = (page: Page) => new AxeBuilder({ page }).exclude("body > canvas").analyze();
 
 test("has no accessibility violations on any screen", async ({ page, open }) => {
   test.slow();
-  for (const query of ["screen=main", "screen=skirmish", "screen=campaign", "screen=load", "screen=settings", "screen=credits", "screen=online", "screen=online&signedin", "screen=hud", "screen=hud&state=won", "screen=hud&tutorial"]) {
+  for (const query of ["screen=main", "screen=skirmish", "screen=campaign", "screen=conquest", "screen=load", "screen=settings", "screen=credits", "screen=online", "screen=online&signedin", "screen=hud", "screen=hud&state=won", "screen=hud&tutorial"]) {
     await open(query);
     await page.waitForTimeout(query.includes("won") ? 900 : 300);
     const { violations } = await audit(page);

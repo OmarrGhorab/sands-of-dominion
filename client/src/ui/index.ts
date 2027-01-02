@@ -5,7 +5,7 @@ import type { Services } from "./context";
 import { SettingsStore } from "./settings";
 
 export type { Services } from "./context";
-export { createHud, type HudHandle, type HudOptions, type MatchClock, type MatchSaves, type Objective } from "./hud";
+export { createHud, type BattleOptions, type HudHandle, type HudOptions, type MatchClock, type MatchSaves, type Objective } from "./hud";
 export { createFailure, type FailureOptions } from "./screens/failure";
 export { createEditor } from "./editor";
 export { goalText } from "./editor/goals";

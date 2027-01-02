@@ -60,4 +60,22 @@ describe("save store", () => {
     await new SaveStore().completeMission("second");
     expect([...(await new SaveStore().campaignProgress())]).toEqual([["first", undefined], ["second", 7000]]);
   });
+  it("keeps what a browser saved before there was a war, and then the war as well", async () => {
+    // What version 1 of the store looked like.
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("sands-of-dominion", 1);
+      request.onupgradeneeded = () => {
+        for (const name of ["entries", "files"]) request.result.createObjectStore(name, { keyPath: "id" });
+        request.result.createObjectStore("campaign").put({ ticks: 700 }, "well");
+      };
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+    const store = new SaveStore();
+    expect(await store.campaignProgress()).toEqual(new Map([["well", 700]]));
+    expect(await store.war()).toBeUndefined();
+    await store.keepWar("a", world.slice(0, 9));
+    await store.keepWar("b", world.slice(0, 5));
+    expect(await new SaveStore().war()).toEqual({ id: "b", bytes: world.slice(0, 5) });
+  });
 });

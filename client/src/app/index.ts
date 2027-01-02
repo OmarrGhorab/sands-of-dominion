@@ -2,8 +2,9 @@ import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
-import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, NEUTRAL, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
 import { featsOf } from "../campaign/feats";
+import { Conquest, type Stamp } from "../conquest/campaign";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
 import { sharedBy } from "../game/offices";
@@ -14,12 +15,14 @@ import { SaveStore, type SaveEntry } from "../saves/store";
 import { keepGame } from "../offline";
 import { LocalMatch } from "../simulation/local";
 import type { Recording, Start } from "../simulation/protocol";
-import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
+import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type BattleOptions, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
 import { follow, followCampaign } from "./follow";
 
 declare const __VERSION__: string;
 
 const SEAT = 0;
+/** The other side in a battle of the conquest. */
+const LORD = 1;
 /** The viewer who sees every realm. */
 const OBSERVER = 255;
 const TILE = 1024;
@@ -35,6 +38,8 @@ interface Plan {
   feats?: readonly string[];
   /** A map from the editor. */
   rules?: MapRules;
+  /** The battle of a conquest that this match decides. */
+  conquest?: Stamp;
 }
 
 /** The demonstration: a finished castle by the river, an army at its gate, and a quiet rival to practise on. */
@@ -49,6 +54,7 @@ export class App {
   readonly #services = createServices(storage());
   readonly #saves = new SaveStore();
   readonly #online = new Online();
+  readonly #conquest = new Conquest(this.#saves);
   readonly #missions: readonly Mission[];
   readonly #stage: HTMLElement;
   readonly #interface: HTMLElement;
@@ -76,6 +82,7 @@ export class App {
       onMission: (id) => { const mission = this.#missions.find((one) => one.id === id); if (mission) void this.play(campaign(mission)); },
       onLoad: (id) => void this.load(id), online: this.#online, onReplay: (recording) => void this.replay(recording),
       onEdit: (map) => void this.edit(map), onPlayMap: (id) => void this.load(id),
+      conquest: { war: this.#conquest, onBattle: () => void this.#battle() },
     }, first);
   }
 
@@ -84,9 +91,10 @@ export class App {
   async load(id: string): Promise<void> {
     try {
       const save = await this.#saves.load(id);
-      const { map, seed, rules, editable, mission: played, feats } = await this.#saves.entry(id);
+      const { map, seed, rules, editable, mission: played, feats, conquest } = await this.#saves.entry(id);
+      if (conquest) await this.#conquest.open();
       const mission = this.#missions.find((one) => one.id === played);
-      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) });
+      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}), ...(conquest ? { conquest } : {}) });
     } catch (error) {
       await this.#failed(error instanceof Error ? error.message : String(error));
     }
@@ -98,7 +106,8 @@ export class App {
     // A ranked opponent who turns up now would tear this match down.
     if (this.#online.queue.peek()) void this.#online.stopSearching().catch(() => undefined);
     const match = new LocalMatch(plan.start, SEAT);
-    const { mission, rules, feats } = plan;
+    const { mission, rules, feats, conquest } = plan;
+    const battle = conquest && this.#lead(match, conquest);
     const goals = signal<readonly Objective[]>([]);
     const text = this.#services.localization;
     const words = (): readonly string[] => mission?.goals.map((goal) => goal[text.language.value]) ?? rules?.goals.map((goal) => goalText(text, goal)) ?? [];
@@ -110,6 +119,12 @@ export class App {
         if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#finished([mission.id], view.tick); }
       });
     }
+    if (conquest) {
+      match.onView((view) => {
+        const over = ViewHeaderRecord.winnerTeam(view.words, 0) !== NEUTRAL, done = hasWon(view);
+        goals.value = [{ id: "0", text: text.t(conquest.attack ? "battle.goal.attack" : "battle.goal.defend", { lord: text.lord(rulerOf(view, LORD)) }), done, failed: over && !done }];
+      });
+    }
     if (feats) {
       match.onView((view) => {
         if (!won && hasWon(view)) { won = true; void this.#finished(feats, view.tick); }
@@ -117,17 +132,44 @@ export class App {
     }
     this.#show(world, match, {
       clock: match, tutorial: plan.tutorial ?? false,
-      ...(hasGoals ? { objectives: goals } : {}),
+      ...(hasGoals || conquest ? { objectives: goals } : {}),
       saves: {
         store: this.#saves, capture: () => match.capture(), load: (id) => void this.load(id),
-        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) },
+        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}), ...(conquest ? { conquest } : {}) },
       },
-      onQuit: () => this.menu(),
+      ...(battle ? { battle } : {}),
+      // A battle is decided before the map is shown again.
+      onQuit: () => (battle ? void battle.settled().then(() => this.menu("conquest")) : this.menu()),
       // A continued save can't go back to its beginning, only to the save.
       onRestart: () => void this.play(plan),
-      onReplay: () => void match.record().then((recording) => this.replay(recording)),
+      onReplay: () => void match.record().then(async (recording) => { await battle?.settled(); await this.replay(recording, conquest && "conquest"); }),
     });
     this.#ownTime(match, plan);
+  }
+
+  /** The open battle of the conquest, from its beginning. */
+  async #battle(): Promise<void> {
+    const battle = this.#conquest.battle();
+    if (!battle) return;
+    const { config, setup, stamp } = battle;
+    await this.play({ start: { config, setup }, map: config[3]!, seed: String(config[1]), conquest: stamp });
+  }
+
+  /** Brings what is left after the battle back to the map, once it is won or given up. */
+  #lead(match: LocalMatch, stamp: Stamp): BattleOptions & { settled: () => Promise<void> } {
+    const open = this.#conquest.isOpen(stamp);
+    const settle = async (): Promise<void> => {
+      const [person, lord] = await Promise.all([match.castle(SEAT), match.castle(LORD)]);
+      if (person && lord) this.#conquest.settle(stamp, person, lord);
+    };
+    let settling: Promise<void> | undefined;
+    match.onView((now) => { if (open && ViewHeaderRecord.winnerTeam(now.words, 0) !== NEUTRAL) settling ??= settle(); });
+    return {
+      region: stamp.to, attack: stamp.attack, past: !open,
+      // Nothing waits for a battle that was left before its end.
+      settled: async () => settling,
+      ...(open && stamp.attack ? { withdraw: () => { settling ??= settle(); } } : {}),
+    };
   }
 
   async #finished(what: readonly string[], ticks: number): Promise<void> {
@@ -180,11 +222,11 @@ export class App {
   }
 
   /** Shows a finished match again, with every realm in sight. */
-  async replay(recording: Recording): Promise<void> {
+  async replay(recording: Recording, back?: MenuScreen): Promise<void> {
     const world = await this.#world();
     if (!world) return;
     const match = new LocalMatch(recording.start, OBSERVER, recording);
-    this.#show(world, match, { clock: match, replay: { ticks: recording.ticks, seek: (tick) => match.seek(tick) }, onQuit: () => this.menu(), onRestart: () => match.seek(0) });
+    this.#show(world, match, { clock: match, replay: { ticks: recording.ticks, seek: (tick) => match.seek(tick) }, onQuit: () => this.menu(back), onRestart: () => match.seek(0) });
     this.#ownTime(match);
   }
 
@@ -299,6 +341,11 @@ function lookHome(world: World, view: View): void {
 function hasWon(view: View): boolean {
   for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === view.viewer) return PlayerRecord.team(view.words, at) === ViewHeaderRecord.winnerTeam(view.words, 0);
   return false;
+}
+
+function rulerOf(view: View, seat: number): number {
+  for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === seat) return PlayerRecord.personality(view.words, at);
+  return 0;
 }
 
 function objectives(goals: readonly string[], view: View): Objective[] {

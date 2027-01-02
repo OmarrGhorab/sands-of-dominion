@@ -4,6 +4,9 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The war for Arabia, a new way to play alone: nineteen castles on one painted map, and every castle you take stays yours with its
+  damage. Recruit, repair, send armies out, and lead the battles yourself or leave them to your commander. The lords do the same,
+  to you and to each other. Whoever holds twelve regions wins.
 - Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
 - Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a

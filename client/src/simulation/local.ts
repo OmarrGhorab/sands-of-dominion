@@ -52,6 +52,8 @@ export class LocalMatch implements GameLink {
   checkBuild(kind: number, x: number, y: number, rotation: number): Promise<number> { return this.#ask({ kind: "checkBuild", building: kind, x, y, rotation }) as Promise<number>; }
   /** The engine's save for this moment. */
   capture(): Promise<Uint8Array> { return this.#ask({ kind: "save" }) as Promise<Uint8Array>; }
+  /** What is left of a player's castle and army, as `sod_castle` tells it. Nothing once the match is closed. */
+  castle(player: number): Promise<Int32Array | undefined> { return this.#ask({ kind: "castle", player }) as Promise<Int32Array | undefined>; }
   record(): Promise<Recording> { return this.#ask({ kind: "record" }) as Promise<Recording>; }
 
   setSpeed(speed: number): void { this.#speed.value = speed; this.#pace(); }

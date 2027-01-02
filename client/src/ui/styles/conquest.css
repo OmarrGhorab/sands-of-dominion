@@ -1,0 +1,115 @@
+/* The war for Arabia. The map lies under everything, the bar and the panels lie on it. */
+.sod-war { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #0d222b; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 25em; gap: var(--sod-s3); padding: var(--sod-s3); }
+.sod-war-bar { --sod-icon-cut: var(--sod-background); grid-area: 1 / 1 / 2 / 3; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 1.2em; padding: 0.45em 0.7em; }
+.sod-war-bar h1 { font-size: 1.6em; line-height: 1; }
+.sod-war-facts { display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; margin-inline: auto; }
+.sod-war-facts li > span { display: inline-flex; align-items: center; gap: 0.4em; }
+.sod-war-facts .sod-picture { inline-size: 1.9em; block-size: 1.9em; }
+.sod-war-actions { display: flex; align-items: center; gap: 0.5em; }
+
+.sod-war-map { grid-area: 2 / 1 / 3 / 2; position: relative; cursor: grab; touch-action: none; }
+.sod-war-map:active { cursor: grabbing; }
+.sod-war-land { position: absolute; }
+/* The sheet ends in the dark and not at an edge. */
+.sod-war-land > img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-composite: intersect; }
+.sod-war-land > svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.sod-region { fill: var(--seat); fill-opacity: 0.34; stroke: #1c130a; stroke-opacity: 0.75; stroke-width: 3; stroke-linejoin: round; cursor: pointer; transition: fill-opacity var(--sod-fast); }
+.sod-region:hover { fill-opacity: 0.5; }
+.sod-region.is-target { fill-opacity: 0.52; stroke: var(--sod-action); stroke-opacity: 1; stroke-width: 4; stroke-dasharray: 14 9; }
+.sod-region.is-selected { fill-opacity: 0.52; stroke: var(--sod-highlight); stroke-opacity: 1; stroke-width: 5; }
+.sod-road { stroke: #2a1b0c; stroke-opacity: 0.5; stroke-width: 4; stroke-dasharray: 3 11; stroke-linecap: round; pointer-events: none; }
+.sod-road.is-target { stroke: var(--sod-action); stroke-opacity: 1; stroke-width: 5; }
+.sod-road.is-march { stroke: var(--sod-danger); stroke-opacity: 1; stroke-width: 9; stroke-dasharray: none; }
+
+.sod-castle { position: absolute; display: grid; justify-items: center; translate: -50% -1.5em; min-inline-size: 3.6em; color: var(--sod-text); }
+.sod-castle-shield { position: relative; z-index: 1; display: grid; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.7)); transition: scale var(--sod-fast); transform-origin: 50% 100%; }
+.sod-castle-shield > .sod-picture { position: absolute; inset-block-start: -1.05em; inset-inline-start: 50%; translate: -50% 0; inline-size: 1.6em; block-size: 1.6em; }
+.sod-castle:hover .sod-castle-shield, .sod-castle.is-selected .sod-castle-shield { scale: 1.22; }
+.sod-castle-men { z-index: 1; min-inline-size: 2.2em; margin-block-start: -0.35em; padding: 0 0.45em; text-align: center; font-weight: 700; font-size: 0.9375em; line-height: 1.45; background: var(--sod-background); border: 1px solid var(--sod-trim); border-radius: 1em; }
+.sod-castle.is-selected .sod-castle-men { border-color: var(--sod-highlight); }
+.sod-castle.is-target .sod-castle-men { border-color: var(--sod-action); }
+.sod-castle.is-alarm .sod-castle-men { background: var(--sod-danger); color: var(--sod-on-danger); }
+.sod-castle-scar { inline-size: 2.4em; block-size: 5px; margin-block-start: 2px; background: var(--sod-danger); border: 1px solid #000; }
+.sod-castle-scar i { display: block; block-size: 100%; background: var(--sod-healthy); }
+.sod-castle-name { padding-inline: 0.3em; font-size: 0.9375em; font-weight: 700; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000; }
+
+.sod-war-panel { grid-area: 2 / 2 / 3 / 3; z-index: 1; align-self: start; max-block-size: 100%; display: flex; flex-direction: column; min-block-size: 0; background: color-mix(in srgb, var(--sod-panel) 93%, transparent); }
+.sod-war-panel > .sod-panel-title { padding-inline: var(--sod-s4); }
+.sod-war-body > .sod-scroll-view > .sod-scroll-content { display: grid; gap: var(--sod-s4); padding: var(--sod-s4); }
+.sod-war-panel section > h3 { display: flex; align-items: baseline; margin-block-end: 0.5em; }
+.sod-war-panel section > h3 > small { margin-inline-start: auto; font-weight: 400; font-size: 0.85em; text-transform: none; letter-spacing: 0; color: var(--sod-text-second); }
+.sod-war-capital { display: inline-flex; align-items: center; gap: 0.3em; font-size: 0.875em; color: var(--sod-text-second); }
+.sod-war-owner { display: flex; gap: 0.9em; }
+.sod-war-owner > div:last-child { flex: 1; min-inline-size: 0; }
+.sod-war-owner strong { display: flex; align-items: center; gap: 0.5em; font-size: 1.1em; }
+.sod-war-owner .sod-emblem { inline-size: 1.3em; block-size: 1.5em; }
+.sod-war-owner p { font-size: 0.9375em; }
+.sod-war-anger { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.7em; margin-block-start: 0.4em; font-size: 0.9375em; }
+.sod-war-castle { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0.9em; }
+.sod-war-castle > div { display: grid; align-content: start; justify-items: start; gap: 0.5em; }
+.sod-war-castle .sod-progress { inline-size: 100%; }
+.sod-plan { inline-size: 100%; aspect-ratio: 1; padding: 0.3em; background: radial-gradient(circle, #6d5636, #4a3a25); border: 1px solid var(--sod-border); }
+.sod-plan rect { --look: #b98f5b; fill: color-mix(in srgb, var(--look) var(--whole), #c8412f); }
+.sod-plan .is-wall, .sod-plan .is-gate { --look: #e9dcbd; }
+.sod-plan .is-tower { --look: #fff5dc; }
+.sod-plan .is-keep { --look: #f2c14e; }
+.sod-plan .is-house { fill-opacity: 0.75; }
+.sod-plan .is-ruin { fill: #1a120a; fill-opacity: 0.45; stroke: #c8412f; stroke-width: 0.16; stroke-dasharray: 0.5 0.4; }
+.sod-troops { display: grid; gap: 0.35em; }
+.sod-troops li { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.5em 0.25em 0.25em; background: var(--sod-sunken); border: 1px solid var(--sod-line); }
+.sod-troops .sod-face { flex: none; inline-size: 2.7em; block-size: 2.7em; }
+.sod-troops li > div { flex: 1; min-inline-size: 0; display: grid; line-height: 1.2; }
+.sod-troops:not(.is-mine) li > div { display: flex; justify-content: space-between; align-items: baseline; }
+.sod-troops small { color: var(--sod-text-second); }
+.sod-troops:not(.is-mine) small { font-size: 1.1em; font-weight: 700; color: var(--sod-text); }
+.sod-troops .sod-button { min-inline-size: 2.6em; padding-inline: 0.4em; }
+.sod-war-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0.5em; padding: var(--sod-s3) var(--sod-s4); border-block-start: 1px solid var(--sod-line); }
+.sod-war-footer > .sod-alert { inline-size: 100%; }
+.sod-war-footer > .sod-button.sod-primary { flex: 1; }
+.sod-war-targets { display: grid; gap: 0.35em; }
+.sod-war-targets .sod-mission[aria-checked="true"] { background: var(--sod-raised); border-color: var(--sod-action); }
+.sod-war-targets .sod-emblem { inline-size: 1.7em; block-size: 2em; }
+.sod-war-targets span { display: grid; line-height: 1.2; }
+.sod-war-targets .sod-mission > small { text-align: end; line-height: 1.25; }
+.sod-war-choice { display: flex; gap: 0.5em; margin-block-end: 0.4em; }
+.sod-war-who { display: flex; align-items: center; gap: 0.6em; }
+.sod-war-who .sod-face { flex: none; inline-size: 2.7em; block-size: 2.7em; }
+.sod-war-who .sod-slider-row { flex: 1; grid-template-columns: 7em minmax(0, 1fr) 2em; }
+
+.sod-war-news { grid-area: 2 / 1 / 3 / 2; z-index: 1; justify-self: start; align-self: end; inline-size: min(100%, 25em); max-block-size: 42%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--sod-panel) 93%, transparent); }
+.sod-war-news .sod-scroll-content { gap: 0 !important; }
+.sod-war-news li > * { display: flex; align-items: center; gap: 0.7em; inline-size: 100%; padding: 0.45em 0.3em; border-block-end: 1px solid var(--sod-line); }
+.sod-war-news button:hover { background: var(--sod-hover); }
+.sod-war-news .sod-emblem { inline-size: 1.5em; block-size: 1.75em; }
+
+.sod-war-begin { display: grid; gap: var(--sod-s3); }
+.sod-war-battle { display: grid; grid-template-columns: minmax(0, 1fr) 15em minmax(0, 1fr); gap: var(--sod-s6); align-items: start; margin-block: var(--sod-s4); }
+.sod-war-side { display: grid; gap: var(--sod-s3); justify-items: center; }
+.sod-war-side > h3 { inline-size: 100%; align-items: center !important; margin: 0 !important; }
+.sod-war-side > h3 .sod-emblem { inline-size: 1.5em; block-size: 1.75em; }
+.sod-war-side > h3 > small { font-size: 1.1em !important; font-weight: 700 !important; color: var(--sod-text) !important; }
+.sod-war-side .sod-lord-portrait { block-size: 11em; }
+.sod-force { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em; }
+.sod-force li { position: relative; }
+.sod-force .sod-face { inline-size: 3.6em; block-size: 3.6em; background: var(--sod-sunken); border: 1px solid var(--sod-line); }
+.sod-force b { position: absolute; inset-block-end: 0; inset-inline-end: 0; padding: 0 0.4em; line-height: 1.35; background: var(--sod-background); }
+.sod-war-prize { display: grid; gap: 0.5em; text-align: center; }
+.sod-war-odds { display: grid; grid-template-columns: auto minmax(6em, 1fr) auto; align-items: center; gap: 0.4em 1em; }
+.sod-war-scale { block-size: 0.7em; background: var(--sod-danger); border: 1px solid #000; }
+.sod-war-scale span { display: block; block-size: 100%; background: var(--sod-healthy); border-inline-end: 2px solid var(--sod-highlight); }
+
+/* On a narrow screen the panel rises from below, and the map keeps the upper half. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .sod-war { grid-template: auto minmax(0, 1fr) fit-content(48%) / minmax(0, 1fr); gap: 0; padding: 0; }
+  .sod-war-bar { grid-area: 1 / 1; border-inline: 0; border-block-start: 0; }
+  .sod-war-bar h1 { display: none; }
+  .sod-war-facts { order: 1; justify-content: space-between; gap: 0.2em 0.6em; inline-size: 100%; margin-inline: 0; }
+  .sod-war-actions { margin-inline-start: auto; }
+  .sod-war-map { grid-area: 2 / 1; overflow: hidden; }
+  .sod-war-panel { grid-area: 3 / 1; align-self: stretch; border-inline: 0; border-block-end: 0; }
+  .sod-war-news { inline-size: 100%; max-block-size: 60%; border-inline: 0; }
+  .sod-war-battle { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sod-s4); }
+  .sod-war-prize { grid-row: 2; grid-column: 1 / 3; grid-template-columns: 9em minmax(0, 1fr); align-items: center; text-align: start; }
+  .sod-war-side .sod-lord-portrait { block-size: 7em; }
+  .sod-war-odds { grid-template-columns: 1fr; }
+}

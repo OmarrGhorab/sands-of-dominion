@@ -1,6 +1,7 @@
 import { signal, type Signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import type { Conquest } from "../../conquest/campaign";
 import type { PersonalityKey } from "../../generated/data";
 import { TICKS_PER_SECOND } from "../../generated/interface";
 import type { Language, Localization } from "../../localization";
@@ -16,6 +17,7 @@ import { Invitations } from "./online/Invitations";
 import { OnlineScreen } from "./online/Online";
 import { MapsScreen } from "./Maps";
 import { SavesView } from "./Saves";
+import { ConquestScreen } from "./conquest";
 import { SettingsView } from "./Settings";
 import { SkirmishScreen } from "./Skirmish";
 import { tutorialSetup, type SkirmishSetup } from "./skirmish";
@@ -41,8 +43,10 @@ export interface MenuOptions extends Services {
   /** Opens the editor on a new map, or on one from the store. */
   onEdit?: (map: SkirmishSetup | string) => void;
   onPlayMap?: (id: string) => void;
+  /** The war for Arabia, and its open battle as a match. */
+  conquest?: { war: Conquest; onBattle: () => void };
 }
-export type Screen = "main" | "skirmish" | "maps" | "newMap" | "campaign" | "load" | "online" | "settings" | "credits";
+export type Screen = "main" | "skirmish" | "maps" | "newMap" | "campaign" | "conquest" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
   return <img class="sod-backdrop" src="/menu/view.webp" alt="" draggable={false} />;
@@ -56,6 +60,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     ...(latest ? [{ icon: "hourglass" as const, label: text.t("main.continue"), act: () => options.onLoad(latest) }] : []),
     { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
+    ...(options.conquest ? [{ icon: "crown" as const, label: text.t("main.conquest"), act: () => go("conquest") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
     ...(options.onEdit ? [{ icon: "maps" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
     ...(options.onShowcase ? [{ icon: "showcase" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
@@ -114,6 +119,8 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
   const { localization: text, audio } = options;
   const go = (next: Screen): void => { audio.play(next === "main" ? "close" : "open"); screen.value = next; };
   const back = (): void => go("main");
+  const online = options.online && <><OnlineBanner online={options.online} /><Invitations online={options.online} onAccepted={() => go("online")} /></>;
+  if (screen.value === "conquest" && options.conquest) return <><ConquestScreen conquest={options.conquest.war} onBattle={options.conquest.onBattle} onBack={back} />{online}</>;
   return (
     <div class="sod-menu-screen">
       <Backdrop /><Main options={options} go={go} />
@@ -125,7 +132,7 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
       {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
       {screen.value === "credits" && <Credits text={text} onBack={back} />}
       {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} onReplay={options.onReplay} />}
-      {options.online && <><OnlineBanner online={options.online} /><Invitations online={options.online} onAccepted={() => go("online")} /></>}
+      {online}
     </div>
   );
 }

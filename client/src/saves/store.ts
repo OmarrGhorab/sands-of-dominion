@@ -22,14 +22,21 @@ export class SaveStore {
 
   #open(): Promise<IDBDatabase> {
     return (this.#database ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE, 1);
-      request.onupgradeneeded = () => {
-        // `entries` holds the details alone, so listing never reads megabytes of worlds.
-        request.result.createObjectStore("entries", { keyPath: "id" });
-        request.result.createObjectStore("files", { keyPath: "id" });
-        request.result.createObjectStore("campaign");
+      const request = indexedDB.open(DATABASE, 2);
+      request.onupgradeneeded = ({ oldVersion }) => {
+        if (oldVersion < 1) {
+          // `entries` holds the details alone, so listing never reads megabytes of worlds.
+          request.result.createObjectStore("entries", { keyPath: "id" });
+          request.result.createObjectStore("files", { keyPath: "id" });
+          request.result.createObjectStore("campaign");
+        }
+        if (oldVersion < 2) request.result.createObjectStore("conquest");
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        // A newer version of the game in another tab must not wait for this one.
+        request.result.onversionchange = () => { request.result.close(); this.#database = undefined; };
+        resolve(request.result);
+      };
       request.onerror = () => { this.#database = undefined; reject(request.error ?? new Error("IndexedDB is unavailable")); };
     }));
   }
@@ -92,6 +99,16 @@ export class SaveStore {
     const before = ((await done(store.get(mission))) as { ticks?: number } | undefined)?.ticks;
     const times = [before, ticks].filter((time) => time !== undefined);
     store.put(times.length ? { ticks: Math.min(...times) } : {}, mission);
+    await settled(transaction);
+  }
+
+  /** The war for Arabia. There is one at a time. */
+  async war(): Promise<{ id: string; bytes: Uint8Array<ArrayBuffer> } | undefined> {
+    return done((await this.#open()).transaction("conquest").objectStore("conquest").get("war") as IDBRequest<{ id: string; bytes: Uint8Array<ArrayBuffer> } | undefined>);
+  }
+  async keepWar(id: string, bytes: Uint8Array): Promise<void> {
+    const transaction = (await this.#open()).transaction("conquest", "readwrite");
+    transaction.objectStore("conquest").put({ id, bytes }, "war");
     await settled(transaction);
   }
 

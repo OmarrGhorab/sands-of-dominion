@@ -26,7 +26,7 @@ export interface MatchSaves {
   capture(): Promise<Uint8Array>;
   /** Leaves this match and continues the save. */
   load(id: string): void;
-  details: Pick<SaveDetails, "map" | "seed" | "gameVersion" | "mission">;
+  details: Pick<SaveDetails, "map" | "seed" | "gameVersion" | "mission" | "conquest">;
 }
 /** Control over time, when the host runs the world itself. */
 export interface MatchClock {
@@ -34,6 +34,14 @@ export interface MatchClock {
   /** Milliseconds for one tick of the rules, and the memory they hold. */
   readonly load?: ReadonlySignal<{ tickMs: number; bytes: number }>;
   setSpeed(speed: number): void; setPaused(paused: boolean): void;
+}
+/** A battle of the conquest. */
+export interface BattleOptions {
+  region: number; attack: boolean;
+  /** The map already knows how it ended, so this one changes nothing. */
+  past: boolean;
+  /** Ends the siege as it stands. Leave out for whoever is besieged. */
+  withdraw?: () => void;
 }
 export const SPEEDS = [1, 2, 4] as const;
 
@@ -46,6 +54,7 @@ export interface HudOptions extends Services {
   clock?: MatchClock;
   /** Mission goals. Without them the goal is to outlast every enemy. */
   objectives?: ReadonlySignal<readonly Objective[]>;
+  battle?: BattleOptions;
   /** Walks a new player through the first minutes. */
   tutorial?: boolean;
   /** Human players by seat. */
