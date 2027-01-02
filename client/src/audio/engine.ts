@@ -144,10 +144,10 @@ export class AudioEngine {
 
   async #speak(id: Spoken, kind: Kind): Promise<number | undefined> {
     const ctx = this.#ctx;
-    const { muted, volumes } = this.settings.value;
+    const { muted, volumes, language } = this.settings.value;
     if (!ctx || ctx.state !== "running" || muted || !volumes.voice || !volumes.master) return undefined;
     const asked = ++this.#asked;
-    const buffer = await this.#fetch(`/voices/${id}.mp3`);
+    const buffer = await this.#fetch(`/voices/${language}/${id}.mp3`);
     if (!buffer || asked !== this.#asked) return undefined;
     const delay = kind === "news" ? NEWS_DELAY : 0;
     const source = new AudioBufferSourceNode(ctx, { buffer });

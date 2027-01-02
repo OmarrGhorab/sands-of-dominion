@@ -4,10 +4,12 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- In Arabic the characters speak Egyptian: soldiers, rulers, the narrator, the tutorial and the missions. What they say is
+  written on the screen in the same words.
 - The game can be packed into one file that plays with a double-click, without a server: `tools/scripts/pack-game.mjs`.
 - The game speaks. Soldiers answer when they are selected and ordered, each kind in its own voice, rulers greet you, offer peace
   and fall with their own words and face, and a narrator warns of attacks, fires and hunger and tells the tutorial. The missions
-  are read by the rulers who give them. Speech is English. Arabic players read along, and captions can be turned on in English too.
+  are read by the rulers who give them. Captions can be turned on.
 - New sounds for battles, sieges, work, animals, weather and crowds, and new music for the menu, for calm, danger and battle, and
   for victory and defeat. A rain shower and a sandstorm can now be heard, and so can an army on the march.
 - "Order signals" in the sound settings is now "Voices".

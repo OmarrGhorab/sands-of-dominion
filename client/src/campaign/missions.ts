@@ -65,7 +65,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "The Dry Well", ar: "البئر الجافة" },
     briefing: {
       en: "The caravans no longer stop here. The old well is dust, and the last families sleep under torn canvas.\nRaise houses, dig for water and keep the people content. A realm begins with a full cup.",
-      ar: "لم تعد القوافل تتوقف هنا. صارت البئر القديمة غبارًا، وآخر العائلات تنام تحت خيام ممزقة.\nشيّد البيوت واحفر بحثًا عن الماء وأرضِ الناس. كل مملكة تبدأ بكأس ممتلئة.",
+      ar: "القوافل ما بقتش تقف هنا. البير القديم بقى تراب، وآخر العائلات بتنام تحت خيم مقطّعة.\nابني بيوت، واحفر على المية، وخلّي الناس راضية. كل مملكة بتبدأ بكوباية مليانة.",
     },
     goals: [
       { kind: "own_buildings", building: "well", amount: 2, text: { en: "Dig two wells", ar: "احفر بئرين" } },
@@ -78,7 +78,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "Bread for the Road", ar: "خبز للطريق" },
     briefing: {
       en: "Word of your wells has spread, and now the caravans ask for bread. Wheat wants green ground, the mill wants wheat, and the ovens want flour.\nFill the granary and every trader between here and the sea will know your name.",
-      ar: "انتشر خبر آبارك، والآن تسأل القوافل عن الخبز. القمح يحتاج أرضًا خضراء، والطاحونة تحتاج القمح، والأفران تحتاج الدقيق.\nاملأ مخزن الحبوب وسيعرف اسمك كل تاجر من هنا إلى البحر.",
+      ar: "سيرة آبارك انتشرت، ودلوقتي القوافل بتسأل على العيش. القمح عايز أرض خضرا، والطاحونة عايزة قمح، والأفران عايزة دقيق.\nاملا مخزن الغلة، وكل تاجر من هنا للبحر هيعرف اسمك.",
     },
     goals: [
       { kind: "own_buildings", building: "wheat_farm", amount: 3, text: { en: "Work three wheat farms", ar: "شغّل ثلاث مزارع قمح" } },
@@ -91,7 +91,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "Stone and Mortar", ar: "الحجر والملاط" },
     briefing: {
       en: "Full granaries draw eyes. Riders were seen on the far ridge at dusk, counting our roofs.\nBefore they return, I want walls of sandstone, a proper gate, and towers that see past the river.",
-      ar: "المخازن الممتلئة تجذب العيون. شوهد فرسان على التل البعيد عند الغروب يعدّون أسقفنا.\nقبل أن يعودوا أريد أسوارًا من الحجر الرملي وبوابة متينة وأبراجًا ترى ما وراء النهر.",
+      ar: "المخازن المليانة بتجيب العين. شفنا فرسان على التل البعيد وقت المغرب، بيعدّوا بيوتنا.\nقبل ما يرجعوا، أنا عايز أسوار من الحجر الرملي، وبوابة متينة، وأبراج تشوف لحد ورا النهر.",
     },
     goals: [
       { kind: "own_buildings", building: "gatehouse", amount: 1, text: { en: "Build a gatehouse", ar: "ابنِ بوابة محصنة" } },
@@ -104,7 +104,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "Night Raiders", ar: "غزاة الليل" },
     briefing: {
       en: "You built a fine little nest, stranger. My riders will take what they please, when they please.\nLet us see whether you still stand in twelve days.",
-      ar: "بنيت عشًا جميلًا أيها الغريب. سيأخذ فرساني ما يشاؤون متى يشاؤون.\nلنرَ إن كنت ستبقى واقفًا بعد اثني عشر يومًا.",
+      ar: "بنيت عش حلو يا غريب. فرساني هياخدوا اللي يعجبهم، وقت ما يعجبهم.\nخلّينا نشوف هتفضل واقف بعد اتناشر يوم ولا لأ.",
     },
     goals: [{ kind: "survive_until_day", amount: 12, text: { en: "Keep your castle until day 12", ar: "احتفظ بقلعتك حتى اليوم 12" } }],
   },
@@ -113,7 +113,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "The Falcon's Pass", ar: "ممر الصقر" },
     briefing: {
       en: "Every road through these mountains is mine, and every cart pays me for the privilege.\nCome and take the pass, if your soldiers can climb as well as they can hide.",
-      ar: "كل طريق في هذه الجبال لي، وكل عربة تدفع لي مقابل المرور.\nتعال وخذ الممر إن كان جنودك يجيدون الصعود كما يجيدون الاختباء.",
+      ar: "كل سكة في الجبال دي بتاعتي، وكل عربية بتدفع لي عشان تعدّي.\nتعالى خد الممر، لو عساكرك بيعرفوا يطلعوا الجبل زي ما بيعرفوا يستخبّوا.",
     },
     goals: [{ kind: "defeat_rivals", text: { en: "Destroy the Falcon's keep", ar: "دمّر حصن الصقر" } }],
   },
@@ -122,7 +122,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "The Merchant's Bargain", ar: "صفقة التاجر" },
     briefing: {
       en: "War is bad for prices, friend. Keep your hands off my caravans and I keep my purse open.\nShow me a coffer with two and a half thousand gold and two trading posts, and the harbour is yours. The Scorpion, sadly, signed nothing.",
-      ar: "الحرب سيئة للأسعار يا صديقي. ابتعد عن قوافلي وسأبقي محفظتي مفتوحة.\nأرني خزينة فيها ألفان وخمسمئة قطعة ذهب ومركزين للتجارة، والميناء لك. أما العقرب فلم يوقّع شيئًا.",
+      ar: "الحرب وحشة على الأسعار يا صاحبي. ابعد إيدك عن قوافلي، وأنا أسيب محفظتي مفتوحة.\nوريني خزنة فيها ألفين وخمسمية دهب ومركزين تجارة، والمينا بتاعتك. أما العقرب، للأسف، ما مضاش على حاجة.",
     },
     goals: [
       { kind: "own_buildings", building: "trading_post", amount: 2, text: { en: "Build two trading posts", ar: "ابنِ مركزين للتجارة" } },
@@ -134,7 +134,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "Hold the Gate", ar: "احمِ البوابة" },
     briefing: {
       en: "Two banners have joined under mine. Your walls are handsome. I have brought engines for them.\nOpen the gate and your people may keep their roofs. Close it, and count the days.",
-      ar: "انضمت رايتان تحت رايتي. أسوارك جميلة، وقد أحضرت لها آلات الحصار.\nافتح البوابة ويحتفظ أهلك بأسقفهم. أغلقها وعُدّ الأيام.",
+      ar: "رايتين انضموا تحت رايتي. أسوارك جميلة، وأنا جبت لها آلات الحصار.\nافتح البوابة، وأهلك يحتفظوا ببيوتهم. اقفلها، وعِدّ الأيام.",
     },
     goals: [
       { kind: "survive_until_day", amount: 18, text: { en: "Hold the castle until day 18", ar: "احمِ القلعة حتى اليوم 18" } },
@@ -146,7 +146,7 @@ const PLANS: readonly Plan[] = [
     title: { en: "The Last Throne", ar: "العرش الأخير" },
     briefing: {
       en: "Three thrones and one river. You have come a long way from a dry well. The Falcon remembers his pass and keeps the peace, for now.\nThe desert keeps only one name. Let us find out whose.",
-      ar: "ثلاثة عروش ونهر واحد. لقد قطعت طريقًا طويلًا منذ البئر الجافة. والصقر يتذكر ممره ويحفظ السلام، في الوقت الحالي.\nالصحراء لا تحفظ إلا اسمًا واحدًا. فلنعرف لمن سيكون.",
+      ar: "تلات عروش ونهر واحد. إنت جيت من بعيد أوي، من بير ناشف. الصقر لسه فاكر ممرّه، ومحافظ على السلام. لحد دلوقتي.\nالصحرا ما بتحفظش غير اسم واحد. تعالى نشوف هيبقى اسم مين.",
     },
     goals: [{ kind: "defeat_rivals", text: { en: "Destroy every rival keep", ar: "دمّر كل حصون الخصوم" } }],
   },

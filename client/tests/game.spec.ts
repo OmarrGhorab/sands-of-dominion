@@ -86,7 +86,7 @@ test("the camera moves, zooms and turns", async ({ page }) => {
 
 test("soldiers are boxed, ordered and march, and say so", async ({ page }) => {
   const said: string[] = [];
-  page.on("response", (answer) => { const line = /\/voices\/\w+\.(\w+)\.\d\.mp3$/.exec(answer.url())?.[1]; if (line && answer.ok()) said.push(line); });
+  page.on("response", (answer) => { const line = /\/voices\/en\/\w+\.(\w+)\.\d\.mp3$/.exec(answer.url())?.[1]; if (line && answer.ok()) said.push(line); });
   await open(page);
   await ready(page);
   // Sound starts with the first click, which is in the menu for a player.
