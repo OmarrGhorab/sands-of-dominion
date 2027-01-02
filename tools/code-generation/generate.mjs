@@ -11,6 +11,8 @@ const { units } = await json("data/units.json");
 const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
+const night = await json("data/night.json");
+delete night.$comment;
 const progression = await json("data/progression.json");
 const conquest = await json("data/conquest.json");
 const regionCastles = await json("data/conquest-castles.json");
@@ -238,6 +240,9 @@ ${consts("i32", challenge.duties, "DUTY_")}
 
 // Balance
 ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
+
+// Nights
+${Object.entries(night).map(([k, v]) => `pub const NIGHT_${upper(k)}: i32 = ${v}`).join("\n")}
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
@@ -380,6 +385,7 @@ export const CATEGORY_OFFICE: Readonly<Record<Category, "vizier" | "general">> =
 export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: raids.every_days, waves: raids.waves.length })} as const;
 export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
 export const BALANCE = ${JSON.stringify(balance)} as const;
+export const NIGHT = ${JSON.stringify(night)} as const;
 
 export type LandKey = ${lands.map((l) => `"${l.key}"`).join(" | ")};
 export type DutyKey = ${challenge.duties.map((d) => `"${d}"`).join(" | ")};

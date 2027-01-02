@@ -13,7 +13,7 @@ pub mod mode {
     pub const SIEGE: i32 = 1024;
     pub const CHALLENGE: i32 = 2048;
     /// All the rules that a match may have or not.
-    pub const MECHANICS: i32 = 0;
+    pub const MECHANICS: i32 = 256;
 }
 
 pub mod command {
@@ -49,6 +49,7 @@ pub mod command {
     pub const SURRENDER: i32 = 29;
     pub const AUTOPILOT: i32 = 30;
     pub const EDIT: i32 = 31;
+    pub const TORCHES: i32 = 32;
 }
 
 pub mod reject {
@@ -108,6 +109,8 @@ pub mod event_kind {
     pub const RAID: i32 = 27;
     pub const RECKONING: i32 = 28;
     pub const CLAIM: i32 = 29;
+    pub const NIGHTFALL: i32 = 30;
+    pub const DAYBREAK: i32 = 31;
 }
 
 pub mod map_kind {
@@ -135,7 +138,7 @@ pub mod office {
 }
 
 pub mod view_header {
-    pub const WORDS: usize = 25;
+    pub const WORDS: usize = 27;
     pub const ABI: usize = 0;
     pub const TICK: usize = 1;
     pub const VIEWER: usize = 2;
@@ -161,6 +164,8 @@ pub mod view_header {
     pub const RICHES_TEAM: usize = 22;
     pub const RICHES_UNTIL: usize = 23;
     pub const OPTIONS: usize = 24;
+    pub const NIGHT: usize = 25;
+    pub const NIGHT_TURN: usize = 26;
 }
 
 pub mod unit {
