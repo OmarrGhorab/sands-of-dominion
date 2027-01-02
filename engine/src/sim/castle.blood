@@ -3,8 +3,6 @@
 /// and put into the next world with ordinary `edit` commands.
 namespace sod.sim
 
-pub const MODE_SIEGE: i32 = 1024
-
 /// Last word of `EDIT_BUILDING`: health in percent (0 is whole), then these bits.
 priv const EDIT_UPGRADED: i32 = 1 << 8
 /// It stood here before, whatever lay under it then: only water, cliffs and other buildings are in its way.

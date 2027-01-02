@@ -17,7 +17,7 @@ use axum::{
 };
 use protocol::{
     api::{CastleAttack, CastleOwner, CastlePage, CastlePlan, CastleSummary, PublishCastle, Trial},
-    generated::{TICKS_PER_SECOND, command, controller, view_header},
+    generated::{TICKS_PER_SECOND, command, controller, mode, view_header},
     messages::{Besieged, EndReason, Look, MatchInfo, MatchPlayer, Mode, Office, Person, Style},
 };
 use serde::Deserialize;
@@ -31,7 +31,7 @@ use uuid::Uuid;
 const ARMY: u8 = 0;
 const CASTLE: u8 = 1;
 /// Bits of the mode word: a world that waits for its plan, and the challenge.
-const MODE: i32 = 1 | 2048;
+const MODE: i32 = mode::EDIT | mode::CHALLENGE;
 const EDIT_BUILDING: i32 = 1;
 const EDIT_UNITS: i32 = 2;
 const EDIT_PLAY: i32 = 5;

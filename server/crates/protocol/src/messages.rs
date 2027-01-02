@@ -102,6 +102,8 @@ pub struct RoomSettings {
     pub land: bool,
     /// So does enough gold.
     pub riches: bool,
+    /// The bits of the rules that a match may have or not, see `generated::mode`.
+    pub mechanics: i32,
     pub spectators: bool,
 }
 

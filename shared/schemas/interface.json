@@ -1,9 +1,19 @@
 {
   "$comment": "Binary interface of the simulation module. Everything is little-endian i32 words. Packed fields list [name, bits] from the low bit up. tools/code-generation turns this into Blood, TypeScript and Rust.",
-  "abi": 5,
+  "abi": 6,
   "units_per_tile": 1024,
   "max_players": 10,
   "neutral": 255,
+  "modes": {
+    "edit": 1,
+    "reckoning": 2,
+    "land": 4,
+    "riches": 8,
+    "siege": 1024,
+    "challenge": 2048
+  },
+  "mechanics": {
+  },
   "enums": {
     "Terrain": ["sand", "dune", "grass", "fertile", "rock", "cliff", "shallow", "water", "deep", "road"],
     "Feature": ["none", "palm", "tree", "stone", "iron", "game", "ruin", "bush"],
@@ -33,7 +43,7 @@
     "both": ["none", "surrender", "autopilot", "edit"]
   },
   "records": {
-    "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reckoning", "land_needed", "land_held", "land_team", "land_until", "riches_needed", "riches_held", "riches_team", "riches_until"],
+    "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reckoning", "land_needed", "land_held", "land_team", "land_until", "riches_needed", "riches_held", "riches_team", "riches_until", "options"],
     "Unit": [
       "id",
       [["kind", 8], ["owner", 8], ["anim", 8], ["flags", 8]],

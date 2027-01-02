@@ -1,12 +1,6 @@
 /// Creating a match, and one tick of it.
 namespace sod.sim
 
-pub const MODE_EDIT: i32 = 1
-pub const MODE_RECKONING: i32 = 2
-/// Besides by force, a side may win by holding most of the free places, and by its gold. One bit for each WAY from here on.
-pub const MODE_LAND: i32 = 4
-pub const MODE_RICHES: i32 = 8
-
 /// `config` is [size, seed_low, seed_high, map, players, start_percent, no_fog, mode], then four words per player.
 pub fn World.create(config: [i32]) -> Option<World> {
     if config.len() < 8 { return .None }
@@ -28,9 +22,9 @@ pub fn World.create(config: [i32]) -> Option<World> {
     let players = MAX_PLAYERS.to_u64()
     let w = World {
         version: SAVE_VERSION, tick: 0, rng: Rng.new(seed), size, map, no_fog: config[6] != 0, editing: config[7] & MODE_EDIT != 0
-        weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
-        reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }, siege: config[7] & (MODE_SIEGE | MODE_CHALLENGE) != 0, challenge
-        claims: [Claim { open: config[7] & MODE_LAND != 0, team: 255, until: 0 }, Claim { open: config[7] & MODE_RICHES != 0, team: 255, until: 0 }], outposts: []
+        options: config[7], weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
+        reckoning: 0, siege: config[7] & (MODE_SIEGE | MODE_CHALLENGE) != 0, challenge
+        claims: [Claim { open: false, team: 255, until: 0 }, Claim { open: false, team: 255, until: 0 }], outposts: []
         players: [], minds: [], goals: [], posts: [], ward: []
         goods: Vec.filled<i32>(players * ix(GOODS), 0), income: Vec.filled<i32>(players * ix(GOODS), 0), flow: Vec.filled<i32>(players * ix(GOODS), 0)
         price: Vec.filled<i32>(ix(GOODS), 100), relation: Vec.filled<i32>(players * players, RELATION_WAR), offer: Vec.filled<i32>(players * players, 0)
@@ -40,6 +34,9 @@ pub fn World.create(config: [i32]) -> Option<World> {
         units: [], motion: [], orders: [], vigor: [], jobs: [], later: [], free_units: []
         buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], cache: Cache.new()
     }
+    if w.plays(MODE_RECKONING) { w.reckoning = (RECKONING_FIRST_DAY - 1) * DAY }
+    w.claims[ix(WAY_LAND)].open = w.plays(MODE_LAND)
+    w.claims[ix(WAY_RICHES)].open = w.plays(MODE_RICHES)
     for p in 0..MAX_PLAYERS {
         let at = ix(8 + p * 4)
         let in_play = p < n && config[at] != CONTROLLER_NONE

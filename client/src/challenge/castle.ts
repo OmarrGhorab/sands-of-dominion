@@ -1,6 +1,6 @@
 import { Edit, edit } from "../game/edit.ts";
 import { ARMIES, CHALLENGE, LANDS, UNITS, type ArmyKey, type UnitKey } from "../generated/data.ts";
-import { Controller } from "../generated/interface.ts";
+import { Controller, Mode } from "../generated/interface.ts";
 
 /** A castle as it is saved and shared. Tiles count from the north-west corner of the yard. */
 export interface Castle {
@@ -16,8 +16,8 @@ export interface Army { side: number; troops: readonly (readonly [kind: number, 
 /** The seats of a challenge. */
 export const ARMY_SEAT = 0;
 export const CASTLE_SEAT = 1;
-/** Bits of the mode word: a world open for editing, and the challenge. */
-const MODE = 1 | 2048;
+/** A world open for editing, and the challenge. */
+const MODE = Mode.edit | Mode.challenge;
 
 /** World tile of the corner of the yard. */
 export const YARD_CORNER = CHALLENGE.size / 2 - CHALLENGE.yard;
