@@ -73,7 +73,10 @@
       "place",
       "conquests"
     ],
-    "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"]
+    "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"],
+    "CastleHeader": ["size", "map", "tick", "winner_team", [["player", 8], ["team", 8], ["alive", 8], ["has_keep", 8]], [["x", 16], ["y", 16]], "people", "buildings", "units", { "goods": 21 }],
+    "CastleBuilding": [[["kind", 8], ["rotation", 8], ["health", 8], ["level", 8]], [["x", 16], ["y", 16]]],
+    "CastleUnit": [[["kind", 8], ["health", 8], ["level", 8], ["on_wall", 8]], [["x", 16], ["y", 16]]]
   },
   "flags": {
     "Unit": ["torch", "on_wall", "burning", "stealth", "broken", "holding", "villager_soldier", "charging"],

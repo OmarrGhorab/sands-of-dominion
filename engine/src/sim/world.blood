@@ -122,6 +122,8 @@ pub struct World {
     pub reckoning: i32
     /// The mode word of the config.
     pub options: i32 = 0
+    /// See `MODE_SIEGE`.
+    pub siege: bool = false
     /// One for each WAY. Then the ids of the free villages and towers that count as land.
     pub claims: Vec<Claim>, pub outposts: Vec<i32>
     pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>
