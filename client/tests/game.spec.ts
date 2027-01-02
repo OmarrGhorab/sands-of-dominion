@@ -48,11 +48,14 @@ async function ready(page: Page): Promise<void> {
 }
 
 const camera = (page: Page) => page.evaluate(() => { const { x, y, zoom, rotation, tilt } = window.sod.world.camera; return { x, y, zoom, rotation, tilt }; });
-/** The camera once it has glided to where it was sent. */
+/** The camera once it has glided to where it was sent. Counted in frames, because between two of them everything seems to stand still. */
 async function atRest(page: Page): ReturnType<typeof camera> {
-  let last = await camera(page);
-  await expect.poll(async () => { const now = await camera(page); const still = now.x === last.x && now.y === last.y && now.rotation === last.rotation; last = now; return still; }, { intervals: [300] }).toBe(true);
-  return last;
+  await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const { camera } = window.sod.world;
+    for (let last = ""; last !== `${camera.x} ${camera.y}`;) { last = `${camera.x} ${camera.y}`; await frame(); await frame(); }
+  });
+  return camera(page);
 }
 async function middleDrag(page: Page): Promise<void> {
   await page.mouse.move(640, 300);
