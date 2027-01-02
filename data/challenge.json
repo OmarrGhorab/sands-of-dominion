@@ -1,0 +1,29 @@
+{
+  "$comment": "Siege my castle: one castle in the middle of a small land against one army. Both are paid for from a purse, at market prices. yard: how far from the middle the castle may reach, in tiles. camps: where the army may start, in tiles from the middle. Lands, buildings and soldiers are named in saved castles and armies by their place in these and the other lists, so add new ones at the end.",
+  "size": 96,
+  "yard": 15,
+  "camp": 32,
+  "days": 10,
+  "castle_gold": 5000,
+  "army_gold": 6000,
+  "castle_men": 120,
+  "army_men": 160,
+  "lands": [
+    { "key": "sands", "map": "desert", "seed": 50 },
+    { "key": "springs", "map": "oasis", "seed": 74 },
+    { "key": "river", "map": "plains", "seed": 72 },
+    { "key": "woods", "map": "forest", "seed": 45 },
+    { "key": "ruins", "map": "ruins", "seed": 62 }
+  ],
+  "buildings": ["keep", "palisade", "sandstone_wall", "reinforced_wall", "stairs", "gatehouse", "drawbridge", "watchtower", "square_tower", "round_tower", "great_tower", "trench", "barricade", "arrow_platform", "oil_station", "siege_platform"],
+  "garrison": ["militia", "spearman", "swordsman", "shieldman", "heavy_infantry", "halberdier", "royal_guard", "archer", "longbowman", "crossbowman", "fire_archer", "javelin_thrower", "light_cavalry", "heavy_cavalry", "desert_rider", "lancer", "mounted_archer", "medic", "mercenary", "standard_bearer", "commander", "catapult", "ballista"],
+  "army": ["militia", "spearman", "swordsman", "shieldman", "heavy_infantry", "halberdier", "royal_guard", "archer", "longbowman", "crossbowman", "fire_archer", "javelin_thrower", "scout", "light_cavalry", "heavy_cavalry", "desert_rider", "lancer", "mounted_archer", "engineer", "medic", "mercenary", "infiltrator", "standard_bearer", "commander", "catapult", "trebuchet", "battering_ram", "siege_tower", "ballista", "mobile_shield"],
+  "most_in_garrison": { "catapult": 2, "ballista": 3 },
+  "most_in_army": { "catapult": 5, "trebuchet": 2, "ballista": 4, "battering_ram": 4, "siege_tower": 4 },
+  "duties": ["hold", "reserve", "sally"],
+  "armies": [
+    { "key": "hammer", "troops": { "catapult": 5, "battering_ram": 2, "shieldman": 24, "swordsman": 30, "archer": 30, "medic": 3, "engineer": 2 } },
+    { "key": "storm", "troops": { "siege_tower": 3, "catapult": 2, "heavy_infantry": 20, "swordsman": 20, "spearman": 20, "crossbowman": 12 } },
+    { "key": "rain", "troops": { "trebuchet": 2, "catapult": 2, "ballista": 3, "mobile_shield": 6, "longbowman": 50, "halberdier": 30 } }
+  ]
+}

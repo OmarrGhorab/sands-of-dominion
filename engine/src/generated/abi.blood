@@ -12,6 +12,7 @@ pub const MODE_RECKONING: i32 = 2
 pub const MODE_LAND: i32 = 4
 pub const MODE_RICHES: i32 = 8
 pub const MODE_SIEGE: i32 = 1024
+pub const MODE_CHALLENGE: i32 = 2048
 
 // Terrain
 pub const TERRAIN_SAND: i32 = 0
@@ -152,6 +153,7 @@ pub const REJECT_DEFEATED: i32 = 18
 pub const REJECT_NEEDS_BUILDING: i32 = 19
 pub const REJECT_ALREADY_DONE: i32 = 20
 pub const REJECT_OTHER_OFFICE: i32 = 21
+pub const REJECT_OUTSIDE_YARD: i32 = 22
 
 // EventKind
 pub const EVENTKIND_NONE: i32 = 0

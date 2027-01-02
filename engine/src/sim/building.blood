@@ -93,7 +93,11 @@ priv fn World.beside_water(w: World, x: i32, y: i32, wide: i32, deep: i32) -> bo
 
 /// Everything that decides whether a player may build here now.
 pub fn World.check_build(w: World, player: i32, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
-    if w.editing { return if kind < 0 || kind >= BUILDINGS { REJECT_NOT_AVAILABLE } else { w.check_place(NEUTRAL, kind, x, y, rotation & 3) } }
+    if w.editing {
+        if kind < 0 || kind >= BUILDINGS { return REJECT_NOT_AVAILABLE }
+        let reason = if w.challenge { w.check_castle(kind, x, y, rotation) } else { REJECT_OK }
+        return if reason != REJECT_OK { reason } else { w.check_place(NEUTRAL, kind, x, y, rotation & 3) }
+    }
     if player < 0 || player >= MAX_PLAYERS || !w.players[ix(player)].alive { return REJECT_DEFEATED }
     if kind < 0 || kind >= BUILDINGS || kind == B_KEEP { return REJECT_NOT_AVAILABLE }
     let ground = w.check_place(player, kind, x, y, rotation)

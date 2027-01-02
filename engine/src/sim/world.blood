@@ -122,6 +122,8 @@ pub struct World {
     pub reckoning: i32
     /// See `MODE_SIEGE`.
     pub siege: bool = false
+    /// See `MODE_CHALLENGE`. Then the garrison, and the ground inside the walls.
+    pub challenge: bool = false, pub posts: Vec<Post> = [], pub ward: Vec<bool> = []
     /// One for each WAY. Then the ids of the free villages and towers that count as land.
     pub claims: Vec<Claim>, pub outposts: Vec<i32>
     pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>

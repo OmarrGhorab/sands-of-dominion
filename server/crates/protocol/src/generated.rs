@@ -11,6 +11,7 @@ pub mod mode {
     pub const LAND: i32 = 4;
     pub const RICHES: i32 = 8;
     pub const SIEGE: i32 = 1024;
+    pub const CHALLENGE: i32 = 2048;
     /// All the rules that a match may have or not.
     pub const MECHANICS: i32 = 0;
 }
@@ -73,6 +74,7 @@ pub mod reject {
     pub const NEEDS_BUILDING: i32 = 19;
     pub const ALREADY_DONE: i32 = 20;
     pub const OTHER_OFFICE: i32 = 21;
+    pub const OUTSIDE_YARD: i32 = 22;
 }
 
 pub mod event_kind {
