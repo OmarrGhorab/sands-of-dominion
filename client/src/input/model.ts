@@ -121,6 +121,11 @@ export class MatchModel {
   get season(): number { return this.view ? ViewHeaderRecord.season(this.view.words, 0) : 0; }
   get day(): number { return this.view ? ViewHeaderRecord.day(this.view.words, 0) : 0; }
   get weather(): number { return this.view ? ViewHeaderRecord.weather(this.view.words, 0) : 0; }
+  /** What follows the weather of now, and in how many seconds. Known for a day ahead where weather decides battles, and never elsewhere. */
+  get forecast(): { weather: number; seconds: number } | undefined {
+    const at = this.view ? ViewHeaderRecord.weatherAt(this.view.words, 0) : 0;
+    return at > 0 ? { weather: ViewHeaderRecord.weatherNext(this.view!.words, 0), seconds: Math.max(0, at / TICKS_PER_SECOND - this.seconds) } : undefined;
+  }
   /** How dark it is: 0 by day, 255 in the middle of a night. */
   get night(): number { return this.view ? ViewHeaderRecord.night(this.view.words, 0) : 0; }
   /** Seconds until the sun sets or, at night, until the night is over. Undefined in a match without nights. */

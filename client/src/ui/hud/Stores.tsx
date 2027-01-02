@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
+import { weatherKey } from "../../game/weather";
 import { BALANCE, GOODS, NIGHT, type GoodKey } from "../../generated/data";
 import { STORES } from "../../generated/interface";
 import type { PlayerInfo } from "../../input/model";
@@ -44,7 +45,6 @@ function GoodItem({ good, me }: { good: GoodKey; me: PlayerInfo }): JSX.Element 
 
 export const HAPPINESS_KEYS: readonly MessageKey[] = ["happy.tax", "happy.ration", "happy.variety", "happy.housing", "happy.water", "happy.services", "happy.safety", "happy.jobs", "happy.casualties", "happy.health"];
 const SEASONS = ["season.spring", "season.summer", "season.autumn", "season.winter"] as const;
-const WEATHER = ["weather.clear", "weather.rain", "weather.sandstorm", "weather.drought"] as const;
 
 /** Pause and speed, when this browser runs the world. */
 export function Speed(): JSX.Element | null {
@@ -79,7 +79,7 @@ export function Day(): JSX.Element {
         <h3>{text.t("time.title")}</h3>
         <Row label={text.t("time.played")} value={text.duration(model.seconds)} />
         {turn !== undefined && <Row label={text.t(dark ? "time.dawn" : "time.dusk")} value={text.duration(turn)} />}
-        <Row label={text.t("time.weather")} value={text.t(WEATHER[model.weather & 3]!)} />
+        <Row label={text.t("time.weather")} value={text.t(`weather.${weatherKey(model.weather)}`)} />
         {turn !== undefined && <p class="sod-second">{text.t("time.night.info")}</p>}
       </>
     )}>

@@ -1,0 +1,20 @@
+{
+  "$comment": "Weather in matches where it decides battles. Chances are percent for spring, summer, autumn and winter; what is left is a clear sky. Days are the shortest and the longest spell. Nothing may be shorter than warning_days, so that everybody can be told in time.",
+  "warning_days": 1,
+  "spells": {
+    "clear": { "days": [1.5, 3] },
+    "rain": { "chance": [40, 0, 30, 60], "days": [1.1, 1.6] },
+    "sandstorm": { "chance": [30, 35, 40, 15], "days": [1.1, 1.5] },
+    "drought": { "chance": [0, 50, 10, 0], "days": [2.5, 4] }
+  },
+  "effects": {
+    "storm_sight_percent": 40,
+    "rain_quench": 60,
+    "rain_well_percent": 150,
+    "drought_yield_percent": 25,
+    "drought_thirst_percent": 200,
+    "drought_tinder": 4,
+    "drought_spread_percent": 18,
+    "drought_price_percent": 150
+  }
+}

@@ -80,6 +80,7 @@ listed in `modes` and `mechanics` of `shared/schemas/interface.json`:
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
 | 256 | Nights, see below |
+| 512 | Weather decides battles, see below |
 | 1024 | A siege, see below |
 | 2048 | A challenge, see below |
 | The others from 16 up | One rule each that a match may have or not (`mechanics`) |
@@ -147,6 +148,15 @@ started with, for `riches_days`. `ViewHeader` says what a side needs, what the v
 nobody) and at which tick; `land_needed` or `riches_needed` is 0 where that way is closed. The event `claim` has the `Way` in
 `a` and the ticks left in `b`, and comes when a claim begins, one day before it wins, and with player 255 when it ends. Sides
 that still stand when somebody wins take their places by score. See [the decision](decisions/0066-land-and-gold.md).
+
+### Weather
+
+`World.weather` changes in spells of a day or more. Without mode 512 it is rolled as it always was and changes a few numbers of
+the economy. With it `data/weather.json` has the spells, their chances in each season and what they do, and the next spell is
+settled when one begins. `ViewHeader.weather_next` and `weather_at` say what comes and at which tick, from one day before;
+`weather_at` is 0 until then. The event `weather`, to everybody, has the weather in `a` and the ticks until it comes in `b`, 0
+when it is here. `World.eyes(tiles)` answers how far anybody sees, `World.too_wet()` whether fire goes out. See
+[the decision](decisions/0105-weather-as-a-weapon.md).
 
 ### The reckoning
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--bits 256 for nights]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with weather]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
@@ -14,6 +14,7 @@ import { Command, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "..
 import { DIFFICULTIES, GOODS, NOMADS, PERSONALITIES, UNITS } from "../../client/src/generated/data.ts";
 import { BY_FORCE, modeBits } from "../../client/src/game/ends.ts";
 import { edit, Edit } from "../../client/src/game/edit.ts";
+import { MECHANICS, withMechanic } from "../../client/src/game/mechanics.ts";
 import { View, records } from "../../client/src/game/view.ts";
 
 const DAY = 1200, TILE = 1024, COMPUTER = 2;
@@ -79,12 +80,16 @@ if (!isMainThread) {
   }));
 } else {
   const args = process.argv.slice(2), take = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
-  const file = take("--json"), extra = Number(take("--bits") ?? 0), ends = extra | modeBits({ ...BY_FORCE, ...Object.fromEntries((take("--ends") ?? "").split(",").map((end) => [end, true])) });
+  const file = take("--json"), ends = modeBits({ ...BY_FORCE, ...Object.fromEntries((take("--ends") ?? "").split(",").map((end) => [end, true])) });
+  const mechanics = (take("--with") ?? "").split(",").filter(Boolean).reduce((all, key) => {
+    if (!MECHANICS.includes(key)) throw new Error(`No such rule: ${key}. There are ${MECHANICS.join(", ")}`);
+    return withMechanic(all, key, true);
+  }, 0);
   const [mode = "duel", worlds = "1", last = "60", only] = args;
   const matches = [];
   const ids = TEMPERS.map((_, i) => i), wanted = (...lords) => !only || lords.some((i) => TEMPERS[i] === only);
   for (let world = 0; world < (mode === "arms" ? 0 : Number(worlds)); world++) {
-    const add = (lords, size) => matches.push({ lords, map: MAPS[world % MAPS.length], seed: 101 + world * 17, size, last: Number(last), mode: ends });
+    const add = (lords, size) => matches.push({ lords, map: MAPS[world % MAPS.length], seed: 101 + world * 17, size, last: Number(last), mode: ends | mechanics });
     if (mode === "duel") for (const a of ids) for (const b of ids) { if (a !== b && wanted(a, b)) add([[a, HARD], [b, HARD]], 128); }
     if (mode === "mirror") for (const a of ids) { if (wanted(a)) add([[a, HARD], [a, HARD]], 128); }
     if (mode === "ladder") for (const a of ids) for (let d = 1; d < DIFFICULTIES.length; d++) { if (wanted(a)) add(world % 2 ? [[a, d], [a, d - 1]] : [[a, d - 1], [a, d]], 128); }

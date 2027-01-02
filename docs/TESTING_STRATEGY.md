@@ -29,7 +29,7 @@ flowchart BT
 | As one file | `client/tests/packed.spec.ts` | `npm run e2e` | The packed game opened from the disk: a match, its pictures, saving, loading and the video of its best moment |
 | The video of a match | `client/tests/clip.spec.ts` | `npm run e2e` | The results offer the best moment, the browser makes a video of 30 seconds with picture and sound, and making it can be stopped. Very few and very small pictures: `?clip=144x1` is the width and the pictures a second |
 | Interface | `client/dev/interface.spec.ts` | `npm run e2e:interface` | Every window by mouse and keyboard, both languages, accessibility of every screen |
-| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
+| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh`, needs `build/sod.wasm` | Accounts, castles and their score, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
 | Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; ten players in one ranked match; two browsers in one match |
 | Speed | `tools/testing/benchmark.mjs` | by hand | Ticks over budget. Results go into [PERFORMANCE_BUDGET](PERFORMANCE_BUDGET.md) with the machine |
 

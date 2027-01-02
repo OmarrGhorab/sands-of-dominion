@@ -13,6 +13,7 @@ const { personalities, raids, difficulties } = await json("data/personalities.js
 const balance = await json("data/balance.json");
 const night = await json("data/night.json");
 delete night.$comment;
+const weather = await json("data/weather.json");
 const progression = await json("data/progression.json");
 const conquest = await json("data/conquest.json");
 const regionCastles = await json("data/conquest-castles.json");
@@ -80,6 +81,9 @@ const perTile = schema.units_per_tile;
 const unitMask = (list = []) => list.reduce((mask, key) => mask | (1n << BigInt(index(units, key, "unit"))), 0n);
 const bool = (v) => (v ? "true" : "false");
 const none = 255;
+const ticks = (days) => Math.round(days * balance.seconds_per_day) * tps;
+const spells = schema.weather.map((key) => weather.spells[key]);
+for (const { days } of spells) if (days[0] <= weather.warning_days) throw new Error("a spell of weather must outlast its warning");
 for (const p of [...personalities, ...raids.waves.map((army) => ({ army }))]) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
 
 const buildingRow = (b) => `        BuildingDef {
@@ -243,6 +247,14 @@ ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper
 
 // Nights
 ${Object.entries(night).map(([k, v]) => `pub const NIGHT_${upper(k)}: i32 = ${v}`).join("\n")}
+
+// Weather
+pub const WEATHER_WARNING: i32 = ${ticks(weather.warning_days)}
+/// The shortest and the longest spell of each weather, in ticks.
+pub const WEATHER_SPELL: [[i32; 2]; ${spells.length}] = ${u32s(spells.map(({ days }) => u32s(days.map(ticks))))}
+/// Percent in each season.
+pub const WEATHER_CHANCE: [[i32; 4]; ${spells.length}] = ${u32s(spells.map(({ chance = [0, 0, 0, 0] }) => u32s(chance)))}
+${Object.entries(weather.effects).map(([k, v]) => `pub const ${upper(k)}: i32 = ${v}`).join("\n")}
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
@@ -386,6 +398,8 @@ export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: ra
 export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
 export const BALANCE = ${JSON.stringify(balance)} as const;
 export const NIGHT = ${JSON.stringify(night)} as const;
+/** What weather does in matches where it decides battles. */
+export const WEATHER_EFFECTS = ${JSON.stringify({ warning_seconds: ticks(weather.warning_days) / tps, ...weather.effects })} as const;
 
 export type LandKey = ${lands.map((l) => `"${l.key}"`).join(" | ")};
 export type DutyKey = ${challenge.duties.map((d) => `"${d}"`).join(" | ")};
@@ -442,6 +456,17 @@ ${banners.map((b) => `    ${unlock(b)},`).join("\n")}
 ];
 pub const TITLES: [(&str, Unlock); ${titles.length}] = [
 ${titles.map((t) => `    ("${t.key}", ${unlock(t)}),`).join("\n")}
+];
+
+/** Siege my castle. */
+${["rules", "size", "yard"].map((key) => `pub const CHALLENGE_${upper(key)}: i32 = ${challenge[key]};`).join("\n")}
+/** How long a castle has to stand. */
+pub const CHALLENGE_TICKS: i32 = ${challenge.days * balance.seconds_per_day * tps};
+/** Map and seed of each land. */
+pub const CHALLENGE_LANDS: [(i32, i32); ${lands.length}] = [${lands.map(({ map, seed }) => `(${map}, ${seed})`).join(", ")}];
+/** The ready armies: kind and number, those in front first. */
+pub const CHALLENGE_ARMIES: [(&str, &[(u8, u16)]); ${challenge.armies.length}] = [
+${challenge.armies.map(({ key, troops }) => `    ("${key}", &[${Object.entries(troops).map(([unit, count]) => `(${index(units, unit, "unit")}, ${count})`).join(", ")}]),`).join("\n")}
 ];
 `.replaceAll("/** ", "/// ").replaceAll(" */", "");
 const tsProgression = `${note("//")}
