@@ -132,6 +132,7 @@ pub async fn run(config: Config, engine: Arc<dyn Engine>, listener: TcpListener,
 pub fn router(app: Arc<App>) -> Router {
     let small = DefaultBodyLimit::max(64 * 1024);
     let upload = |bytes: usize| DefaultBodyLimit::max(bytes + 70 * 1024);
+    let within = |seconds: u64| TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(seconds));
     let api = Router::new()
         .route("/info", get(info))
         .route("/auth/register", post(auth::register))
@@ -175,7 +176,7 @@ pub fn router(app: Arc<App>) -> Router {
             "/maps/{id}",
             get(library::get_map).patch(library::update_map).delete(library::delete_map),
         )
-        .route("/castles", get(castles::board).post(castles::publish))
+        .route("/castles", get(castles::board))
         .route("/castles/{code}", get(castles::show).delete(castles::withdraw))
         .route("/me/castles", get(castles::mine))
         .route("/reports", post(social::report))
@@ -184,10 +185,14 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/moderation/sanctions", post(social::sanction))
         .fallback(async || Failure::not_found("endpoint"))
         .layer(small)
-        .layer(TimeoutLayer::with_status_code(
-            StatusCode::SERVICE_UNAVAILABLE,
-            Duration::from_secs(30),
-        ));
+        .layer(within(30))
+        // A new castle waits for its turn, and is then attacked twelve times.
+        .merge(
+            Router::new()
+                .route("/castles", post(castles::publish))
+                .layer(small)
+                .layer(within(180)),
+        );
     let origins = app
         .config
         .origins
