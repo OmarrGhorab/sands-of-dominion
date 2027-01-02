@@ -200,7 +200,9 @@ export function Results(): JSX.Element | null {
               <tr key={player.id} class={player.id === me.id ? "is-me" : ""}>
                 <th scope="row"><Emblem seat={player.id} personality={player.controller === 2 ? player.personality : undefined} /><span>{nameOf(player)}{player.controller === Controller.human && <small>{titleOf(player)}</small>}</span></th>
                 {sides > 2 && <><td>{text.number(place)}</td><td>{text.number(player.conquests)}</td></>}
-                {[player.score, player.visible || player.id === me.id ? player.population : undefined, player.visible || player.id === me.id ? player.army : undefined, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{value === undefined ? "–" : text.number(value)}</td>)}
+                <td>{text.number(player.score)}</td>
+                {/* The engine sends nothing but zeros about a realm that is no ally. */}
+                {[player.population, player.army, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{player.visible ? text.number(value) : "–"}</td>)}
               </tr>
             ))}
           </tbody>

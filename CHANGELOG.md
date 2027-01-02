@@ -12,6 +12,8 @@ Newest first. The number links to the pull request.
 - "Order signals" in the sound settings is now "Voices".
 - Fixed: soldiers striking a wall by hand sounded like a hail of boulders, and broken siege engines cried out like people.
 - Fixed: opening the inventory sent the tutorial back to its first hint.
+- Fixed: the results showed 0 enemies defeated, soldiers lost and buildings lost for rivals whose numbers the player cannot
+  know. Now there is a dash.
 - For trailers, the game can be filmed through a camera with a lens, a low sun and a sky. See `studio/trailer`.
 - The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
