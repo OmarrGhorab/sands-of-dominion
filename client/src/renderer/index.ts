@@ -1,10 +1,10 @@
-import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer, type Material } from "three/webgpu";
 import type { AerialPhoto, Bystander, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
 import { hasMechanic } from "../game/mechanics";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
 import { UNITS } from "../generated/data";
-import { PlayerRecord, Relation, TICKS_PER_SECOND, ViewHeaderRecord } from "../generated/interface";
+import { Feature, PlayerRecord, Relation, TICKS_PER_SECOND, ViewHeaderRecord } from "../generated/interface";
 import { Aerial } from "./aerial";
 import { Ambience } from "./ambience";
 import { Atmosphere, SUN } from "./atmosphere";
@@ -38,11 +38,29 @@ export interface RendererOptions {
   colorblind?: boolean;
   /** Share of the sharpness, from 0 to 1. Lets tests run where the processor has to draw. */
   sharpness?: number;
+  film?: Film;
+}
+
+/** What is different when the world is filmed instead of played. Nothing is drawn for a player, and time passes only in `play`. */
+export interface Film {
+  /** Pixels. */
+  width: number; height: number;
+  camera(canvas: HTMLCanvasElement): Rig;
+  air(size: number): Atmosphere;
+  /** Returns what draws a picture, in place of the renderer itself. */
+  develop(renderer: WebGPURenderer, scene: Scene): () => void;
 }
 
 /** `contract.ts` plus what the interface can use once the contract has it. */
 export interface World extends WorldRenderer {
   readonly camera: Rig;
+  /** Set to leave the graphics card to somebody else. The last picture stays. */
+  resting: boolean;
+  /** For a film: lets time pass, and draws what is there at the end of it unless it goes unseen. */
+  play(seconds: number, seen?: boolean): void;
+  /** Height in metres of the land, and of whatever stands on it there. */
+  landAt(x: number, z: number): number;
+  topAt(x: number, z: number): number;
 }
 
 /** Draws `View`s in WebGPU, or in WebGL 2 where that is missing. */
@@ -59,6 +77,11 @@ export async function createWorldRenderer(container: HTMLElement, options: Rende
   }
   return world;
 }
+
+/** About how tall what grows or lies there is, in metres. */
+const PLANTS: Partial<Record<number, number>> = { [Feature.palm]: 8.5, [Feature.tree]: 6.5, [Feature.ruin]: 4, [Feature.bush]: 1.2 };
+/** Plants from this height on have a crown that hangs over the tiles around. */
+const CROWN = 6;
 
 /** The layers of one map. Lost with the GPU device and made again from the last views. */
 interface Layers {
@@ -79,6 +102,7 @@ interface Layers {
 
 class GameRenderer implements World {
   readonly camera: Rig;
+  resting = false;
   readonly stats: RenderStats = { backend: "webgpu", fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, units: 0, buildings: 0 };
   private renderer!: WebGPURenderer;
   private readonly scene = new Scene();
@@ -88,6 +112,8 @@ class GameRenderer implements World {
   private library = new ModelLibrary();
   private figures = new FigureLibrary();
   private layers: Layers | undefined;
+  private around: Mesh | undefined;
+  private develop: (() => void) | undefined;
   private ground: Ground | undefined;
   private tracks = new Tracks();
   private readonly observer: ResizeObserver;
@@ -106,7 +132,7 @@ class GameRenderer implements World {
   private dust = 0;
 
   constructor(private readonly container: HTMLElement, readonly canvas: HTMLCanvasElement, private readonly options: RendererOptions) {
-    this.camera = new Rig(canvas);
+    this.camera = options.film?.camera(canvas) ?? new Rig(canvas);
     this.sharpness = options.sharpness ?? 1;
     this.quality = options.quality ?? "auto";
     this.settings = { ...detailOf(this.quality), reducedMotion: options.reducedMotion ?? false, colorblind: options.colorblind ?? false };
@@ -135,7 +161,7 @@ class GameRenderer implements World {
 
   update(view: View): void {
     if (this.disposed) return;
-    const now = performance.now() / 1000;
+    const now = this.options.film ? view.tick / TICKS_PER_SECOND : performance.now() / 1000;
     const arrival = this.arrived ? now - this.arrived : 0.1;
     this.arrived = now;
     const first = !this.ground || this.ground.size !== view.size;
@@ -317,7 +343,9 @@ class GameRenderer implements World {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.applySettings();
-    await renderer.setAnimationLoop((time: number) => this.frame(time / 1000));
+    // Glow and the like count their frames by the clock on the wall, which a film doesn't follow.
+    if (this.options.film) { renderer.frameAutoUpdate = false; this.develop = this.options.film.develop(renderer, this.scene); }
+    else await renderer.setAnimationLoop((time: number) => this.frame(time / 1000));
   }
 
   /** Everything on the GPU is gone. The last state of the world is not: tiles live in `Ground`, the rest in the last view. */
@@ -343,7 +371,10 @@ class GameRenderer implements World {
   }
 
   private openLayers(ground: Ground): Layers {
-    const air = new Atmosphere(ground.size);
+    const air = this.options.film?.air(ground.size) ?? new Atmosphere(ground.size);
+    if (air.sky) this.scene.backgroundNode = air.sky;
+    this.around = air.around();
+    if (this.around) this.scene.add(this.around);
     const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, flames: new Flames(this.scene, air), firelight: new Firelight(air, this.camera), settings: this.settings, ...createSurfaces(air) };
     const particles = new Particles(this.scene, air);
     particles.load().catch((error: unknown) => console.warn("Effect sheets did not load", error));
@@ -373,6 +404,11 @@ class GameRenderer implements World {
     const { layers } = this;
     if (!layers) return;
     this.layers = undefined;
+    if (this.around) {
+      this.scene.remove(this.around);
+      this.around.geometry.dispose();
+      (this.around.material as Material).dispose();
+    }
     for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.aerial, layers.stage.flames, layers.stage.firelight, layers.air]) layer.dispose();
     for (const surface of [layers.stage.unitSurface, layers.stage.stillSurface, layers.stage.ghostSurface]) surface.dispose();
   }
@@ -393,9 +429,10 @@ class GameRenderer implements World {
 
   private resize(): void {
     if (!this.renderer || this.disposed) return;
-    const width = Math.max(1, this.container.clientWidth);
-    const height = Math.max(1, this.container.clientHeight);
-    this.renderer.setPixelRatio(this.sharpness * pixelRatio(this.settings.sharpness, devicePixelRatio));
+    const { film } = this.options;
+    const width = Math.max(1, film?.width ?? this.container.clientWidth);
+    const height = Math.max(1, film?.height ?? this.container.clientHeight);
+    this.renderer.setPixelRatio(film ? 1 : this.sharpness * pixelRatio(this.settings.sharpness, devicePixelRatio));
     this.renderer.setSize(width, height, false);
     this.camera.resize(width, height);
   }
@@ -405,9 +442,18 @@ class GameRenderer implements World {
   private frame(now: number): void {
     const real = this.before ? now - this.before : 1 / 60;
     this.before = now;
+    if (this.resting) return;
     const started = performance.now();
     // After a hidden tab or a stall the world carries on; it does not fast-forward.
     const seconds = clamp(real, 0, 0.1);
+    this.play(seconds);
+    const { layers, ground } = this;
+    if (!layers || !ground) return;
+    if (!this.loading && layers.aerial.due(seconds)) this.photograph(layers, ground);
+    this.measure(real, performance.now() - started);
+  }
+
+  play(seconds: number, seen = true): void {
     this.camera.advance(seconds);
     const { layers, ground, camera } = this;
     if (!layers || !ground) return;
@@ -426,17 +472,32 @@ class GameRenderer implements World {
     layers.projectiles.update(seconds);
     layers.stage.flames.end();
     layers.debris.update(seconds);
-    layers.markers.update(seconds, shown, layers.buildings, layers.projectiles);
+    if (!this.options.film) layers.markers.update(seconds, shown, layers.buildings, layers.projectiles);
     layers.particles.update();
     camera.moved = false;
     this.overlayAge += seconds;
     if (this.overlay !== "none" && this.overlayAge > 1) this.paintOverlay();
-
+    if (!seen) return;
     if (air.night.value > 0) layers.stage.firelight.render(this.renderer);
-    this.renderer.render(this.scene, camera.camera);
+    if (this.develop) { this.renderer.updateFrame(seconds); this.develop(); }
+    else this.renderer.render(this.scene, camera.camera);
     this.drawn = true;
-    if (!this.loading && layers.aerial.due(seconds)) this.photograph(layers, ground);
-    this.measure(real, performance.now() - started);
+  }
+
+  landAt(x: number, z: number): number { return this.ground?.topAt(x, z) ?? 0; }
+
+  topAt(x: number, z: number): number {
+    const { ground, layers } = this;
+    if (!ground || !layers) return 0;
+    const [tx, ty] = [(x / TILE) | 0, (z / TILE) | 0];
+    const site = layers.buildings.at(tx, ty);
+    if (site) return ground.topAt(x, z) + layers.buildings.heightOf(site);
+    let plant = PLANTS[ground.feature[ground.tileAt(tx, ty)]!] ?? 0;
+    for (let y = ty - 1; y <= ty + 1; y++) for (let at = tx - 1; at <= tx + 1; at++) {
+      const beside = PLANTS[ground.feature[ground.tileAt(at, y)]!] ?? 0;
+      if (beside >= CROWN) plant = Math.max(plant, beside);
+    }
+    return ground.topAt(x, z) + plant;
   }
 
   /** Sets everything up for a look from above, and leaves it to the next frame to set it back. */

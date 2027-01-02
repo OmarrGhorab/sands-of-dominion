@@ -19,7 +19,7 @@ async function arrive(browser: Browser, name: string, errors: string[], register
   page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
   page.on("console", (message) => { if (message.type() === "error") errors.push(`${name}: ${message.text()}`); });
   await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
-  await page.goto("/?sharpness=0.25");
+  await page.goto("/?sharpness=0.25&clip=144x1");
   await button(page, "Multiplayer").click();
   await page.getByRole("radio", { name: registers ? "Create account" : "Play as guest" }).click();
   await page.getByLabel("Player name").fill(name);
@@ -30,7 +30,7 @@ async function arrive(browser: Browser, name: string, errors: string[], register
 }
 
 test("two players meet, play, pause, chat, and watch the match again", async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const errors: string[] = [];
   const [host, rival] = await Promise.all([arrive(browser, `Amira${suffix}`, errors), arrive(browser, `Nura${suffix}`, errors)]);
 
@@ -62,11 +62,20 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   await button(rival, "Go on").click();
   await expect.poll(async () => (await match(rival)).tick).toBeGreaterThan(still + 40);
 
+  // Nobody gets a video of a match that was over at once.
+  await rival.waitForFunction(() => window.sod.hud.model.seconds > 61, undefined, { timeout: 90_000 });
   await rival.keyboard.press("Escape");
   await button(rival, "Surrender").click();
   await rival.getByRole("dialog").last().getByRole("button", { name: "Surrender", exact: true }).click();
   await expect(host.getByRole("dialog", { name: "Victory" })).toBeVisible();
   await expect(rival.getByRole("dialog", { name: "Defeat" })).toBeVisible();
+
+  // The best moment comes from the server's record of the match.
+  const best = rival.getByRole("region", { name: "Your best moment" });
+  await best.getByRole("button", { name: "Make the video" }).click();
+  await expect(best.locator("canvas")).toBeVisible({ timeout: 60_000 });
+  await best.getByRole("button", { name: "Stop" }).click();
+  await expect(best.getByRole("button", { name: "Make the video" })).toBeVisible();
 
   await button(host, "Main menu").click();
   await button(host, "Leave room").click();

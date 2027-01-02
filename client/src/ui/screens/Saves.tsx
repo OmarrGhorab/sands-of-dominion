@@ -20,8 +20,8 @@ interface SavesViewProps {
 
 const SEASONS = ["season.spring", "season.summer", "season.autumn", "season.winter"] as const;
 
-export function download(name: string, ending: string, file: Uint8Array<ArrayBuffer>): void {
-  const url = URL.createObjectURL(new Blob([file], { type: "application/octet-stream" }));
+export function download(name: string, ending: string, file: BlobPart, type = "application/octet-stream"): void {
+  const url = URL.createObjectURL(new Blob([file], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "save"}.${ending}`;

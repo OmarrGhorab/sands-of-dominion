@@ -4,6 +4,7 @@ import { useContext } from "preact/hooks";
 import type { GameLink, WorldRenderer } from "../../game/contract";
 import type { SharedCastle } from "../../game/offices";
 import { BUILDINGS, type BuildingDef } from "../../generated/data";
+import type { Studio } from "../../highlights/studio";
 import type { InputController } from "../../input/controller";
 import type { BuildingInfo, MatchModel, PlayerInfo } from "../../input/model";
 import type { Orders } from "../../input/orders";
@@ -60,6 +61,8 @@ export interface HudOptions extends Services {
   onReplay?: () => void;
   onQuit: () => void;
   onRestart?: () => void;
+  /** Makes the video of the best moment. Leave out where there is no match to look back on. */
+  studio?: Studio;
   /** Leaves and looks for the next match of the same kind. */
   onAgain?: () => void;
 }

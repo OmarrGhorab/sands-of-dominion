@@ -29,7 +29,7 @@ export default defineConfig({
   preview: { proxy },
   define: { __VERSION__: JSON.stringify(version) },
   build: {
-    target: "es2023", chunkSizeWarningLimit: 1500,
+    target: "es2023", chunkSizeWarningLimit: 1800,
     rollupOptions: {
       input: { index: "index.html", offline: "src/offline/worker.ts" },
       // The browser asks for the worker by one name, and it may only answer for what lies beside or below it.

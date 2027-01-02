@@ -1,6 +1,6 @@
 import {
   Color, DataTexture, LinearFilter, NoColorSpace, RenderTarget, RGFormat, UnsignedByteType, Vector3, type Camera,
-  type DataArrayTexture, type Node,
+  type DataArrayTexture, type Mesh, type Node,
 } from "three/webgpu";
 import {
   cameraViewMatrix, dot, max, mix, output, positionWorld, pow, reflect, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4,
@@ -42,6 +42,8 @@ export class Atmosphere {
   readonly right = uniform(new Vector3(1, 0, 0));
   readonly up = uniform(new Vector3(0, 1, 0));
   readonly toCamera = uniform(new Vector3(0, 0, 1));
+  /** Behind everything. The game's own camera never sees it. */
+  readonly sky: Node<"vec3"> | undefined = undefined;
   private readonly fogMap: DataTexture;
   private readonly fogBytes: Uint8Array<ArrayBuffer>;
   private readonly fogWords: Int32Array;
@@ -113,11 +115,19 @@ export class Atmosphere {
     return mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.4).mul(vec3(...MOON)) as unknown as Node<"vec3">;
   }
 
-  /** The last step of every lit material. */
-  finish(): Node<"vec4"> {
+  /** What lies beyond the end of the land, for who can look that far. */
+  around(): Mesh | undefined { return undefined; }
+
+  /** A lit surface in the season, the weather and the shadows of clouds. */
+  protected shaded(): Node<"vec3"> {
     const drift = positionWorld.xz.mul(0.006).add(vec2(this.time.mul(0.0035), this.time.mul(0.0014)));
     const cloud = smoothstep(0.5, 0.66, this.layer(drift, Layer.cloud).r).mul(this.clouds);
-    let color = output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
+    return output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
+  }
+
+  /** The last step of every lit material. */
+  finish(): Node<"vec4"> {
+    let color = this.shaded();
     const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
     color = this.darken(color);

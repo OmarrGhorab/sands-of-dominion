@@ -25,6 +25,14 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 Clothes, armor, weapons, hair, every animal, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
 
+## Libraries inside the game
+
+| What | Used for | License |
+| --- | --- | --- |
+| Three.js | Drawing the world | MIT |
+| Preact, Preact Signals | The interface | MIT |
+| Mediabunny, used unchanged from [its repository](https://github.com/Vanilagy/mediabunny) | Writing the video of a match's best moment | MPL-2.0 |
+
 ## Trailers
 
 Made by `studio/trailer` and not part of the game itself.
