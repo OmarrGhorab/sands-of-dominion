@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useCallback, useId } from "preact/hooks";
 import { PERSONALITIES, UNITS, type PersonalityKey } from "../../generated/data";
+import type { Formation } from "../../generated/interface";
 import { emblem, NEUTRAL_COLOR, PLAYER_COLORS, PLAYER_COLORS_COLORBLIND, SEAT_DEVICES } from "../art/heraldry";
 import { cloth, medal } from "../art/honours";
 import { BANNERS } from "../../generated/progression";
@@ -27,6 +28,13 @@ export function Portrait({ ruler }: { ruler: PersonalityKey | "player" }): JSX.E
 /** The face of a soldier, or the engine itself. */
 export function UnitArt({ kind }: { kind: number }): JSX.Element {
   return <img class="sod-face" src={`/units/${UNITS[kind]!.key}.webp`} alt="" width={192} height={192} decoding="async" draggable={false} />;
+}
+
+export type OrderPicture = "attackMove" | "patrol" | "guard" | "hold" | "stop" | "retreat" | keyof typeof Formation;
+
+/** What soldiers are told to do, or how they line up: a picture on glass, made by `studio/characters/orders.py`. */
+export function OrderArt({ order }: { order: OrderPicture }): JSX.Element {
+  return <img class="sod-order" src={`/orders/${order}.webp`} alt="" width={192} height={192} decoding="async" draggable={false} />;
 }
 
 /** The medal of a rank. Without a rank yet, its empty place. */

@@ -44,6 +44,13 @@
 .sod-icon-button.sod-small .sod-icon { inline-size: 1.35em; block-size: 1.35em; }
 .sod-icon-button:hover { border-color: var(--sod-highlight); background: var(--sod-hover); }
 .sod-icon-button.is-active { --sod-icon-cut: var(--sod-action); color: var(--sod-on-action); background: var(--sod-action); border-color: var(--sod-action); }
+/* A picture has colors of its own: what is chosen shows around it and not behind it. */
+.sod-icon-button.has-picture { overflow: hidden; background: radial-gradient(circle at 50% 40%, var(--sod-hover), var(--sod-raised) 70%); }
+.sod-icon-button.has-picture:hover { background: radial-gradient(circle at 50% 40%, var(--sod-border), var(--sod-hover) 75%); }
+.sod-icon-button.has-picture.is-active { background: radial-gradient(circle at 50% 40%, var(--sod-hover), var(--sod-raised) 70%) var(--sod-raised); box-shadow: inset 0 0 0 2px var(--sod-action), inset 0 0 1.1em color-mix(in srgb, var(--sod-action) 45%, transparent); }
+.sod-icon-button.has-picture .sod-keys { position: absolute; inset-block-end: 0; inset-inline-start: 0; min-inline-size: 1.5em; padding: 0.2em 0.3em; text-align: center; font-weight: 700; color: var(--sod-text); background: var(--sod-glass); }
+.sod-icon-button.has-picture.is-active .sod-keys { color: var(--sod-on-action); background: var(--sod-action); }
+.sod-order { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .sod-icon-button.is-danger { color: var(--sod-danger-text); }
 .sod-icon-button.is-danger:hover { --sod-icon-cut: var(--sod-danger); color: var(--sod-on-danger); background: var(--sod-danger); border-color: var(--sod-danger); }
 .sod-icon-button[aria-disabled="true"] { color: var(--sod-off); background: var(--sod-sunken); }

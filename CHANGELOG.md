@@ -8,6 +8,8 @@ Newest first. The number links to the pull request.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
   edge of the screen points to it and goes there.
 - The rulers are realistic people, made like the soldiers.
+- The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
+  in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

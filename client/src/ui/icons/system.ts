@@ -1,5 +1,4 @@
 import type { Category, TechnologyKey } from "../../generated/data";
-import type { Formation } from "../../generated/interface";
 import {
   arch, arrow, axe, battlement, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, pickaxe, place, ring, sabre, shield,
   soft, softDisc, softLine, solid, spear, star, starHole, sword, wheel,
@@ -28,25 +27,9 @@ export const TECHNOLOGY_ICONS: Record<TechnologyKey, string> = {
   counterweights: line("M24 44V12M8 15H40", 3.4) + solid("M2 20H15V33H2Z") + solid("M33 20H46V38H33Z") + softLine("M8.5 15v5M39.5 15v5", 2) + solid("M14 42H34V46H14Z") + disc(24, 11, 4),
 };
 
-const dots = (points: readonly (readonly [number, number])[], r = 3.6): string => points.map(([x, y]) => disc(x, y, r)).join("");
-export const FORMATION_ICONS: Record<keyof typeof Formation, string> = {
-  line: dots([[6, 19], [15, 19], [24, 19], [33, 19], [42, 19]]) + softDisc(6, 30, 3.6) + softDisc(15, 30, 3.6) + softDisc(24, 30, 3.6) + softDisc(33, 30, 3.6) + softDisc(42, 30, 3.6),
-  column: dots([[19, 6], [29, 6], [19, 18], [29, 18]]) + [[19, 30], [29, 30], [19, 42], [29, 42]].map(([x, y]) => softDisc(x!, y!, 3.6)).join(""),
-  square: dots([[10, 10], [24, 10], [38, 10], [10, 24], [38, 24], [10, 38], [24, 38], [38, 38]]) + softDisc(24, 24, 3.6),
-  wedge: dots([[24, 8], [17, 18], [31, 18], [10, 28], [38, 28], [4, 38], [44, 38]]) + softDisc(24, 28, 3.6) + softDisc(17, 38, 3.6) + softDisc(31, 38, 3.6),
-  shieldWall: place(shield, 9, 20, 0.66) + place(shield, 24, 20, 0.66) + place(shield, 39, 20, 0.66) + softDisc(9, 38, 3.6) + softDisc(24, 38, 3.6) + softDisc(39, 38, 3.6),
-  loose: dots([[8, 10], [28, 7], [42, 18], [18, 24]]) + softDisc(34, 30, 3.6) + softDisc(6, 36, 3.6) + softDisc(23, 41, 3.6) + softDisc(43, 42, 3.6),
-  defensive: ring(24, 24, 19, 3) + dots([[24, 13], [33.5, 20], [30, 32], [18, 32], [14.5, 20]], 3.4) + softDisc(24, 23, 3.4),
-};
-
 const check = line("M7 25L18 37L41 10", 6);
 export const COMMAND_ICONS = {
-  move: solid("M24 2L36 17H28V31H20V17H12Z") + softLine("M8 32C8 46 40 46 40 32", 3.4),
-  attackMove: place(sword, 17, 24, 1.05) + solid("M36 4L46 16H40V42H32V16H26Z"),
-  patrol: line("M8 30V18A8 8 0 0 1 16 10H34", 3.6) + solid("M32 2L44 10L32 18Z") + softLine("M40 18V30A8 8 0 0 1 32 38H14", 3.6) + soft("M16 30L4 38L16 46Z"),
-  hold: place(shield, 24, 23, 1.05) + softLine("M4 44H44M8 8V38M40 8V38", 3),
   stop: solid("M15 21V9a3.5 3.5 0 0 1 7 0V5a3.5 3.5 0 0 1 7 0V8a3.5 3.5 0 0 1 7 0V31C36 40 31 45 25 45C19 45 16 42 13 37L6 26C5 22 9 20 12 23L15 27Z") + cut("M22 9V21M29 9V21", 1.6),
-  retreat: line("M34 44V18A12 12 0 0 0 12 18V24", 5) + solid("M2 21H22L12 35Z") + softLine("M34 44h10", 4),
   guard: solid(battlement(5, 20, 26, 45, 3, 4)) + hole(arch(18, 45, 9, 14)) + place(hole("M0 -16C6 -12.5 11 -12 14.5 -12C14.5 4 10 14 0 19C-10 14 -14.5 4 -14.5 -12C-11 -12 -6 -12.5 0 -16Z") + shield, 34, 18, 0.95),
   repair: place(hammer, 24, 24, 1.1, 42) + softLine("M8 8l8 8M4 18l6 2M18 4l2 6", 3),
   demolish: soft("M3 45V31L14 27L19 36L28 30L45 38V45Z") + place(hammer, 27, 17, 0.85, -38) + solid("M7 24l5-4l4 5l-5 3Z") + line("M6 9l5 5M15 5l2 7", 2.6),
@@ -57,7 +40,6 @@ export const COMMAND_ICONS = {
   pause: solid("M10 6H20V42H10ZM28 6H38V42H28Z"),
   play: solid("M11 4L42 24L11 44Z"),
   attack: place(sabre, 17, 22, 1.05, 30, true) + place(sabre, 31, 22, 1.05, -30),
-  formation: FORMATION_ICONS.wedge,
 } as const;
 
 export const SYSTEM_ICONS = {
