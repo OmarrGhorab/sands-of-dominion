@@ -1,5 +1,5 @@
 import { Color } from "three/webgpu";
-import { BUILDINGS, type BuildingKey } from "../generated/data";
+import { BUILDINGS, NIGHT, type BuildingKey } from "../generated/data";
 import { BuildingFlag, BuildingRecord, Fog, NEUTRAL } from "../generated/interface";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
@@ -35,6 +35,11 @@ const FULL = 255;
 const SMOKING = new Set<BuildingKey>(["bakery", "blacksmith", "armor_workshop", "weapon_workshop", "tavern", "siege_workshop"]);
 /** Buildings whose fire anchors are lamps and braziers, lit without anything burning down. Ovens and forges burn while they work. */
 const LIT = new Set<BuildingKey>(["shrine", "treasury", "military_academy", "barracks"]);
+/** Roles whose people light no fire outside. */
+const UNLIT = new Set<string | undefined>(["wall", "stairs", "trench", "canal", "farm", "gather", "water"]);
+const STRONG: Partial<Record<string, number>> = { keep: NIGHT.light_keep, gate: NIGHT.light_gate, tower: NIGHT.light_tower };
+/** How tall a torch on a stand is, next to the one in the library. */
+const STAND = 0.8;
 const SPINNING = new Set<BuildingKey>(["windmill"]);
 
 const working = (site: Site): boolean => site.workers > 0 && !(site.flags & (BuildingFlag.paused | BuildingFlag.noInput));
@@ -47,6 +52,8 @@ function placeOn(site: Site, at: readonly [number, number, number]): [number, nu
 export class Buildings {
   readonly sites = new Map<number, Site>();
   drawn = 0;
+  /** Whether the sun ever sets here, so that torches stand ready. */
+  nights = false;
   private readonly fine: Batches;
   private readonly far: Batches;
   /** The set that the current zoom calls for. */
@@ -215,6 +222,7 @@ export class Buildings {
         const open = openSides(site.kind, site.x, site.y, (x, y) => this.at(x, y)?.kind);
         for (let side = 0; side < 4; side++) if (open & (1 << side)) this.batches.get(`${def.key}_edge`).push({ ...made, yaw: yawOfSide(side) });
       }
+      if (this.nights) for (const [x, y, z] of this.stands(site)) this.batches.get("torch").push(instance({ x, y, z, sx: STAND, sy: STAND, sz: STAND, seed: hash(site.id) }));
       if (done < 1) this.scaffold(site, model.height, done);
       else if (def.key === "wheat_farm" && !model.materials.has("wheat")) this.field(site);
       else if (def.key === "orchard" && !model.materials.has("foliage")) this.trees(site);
@@ -280,9 +288,27 @@ export class Buildings {
     }
   }
 
-  /** Flames in braziers and hearths. */
+  /** Where torches stand around a building and on its roof: two beside a gate, one at a door. */
+  private stands(site: Site): [number, number, number][] {
+    const { role } = BUILDINGS[site.kind]!;
+    if (site.progress < 255 || UNLIT.has(role) || (role === "tower" && site.owner === NEUTRAL)) return [];
+    const [w, h] = site.rotation & 1 ? [site.h, site.w] : [site.w, site.h];
+    const [x, z] = [(w * TILE) / 2, (h * TILE) / 2 + 0.3];
+    const places: [number, number, number][] = role === "gate" ? [[-x, 0, z], [x, 0, z], [-x, 0, -z], [x, 0, -z]] : role === "keep" ? [[-x, 0, z], [x, 0, z], [-x, 0, -z], [x, 0, -z]] : [[x * 0.6, 0, z]];
+    return places.map((at) => placeOn(site, at));
+  }
+
+  /** Flames in braziers and hearths, and at night the light that fires throw on the land. */
   private light(): void {
-    const { rig, library, flames } = this.stage;
+    const { rig, library, flames, firelight, air } = this.stage;
+    if (air.night.value > 0) for (const site of this.sites.values()) {
+      const burning = site.fire > 30;
+      const reach = (burning ? NIGHT.light_fire : site.progress < 255 || UNLIT.has(BUILDINGS[site.kind]!.role) ? 0 : STRONG[BUILDINGS[site.kind]!.role ?? ""] ?? NIGHT.light_building) * TILE;
+      if (!reach || !rig.sees(site.cx, site.cz, reach)) continue;
+      const stands = burning ? [] : this.stands(site);
+      if (burning || stands.length) firelight.at(site.cx, site.cz, reach * 1.2, site.id);
+      stands.forEach(([x, y, z], i) => flames.push(x, y + 2.15 * STAND, z, [0, 0, 0], 1.9 * Math.min(1, air.night.value * 4), hash(site.id * 8 + i, 4)));
+    }
     for (const site of this.sites.values()) {
       const { key } = BUILDINGS[site.kind]!;
       if (!(LIT.has(key) || (SMOKING.has(key) && working(site))) || site.progress < 255 || site.fire > 0 || !rig.sees(site.cx, site.cz, 12)) continue;

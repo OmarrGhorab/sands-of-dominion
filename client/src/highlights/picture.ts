@@ -4,7 +4,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { dof } from "three/addons/tsl/display/DepthOfFieldNode.js";
 import type { Level } from "../game/quality";
 import type { View } from "../game/view";
-import { TICKS_PER_SECOND } from "../generated/interface";
+import { TICKS_PER_SECOND, ViewHeaderRecord } from "../generated/interface";
 import { createWorldRenderer, type World } from "../renderer";
 import { SUN } from "../renderer/atmosphere";
 import { LensAir } from "./air";
@@ -84,7 +84,7 @@ export class Picture {
     this.#pass(Math.max(now, this.#now), true);
     if (cut) {
       // Whoever holds the camera sets the light once for a cut, by what is in front of it.
-      this.#focus.open(Math.min(APERTURE[1], Math.max(APERTURE[0], (BRIGHT / Math.max(0.05, brightness(this.canvas))) ** 1.25)));
+      this.#focus.open(Math.min(APERTURE[1], Math.max(APERTURE[0], (BRIGHT * (1 - DARK * this.#night) / Math.max(0.05, brightness(this.canvas))) ** 1.25)));
       this.#world.play(0);
     }
     return last <= now ? now : last;
@@ -100,6 +100,8 @@ export class Picture {
   #feed(until: number): void {
     for (let view = this.#views[this.#next]; view && this.#timeOf(view) <= until + 1e-6; view = this.#views[++this.#next]) this.#world.update(view);
   }
+  /** From 0 by day to 1 in the middle of the night. */
+  get #night(): number { return ViewHeaderRecord.night(this.#views[Math.max(0, this.#next - 1)]!.words, 0) / 255; }
   #timeOf(view: View): number { return (view.tick - this.#moment.tick) / TICKS_PER_SECOND; }
 
   #aim(shot: Shot, second: number): void {
@@ -118,6 +120,8 @@ interface Focus { distance: { value: number }; range: { value: number }; blur: {
 
 /** Average brightness of a good picture, and how far the lens may open or close for it. */
 const BRIGHT = 0.4;
+/** How much darker a good picture of the night is. */
+const DARK = 0.5;
 const APERTURE = [0.9, 1.9] as const;
 const METER = 24;
 const meter = new OffscreenCanvas(METER, METER).getContext("2d", { willReadFrequently: true })!;

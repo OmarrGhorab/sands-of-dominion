@@ -1,6 +1,6 @@
 import { Color, type DirectionalLight, type HemisphereLight, type Node, type Scene } from "three/webgpu";
-import { fract, length, max, mix, mx_cell_noise_float, mx_fractal_noise_float, output, positionWorldDirection, smoothstep, uniform, vec3, vec4 } from "three/tsl";
-import { farLand, heaven, through, type Tones } from "../../src/highlights/air";
+import { mix, mx_fractal_noise_float, output, positionWorldDirection, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { farLand, heaven, starlight, through, type Tones } from "../../src/highlights/air";
 import { Atmosphere, SUN } from "../../src/renderer/atmosphere";
 
 type F = Node<"float">;
@@ -76,11 +76,7 @@ export function install(scene: Scene): void {
   const way = positionWorldDirection as unknown as V3;
   const streaks = mx_fractal_noise_float(vec3(way.x.div(way.y.add(0.12)).mul(1.4), way.z.div(way.y.add(0.12)).mul(3.1), 3.7), 5) as unknown as F;
   const cloud = smoothstep(0.05, 0.75, streaks).mul(smoothstep(0.02, 0.2, way.y)).mul(0.5);
-  // One star in some cells of a grid on the sky, each with a brightness of its own.
-  const grid = way.div(max(max(way.x.abs(), way.y.abs()), way.z.abs())).mul(64) as unknown as V3;
-  const luck = mx_cell_noise_float(grid) as unknown as F;
-  const spark = smoothstep(0.2, 0.02, length(fract(grid).sub(0.5))).mul(smoothstep(0.55, 1, luck).pow(3)).mul(2.2).mul(smoothstep(0.03, 0.35, way.y)).mul(stars);
-  scene.backgroundNode = mix(heaven(way, TONES).add(spark), mix(haze, glare, 0.45).mul(1.15), cloud.mul(stars.mul(0.7).oneMinus())) as unknown as Node;
+  scene.backgroundNode = mix(heaven(way, TONES).add(starlight(way).mul(stars)), mix(haze, glare, 0.45).mul(1.15), cloud.mul(stars.mul(0.7).oneMinus())) as unknown as Node;
   const land = farLand(TONES);
   land.matrixAutoUpdate = true;
   scene.add(land);

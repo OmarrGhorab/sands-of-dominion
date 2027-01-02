@@ -8,7 +8,7 @@ export const TICKS_PER_SECOND = 20;
 
 /** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
 export const Mode = {"edit":1,"reckoning":2,"land":4,"riches":8,"siege":1024,"challenge":2048} as const;
-export const Mechanic = {} as const;
+export const Mechanic = {"nights":256} as const;
 
 export const Terrain = { sand: 0, dune: 1, grass: 2, fertile: 3, rock: 4, cliff: 5, shallow: 6, water: 7, deep: 8, road: 9 } as const;
 export type Terrain = (typeof Terrain)[keyof typeof Terrain];
@@ -40,13 +40,13 @@ export type ProjectileKind = (typeof ProjectileKind)[keyof typeof ProjectileKind
 export const Fog = { hidden: 0, explored: 1, visible: 2 } as const;
 export type Fog = (typeof Fog)[keyof typeof Fog];
 
-export const Command = { none: 0, move: 1, attackMove: 2, attackUnit: 3, attackBuilding: 4, patrol: 5, hold: 6, stop: 7, follow: 8, guard: 9, setFormation: 10, retreat: 11, build: 12, buildLine: 13, demolish: 14, repair: 15, toggleGate: 16, recruit: 17, cancelRecruit: 18, setRally: 19, setProduct: 20, setPaused: 21, setTax: 22, setRation: 23, trade: 24, diplomacy: 25, pourOil: 26, upgrade: 27, research: 28, surrender: 29, autopilot: 30, edit: 31 } as const;
+export const Command = { none: 0, move: 1, attackMove: 2, attackUnit: 3, attackBuilding: 4, patrol: 5, hold: 6, stop: 7, follow: 8, guard: 9, setFormation: 10, retreat: 11, build: 12, buildLine: 13, demolish: 14, repair: 15, toggleGate: 16, recruit: 17, cancelRecruit: 18, setRally: 19, setProduct: 20, setPaused: 21, setTax: 22, setRation: 23, trade: 24, diplomacy: 25, pourOil: 26, upgrade: 27, research: 28, surrender: 29, autopilot: 30, edit: 31, torches: 32 } as const;
 export type Command = (typeof Command)[keyof typeof Command];
 
 export const Reject = { ok: 0, unknownCommand: 1, notYours: 2, noSuchTarget: 3, offMap: 4, blockedTerrain: 5, occupied: 6, tooExpensive: 7, limitReached: 8, needsFertileGround: 9, needsShore: 10, needsResourceNearby: 11, noPopulation: 12, missingEquipment: 13, queueFull: 14, notAvailable: 15, underAttack: 16, notConnected: 17, defeated: 18, needsBuilding: 19, alreadyDone: 20, otherOffice: 21, outsideYard: 22 } as const;
 export type Reject = (typeof Reject)[keyof typeof Reject];
 
-export const EventKind = { none: 0, buildingPlaced: 1, buildingCompleted: 2, buildingDestroyed: 3, unitRecruited: 4, unitDied: 5, underAttack: 6, wallBreached: 7, fireStarted: 8, storageFull: 9, foodLow: 10, waterLow: 11, villagerArrived: 12, villagerLeft: 13, tradeDone: 14, diplomacyOffer: 15, diplomacyChanged: 16, playerDefeated: 17, victory: 18, seasonChanged: 19, drought: 20, impact: 21, researchDone: 22, caravanArrived: 23, villageCaptured: 24, goldLow: 25, disease: 26, raid: 27, reckoning: 28, claim: 29 } as const;
+export const EventKind = { none: 0, buildingPlaced: 1, buildingCompleted: 2, buildingDestroyed: 3, unitRecruited: 4, unitDied: 5, underAttack: 6, wallBreached: 7, fireStarted: 8, storageFull: 9, foodLow: 10, waterLow: 11, villagerArrived: 12, villagerLeft: 13, tradeDone: 14, diplomacyOffer: 15, diplomacyChanged: 16, playerDefeated: 17, victory: 18, seasonChanged: 19, drought: 20, impact: 21, researchDone: 22, caravanArrived: 23, villageCaptured: 24, goldLow: 25, disease: 26, raid: 27, reckoning: 28, claim: 29, nightfall: 30, daybreak: 31 } as const;
 export type EventKind = (typeof EventKind)[keyof typeof EventKind];
 
 export const Way = { land: 0, riches: 1 } as const;
@@ -67,7 +67,7 @@ export type ConquestNews = (typeof ConquestNews)[keyof typeof ConquestNews];
 export const ConquestOutcome = { open: 0, won: 1, lost: 2 } as const;
 export type ConquestOutcome = (typeof ConquestOutcome)[keyof typeof ConquestOutcome];
 
-export const UnitFlag = { selectedByOwner: 1, onWall: 2, burning: 4, stealth: 8, broken: 16, holding: 32, villagerSoldier: 64, charging: 128 } as const;
+export const UnitFlag = { torch: 1, onWall: 2, burning: 4, stealth: 8, broken: 16, holding: 32, villagerSoldier: 64, charging: 128 } as const;
 export const BuildingFlag = { gateOpen: 1, paused: 2, noWorkers: 4, noInput: 8, storageFull: 16, noResource: 32, upgraded: 64, connected: 128 } as const;
 export const WEATHER = ["clear","rain","sandstorm","drought"] as const;
 export const HAPPINESS_PARTS = ["tax","ration","variety","housing","water","services","safety","jobs","casualties","health"] as const;
@@ -75,11 +75,11 @@ export const OBJECTIVES = ["defeat_rivals","stock_good","reach_population","surv
 export const STORES = ["warehouse","granary","cistern","armory"] as const;
 /** The office of each command, by its number. OFFICE_BY_BUILDING looks at the building that the command is about. */
 export const OFFICE_BY_BUILDING = 3;
-export const COMMAND_OFFICE: readonly number[] = [0,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,2,2,2,2,3,3,1,1,1,1,2,3,3,0,0,0];
+export const COMMAND_OFFICE: readonly number[] = [0,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,2,2,2,2,3,3,1,1,1,1,2,3,3,0,0,0,2];
 
 /** Readers for packed records: `UnitRecord.hp(words, offset)`. */
 export const ViewHeaderRecord = {
-  words: 25,
+  words: 27,
   abi(data: Int32Array, at: number): number { return data[at + 0]!; },
   tick(data: Int32Array, at: number): number { return data[at + 1]!; },
   viewer(data: Int32Array, at: number): number { return data[at + 2]!; },
@@ -105,6 +105,8 @@ export const ViewHeaderRecord = {
   richesTeam(data: Int32Array, at: number): number { return data[at + 22]!; },
   richesUntil(data: Int32Array, at: number): number { return data[at + 23]!; },
   options(data: Int32Array, at: number): number { return data[at + 24]!; },
+  night(data: Int32Array, at: number): number { return data[at + 25]!; },
+  nightTurn(data: Int32Array, at: number): number { return data[at + 26]!; },
 } as const;
 
 export const UnitRecord = {

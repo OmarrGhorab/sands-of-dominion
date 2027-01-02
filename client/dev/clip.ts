@@ -13,7 +13,7 @@ import "../src/ui/styles/fonts.css";
 
 /**
  * A highlight clip without playing for it: computer lords have a match among themselves. The query says which (`seed`, `size`,
- * `players`, `map`, `ticks`), for whom (`me`), which of the best moments (`best`), `lang`, and then either the seconds of the clip
+ * `players`, `map`, `mode`, `ticks`), for whom (`me`), which of the best moments (`best`), `lang`, and then either the seconds of the clip
  * to draw as stills (`at`), or `film` with the pictures a second of a whole clip, which is left in `window.clip`.
  */
 const query = new URLSearchParams(location.search);
@@ -24,7 +24,7 @@ document.body.dataset["ready"] = "no";
 
 const [size, players, seed, me] = [number("size", 128), number("players", 2), number("seed", 1), number("me", 0)];
 const seats = Array.from({ length: players }, (_, i) => [2, i, (i + seed) % 6, i === me ? 3 : 1]).flat();
-const config = [size, seed, 0, number("map", 1), players, 200, 0, 0, ...seats];
+const config = [size, seed, 0, number("map", 1), players, 200, 0, number("mode", 0), ...seats];
 const search = new Search();
 const started = performance.now();
 const moments = await search.moments({ start: { config }, commands: [], ticks: number("ticks", 20000) }, me);

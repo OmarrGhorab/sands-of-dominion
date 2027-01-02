@@ -1,5 +1,5 @@
 import {
-  Color, DataTexture, LinearFilter, NoColorSpace, RGFormat, UnsignedByteType, Vector3, type Camera,
+  Color, DataTexture, LinearFilter, NoColorSpace, RenderTarget, RGFormat, UnsignedByteType, Vector3, type Camera,
   type DataArrayTexture, type Mesh, type Node,
 } from "three/webgpu";
 import {
@@ -10,6 +10,11 @@ import { createDetail, Layer } from "./detail";
 import { TILE } from "./scale";
 
 const FOG_SECONDS = 0.5;
+/** Pixels along one side of the picture of firelight. */
+export const LIGHT_MAP = 256;
+/** What is left of a color by moonlight and by a fire next to it. The moon is brighter here than in any desert: people have to play by it. */
+const MOON = [0.25, 0.38, 0.7] as const;
+const FIRE = [1, 0.62, 0.27] as const;
 
 /** What every material shares: clock, wind, detail textures, fog of war, haze, cloud shadows and the season. */
 export class Atmosphere {
@@ -26,6 +31,11 @@ export class Atmosphere {
   readonly wetness = uniform(0);
   /** 1 while the map is photographed from above: no clouds, haze or fog of war, and no overlay on the ground. */
   readonly aloft = uniform(0);
+  /** 0 by day, 1 when the last light is gone. */
+  readonly night = uniform(0);
+  /** Firelight on the land around the camera, the corner of that picture in metres, and one over its side. */
+  readonly fires = new RenderTarget(LIGHT_MAP, LIGHT_MAP, { depthBuffer: false });
+  readonly firesAt = uniform(new Vector3(0, 0, 1));
   /** The camera's axes, for everything that turns to face it. */
   readonly right = uniform(new Vector3(1, 0, 0));
   readonly up = uniform(new Vector3(0, 1, 0));
@@ -88,6 +98,19 @@ export class Atmosphere {
     return mix(fog.g, fog.r, this.fogBlend).mul(smoothstep(3, 0, this.past())) as unknown as Node<"float">;
   }
 
+  /** How brightly torches burn: not by day, and not in the rain. */
+  get torches(): number {
+    return Math.min(1, this.night.value * 4) * Math.max(0, 1 - this.wetness.value * 1.5);
+  }
+
+  /** Turns a color of the day into the same place at night, by the moon and whatever burns near it. */
+  darken(color: Node<"vec3">): Node<"vec3"> {
+    const fire = texture(this.fires.texture, positionWorld.xz.sub(this.firesAt.xy).mul(this.firesAt.z)).r;
+    const ink = dot(color, vec3(0.3, 0.55, 0.15));
+    const moonlit = mix(vec3(ink), color, 0.4).mul(vec3(...MOON));
+    return mix(color, moonlit.add(color.mul(vec3(...FIRE)).mul(fire)), this.night) as unknown as Node<"vec3">;
+  }
+
   /** What lies beyond the end of the land, for who can look that far. */
   around(): Mesh | undefined { return undefined; }
 
@@ -103,6 +126,7 @@ export class Atmosphere {
     let color = this.shaded();
     const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
+    color = this.darken(color);
     return vec4(mix(this.veil(color), output.rgb.mul(this.grade), this.aloft), output.a) as unknown as Node<"vec4">;
   }
 
@@ -120,8 +144,9 @@ export class Atmosphere {
   veil(color: Node<"vec3">): Node<"vec3"> {
     const sight = this.sight();
     const ink = dot(color, vec3(0.3, 0.55, 0.15));
-    const memory = mix(vec3(ink), color, 0.8).mul(vec3(0.76, 0.75, 0.7));
-    const unknown = mix(vec3(ink), color, 0.7).mul(vec3(0.57, 0.57, 0.53));
+    // The night has already taken its share.
+    const memory = mix(vec3(ink), color, 0.8).mul(mix(vec3(0.76, 0.75, 0.7), vec3(0.82), this.night));
+    const unknown = mix(vec3(ink), color, 0.7).mul(mix(vec3(0.57, 0.57, 0.53), vec3(0.72), this.night));
     const known = mix(unknown, memory, smoothstep(0.06, 0.44, sight));
     return mix(known, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
   }
@@ -129,6 +154,7 @@ export class Atmosphere {
   dispose(): void {
     this.detail.dispose();
     this.fogMap.dispose();
+    this.fires.dispose();
   }
 }
 

@@ -1,5 +1,5 @@
 import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Node } from "three/webgpu";
-import { cameraPosition, dot, exp, float, max, mix, normalize, output, positionWorld, positionWorldDirection, pow, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { cameraPosition, dot, exp, float, fract, length, max, mix, mx_cell_noise_float, normalize, output, positionWorld, positionWorldDirection, pow, smoothstep, uniform, vec3, vec4 } from "three/tsl";
 import { Atmosphere, SUN } from "../renderer/atmosphere";
 
 type F = Node<"float">;
@@ -22,6 +22,13 @@ export function heaven(way: V3, { haze, zenith, glare, toward }: Tones): V3 {
   const toSun = max(dot(way, toward), 0) as unknown as F;
   const base = mix(haze, zenith, pow(smoothstep(0, 0.75, up), 0.6));
   return base.add(glare.mul(pow(toSun, 6).mul(0.28).add(pow(toSun, 90).mul(0.9)))) as unknown as V3;
+}
+
+/** One star in some cells of a grid on the sky, each with a brightness of its own. */
+export function starlight(way: V3): F {
+  const grid = way.div(max(max(way.x.abs(), way.y.abs()), way.z.abs())).mul(64) as unknown as V3;
+  const luck = mx_cell_noise_float(grid) as unknown as F;
+  return smoothstep(0.2, 0.02, length(fract(grid).sub(0.5))).mul(smoothstep(0.55, 1, luck).pow(3)).mul(2.2).mul(smoothstep(0.03, 0.35, way.y)) as unknown as F;
 }
 
 /** The same for what stands in front of it, seen from `away` metres. */
@@ -68,20 +75,23 @@ export class LensAir extends Atmosphere {
     super(size);
     const grade = this.grade;
     const thickness = this.hazeAmount as unknown as F;
-    const haze = this.haze.mul(grade as unknown as F).mul(0.92) as unknown as V3;
+    const dim = (left: readonly [number, number, number]): F => mix(vec3(1), vec3(...left), this.night) as unknown as F;
+    // Dust in the air is sand by day, and blue by the moon.
+    const haze = mix(this.haze.mul(grade as unknown as F).mul(0.92), vec3(0.03, 0.05, 0.11), this.night) as unknown as V3;
     this.tones = {
       haze,
-      zenith: mix(uniform(new Color("#3A69B0")), haze, smoothstep(0.1, 0.8, thickness)).mul(grade as unknown as F) as unknown as V3,
-      glare: uniform(new Color("#FFD29A")).mul(grade as unknown as F).mul(thickness.oneMinus()) as unknown as V3,
+      zenith: mix(uniform(new Color("#3A69B0")), haze, smoothstep(0.1, 0.8, thickness)).mul(grade as unknown as F).mul(dim([0.03, 0.04, 0.1])) as unknown as V3,
+      glare: uniform(new Color("#FFD29A")).mul(grade as unknown as F).mul(thickness.oneMinus()).mul(this.night.oneMinus()) as unknown as V3,
       toward: uniform(SUN) as unknown as V3,
       density: thickness.mul(thickness).mul(0.03).add(0.0016) as unknown as F,
-      sand: vec3(0.42, 0.26, 0.13).mul(grade as unknown as F) as unknown as V3,
+      sand: vec3(0.42, 0.26, 0.13).mul(grade as unknown as F).mul(dim([0.2, 0.3, 0.55])) as unknown as V3,
     };
-    this.sky = heaven(positionWorldDirection as unknown as V3, this.tones);
+    const way = positionWorldDirection as unknown as V3;
+    this.sky = heaven(way, this.tones).add(starlight(way).mul(this.night).mul(thickness.oneMinus())) as unknown as V3;
   }
 
   override finish(): Node<"vec4"> {
-    return vec4(through(this.shaded(), this.tones), output.a) as unknown as Node<"vec4">;
+    return vec4(through(this.darken(this.shaded()), this.tones), output.a) as unknown as Node<"vec4">;
   }
 
   /** What lies around the map. */
