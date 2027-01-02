@@ -13,9 +13,9 @@ interface TitleProps { icon?: IconName; title: string; onClose?: (() => void) | 
 export function PanelTitle({ icon, title, onClose, id, children }: TitleProps): JSX.Element {
   const text = useText();
   return (
-    <header class="sod-panel-title">
+    <div class="sod-panel-title">
       {icon && <Icon name={icon} />}<h2 id={id}>{title}</h2>{children}
       {onClose && <IconButton icon="cross" size="small" label={text.t("close")} onClick={onClose} />}
-    </header>
+    </div>
   );
 }

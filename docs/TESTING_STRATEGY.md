@@ -46,5 +46,5 @@ that pictures are drawn and answer clicks, and says nothing about frame rate.
 ## Not covered
 
 - Frame rate and look on real graphics cards, Safari and Firefox on real devices.
-- Many matches on one server at the same time. `MAX_MATCHES` is a guess until it is measured on the host.
+- A full server in every check. It was filled once by hand, see [the numbers](NETWORK_PROTOCOL.md#a-full-server-with-the-real-engine).
 - Touch on real phones and tablets. It is tested with an emulated one.

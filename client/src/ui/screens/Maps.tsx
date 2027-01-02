@@ -75,6 +75,7 @@ function SharedMaps({ store, online, onPlay }: MapsProps & { online: OnlineApi }
           <li key={map.id}>
             <div><strong><bdi>{map.name}</bdi></strong><small><bdi>{map.description}</bdi></small></div>
             <span>{text.t("maps.by", { name: map.author })}</span><span>{text.t(SIZE_KEYS[map.size] ?? "size.medium")}</span><span>{text.t("maps.downloads", { count: map.downloads })}</span>
+            {map.author === online.account.value?.name && <Button size="small" disabled={busy} onClick={() => void attempt(() => online.withdrawMap(map.id)).then(find)}>{text.t("maps.withdraw")}</Button>}
             <Button size="small" variant="primary" disabled={busy} onClick={() => play(map)}>{text.t("maps.play")}</Button>
           </li>
         ))}

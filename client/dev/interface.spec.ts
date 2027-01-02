@@ -9,9 +9,10 @@ import { signal } from "@preact/signals";
 import type { FixtureMatch } from "./match";
 import type { FixtureOnline } from "./online";
 import type { Stage } from "./stage";
+import type { SaveStore } from "../src/saves/store";
 import type { HudHandle } from "../src/ui";
 
-declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline; services: { settings: SettingsStore } } } }
+declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline; services: { settings: SettingsStore }; saves: SaveStore } } }
 
 /** Every test runs in both languages and fails on any page error. */
 const test = base.extend<{ text: Localization; open: (query: string) => Promise<void> }>({
@@ -451,6 +452,104 @@ test("tells the fallen what the match brought, and finds the next one", async ({
 });
 
 /** The canvas is the renderer's and lies outside the interface. */
+test("turns a guest into an account, and looks after it", async ({ page, open, text }) => {
+  await open("screen=online");
+  await page.getByRole("radio", { name: text.t("online.guest") }).click();
+  await page.getByLabel(text.t("online.name")).fill("Amira");
+  await page.keyboard.press("Enter");
+  await button(page, text.t("online.account")).click();
+  const account = page.getByRole("dialog", { name: text.t("online.account") });
+  const error = (code: "name_taken" | "wrong_password"): Promise<void> => expect(account.getByRole("alert")).toHaveText(text.t(`online.error.${code}`));
+  await account.getByLabel(text.t("online.name")).fill("Nura");
+  await account.getByLabel(text.t("online.password")).fill("correct horse");
+  await page.keyboard.press("Enter");
+  await error("name_taken");
+  await account.getByLabel(text.t("online.name")).fill("Amira");
+  await page.keyboard.press("Enter");
+
+  // The same window now belongs to an account with a password.
+  await account.getByLabel(text.t("account.password.current")).fill("wrongpass");
+  await account.getByLabel(text.t("account.password.next")).fill("another horse");
+  await page.keyboard.press("Enter");
+  await error("wrong_password");
+  await expect(account.locator(".sod-rooms li")).toHaveCount(2);
+  await account.locator(".sod-rooms").getByRole("button", { name: text.t("online.signOut") }).click();
+  await expect(account.locator(".sod-rooms li")).toHaveCount(1);
+  await account.getByLabel(text.t("online.name")).fill("Amira II");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sod-account")).toContainText("Amira II");
+  expect((await audit(page)).violations).toEqual([]);
+
+  await account.getByRole("button", { name: text.t("account.delete") }).click();
+  const last = page.getByRole("dialog", { name: text.t("account.delete") });
+  await expect(last.getByRole("button", { name: text.t("account.delete.confirm") })).toHaveAttribute("aria-disabled", "true");
+  await last.getByLabel(text.t("online.password")).fill("correct horse");
+  await last.getByRole("button", { name: text.t("account.delete.confirm") }).click();
+  await expect(page.locator(".sod-sign-in")).toBeVisible();
+});
+
+test("blocks and reports a player, and a moderator judges the report", async ({ page, open, text }) => {
+  await open("screen=online");
+  await page.getByLabel(text.t("online.name")).fill("Moderator");
+  await page.getByLabel(text.t("online.password")).fill("correct horse");
+  await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: text.t("board.title") }).click();
+  await page.getByRole("button", { name: /Qamar/ }).click();
+  const profile = page.getByRole("dialog", { name: text.t("profile.open", { name: "Qamar" }) });
+  await profile.getByRole("button", { name: text.t("friends.block") }).click();
+  await expect(profile.getByRole("button", { name: text.t("friends.unblock") })).toBeVisible();
+  await profile.getByRole("button", { name: text.t("report.open") }).click();
+  const report = page.getByRole("dialog", { name: text.t("report.title", { name: "Qamar" }) });
+  await report.getByRole("combobox").click();
+  await page.getByRole("option", { name: text.t("report.cheating") }).click();
+  await report.getByLabel(text.t("report.details")).fill("<i>saw</i> my keep through the dark");
+  await report.getByRole("button", { name: text.t("report.send") }).click();
+  await expect(profile.getByRole("button", { name: text.t("report.sent") })).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: text.t("friends.title") }).click();
+  const blocked = page.locator(".sod-rooms li").filter({ hasText: "Qamar" });
+  await expect(blocked).toContainText(text.t("friends.blocked"));
+  await blocked.getByRole("button", { name: text.t("friends.unblock") }).click();
+  await expect(blocked).toHaveCount(0);
+
+  await page.getByRole("tab", { name: text.t("moderation.title") }).click();
+  const filed = page.locator(".sod-rooms > li");
+  await expect(filed).toHaveCount(2);
+  await expect(filed.last()).toContainText("<i>saw</i> my keep through the dark");
+  expect((await audit(page)).violations).toEqual([]);
+  await filed.first().getByRole("button", { name: text.t("sanction.open") }).click();
+  const measure = page.getByRole("dialog", { name: text.t("sanction.title", { name: "Tarek_77" }) });
+  await measure.getByRole("radio", { name: text.t("sanction.ban") }).click();
+  await measure.getByLabel(text.t("sanction.reason")).fill("Insults, again");
+  await measure.getByRole("button", { name: text.t("sanction.apply") }).click();
+  await expect(filed).toHaveCount(1);
+  await filed.getByRole("button", { name: text.t("moderation.dismiss") }).click();
+  await expect(page.getByText(text.t("moderation.none"))).toBeVisible();
+});
+
+test("keeps a save in the account and brings it back", async ({ page, open, text }) => {
+  await open("screen=load&signedin");
+  await page.evaluate(async () => {
+    await window.workbench.saves.save({ name: "Before the siege", savedAt: 1, gameVersion: "0.1.0", simulation: 1, map: 1, size: 128, seed: "7", tick: 900, day: 3, season: 0, preview: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, new Uint8Array(64).fill(3));
+  });
+  await open("screen=load&signedin");
+  const [own, cloud] = [page.locator(".sod-saves > .sod-save-list li"), page.locator(".sod-saves section li")];
+  await expect(page.getByText(text.t("cloud.none"))).toBeVisible();
+  await own.getByRole("button", { name: text.t("cloud.keep") }).click();
+  await expect(cloud).toContainText("Before the siege");
+  await expect(own.getByRole("button", { name: text.t("cloud.kept") })).toHaveAttribute("aria-disabled", "true");
+  await own.getByRole("button", { name: text.t("saves.delete") }).click();
+  await own.getByRole("button", { name: text.t("saves.delete") }).click();
+  await expect(own).toHaveCount(0);
+  await cloud.getByRole("button", { name: text.t("cloud.fetch") }).click();
+  await expect(own).toContainText("Before the siege");
+  expect((await audit(page)).violations).toEqual([]);
+  await cloud.getByRole("button", { name: text.t("saves.delete") }).click();
+  await cloud.getByRole("button", { name: text.t("saves.delete") }).click();
+  await expect(cloud).toHaveCount(0);
+});
+
 const audit = (page: Page) => new AxeBuilder({ page }).exclude("body > canvas").analyze();
 
 test("has no accessibility violations on any screen", async ({ page, open }) => {

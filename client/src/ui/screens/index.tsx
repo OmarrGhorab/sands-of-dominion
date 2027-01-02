@@ -2,6 +2,7 @@ import { signal, type Signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PersonalityKey } from "../../generated/data";
+import { TICKS_PER_SECOND } from "../../generated/interface";
 import type { Language, Localization } from "../../localization";
 import type { OnlineApi } from "../../network/contract";
 import type { Recording } from "../../simulation/protocol";
@@ -73,19 +74,20 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
 
 function Campaign({ options, onBack }: { options: MenuOptions; onBack: () => void }): JSX.Element {
   const { localization: text, missions = [], saves, onMission } = options;
-  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  const [done, setDone] = useState<ReadonlyMap<string, number | undefined>>(new Map());
   const open = (mission: Mission): boolean => (mission.requires ?? []).every((id) => done.has(id));
   const [chosen, setChosen] = useState(missions[0]?.id);
-  useEffect(() => { void saves.campaignProgress().then((ids) => { const set = new Set(ids); setDone(set); setChosen(missions.find((mission) => !set.has(mission.id))?.id ?? missions[0]?.id); }, () => undefined); }, [saves]);
+  useEffect(() => { void saves.campaignProgress().then((progress) => { setDone(progress); setChosen(missions.find((mission) => !progress.has(mission.id))?.id ?? missions[0]?.id); }, () => undefined); }, [saves]);
   const language = text.language.value;
   const mission = missions.find((one) => one.id === chosen);
+  const best = mission && done.get(mission.id);
   return (
     <Dialog size="large" icon="campaign" title={text.t("campaign.title")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="command.play" disabled={!mission || !open(mission)} onClick={() => mission && onMission?.(mission.id)}>{text.t("campaign.start")}</Button></>}>
       <div class="sod-campaign">
         <ol class="sod-missions">
-          {missions.map((one, i) => <li key={one.id}><button type="button" class="sod-mission" aria-pressed={one.id === chosen} aria-disabled={!open(one) || undefined} onClick={() => { if (open(one)) setChosen(one.id); }}><b class="sod-number">{text.number(i + 1)}</b><span>{one.title[language]}</span><Icon name={done.has(one.id) ? "check" : open(one) ? "next" : "lock"} mirror /></button></li>)}
+          {missions.map((one, i) => <li key={one.id}><button type="button" class="sod-mission" aria-pressed={one.id === chosen} aria-disabled={!open(one) || undefined} onClick={() => { if (open(one)) setChosen(one.id); }}><b class="sod-number">{text.number(i + 1)}</b><span>{one.title[language]}</span><Icon name={done.has(one.id) ? "check" : open(one) ? "next" : "lock"} mirror={!done.has(one.id)} /></button></li>)}
         </ol>
-        {mission && <article class="sod-briefing">{mission.speaker && <div class="sod-lord-portrait"><Portrait ruler={mission.speaker} /></div>}<h3>{mission.title[language]}</h3>{mission.briefing[language].split("\n").map((line, i) => <p key={i}>{line}</p>)}</article>}
+        {mission && <article class="sod-briefing">{mission.speaker && <div class="sod-lord-portrait"><Portrait ruler={mission.speaker} /></div>}<h3>{mission.title[language]}</h3>{mission.briefing[language].split("\n").map((line, i) => <p key={i}>{line}</p>)}{best !== undefined && <p class="sod-second">{text.t("campaign.best", { time: text.duration(best / TICKS_PER_SECOND) })}</p>}</article>}
       </div>
     </Dialog>
   );
@@ -116,7 +118,7 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
       {screen.value === "maps" && <MapsScreen store={options.saves} online={options.online} onNew={() => go("newMap")} onPlay={(id) => options.onPlayMap?.(id)} onEdit={(id) => options.onEdit?.(id)} onBack={back} />}
       {screen.value === "newMap" && <SkirmishScreen editor onBack={() => go("maps")} onStart={(setup) => options.onEdit?.(setup)} />}
       {screen.value === "campaign" && <Campaign options={options} onBack={back} />}
-      {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
+      {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} online={options.online} onLoad={options.onLoad} /></Dialog>}
       {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
       {screen.value === "credits" && <Credits text={text} onBack={back} />}
       {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} onReplay={options.onReplay} />}

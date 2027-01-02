@@ -78,6 +78,15 @@ impl Connected {
     }
 }
 
+/// Thousandths of a core that a realm keeps busy once it has grown and is at war. Measured, see docs/NETWORK_PROTOCOL.md.
+const REALM_LOAD: u32 = 11;
+
+/// What matches with these loads and numbers of realms need, or will need when they have grown. A match costs half as much in
+/// its first minutes, so counting only what it uses now would let in more than the machine can carry an hour later.
+fn promised(matches: impl Iterator<Item = (u32, usize)>) -> u32 {
+    matches.map(|(load, realms)| load.max(realms as u32 * REALM_LOAD)).sum()
+}
+
 struct Live {
     handle: Handle,
     setup: Setup,
@@ -583,8 +592,14 @@ impl Hub {
     /// Whether another match may start: `limit` matches, and four fifths of the cores.
     pub fn has_capacity(&self, limit: usize) -> bool {
         let cores = std::thread::available_parallelism().map_or(1, usize::from) as u32;
-        let (_, matches) = self.counts();
-        matches < limit && self.load() < cores * 800
+        let state = self.lock();
+        let promised = promised(
+            state
+                .matches
+                .values()
+                .map(|live| (live.handle.load(), live.setup.info.players.len())),
+        );
+        state.matches.len() < limit && promised < cores * 800
     }
 
     /// Rooms that survived a restart. Their people have yet to return.
@@ -807,5 +822,15 @@ impl State {
             };
             self.tell(entry.person.id, &message);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_young_match_counts_as_what_it_will_grow_to() {
+        assert_eq!(promised([(20, 10), (150, 10), (1, 2)].into_iter()), 110 + 150 + 22);
     }
 }

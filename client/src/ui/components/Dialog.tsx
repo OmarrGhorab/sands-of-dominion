@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useId, useRef } from "preact/hooks";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import type { IconName } from "../icons";
 import { Layer } from "./overlay";
 import { PanelTitle } from "./Panel";
@@ -21,7 +21,8 @@ interface DialogProps {
 export function Dialog({ title, icon, onClose, size = "medium", footer, children }: DialogProps): JSX.Element {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // An ordinary effect would return the focus only after the next frame, and a key pressed until then would be lost.
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const root = box.current;
     (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root)?.focus({ preventScroll: true });

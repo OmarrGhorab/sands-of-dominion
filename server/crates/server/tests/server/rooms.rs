@@ -121,6 +121,46 @@ async fn a_person_can_play_the_computer() {
 }
 
 #[tokio::test]
+async fn a_full_server_says_so_and_the_room_stays() {
+    let server = Server::with(|config| config.matches.max_matches = 1).await;
+    let mut first = server.connect(&server.guest().await).await;
+    let mut second = server.connect(&server.guest().await).await;
+    for host in [&mut first, &mut second] {
+        let room = ClientMessage::CreateRoom {
+            settings: settings(),
+            players: 2,
+        };
+        host.send(&room).await.unwrap();
+        let occupant = Occupant::Computer {
+            personality: 1,
+            difficulty: 1,
+        };
+        host.send(&ClientMessage::SetSlot { slot: 1, occupant }).await.unwrap();
+    }
+    first.send(&ClientMessage::Start).await.unwrap();
+    found(&mut first).await;
+    second.send(&ClientMessage::Start).await.unwrap();
+    assert_eq!(error(&mut second).await, ErrorCode::ServerFull);
+
+    first.send(&ClientMessage::Resign).await.unwrap();
+    let mut left = Ok(());
+    for _ in 0..15 {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        second.send(&ClientMessage::Start).await.unwrap();
+        let answer = |message: &ServerMessage| match message {
+            ServerMessage::MatchFound { .. } => Some(Ok(())),
+            ServerMessage::Error { code, .. } => Some(Err(*code)),
+            _ => None,
+        };
+        left = second.expect(answer).await.unwrap();
+        if left.is_ok() {
+            break;
+        }
+    }
+    assert_eq!(left, Ok(()), "the place of a finished match is free again");
+}
+
+#[tokio::test]
 async fn chat_is_limited_and_respects_blocks() {
     let server = Server::with(|config| config.limit_scale = 5).await;
     let (a, b) = (server.guest().await, server.guest().await);

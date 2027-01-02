@@ -9,7 +9,10 @@ export type AddFriend = { name: string, };
  */
 export type ApiError = { code: ErrorCode, message: string, };
 
-export type CampaignMission = { mission: string, stars: number, best_ticks: number | null, };
+/**
+ * `best_ticks` is missing for victories from before times were kept.
+ */
+export type CampaignMission = { mission: string, best_ticks: number | null, };
 
 export type ChangePassword = { current: string, new: string, };
 
@@ -161,11 +164,11 @@ rating: RatingChange | null, };
 
 export type Presence = "offline" | "online" | "in_room" | "in_match";
 
-export type Profile = { id: string, name: string, guest: boolean, moderator: boolean, 
+export type Profile = { id: string, name: string, guest: boolean, 
 /**
- * Only in your own profile.
+ * Whether this account signs in with one. Only told in your own profile, like the email.
  */
-email: string | null, 
+password: boolean, moderator: boolean, email: string | null, 
 /**
  * Index of a portrait.
  */

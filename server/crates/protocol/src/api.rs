@@ -63,8 +63,9 @@ dto! {
         id: Uuid,
         name: String,
         guest: bool,
+        /// Whether this account signs in with one. Only told in your own profile, like the email.
+        password: bool,
         moderator: bool,
-        /// Only in your own profile.
         email: Option<String>,
         /// Index of a portrait.
         avatar: i16,
@@ -185,7 +186,8 @@ dto! {
         updated: Millis,
     }
 
-    CampaignMission { mission: String, stars: i16, best_ticks: Option<i32> }
+    /// `best_ticks` is missing for victories from before times were kept.
+    CampaignMission { mission: String, best_ticks: Option<i32> }
 
     ReportPlayer { user: Uuid, reason: ReportReason, details: String }
     Report {

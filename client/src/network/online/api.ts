@@ -8,7 +8,7 @@ const CODES: Partial<Record<ErrorCode, OnlineErrorCode>> = {
   invalid_credentials: "wrong_password", name_taken: "name_taken", weak_password: "weak_password", room_full: "room_full", not_found: "room_gone",
   forbidden: "not_allowed", banned: "not_allowed", muted: "not_allowed", not_ready: "not_allowed", already_playing: "not_allowed",
   too_many_requests: "rate_limited", version_mismatch: "version_mismatch", session_expired: "session_expired", not_signed_in: "session_expired",
-  unavailable: "offline",
+  unavailable: "offline", limit_reached: "limit_reached", server_full: "server_full",
 };
 
 /** A refusal by the server. `code` is what the screens explain, `reason` is the server's own, finer word. */
@@ -150,11 +150,13 @@ export class Api {
   }
 }
 
+export async function sha256(file: Uint8Array<ArrayBuffer>): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", file))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /** The length of the description, the description as JSON, the file. */
 async function upload(file: Uint8Array<ArrayBuffer>, details: object): Promise<Uint8Array<ArrayBuffer>> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", file));
-  const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  const head = new TextEncoder().encode(JSON.stringify({ ...details, sha256 }));
+  const head = new TextEncoder().encode(JSON.stringify({ ...details, sha256: await sha256(file) }));
   const bytes = new Uint8Array(4 + head.length + file.length);
   new DataView(bytes.buffer).setUint32(0, head.length, true);
   bytes.set(head, 4);

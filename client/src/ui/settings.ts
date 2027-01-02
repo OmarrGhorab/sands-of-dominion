@@ -31,7 +31,12 @@ export interface Settings {
   hints: boolean;
 }
 
+/** What belongs to the player and not to the screen, the speakers or the graphics card in front of them. */
+export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
+export type PersonalSettings = Pick<Settings, (typeof PERSONAL)[number]>;
+
 const KEY = "sod.settings";
+const OWNER = "sod.settings.owner";
 
 export function defaultSettings(): Settings {
   const arabic = typeof navigator !== "undefined" && navigator.language.startsWith("ar");
@@ -46,12 +51,17 @@ export function defaultSettings(): Settings {
 /** Player settings, kept in local storage because they must be known before the first frame. */
 export class SettingsStore {
   readonly signal: Signal<Settings>;
+  /** The account these settings followed last, and when they were last changed. */
+  #owner = "";
+  #changed = 0;
 
-  constructor(storage: Storage | undefined = globalThis.localStorage) {
+  constructor(private readonly storage: Storage | undefined = globalThis.localStorage) {
     const base = defaultSettings();
     let saved: Partial<Settings> = {};
     try {
       saved = JSON.parse(storage?.getItem(KEY) ?? "{}") as Partial<Settings>;
+      const { owner = "", changed = 0 } = JSON.parse(storage?.getItem(OWNER) ?? "{}") as { owner?: string; changed?: number };
+      [this.#owner, this.#changed] = [owner, changed];
     } catch { /* A damaged entry is replaced by the defaults. */ }
     this.signal = signal({ ...base, ...saved, volumes: { ...base.volumes, ...saved.volumes }, bindings: restoreBindings(saved.bindings ?? {}, saved.preset ?? base.preset) });
     effect(() => {
@@ -62,5 +72,26 @@ export class SettingsStore {
   }
 
   get value(): Settings { return this.signal.value; }
-  update(patch: Partial<Settings>): void { this.signal.value = { ...this.signal.peek(), ...patch }; }
+  get owner(): string { return this.#owner; }
+  get changed(): number { return this.#changed; }
+  update(patch: Partial<Settings>): void {
+    if (PERSONAL.some((key) => key in patch)) this.#belongTo(this.#owner, Date.now());
+    this.signal.value = { ...this.signal.peek(), ...patch };
+  }
+
+  personal(): PersonalSettings { return Object.fromEntries(PERSONAL.map((key) => [key, this.signal.peek()[key]])) as unknown as PersonalSettings; }
+  own(account: string): void { this.#belongTo(account, this.#changed); }
+  /** Takes over what an account remembers. */
+  adopt(settings: Partial<PersonalSettings>, changed: number, account: string): void {
+    this.#belongTo(account, changed);
+    const old = this.signal.peek();
+    const preset = settings.preset ?? old.preset;
+    this.signal.value = { ...old, ...settings, preset, bindings: settings.bindings ? restoreBindings(settings.bindings, preset) : old.bindings };
+  }
+  #belongTo(owner: string, changed: number): void {
+    [this.#owner, this.#changed] = [owner, changed];
+    try {
+      this.storage?.setItem(OWNER, JSON.stringify({ owner, changed }));
+    } catch { /* As above. */ }
+  }
 }

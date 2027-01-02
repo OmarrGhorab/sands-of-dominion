@@ -12,6 +12,7 @@ import { SaveStore, type SaveEntry } from "../saves/store";
 import { LocalMatch } from "../simulation/local";
 import type { Recording, Start } from "../simulation/protocol";
 import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
+import { follow, followCampaign } from "./follow";
 
 declare const __VERSION__: string;
 
@@ -60,6 +61,7 @@ export class App {
     this.#online.onMatch((link, match) => void this.#join(link, match));
     // Without a server everything but the online screens works, and those say so themselves.
     this.#online.resume().catch(() => undefined);
+    follow(this.#online.api, this.#online.account, this.#saves, this.#services.settings);
   }
 
   menu(first?: MenuScreen): void {
@@ -102,7 +104,7 @@ export class App {
     if (hasGoals) {
       match.onView((view) => {
         goals.value = objectives(words(), view);
-        if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#saves.completeMission(mission.id).catch(() => undefined); }
+        if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#finished(mission.id, view.tick); }
       });
     }
     this.#show(world, match, {
@@ -118,6 +120,13 @@ export class App {
       onReplay: () => void match.record().then((recording) => this.replay(recording)),
     });
     this.#ownTime(match, plan);
+  }
+
+  async #finished(mission: string, ticks: number): Promise<void> {
+    try {
+      await this.#saves.completeMission(mission, ticks);
+      if (this.#online.account.peek()) await followCampaign(this.#online.api, this.#saves);
+    } catch { /* Without storage it counts for this visit only, and without a connection the next sign-in tells the account. */ }
   }
 
   /** Opens the editor on a fresh map, or on one from the store. */

@@ -42,6 +42,15 @@ Newest first. The number links to the pull request.
 - Two more ways to win, as options for skirmishes and rooms: hold most of the free villages and towers for three days, or
   6,000 gold for two. Everybody hears who is about to win and how long is left. Free villages and towers now stand on every map.
 - Two more picture levels: Ultra, and Custom with sharpness, shadows, smoke, plants and full models set one by one.
+- A window for the account: change the name or password, see where you are signed in and sign other devices out, turn a guest
+  into an account that keeps everything, or delete it all. Signing in with Google appears where the server offers it.
+- Names in rooms, chat, rankings and past matches open that player's page, where you can befriend, block or report them.
+  Moderators get the reports and can mute or ban.
+- Finished missions with their best times, settings and, on request, saves follow the account to other devices. Maps you have
+  shared can be withdrawn.
+- A server now counts what its matches will need once they have grown and refuses new ones in time, and says so to the player.
+  Measured: 29 matches of ten realms at once on four cores.
+- Fixed: a key pressed right after a window closed could be lost.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a
