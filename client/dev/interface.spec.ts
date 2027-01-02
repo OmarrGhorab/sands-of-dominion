@@ -395,6 +395,64 @@ test("signs in, opens a room, chats and starts an online match", async ({ page, 
   await expect(page.locator(".sod-speed")).toHaveCount(0);
 });
 
+test("shares a castle with a friend, and each of the two has a task", async ({ page, open, text }) => {
+  await open("screen=online&signedin");
+  await button(page, text.t("castle.found")).click();
+  const start = button(page, text.t("room.start"));
+  await expect(page.locator(".sod-seats .is-second")).toContainText(text.t("castle.waiting"));
+  await expect(start).toHaveAttribute("aria-disabled", "true");
+  await page.locator(".sod-invite").getByRole("button", { name: "Nura" }).click();
+  await expect(page.locator(".sod-seats .is-second")).toContainText("Nura");
+  await page.getByRole("radio", { name: text.t("office.vizier") }).click();
+  await expect(page.locator(".sod-seats .is-second")).toContainText(text.t("office.general"));
+  expect((await audit(page)).violations).toEqual([]);
+  await start.click();
+
+  const rulers = page.locator(".sod-rulers"), theirs = page.locator(".sod-theirs");
+  await expect(rulers).toContainText(text.t("office.you.vizier"));
+  await page.evaluate(() => { const { model } = window.workbench.hud; model.select(model.ownArmy().map(({ id }) => id)); });
+  await expect(theirs).toHaveText(text.t("office.theirs.general", { name: "Nura" }));
+  await expect(page.locator(".sod-command-row")).toHaveCount(0);
+  await page.mouse.click(620, 300, { button: "right" });
+  await page.keyboard.press("KeyH");
+  await select(page, "barracks");
+  await expect(theirs).toBeVisible();
+  await expect(page.locator(".sod-selection .sod-card, .sod-command-grid button:not(:has([src*=military]))")).toHaveCount(0);
+  await page.keyboard.press("KeyB");
+  await expect(page.locator(".sod-bag .sod-items")).toBeVisible();
+  await expect(page.locator(".sod-bag [role=tablist]").nth(1).getByRole("tab").first()).toHaveText(text.t("category.industry"));
+  await expect(theirs).toHaveCount(0);
+  await page.getByRole("tab", { name: text.t("category.siege") }).click();
+  await expect(theirs).toBeVisible();
+  await expect(page.locator(".sod-reserved > [inert]")).toBeVisible();
+  expect((await audit(page)).violations).toEqual([]);
+  await page.keyboard.press("F1");
+  await page.getByRole("radio", { name: text.t("tax.4") }).click();
+  expect((await sent(page)).map(([command]) => command)).toEqual([Command.setTax]);
+  await page.keyboard.press("Escape");
+
+  // Alone, one person decides everything.
+  await page.evaluate(() => window.workbench.online.depart(true));
+  await expect(rulers).toContainText(text.t("office.away", { name: "Nura" }));
+  await page.evaluate(() => { const { model } = window.workbench.hud; model.select(model.ownArmy().map(({ id }) => id)); });
+  await page.keyboard.press("KeyH");
+  await expect.poll(async () => (await sent(page)).at(-1)?.[0]).toBe(Command.hold);
+  await page.evaluate(() => window.workbench.online.depart(false));
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("office.back.vizier"));
+  await expect(page.locator(".sod-command-row")).toHaveCount(0);
+
+  const leave = text.t("menu.handOver", { name: "Nura" });
+  await page.evaluate(() => { window.workbench.hud.model.clearSelection(); });
+  await page.keyboard.press("Escape");
+  await button(page, leave).click();
+  await expect(page.getByRole("dialog").last()).toContainText(text.t("menu.handOver.info", { name: "Nura" }));
+  await button(page, text.t("cancel")).click();
+  // The last one can only give the realm up.
+  await page.evaluate(() => window.workbench.online.depart(true, true));
+  await expect(rulers).toContainText(text.t("office.left", { name: "Nura" }));
+  await expect(button(page, text.t("menu.surrender"))).toBeVisible();
+});
+
 test("looks for a match, and gives up", async ({ page, open, text }) => {
   await open("screen=online&signedin");
   const card = page.locator(".sod-play-card").filter({ hasText: text.t("mode.free_for_all") });

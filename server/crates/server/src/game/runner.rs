@@ -10,7 +10,7 @@ use crate::{config::MatchConfig, outbox::Outbox};
 use protocol::{
     delta,
     generated::{TICKS_PER_SECOND, command, player, reject, view_header},
-    messages::{EndReason, MatchState, Missing, ServerMessage},
+    messages::{EndReason, MatchState, Missing, Office, ServerMessage},
     view::Layout,
     wire::{ClientFrame, ServerFrame},
 };
@@ -24,6 +24,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use uuid::Uuid;
 
 pub const TICK: Duration = Duration::from_millis(1000 / TICKS_PER_SECOND as u64);
 /// A match this far behind gives up the lost time instead of rushing to catch up.
@@ -34,10 +35,17 @@ const STEWARD_DIFFICULTY: i32 = 2;
 const LOG_EVERY: u32 = TICKS_PER_SECOND;
 const CHECKSUM_EVERY: u32 = 200;
 
+/// Where a person sits: the realm, and the chair in it. A shared castle has two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub slot: u8,
+    pub chair: usize,
+}
+
 pub enum Input {
     Attach {
         conn: u64,
-        slot: Option<u8>,
+        place: Option<Place>,
         out: Outbox,
     },
     Detach {
@@ -48,7 +56,7 @@ pub enum Input {
         frame: ClientFrame,
     },
     Resign {
-        slot: u8,
+        place: Place,
     },
     VotePause {
         slot: u8,
@@ -68,9 +76,18 @@ struct Link {
     number: u32,
 }
 
+struct Chair {
+    user: Uuid,
+    office: Office,
+    link: Option<Link>,
+    /// Left the castle to the partner for good. May keep watching.
+    gone: bool,
+}
+
 struct Seat {
     slot: u8,
-    link: Option<Link>,
+    /// One for each person who rules this realm.
+    chairs: Vec<Chair>,
     /// Since when nobody is connected.
     missing: Option<Instant>,
     /// Surrendered or fallen. May keep watching.
@@ -79,6 +96,33 @@ struct Seat {
     settled: bool,
     /// The simulation rules for this player until they return.
     steward: bool,
+}
+
+impl Seat {
+    fn connected(&self) -> bool {
+        self.chairs.iter().any(|chair| chair.link.is_some() && !chair.gone)
+    }
+
+    fn links(&self) -> impl Iterator<Item = &Link> {
+        self.chairs.iter().filter_map(|chair| chair.link.as_ref())
+    }
+
+    /// Who speaks when this chair gives a command: the realm, and the office unless one person holds both. That is so as
+    /// long as the partner is not there, because a castle without bread or without guards falls within minutes.
+    fn voice(&self, chair: usize) -> u32 {
+        let partner = self
+            .chairs
+            .iter()
+            .enumerate()
+            .any(|(i, other)| i != chair && other.link.is_some() && !other.gone);
+        let office = if partner { self.chairs[chair].office.number() } else { 0 };
+        u32::from(self.slot) | office << 8
+    }
+}
+
+/// Whose view this is, and which of the two people in a shared castle reads it. Each has to hear of everything once.
+fn reader(slot: u8, chair: usize) -> u32 {
+    u32::from(slot) | (chair as u32) << 8
 }
 
 pub struct Runner {
@@ -116,9 +160,15 @@ impl Runner {
         load: Arc<AtomicU32>,
     ) -> Self {
         let humans = setup.info.players.iter().filter(|player| player.user.is_some());
+        let chair = |(i, user), office: Office| Chair {
+            user,
+            office: if i == 0 { office } else { office.other() },
+            link: None,
+            gone: false,
+        };
         let seats = humans.map(|player| Seat {
             slot: player.slot,
-            link: None,
+            chairs: player.people().enumerate().map(|one| chair(one, player.office)).collect(),
             missing: None,
             out: false,
             settled: false,
@@ -242,43 +292,53 @@ impl Runner {
 
     fn handle(&mut self, input: Input) -> Result<Flow> {
         match input {
-            Input::Attach { conn, slot, out } => self.attach(conn, slot, out)?,
+            Input::Attach { conn, place, out } => self.attach(conn, place, out)?,
             Input::Detach { conn } => {
                 self.watchers.retain(|watcher| watcher.conn != conn);
-                if let Some(seat) = self
-                    .seats
-                    .iter_mut()
-                    .find(|seat| seat.link.as_ref().is_some_and(|l| l.conn == conn))
-                {
-                    seat.link = None;
-                    self.votes.remove(&seat.slot);
+                if let Some((seat, chair)) = self.seated(conn) {
+                    let seat = &mut self.seats[seat];
+                    seat.chairs[chair].link = None;
+                    if !seat.connected() {
+                        self.votes.remove(&seat.slot);
+                    }
                     self.announce();
                 }
             }
             Input::Frame { conn, frame } => self.frame(conn, frame)?,
-            Input::Resign { slot } => self.surrender(slot)?,
+            Input::Resign { place } => self.resign(place)?,
             Input::VotePause { slot, pause } => self.vote(slot, pause),
             Input::Shutdown => return Ok(Flow::Stop),
         }
         Ok(Flow::Continue)
     }
 
-    fn attach(&mut self, conn: u64, slot: Option<u8>, out: Outbox) -> Result<()> {
-        if let Some(slot) = slot {
+    /// The seat and the chair of a connection.
+    fn seated(&self, conn: u64) -> Option<(usize, usize)> {
+        let mine = |chair: &Chair| chair.link.as_ref().is_some_and(|link| link.conn == conn);
+        let find = |(i, seat): (usize, &Seat)| Some((i, seat.chairs.iter().position(mine)?));
+        self.seats.iter().enumerate().find_map(find)
+    }
+
+    fn attach(&mut self, conn: u64, place: Option<Place>, out: Outbox) -> Result<()> {
+        if let Some(Place { slot, .. }) = place {
             self.set_steward(slot, false)?;
         }
         let mut info = self.setup.info.clone();
-        info.you = slot;
-        let delay = if slot.is_some() {
+        info.you = place.map(|place| place.slot);
+        let delay = if place.is_some() {
             0
         } else {
             self.config.spectator_delay.as_secs() as u32
         };
         out.json(&ServerMessage::MatchJoined { info, delay });
-        match slot.and_then(|slot| self.seats.iter_mut().find(|seat| seat.slot == slot)) {
-            Some(seat) => {
-                seat.missing = None;
-                seat.link = Some(Link {
+        let seat = place.and_then(|Place { slot, chair }| {
+            let seat = self.seats.iter_mut().find(|seat| seat.slot == slot)?;
+            seat.missing = None;
+            seat.chairs.get_mut(chair)
+        });
+        match seat {
+            Some(chair) => {
+                chair.link = Some(Link {
                     conn,
                     out,
                     pace: Pace::new(self.config.view_rate, Instant::now()),
@@ -295,24 +355,33 @@ impl Runner {
     fn frame(&mut self, conn: u64, frame: ClientFrame) -> Result<()> {
         let now = Instant::now();
         let running = self.loading.is_none() && self.paused.is_none();
-        let seat = self
-            .seats
-            .iter_mut()
-            .find(|seat| seat.link.as_ref().is_some_and(|link| link.conn == conn));
-        let Some((seat, link)) = seat.and_then(|seat| Some((seat.slot, seat.link.as_mut()?))) else {
+        let Some((at, chair)) = self.seated(conn) else {
             if let (ClientFrame::Ack { view }, Some(watcher)) = (frame, self.watchers.iter_mut().find(|w| w.conn == conn)) {
                 watcher.pace.acknowledged(view, now);
             }
             return Ok(());
         };
-        let player = u32::from(seat);
+        let voice = self.seats[at].voice(chair);
+        let slot = self.seats[at].slot;
+        let Chair {
+            link: Some(link), gone, ..
+        } = &mut self.seats[at].chairs[chair]
+        else {
+            return Ok(());
+        };
+        let player = u32::from(slot);
         match frame {
             ClientFrame::Ack { view } => link.pace.acknowledged(view, now),
             ClientFrame::Commands { seq, commands } => {
                 for (i, words) in commands.into_iter().enumerate() {
-                    let code = if running {
-                        let code = self.sim.command(player, &words)?;
-                        self.recorder.command(self.tick, seat, words);
+                    let code = if *gone {
+                        reject::DEFEATED as u32
+                    } else if running {
+                        let code = self.sim.command(voice, &words)?;
+                        // A replay knows no offices. There this command would be obeyed.
+                        if code != reject::OTHER_OFFICE as u32 {
+                            self.recorder.command(self.tick, slot, words);
+                        }
                         code
                     } else {
                         reject::NOT_AVAILABLE as u32
@@ -339,6 +408,20 @@ impl Runner {
             // Answered by the socket itself.
             ClientFrame::Ping { .. } => {}
         }
+        Ok(())
+    }
+
+    /// Whoever shares a castle leaves it to the partner. The last one gives it up.
+    fn resign(&mut self, place: Place) -> Result<()> {
+        let Some(seat) = self.seats.iter_mut().find(|seat| seat.slot == place.slot) else {
+            return Ok(());
+        };
+        let others = seat.chairs.iter().enumerate();
+        if others.filter(|(i, other)| *i != place.chair && !other.gone).count() == 0 {
+            return self.surrender(place.slot);
+        }
+        seat.chairs[place.chair].gone = true;
+        self.announce();
         Ok(())
     }
 
@@ -375,7 +458,7 @@ impl Runner {
         let may = self
             .seats
             .iter()
-            .any(|seat| seat.slot == slot && seat.link.is_some() && !seat.out);
+            .any(|seat| seat.slot == slot && seat.connected() && !seat.out);
         if !may || self.loading.is_some() || pause && self.pause_left.is_zero() {
             return;
         }
@@ -400,13 +483,17 @@ impl Runner {
     }
 
     fn votes_needed(&self) -> usize {
-        self.seats.iter().filter(|seat| seat.link.is_some() && !seat.out).count() / 2 + 1
+        self.seats.iter().filter(|seat| seat.connected() && !seat.out).count() / 2 + 1
     }
 
     /// Deadlines: loading, pausing, and players who do not come back.
     fn keep_order(&mut self, now: Instant) -> Result<()> {
         if let Some(deadline) = self.loading
-            && (now >= deadline || self.seats.iter().all(|seat| seat.link.is_some() || seat.out))
+            && (now >= deadline
+                || self
+                    .seats
+                    .iter()
+                    .all(|seat| seat.out || seat.chairs.iter().all(|chair| chair.gone || chair.link.is_some())))
         {
             self.loading = None;
             self.announce();
@@ -423,7 +510,7 @@ impl Runner {
         for seat in self
             .seats
             .iter_mut()
-            .filter(|seat| seat.link.is_none() && !seat.out && !seat.steward && seat.missing.is_none())
+            .filter(|seat| !seat.connected() && !seat.out && !seat.steward && seat.missing.is_none())
         {
             seat.missing = Some(now);
             changed = true;
@@ -439,7 +526,7 @@ impl Runner {
         let expired: Vec<_> = expired.map(|seat| seat.slot).collect();
         let forfeits = self.setup.info.ranked
             || self.setup.info.players.len() <= 2
-            || self.seats.iter().all(|seat| seat.link.is_none() || seat.out);
+            || self.seats.iter().all(|seat| !seat.connected() || seat.out);
         for slot in &expired {
             if forfeits {
                 self.surrender(*slot)?;
@@ -453,10 +540,7 @@ impl Runner {
         // Stewards do not play on among themselves once the last player has gone for good. Looking only now and then
         // leaves the simulation time to name the winner when that player has just surrendered.
         if self.tick.is_multiple_of(CHECKSUM_EVERY)
-            && self
-                .seats
-                .iter()
-                .all(|seat| seat.link.is_none() && (seat.out || seat.steward))
+            && self.seats.iter().all(|seat| !seat.connected() && (seat.out || seat.steward))
         {
             let stewards: Vec<_> = self.seats.iter().filter(|seat| seat.steward).map(|seat| seat.slot).collect();
             for slot in stewards {
@@ -499,12 +583,14 @@ impl Runner {
         };
         let mut looked = false;
         for seat in &mut self.seats {
-            let Some(link) = &mut seat.link else { continue };
-            let first = link.base.is_empty();
-            if first || running && link.pace.due(self.tick, floor, now) {
-                let view = link.send(self.sim.as_mut(), seat.slot, now)?;
-                self.winner = view[view_header::WINNER_TEAM];
-                looked = true;
+            for (i, chair) in seat.chairs.iter_mut().enumerate() {
+                let Some(link) = &mut chair.link else { continue };
+                let first = link.base.is_empty();
+                if first || running && link.pace.due(self.tick, floor, now) {
+                    let view = link.send(self.sim.as_mut(), reader(seat.slot, i), now)?;
+                    self.winner = view[view_header::WINNER_TEAM];
+                    looked = true;
+                }
             }
         }
         if !running {
@@ -532,8 +618,9 @@ impl Runner {
         let mut places = Vec::new();
         for seat in self.seats.iter_mut().filter(|seat| !seat.settled) {
             let looked;
-            let view = match &seat.link {
-                Some(link) if !link.base.is_empty() => &link.base,
+            let links = seat.chairs.iter().filter_map(|chair| chair.link.as_ref());
+            let view = match links.into_iter().find(|link| !link.base.is_empty()) {
+                Some(link) => &link.base,
                 // Nobody sees the events that this view consumes.
                 _ if idle => {
                     looked = self.sim.view(seat.slot.into(), false)?;
@@ -602,13 +689,18 @@ impl Runner {
         let missing = self
             .seats
             .iter()
-            .filter(|seat| seat.link.is_none() && !seat.out && !seat.steward)
+            .filter(|seat| !seat.connected() && !seat.out && !seat.steward)
             .map(|seat| Missing {
                 slot: seat.slot,
                 seconds: grace
                     .saturating_sub(seat.missing.map_or(Duration::ZERO, |since| since.elapsed()))
                     .as_secs() as u32,
             });
+        let shared = self.seats.iter().filter(|seat| seat.chairs.len() > 1);
+        let away = shared
+            .flat_map(|seat| &seat.chairs)
+            .filter(|chair| chair.gone || chair.link.is_none());
+        let left = away.clone().filter(|chair| chair.gone);
         let message = ServerMessage::MatchState {
             state: MatchState {
                 loading: self.loading.is_some(),
@@ -616,9 +708,11 @@ impl Runner {
                 votes: self.votes.iter().copied().collect(),
                 votes_needed: self.votes_needed() as u8,
                 missing: missing.collect(),
+                away: away.map(|chair| chair.user).collect(),
+                left: left.map(|chair| chair.user).collect(),
             },
         };
-        let links = self.seats.iter().filter_map(|seat| seat.link.as_ref());
+        let links = self.seats.iter().flat_map(Seat::links);
         links
             .map(|link| &link.out)
             .chain(self.watchers.iter().map(|w| &w.out))
@@ -629,8 +723,10 @@ impl Runner {
     fn ending(&mut self, reason: EndReason) -> Result<Ending> {
         let now = Instant::now();
         for seat in &mut self.seats {
-            if let Some(link) = &mut seat.link {
-                link.send(self.sim.as_mut(), seat.slot, now)?;
+            for (i, chair) in seat.chairs.iter_mut().enumerate() {
+                if let Some(link) = &mut chair.link {
+                    link.send(self.sim.as_mut(), reader(seat.slot, i), now)?;
+                }
             }
         }
         if let Some(reel) = &mut self.reel {
@@ -654,15 +750,15 @@ impl Runner {
         if let Err(error) = self.checkpoint() {
             tracing::error!(id = %self.setup.info.id, error = format!("{error:#}"), "could not save the match on shutdown");
         }
-        let links = self.seats.iter().filter_map(|seat| seat.link.as_ref());
+        let links = self.seats.iter().flat_map(Seat::links);
         links.for_each(|link| link.out.json(&ServerMessage::Restarting));
     }
 }
 
 impl Link {
-    fn send(&mut self, sim: &mut dyn Simulation, slot: u8, now: Instant) -> Result<&[i32]> {
+    fn send(&mut self, sim: &mut dyn Simulation, reader: u32, now: Instant) -> Result<&[i32]> {
         let full = self.base.is_empty();
-        let view = sim.view(slot.into(), full)?;
+        let view = sim.view(reader, full)?;
         let encoding = Instant::now();
         let payload = delta::encode(&self.base, &view)?;
         let frame = ServerFrame::View {

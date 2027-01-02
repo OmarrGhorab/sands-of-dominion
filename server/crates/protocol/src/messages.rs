@@ -1,4 +1,5 @@
 //! JSON messages on the same WebSocket as the binary match frames. The TypeScript types are generated from these.
+use crate::generated::office;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
@@ -135,10 +136,59 @@ pub enum Occupant {
     },
 }
 
+impl Occupant {
+    /// Who sits here, if it is a person.
+    pub fn user(&self) -> Option<Uuid> {
+        match self {
+            Self::Human { user, .. } => Some(*user),
+            _ => None,
+        }
+    }
+
+    fn closed() -> Self {
+        Self::Closed
+    }
+}
+
+/// What one of two people who share a castle decides. The other one has the other office.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Office {
+    /// Food, gold, trade and everything that is built for them.
+    Vizier,
+    /// Soldiers, walls and sieges.
+    #[default]
+    General,
+}
+
+impl Office {
+    pub fn other(self) -> Self {
+        match self {
+            Self::Vizier => Self::General,
+            Self::General => Self::Vizier,
+        }
+    }
+
+    /// As the simulation counts them.
+    pub fn number(self) -> u32 {
+        (match self {
+            Self::Vizier => office::VIZIER,
+            Self::General => office::GENERAL,
+        }) as u32
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "messages.ts")]
 pub struct Slot {
     pub occupant: Occupant,
+    /// Rules the castle together with the person in `occupant`. Closed unless the castle is shared, and never a computer.
+    #[serde(default = "Occupant::closed")]
+    pub partner: Occupant,
+    /// Of the person in `occupant`. Means nothing unless the castle is shared.
+    #[serde(default)]
+    pub office: Office,
     pub team: u8,
     pub color: u8,
 }
@@ -172,10 +222,23 @@ pub struct MatchPlayer {
     pub user: Option<Uuid>,
     pub name: String,
     pub look: Look,
+    /// Rules the same castle as `user`, with the other office.
+    #[serde(default)]
+    pub partner: Option<Person>,
+    /// Of `user`. Means nothing without a partner.
+    #[serde(default)]
+    pub office: Office,
     pub team: u8,
     pub color: u8,
     pub personality: u8,
     pub difficulty: u8,
+}
+
+impl MatchPlayer {
+    /// Everyone who rules this realm, the one it belongs to first.
+    pub fn people(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.user.into_iter().chain(self.partner.iter().map(|partner| partner.id))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -289,6 +352,10 @@ pub struct MatchState {
     pub votes_needed: u8,
     /// Players who have no connection, with the seconds until they forfeit.
     pub missing: Vec<Missing>,
+    /// People who share a castle and are not there. The other one holds both offices until they return.
+    pub away: Vec<Uuid>,
+    /// Those of them who have left the castle to the other one for good.
+    pub left: Vec<Uuid>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -347,7 +414,7 @@ pub enum ClientMessage {
         slot: u8,
         occupant: Occupant,
     },
-    /// Moves to an open slot, also from the spectators.
+    /// Moves to an open slot or to the open second place of a castle, also from the spectators.
     TakeSlot {
         slot: u8,
     },
@@ -356,6 +423,14 @@ pub enum ClientMessage {
         slot: u8,
         team: u8,
         color: u8,
+    },
+    /// Opens or closes the second place in your own castle.
+    ShareCastle {
+        shared: bool,
+    },
+    /// Takes an office in the castle you share. Your partner gets the other one.
+    SetOffice {
+        office: Office,
     },
     Ready {
         ready: bool,
@@ -380,6 +455,7 @@ pub enum ClientMessage {
     JoinMatch {
         id: Uuid,
     },
+    /// Whoever shares a castle leaves it to the partner. Anybody else surrenders.
     Resign,
     /// Stop receiving views. A player who leaves must return in time or forfeits.
     LeaveMatch,

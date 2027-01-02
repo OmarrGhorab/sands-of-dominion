@@ -139,7 +139,7 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     await guest.online.sendChat("salam");
     await until("chat", () => host.online.chat.value.some(({ text }) => text === "salam"));
     await guest.online.setReady(true);
-    await until("ready", () => host.online.room.value?.seatList.every(({ ready }) => ready));
+    await until("ready", () => host.online.room.value?.seatList.every(({ player }) => player?.ready));
     await host.online.startMatch();
 
     await until("views", () => host.views.length > 10 && guest.views.length > 10);

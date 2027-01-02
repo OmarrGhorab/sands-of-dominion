@@ -42,10 +42,18 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `sod_view_bound(world) -> u32` | Buffer size that always fits `sod_view` |
 | `sod_inspect(world, viewer, building: u32, out: mut [i32]) -> u32` | `Inspect` record for an own building, 0 words otherwise |
 | `sod_check_build(world, player, kind, x, y, rotation: u32) -> u32` | `Reject` code for a placement preview |
+| `sod_castle_bound(world) -> u32`, `sod_castle(world, player: u32, out: mut [i32]) -> u32` | One player's castle and soldiers as they stand: a `CastleHeader`, then its `CastleBuilding` and `CastleUnit` records |
 | `sod_save(world) -> u32`, `sod_save_read(world, out: mut [u8]) -> u32` | Prepare a JSON save and its length, then copy it out |
 | `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version |
 | `sod_checksum(world) -> u64` | Hash of all game state |
 | `sod_world_free(world) -> bool` | Releases |
+
+### Two rulers of one realm
+
+Two people may share a realm ([0125](decisions/0125-two-rulers-one-castle.md)). `sod_command` takes `player | office << 8`. Office 1 is
+the vizier, 2 the general, 0 both. An order of the other office is refused with `other_office`. `sod_view` takes
+`viewer | reader << 8`, reader 0 or 1, and keeps for each what it has told. The world itself does not know who shares what.
+`offices` in `interface.json` lists which commands and kinds of buildings belong to whom. Commands in `by_building` follow the building.
 
 ### World config
 
@@ -58,6 +66,16 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | 2 | The reckoning, see below |
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
+| 1024 | A siege, see below |
+
+### Sieges
+
+With mode 1024 nobody is given a keep or a guard, and there are no free villages and towers: the opening `edit` commands put
+everything in place. Whoever gets a keep defends it. Everybody else is an army in the field: it has no economy, lives on what
+it brought, falls back to where its first men were put, and is beaten when its last soldier falls. Nobody makes peace. A
+castle whose keep falls stays as it is and changes its flag, and `sod_castle` reads it, damage and all, so that the next world
+can begin with it. A computer lord gathers his army, lets the engines open the walls while the soldiers wait out of reach, and
+then goes for the keep. See [the decision](decisions/0110-castles-outlive-a-match.md).
 
 ### Starts
 
@@ -122,8 +140,8 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | Operation | b | c | d |
 |---|---|---|---|
 | 0 tile | x, y | terrain \| height << 8 | feature \| amount << 8 |
-| 1 building | kind \| owner << 8 \| rotation << 16 | x, y | |
-| 2 units | kind \| owner << 8 \| count << 16 | x, y | |
+| 1 building | kind \| owner << 8 \| rotation << 16 | x, y | health in percent, 0 is whole; + 256 upgraded; + 512 it stood here before, so only water, cliffs and buildings refuse it |
+| 2 units | kind \| owner << 8 \| count << 16 | x, y | 1: on top of the structure on exactly this tile |
 | 3 stock | good | amount | player |
 | 4 objective | `objectives` index | good or building | amount |
 | 5 play | | | |

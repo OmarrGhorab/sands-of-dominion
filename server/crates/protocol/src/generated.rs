@@ -61,6 +61,7 @@ pub mod reject {
     pub const DEFEATED: i32 = 18;
     pub const NEEDS_BUILDING: i32 = 19;
     pub const ALREADY_DONE: i32 = 20;
+    pub const OTHER_OFFICE: i32 = 21;
 }
 
 pub mod event_kind {
@@ -112,6 +113,12 @@ pub mod controller {
     pub const NONE: i32 = 0;
     pub const HUMAN: i32 = 1;
     pub const COMPUTER: i32 = 2;
+}
+
+pub mod office {
+    pub const BOTH: i32 = 0;
+    pub const VIZIER: i32 = 1;
+    pub const GENERAL: i32 = 2;
 }
 
 pub mod view_header {
@@ -273,4 +280,42 @@ pub mod inspect {
     pub const STOCK: usize = 16;
     pub const GARRISON: usize = 37;
     pub const STATUS: usize = 38;
+}
+
+pub mod castle_header {
+    pub const WORDS: usize = 30;
+    pub const SIZE: usize = 0;
+    pub const MAP: usize = 1;
+    pub const TICK: usize = 2;
+    pub const WINNER_TEAM: usize = 3;
+    pub const PLAYER: usize = 4;
+    pub const TEAM: usize = 4;
+    pub const ALIVE: usize = 4;
+    pub const HAS_KEEP: usize = 4;
+    pub const X: usize = 5;
+    pub const Y: usize = 5;
+    pub const PEOPLE: usize = 6;
+    pub const BUILDINGS: usize = 7;
+    pub const UNITS: usize = 8;
+    pub const GOODS: usize = 9;
+}
+
+pub mod castle_building {
+    pub const WORDS: usize = 2;
+    pub const KIND: usize = 0;
+    pub const ROTATION: usize = 0;
+    pub const HEALTH: usize = 0;
+    pub const LEVEL: usize = 0;
+    pub const X: usize = 1;
+    pub const Y: usize = 1;
+}
+
+pub mod castle_unit {
+    pub const WORDS: usize = 2;
+    pub const KIND: usize = 0;
+    pub const HEALTH: usize = 0;
+    pub const LEVEL: usize = 0;
+    pub const ON_WALL: usize = 0;
+    pub const X: usize = 1;
+    pub const Y: usize = 1;
 }

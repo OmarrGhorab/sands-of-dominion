@@ -18,7 +18,7 @@ export type ChangePassword = { current: string, new: string, };
 
 export type Channel = "lobby" | "room" | "team" | "match";
 
-export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
+export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "share_castle", shared: boolean, } | { "type": "set_office", office: Office, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
 
 /**
  * The save itself is uploaded and downloaded as bytes.
@@ -96,7 +96,15 @@ slot: number,
 /**
  * Empty for computer lords.
  */
-user: string | null, name: string, look: Look, team: number, color: number, personality: number, difficulty: number, };
+user: string | null, name: string, look: Look, 
+/**
+ * Rules the same castle as `user`, with the other office.
+ */
+partner: Person | null, 
+/**
+ * Of `user`. Means nothing without a partner.
+ */
+office: Office, team: number, color: number, personality: number, difficulty: number, };
 
 export type MatchResult = { reason: EndReason, winner_team: number | null, ticks: number, players: Array<PlayerResult>, };
 
@@ -112,7 +120,15 @@ votes: Array<number>, votes_needed: number,
 /**
  * Players who have no connection, with the seconds until they forfeit.
  */
-missing: Array<Missing>, };
+missing: Array<Missing>, 
+/**
+ * People who share a castle and are not there. The other one holds both offices until they return.
+ */
+away: Array<string>, 
+/**
+ * Those of them who have left the castle to the other one for good.
+ */
+left: Array<string>, };
 
 export type Missing = { slot: number, seconds: number, };
 
@@ -133,6 +149,11 @@ rating: number,
  * Milliseconds to the server and back.
  */
 latency: number, } | { "kind": "computer", personality: number, difficulty: number, };
+
+/**
+ * What one of two people who share a castle decides. The other one has the other office.
+ */
+export type Office = "vizier" | "general";
 
 export type Outcome = "victory" | "defeat" | "draw";
 
@@ -337,7 +358,15 @@ export type SignIn = {
  */
 login: string, password: string, };
 
-export type Slot = { occupant: Occupant, team: number, color: number, };
+export type Slot = { occupant: Occupant, 
+/**
+ * Rules the castle together with the person in `occupant`. Closed unless the castle is shared, and never a computer.
+ */
+partner: Occupant, 
+/**
+ * Of the person in `occupant`. Means nothing unless the castle is shared.
+ */
+office: Office, team: number, color: number, };
 
 export type Statistics = { matches: number, victories: number, defeats: number, draws: number, kills: number, losses: number, buildings_lost: number, seconds_played: number, };
 

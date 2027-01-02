@@ -2,6 +2,7 @@ import { computed, effect, signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
+import { ZOOM } from "../../game/contract";
 import type { Manner } from "../../audio/speech";
 import { ABI_VERSION, Controller } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
@@ -16,13 +17,14 @@ import { mount } from "../mount";
 import { OnlineBanner } from "../screens/online/Banner";
 import { titleName } from "../screens/online/Honours";
 import { BuildingPanel } from "./BuildingPanel";
-import { CATEGORIES, type BuildCategory } from "./BuildMenu";
+import { categoriesOf, type BuildCategory } from "./BuildMenu";
 import { HINTS } from "./hints";
 import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from "./context";
 import { Happenings, onScreen } from "./happenings";
 import { Notices } from "./notices";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Speech, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
+import { Rulers } from "./Offices";
 import { Bag } from "./Panels";
 import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
@@ -96,7 +98,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
       {panel.value ? <Bag /> : (
         <>
           <Beacons />
-          <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
+          <div class="sod-start"><WorldMap /><Rulers /><Watching /><Shortages /><Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
@@ -122,8 +124,9 @@ export interface HudHandle { readonly model: MatchModel; readonly input: InputCo
  * views from `link` itself. The caller still passes each view to `renderer.update`.
  */
 export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
-  const { link, renderer, settings, localization: text, audio, saves, clock } = options;
+  const { link, renderer, settings, localization: text, audio, saves, clock, castle, online } = options;
   const model = new MatchModel(link);
+  model.office.value = castle?.office;
   const nameOf = (player: PlayerInfo): string => options.humans?.(player.id)?.name ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
   const titleOf = (player: PlayerInfo): string | undefined => (player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
   const notices = new Notices(model, text, audio, nameOf);
@@ -134,7 +137,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const panel: Hud["panel"] = signal(undefined);
   const menu: Hud["menu"] = signal("closed");
   const showPerformance = signal(false);
-  const buildCategory = signal<BuildCategory>("castle");
+  const buildCategory = signal<BuildCategory>(categoriesOf(model)[0]!);
   const hintStep = signal(0);
   const hint = computed(() => (options.tutorial && model.frame.value && settings.signal.value.hints ? HINTS[hintStep.value]?.key : undefined));
   /** Where the bag opens: at the section that was open last. */
@@ -186,7 +189,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       inventory: toggleBag,
       openBuild: () => {
         if (model.spectating) return;
-        if (panel.peek() === "build") { buildCategory.value = CATEGORIES[(CATEGORIES.indexOf(buildCategory.peek()) + 1) % CATEGORIES.length]!; audio.play("tab"); } else togglePanel("build");
+        if (panel.peek() === "build") { const order = categoriesOf(model); buildCategory.value = order[(order.indexOf(buildCategory.peek()) + 1) % order.length]!; audio.play("tab"); } else togglePanel("build");
       },
       demolish: () => { const id = model.selection.peek().building; if (id !== undefined && model.building(id)?.owner === model.viewer) document.querySelector<HTMLElement>(".sod-selection .is-danger")?.click(); },
       jumpToEvent: () => { const place = notices.latest(); if (place) renderer.camera.moveTo(place.x, place.y); },
@@ -198,8 +201,26 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, hintStep, saveGame, toggleBag, nameOf, titleOf };
 
   let savedDay = 0;
+  let state = "here";
   const stops = [
     effect(() => { input.enabled = menu.value === "closed"; }),
+    // The server gives every decision to whoever is left alone in a shared castle.
+    effect(() => {
+      const now = online?.matchState.value;
+      if (!castle || !now || now.loading) return;
+      const { office, partner: { id, name } } = castle;
+      const left = now.left.includes(id), away = now.away.includes(id);
+      const next = left ? "left" : away ? "away" : "here";
+      if (next === state) return;
+      state = next;
+      model.office.value = away ? undefined : office;
+      input.aim(undefined);
+      notices.add({
+        group: "partner", tone: away ? "warning" : "good", icon: "friends", title: () => text.t(left ? "office.left" : away ? "office.away" : "office.back", { name }),
+        detail: () => text.t(left ? "office.left.info" : away ? "office.away.info" : `office.back.${office}`),
+      });
+      audio.play("notify");
+    }),
     // Told from here and not by the panel with the hint, so that it goes on while the bag is open.
     effect(() => { if (hint.value) audio.speaker.tell(hint.value); else audio.speaker.endStory(); }),
     effect(() => {
@@ -210,13 +231,15 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     }),
     effect(() => {
       void model.frame.value;
+      renderer.camera.farthest = model.spectating ? ZOOM.whole : ZOOM.far;
       placement.recheck();
       savedDay ||= model.day;
       if (settings.value.autosave && saves && model.day >= savedDay + AUTOSAVE_DAYS && !model.spectating) { savedDay = model.day; void saveGame(text.t("saves.autoName", { day: model.day }), undefined, "auto"); }
     }),
     effect(() => {
-      const { quality, reducedMotion, colorblind, cameraTilt } = settings.signal.value;
-      renderer.camera.tilt = cameraTilt;
+      const { quality, reducedMotion, colorblind, cameraAngle, freeCamera } = settings.signal.value;
+      renderer.camera.tilt = cameraAngle;
+      if (!freeCamera) renderer.camera.straighten();
       renderer.setQuality(quality);
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);

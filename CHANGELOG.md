@@ -6,6 +6,14 @@ Newest first. The number links to the pull request.
 
 - In Arabic the characters speak Egyptian: soldiers, rulers, the narrator, the tutorial and the missions. What they say is
   written on the screen in the same words.
+- Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
+  button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
+  alone until the other one returns.
+- The view of the classic castle games: a match starts close to the castle, seen corner-on, and the camera stays close. Nothing turns
+  it by accident any more: turning with Q, E and the middle mouse button is a setting, and the middle button moves the land instead.
+- The camera moves as soon as the pointer comes near the edge of the screen, and goes on when it slips out of the window.
+- The land is visible from the start, dimmed where nobody is. Enemies and their buildings stay hidden until somebody sees them. The
+  small map shows the same.
 - The game can be packed into one file that plays with a double-click, without a server: `tools/scripts/pack-game.mjs`.
 - The game speaks. Soldiers answer when they are selected and ordered, each kind in its own voice, rulers greet you, offer peace
   and fall with their own words and face, and a narrator warns of attacks, fires and hunger and tells the tutorial. The missions

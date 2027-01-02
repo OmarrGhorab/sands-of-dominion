@@ -1,4 +1,4 @@
-import type { Overlay } from "../src/game/contract";
+import { ZOOM, type Overlay } from "../src/game/contract";
 import type { Quality } from "../src/game/quality";
 import { BUILDINGS } from "../src/generated/data";
 import { createWorldRenderer, type World } from "../src/renderer";
@@ -30,7 +30,8 @@ const source = query.get("scene") === "battle" || query.get("scene") === "march"
 let tick = 0;
 world.update(source.view(tick));
 world.camera.moveTo(number("x", 63) * 1024, number("y", 61) * 1024, true);
-world.camera.zoomBy(number("zoom", 1));
+world.camera.farthest = ZOOM.whole;
+world.camera.zoomBy(number("zoom", 1) / world.camera.zoom);
 world.camera.rotateBy(number("turn", 0));
 world.setOverlay((query.get("overlay") ?? "none") as Overlay);
 if (query.has("select")) {

@@ -1,26 +1,27 @@
 import { OrthographicCamera, Vector3 } from "three/webgpu";
-import { TILT, type CameraRig } from "../game/contract";
+import { TILT, ZOOM, type CameraRig } from "../game/contract";
 import type { Ground } from "./ground";
-import { clamp, METRES_PER_UNIT, mix } from "./scale";
+import { clamp, METRES_PER_UNIT, mix, TILE } from "./scale";
 
 /** Metres of view height at zoom 1. */
 const VIEW_HEIGHT = 58;
-const MIN_ZOOM = 0.22;
-const MAX_ZOOM = 4;
+/** The middle of the screen stays this far from the end of the land, as a share of the height that is in view. */
+const INSET = 0.35;
 const DISTANCE = 400;
 
-/** An orthographic isometric camera that glides to where it was told to look. */
+/** An orthographic isometric camera that looks across the corners of the tiles and glides to where it was told to look. */
 export class Rig implements CameraRig {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
   reducedMotion = false;
+  farthest: number = ZOOM.far;
   /** Called with each frame's movement, to redo culling only when needed. */
   moved = true;
   /** Set while the whole map is photographed from above: everything counts as in view, and as far away. */
   aloft = false;
   private width = 1;
   private height = 1;
-  private at = { x: 0, z: 0, y: 0, zoom: 1, turn: 0, tilt: TILT.usual as number };
-  private goal = { x: 0, z: 0, zoom: 1, turn: 0, tilt: TILT.usual as number };
+  private at = { x: 0, z: 0, y: 0, zoom: ZOOM.usual as number, turn: 0, tilt: TILT.usual as number };
+  private goal = { x: 0, z: 0, zoom: ZOOM.usual as number, turn: 0, tilt: TILT.usual as number };
   /** Ground point that a zoom keeps under the pointer, with the pointer's offset from the center in pixels. */
   private anchor: { x: number; z: number; dx: number; dy: number } | undefined;
   private ground: Ground | undefined;
@@ -73,7 +74,8 @@ export class Rig implements CameraRig {
       const [x, z] = this.groundOffset(dx, dy, this.at.zoom, this.at.turn);
       this.anchor = { x: this.at.x + x, z: this.at.z + z, dx, dy };
     } else this.anchor = undefined;
-    this.goal.zoom = clamp(this.goal.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    this.goal.zoom = clamp(this.goal.zoom * factor, this.farthest, ZOOM.near);
+    if (!this.anchor) this.bound();
   }
 
   rotateBy(quarterTurns: number): void {
@@ -84,6 +86,11 @@ export class Rig implements CameraRig {
   turnBy(quarterTurns: number): void {
     this.anchor = undefined;
     this.goal.turn += quarterTurns;
+  }
+
+  straighten(): void {
+    this.anchor = undefined;
+    this.goal.turn = Math.round(this.goal.turn / 4) * 4;
   }
 
   advance(seconds: number): void {
@@ -97,7 +104,7 @@ export class Rig implements CameraRig {
       const [x, z] = this.groundOffset(this.anchor.dx, this.anchor.dy, at.zoom, at.turn);
       goal.x = at.x = this.anchor.x - x;
       goal.z = at.z = this.anchor.z - z;
-      this.bound();
+      this.bound(at.zoom);
       at.x = goal.x;
       at.z = goal.z;
       if (at.zoom === goal.zoom) this.anchor = undefined;
@@ -134,7 +141,12 @@ export class Rig implements CameraRig {
     const across = dx * Math.cos(turn) - dz * Math.sin(turn);
     const along = dx * Math.sin(turn) + dz * Math.cos(turn);
     const half = VIEW_HEIGHT / this.at.zoom / 2;
-    return Math.abs(across) < (half * this.width) / this.height + radius && Math.abs(along) < half / this.steepness + radius;
+    if (Math.abs(across) > (half * this.width) / this.height + radius) return false;
+    // Ground above the level that the camera looks at stands higher on the screen, so a hill below the lower edge reaches into view.
+    const shift = 1 / Math.tan((this.at.tilt * Math.PI) / 180);
+    const below = Math.max(0, (this.ground?.highest ?? 0) - this.at.y) * shift;
+    const above = this.at.y * shift;
+    return along < half / this.steepness + radius + below && along > -half / this.steepness - radius - above;
   }
 
   /** Radius of a circle around the center that holds everything on screen. */
@@ -169,11 +181,12 @@ export class Rig implements CameraRig {
     return [across * Math.cos(a) + along * Math.sin(a), -across * Math.sin(a) + along * Math.cos(a)];
   }
 
-  private bound(): void {
+  private bound(zoom = this.goal.zoom): void {
     if (!this.ground) return;
-    const edge = this.ground.size * 2;
-    this.goal.x = clamp(this.goal.x, 0, edge);
-    this.goal.z = clamp(this.goal.z, 0, edge);
+    const edge = this.ground.size * TILE;
+    const inset = Math.min(edge / 2, (VIEW_HEIGHT / zoom) * INSET);
+    this.goal.x = clamp(this.goal.x, inset, edge - inset);
+    this.goal.z = clamp(this.goal.z, inset, edge - inset);
   }
 
   private place(): void {

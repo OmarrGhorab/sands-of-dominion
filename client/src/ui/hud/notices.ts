@@ -131,6 +131,6 @@ export class Notices {
 
 const REJECT_KEYS: readonly MessageKey[] = [
   "reject.ok", "reject.unknown", "reject.notYours", "reject.noTarget", "reject.offMap", "reject.terrain", "reject.occupied", "reject.tooExpensive", "reject.limit", "reject.fertile", "reject.shore",
-  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done",
+  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office",
 ];
 export const rejectKey = (reason: Reject): MessageKey => REJECT_KEYS[reason] ?? "reject.unknown";

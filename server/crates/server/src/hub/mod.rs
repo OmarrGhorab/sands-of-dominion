@@ -6,14 +6,15 @@ pub mod room;
 
 use crate::{
     error::{ErrorCode, Failure, Result},
-    game::{Handle, Input, Setup, settlement::Settlement},
+    game::{Handle, Input, Place, Setup, settlement::Settlement},
     outbox::{CLOSE_REFUSED, CLOSE_RESTART, Outbox},
     social::Circle,
 };
 use protocol::{
     api::{FriendState, LiveMatch, RoomSummary},
     messages::{
-        Channel, ClientMessage, LeftReason, Look, MatchInfo, MatchResult, Mode, Occupant, Person, Presence, Room, ServerMessage,
+        Channel, ClientMessage, LeftReason, Look, MatchInfo, MatchPlayer, MatchResult, Mode, Occupant, Person, Presence, Room,
+        ServerMessage,
     },
     wire::ClientFrame,
 };
@@ -96,18 +97,24 @@ struct Live {
 }
 
 impl Live {
-    fn slot(&self, user: Uuid) -> Option<u8> {
-        self.setup
-            .info
-            .players
-            .iter()
-            .find(|player| player.user == Some(user))
-            .map(|player| player.slot)
+    fn place(&self, user: Uuid) -> Option<Place> {
+        let find = |player: &MatchPlayer| {
+            let chair = player.people().position(|person| person == user)?;
+            Some(Place {
+                slot: player.slot,
+                chair,
+            })
+        };
+        self.setup.info.players.iter().find_map(find)
+    }
+
+    fn people(&self) -> Vec<Uuid> {
+        self.setup.info.players.iter().flat_map(MatchPlayer::people).collect()
     }
 
     fn info_for(&self, user: Uuid) -> MatchInfo {
         MatchInfo {
-            you: self.slot(user),
+            you: self.place(user).map(|place| place.slot),
             ..self.setup.info.clone()
         }
     }
@@ -281,8 +288,9 @@ impl Hub {
         let listed = state.rooms.values().filter(|room| room.settings.public);
         let mut rooms: Vec<RoomSummary> = listed
             .map(|room| {
-                let count = |test: fn(&Occupant) -> bool| room.slots.iter().filter(|slot| test(&slot.occupant)).count() as u8;
-                let host = room.slots.iter().find_map(|slot| match &slot.occupant {
+                let (players, slots) = room::places(room);
+                let seats = room.slots.iter().flat_map(|slot| [&slot.occupant, &slot.partner]);
+                let host = seats.into_iter().find_map(|seat| match seat {
                     Occupant::Human { user, name, .. } if *user == room.host => Some(name.clone()),
                     _ => None,
                 });
@@ -295,8 +303,8 @@ impl Hub {
                     playing: room.playing.is_some(),
                     map: room.settings.map,
                     size: room.settings.size,
-                    players: count(|o| matches!(o, Occupant::Human { .. } | Occupant::Computer { .. })),
-                    slots: count(|o| *o != Occupant::Closed),
+                    players: players as u8,
+                    slots: slots as u8,
                     spectators: room.settings.spectators,
                 }
             })
@@ -325,7 +333,8 @@ impl Hub {
                     .players
                     .iter()
                     .filter(|p| p.user.is_some())
-                    .map(|p| p.name.clone())
+                    .flat_map(|p| std::iter::once(&p.name).chain(p.partner.iter().map(|partner| &partner.name)))
+                    .cloned()
                     .collect(),
             })
             .collect();
@@ -373,6 +382,8 @@ impl Hub {
                 state.try_room(user, |room| room::set_slot(room, user, slot, occupant))?;
             }
             ClientMessage::TakeSlot { slot } => state.try_room(user, |room| room::take_slot(room, player, slot))?,
+            ClientMessage::ShareCastle { shared } => state.try_room(user, |room| room::share_castle(room, user, shared))?,
+            ClientMessage::SetOffice { office } => state.try_room(user, |room| room::set_office(room, user, office))?,
             ClientMessage::SetBanner { slot, team, color } => {
                 state.try_room(user, |room| room::set_banner(room, user, slot, team, color))?;
             }
@@ -409,13 +420,13 @@ impl Hub {
             ClientMessage::JoinMatch { id } => state.join_match(user, id)?,
             ClientMessage::LeaveMatch => state.detach(user),
             ClientMessage::Resign => {
-                let (slot, live) = state.fighting(user)?;
-                live.handle.send(Input::Resign { slot });
+                let (place, live) = state.fighting(user)?;
+                live.handle.send(Input::Resign { place });
                 state.match_of.remove(&user);
                 state.refresh_presence(user);
             }
             ClientMessage::VotePause { pause } => {
-                let (slot, live) = state.fighting(user)?;
+                let (Place { slot, .. }, live) = state.fighting(user)?;
                 live.handle.send(Input::VotePause { slot, pause });
             }
             ClientMessage::Hello { .. } | ClientMessage::Chat { .. } | ClientMessage::JoinQueue { .. } => {
@@ -477,14 +488,14 @@ impl Hub {
                 .ok_or_else(|| Failure::not_found("match"))?;
             let live = state.matches.get(&id).ok_or_else(|| Failure::not_found("match"))?;
             // Spectators know more than players, so they have no voice in the match.
-            let slot = live
-                .slot(user)
+            let Place { slot, .. } = live
+                .place(user)
                 .ok_or_else(|| Failure::new(ErrorCode::Forbidden, "spectators cannot chat here"))?;
             let team = live.setup.info.players[usize::from(slot)].team;
             let players = live.setup.info.players.iter();
             players
                 .filter(|p| channel == Channel::Match || p.team == team)
-                .filter_map(|p| p.user)
+                .flat_map(MatchPlayer::people)
                 .collect()
         };
         if state.chat.len() >= REMEMBERED_CHAT {
@@ -529,7 +540,7 @@ impl Hub {
             started: Instant::now(),
             away: HashMap::new(),
         };
-        let players: Vec<Uuid> = setup.info.players.iter().filter_map(|player| player.user).collect();
+        let players = live.people();
         for user in players.iter().chain(&setup.guests) {
             state.queue.leave(*user);
             state.tell(
@@ -555,7 +566,7 @@ impl Hub {
         let Some(live) = state.matches.get(&id) else { return };
         let setup = live.setup.clone();
         let players = setup.info.players.iter().filter(|player| slots.contains(&player.slot));
-        for user in players.filter_map(|player| player.user) {
+        for user in players.flat_map(MatchPlayer::people) {
             state.release(user, id);
         }
         state.tell_settled(&setup, settlements);
@@ -576,7 +587,7 @@ impl Hub {
                 person.attached = None;
             }
         }
-        for user in live.setup.info.players.iter().filter_map(|player| player.user) {
+        for user in live.people() {
             state.release(user, id);
         }
         if let Some(code) = &live.setup.room {
@@ -648,9 +659,9 @@ impl State {
         self.rooms.get(code).ok_or_else(|| Failure::not_found("room"))
     }
 
-    fn fighting(&self, user: Uuid) -> Result<(u8, &Live)> {
+    fn fighting(&self, user: Uuid) -> Result<(Place, &Live)> {
         let live = self.match_of.get(&user).and_then(|id| self.matches.get(id));
-        live.and_then(|live| Some((live.slot(user)?, live)))
+        live.and_then(|live| Some((live.place(user)?, live)))
             .ok_or_else(|| Failure::not_found("match"))
     }
 
@@ -740,8 +751,8 @@ impl State {
     fn join_match(&mut self, user: Uuid, id: Uuid) -> Result<()> {
         let missing = || Failure::not_found("match");
         let live = self.matches.get(&id).ok_or_else(missing)?;
-        let slot = live.slot(user);
-        if slot.is_none() {
+        let place = live.place(user);
+        if place.is_none() {
             let setup = &live.setup;
             let invited = setup.public
                 || setup.guests.contains(&user)
@@ -759,7 +770,7 @@ impl State {
         live.away.remove(&user);
         live.handle.send(Input::Attach {
             conn: person.conn,
-            slot,
+            place,
             out: person.out.clone(),
         });
         Ok(())

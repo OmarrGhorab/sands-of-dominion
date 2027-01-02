@@ -1,11 +1,12 @@
 import type { JSX } from "preact";
 import { UNITS } from "../../generated/data";
-import { Formation } from "../../generated/interface";
+import { Command, Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
 import { FULL, isHolding, type UnitInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
 import { Icon, IconButton, OrderArt, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
 import type { IconName } from "../icons";
+import { Theirs } from "./Offices";
 import { Row } from "./Stores";
 import { useHud } from "./context";
 
@@ -62,7 +63,8 @@ export function UnitPanel(): JSX.Element | null {
   return (
     <div class="sod-selection">
       {units.length === 1 ? <UnitDetails unit={units[0]!} /> : <ScrollArea horizontal class="sod-unit-cards">{[...kinds].sort(([a], [b]) => a - b).map(([kind, list]) => <UnitCard key={kind} kind={kind} units={list} />)}</ScrollArea>}
-      {own && (
+      {own && <Theirs command={Command.move} />}
+      {own && model.may(Command.move) && (
         <div class="sod-commands">
           <div class="sod-command-row" role="group" aria-label={text.t("units.orders")}>
             {ORDERS.map((action) => <IconButton key={action} icon={<OrderArt order={action === "regroup" ? "rally" : action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}

@@ -125,8 +125,8 @@ export function Performance(): JSX.Element | null {
 }
 
 export function PauseMenu(): JSX.Element | null {
-  const { menu, clock, saves, online, model, orders, saveGame, onQuit, onRestart, localization: text } = useHud();
-  const [confirm, setConfirm] = useState<"quit" | "restart" | "surrender">();
+  const { menu, clock, saves, online, model, orders, castle, saveGame, onQuit, onRestart, localization: text } = useHud();
+  const [confirm, setConfirm] = useState<"quit" | "restart" | "surrender" | "handOver">();
   const view = menu.value;
   const close = (): void => { menu.value = "closed"; };
   const back = (): void => { menu.value = "pause"; };
@@ -143,9 +143,12 @@ export function PauseMenu(): JSX.Element | null {
   if (view === "settings") return <Dialog key={view} size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
   if ((view === "save" || view === "load") && saves) return <Dialog key={view} size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
   if (confirm) {
-    const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); } }[confirm];
-    return <Dialog key={confirm} size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
+    const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); }, handOver: () => void orders.send(commands.surrender()).then(onQuit) }[confirm];
+    const name = castle?.partner.name ?? "";
+    return <Dialog key={confirm} size="small" icon="warning" title={text.t(`menu.${confirm}`, { name })} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`, { name })}</Button></>}><p>{text.t(`menu.${confirm}.info`, { name })}</p></Dialog>;
   }
+  // The realm goes on with the other ruler. Only the last one can give it up.
+  const shared = castle && !online?.matchState.value?.left.includes(castle.partner.id);
   return (
     <Dialog key="menu" size="small" icon={clock ? "paused" : "settings"} title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
       <div class="sod-menu-list">
@@ -154,7 +157,7 @@ export function PauseMenu(): JSX.Element | null {
         <Button size="large" icon="settings" onClick={() => { menu.value = "settings"; }}>{text.t("menu.settings")}</Button>
         {onRestart && <Button size="large" icon="restart" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
         {online && !model.spectating && !online.matchState.value?.loading && <Button size="large" icon="paused" disabled={online.matchState.value?.votes.includes(model.viewer)} onClick={() => { void online.votePause(!online.matchState.peek()?.paused); close(); }}>{text.t(online.matchState.value?.paused ? "match.resume" : "match.pause")}</Button>}
-        {online && !model.spectating && <Button size="large" icon="surrender" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>}
+        {online && !model.spectating && (shared ? <Button size="large" icon="friends" onClick={() => setConfirm("handOver")}>{text.t("menu.handOver", { name: castle!.partner.name })}</Button> : <Button size="large" icon="surrender" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>)}
         <Button size="large" icon="leave" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
       </div>
     </Dialog>
@@ -214,9 +217,9 @@ export function Results(): JSX.Element | null {
 }
 
 export function MatchChat(): JSX.Element | null {
-  const { online, model, localization: text } = useHud();
+  const { online, model, castle, localization: text } = useHud();
   const [open, setOpen] = useState(false);
-  const [allies, setAllies] = useState(false);
+  const [allies, setAllies] = useState(!!castle);
   const [read, setRead] = useState(0);
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLLIElement>(null);
@@ -226,7 +229,7 @@ export function MatchChat(): JSX.Element | null {
   if (!online) return null;
   const players = model.players();
   const team = players.find(({ id }) => id === model.viewer)?.team;
-  const hasAllies = players.some((player) => player.id !== model.viewer && player.team === team && player.controller === Controller.human);
+  const hasAllies = !!castle || players.some((player) => player.id !== model.viewer && player.team === team && player.controller === Controller.human);
   const send = (): void => { if (draft.trim()) { void online.sendChat(draft.trim(), allies && hasAllies); setDraft(""); } };
   return (
     <div class="sod-chat">

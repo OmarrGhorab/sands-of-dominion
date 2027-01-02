@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { records, View } from "../game/view";
-import { Command, Controller, PlayerRecord, Reject, UnitRecord } from "../generated/interface";
+import { CastleBuildingRecord, CastleHeaderRecord, CastleUnitRecord, Command, Controller, PlayerRecord, Reject, UnitRecord } from "../generated/interface";
 import { configWords, tutorialSetup } from "../ui/screens/skirmish";
 import { Simulation } from "./module";
 
@@ -45,6 +45,14 @@ test("a save continues exactly like the original", async () => {
   copy.step(600);
   expect(copy.checksum()).toBe(original.checksum());
   await expect(Simulation.load(wasm, new TextEncoder().encode("{}"))).rejects.toThrow("damaged");
+});
+
+test("reads one player's castle and soldiers", async () => {
+  const castle = (await Simulation.create(wasm, CONFIG)).castle(1);
+  const buildings = CastleHeaderRecord.buildings(castle, 0);
+  const units = CastleHeaderRecord.units(castle, 0);
+  expect([CastleHeaderRecord.player(castle, 0), CastleHeaderRecord.size(castle, 0), CastleHeaderRecord.hasKeep(castle, 0), buildings, units]).toEqual([1, 96, 1, 1, 10]);
+  expect(castle).toHaveLength(CastleHeaderRecord.words + buildings * CastleBuildingRecord.words + units * CastleUnitRecord.words);
 });
 
 test("the setups the menu makes are accepted", async () => {

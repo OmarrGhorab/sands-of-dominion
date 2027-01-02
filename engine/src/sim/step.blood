@@ -27,7 +27,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
     let w = World {
         version: SAVE_VERSION, tick: 0, rng: Rng.new(seed), size, map, no_fog: config[6] != 0, editing: config[7] & MODE_EDIT != 0
         weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
-        reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }
+        reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }, siege: config[7] & MODE_SIEGE != 0
         claims: [Claim { open: config[7] & MODE_LAND != 0, team: 255, until: 0 }, Claim { open: config[7] & MODE_RICHES != 0, team: 255, until: 0 }], outposts: []
         players: [], minds: [], goals: []
         goods: Vec.filled<i32>(players * ix(GOODS), 0), income: Vec.filled<i32>(players * ix(GOODS), 0), flow: Vec.filled<i32>(players * ix(GOODS), 0)
@@ -55,8 +55,10 @@ pub fn World.create(config: [i32]) -> Option<World> {
     w.rebuild()
     w.generate(seed, n)
     w.rebuild()
-    w.place_neutrals(n)
-    for p in 0..n { if w.players[ix(p)].alive && !w.nomad(p) { w.settle(p, percent) } }
+    if !w.siege {
+        w.place_neutrals(n)
+        for p in 0..n { if w.players[ix(p)].alive && !w.nomad(p) { w.settle(p, percent) } }
+    }
     if map == MAPKIND_SHOWCASE { w.showcase() }
     w.rebuild()
     for p in 0..MAX_PLAYERS { w.look(p); w.take_census(p) }
@@ -128,8 +130,7 @@ pub fn World.look(mut w: World, p: i32) {
     for s in 0..w.units.len() {
         let u = w.units[s]
         if !u.live || u.owner != p { continue }
-        let r = UNIT[ix(u.kind)].vision + if u.top { 2 } else { 0 }
-        if w.weather == WEATHER_SANDSTORM { r = max(4, r * 7 / 10) }
+        let r = w.eyes(UNIT[ix(u.kind)].vision + if u.top { 2 } else { 0 }, false)
         let t = w.tile_of(u.x, u.y)
         if w.cache.stamp[ix(t)] >= round + r && w.cache.stamp[ix(t)] < round + 64 { continue }
         w.cache.stamp[ix(t)] = round + r
@@ -137,7 +138,7 @@ pub fn World.look(mut w: World, p: i32) {
     }
     for s in 0..w.buildings.len() {
         let b = w.buildings[s]
-        if b.live && b.owner == p { w.light(b.x + b.wide() / 2, b.y + b.deep() / 2, if b.done { BUILDING[ix(b.kind)].vision } else { 3 }, mask) }
+        if b.live && b.owner == p { w.light(b.x + b.wide() / 2, b.y + b.deep() / 2, if b.done { w.eyes(BUILDING[ix(b.kind)].vision, true) } else { 3 }, mask) }
     }
     // Remember the structures in sight and drop memories that turned out wrong.
     for s in 0..w.buildings.len().to_i32() {
@@ -192,6 +193,7 @@ pub fn World.defeat(mut w: World, p: i32, struck: bool) {
     if !w.stands(side) { w.take_place(side, w.sides_left() + 1) }
     w.tell(EVERYONE, EVENTKIND_PLAYER_DEFEATED, p, victor, w.players[ix(p)].start_x * TILE, w.players[ix(p)].start_y * TILE, if struck { 1 } else { 0 })
     for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p { w.remove_unit(s) } }
+    if w.siege { w.hand_over(p, victor) }
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
         if !b.live || b.owner != p { continue }
@@ -263,7 +265,7 @@ priv fn World.reckon(mut w: World) {
 }
 
 pub fn World.judge_victory(mut w: World) {
-    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && !w.nomad(p) && w.find_building(w.players[ix(p)].keep) < 0 { w.defeat(p, false); return } }
+    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && !w.nomad(p) && w.broken(p) { w.defeat(p, false); return } }
     if w.winner != 255 { return }
     let sides: i32 = 0
     let started: i32 = 0
