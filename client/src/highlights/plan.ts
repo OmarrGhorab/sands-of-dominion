@@ -121,7 +121,7 @@ const STEP = 10;
 /** Degrees that a camera may stand higher than wished to see over a wall, and what that costs. */
 const LIFTS = [[0, 0], [7, 0.8], [15, 2], [26, 4], [40, 7]] as const;
 /** Where a cut is checked, as shares of it. */
-const CHECKS = [0, 0.35, 0.7, 1];
+const CHECKS = [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1];
 /** Width of the picture against its height. */
 const UPRIGHT = 9 / 16;
 const between = ([from, to]: readonly [number, number], share: number): number => from + (to - from) * share;
@@ -238,18 +238,21 @@ function place(cut: Cut, subject: Subject, move: Move, land: Land, { facing, sun
   for (let azimuth = 0; azimuth < 360; azimuth += STEP) {
     const wish = Math.min(...move.stand.map((angle) => apart(facing + angle, azimuth))) / 45;
     // Light from the side shows shapes, light from behind the camera flattens them, and against the light they are black.
-    const light = apart(azimuth, sun) < 50 ? 0.8 : apart(azimuth, sun) > 125 ? 2 : 0;
+    const light = apart(azimuth, sun) < 50 ? 1 : apart(azimuth, sun) > 125 ? 5 : 0;
     // Two cuts from the same side look like one that stumbles.
-    const same = last !== undefined && apart(azimuth, last) < 40 ? 3 : 0;
+    const same = last !== undefined && apart(azimuth, last) < 40 ? 5 : 0;
     for (const [lift, price] of LIFTS) {
       let cost = wish + light + same + price;
-      let seen = 0;
+      let [seen, worst] = [0, 0];
       for (const scene of scenes) {
         if (cost >= best.cost) break;
         const found = faults(pose(azimuth, lift, scene.share, floor), subject.radius, scene, land, edge, heart);
         cost += found.cost / scenes.length;
         seen += found.seen / scenes.length;
+        worst = Math.max(worst, found.cost);
       }
+      // A roof that passes the lens for a second spoils the cut, however good the rest of it is.
+      cost += worst;
       if (cost < best.cost) best = { cost, azimuth, lift, seen };
     }
   }
