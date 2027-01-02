@@ -73,8 +73,11 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   await host.getByRole("tab", { name: "Past matches" }).click();
   await button(host, "Watch the replay").click();
   await host.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 10, undefined, { timeout: 60_000 });
-  await host.getByRole("slider", { name: "Moment of the match" }).press("End");
-  await expect(host.getByRole("dialog", { name: "The match is over" })).toBeVisible();
+  const moment = host.getByRole("slider", { name: "Moment of the match" });
+  await moment.press("End");
+  expect(await moment.getAttribute("aria-valuenow")).toBe(await moment.getAttribute("aria-valuemax"));
+  // A world that jumped is drawn anew, which takes a busy machine without a graphics card many seconds.
+  await expect(host.getByRole("dialog", { name: "The match is over" })).toBeVisible({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 

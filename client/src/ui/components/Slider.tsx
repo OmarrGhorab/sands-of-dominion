@@ -21,7 +21,8 @@ export function Slider({ label, value, min, max, step, format, onChange, notches
   const track = useRef<HTMLDivElement>(null);
   const rtl = localization.direction.value === "rtl";
   const set = (next: number): void => {
-    const snapped = Math.min(max, Math.max(min, Math.round((next - min) / step) * step + min));
+    // The end may lie between two steps, and must still be within reach.
+    const snapped = next >= max ? max : Math.min(max, Math.max(min, Math.round((next - min) / step) * step + min));
     const clean = Number(snapped.toFixed(4));
     if (clean === value) return;
     audio.play("tick");

@@ -177,6 +177,12 @@ jobs:
         working-directory: client
       - name: Two browsers play a match against each other
         run: scripts/play-test.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-online
+          path: client/test-results
+          if-no-files-found: ignore
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-audit }
       - name: No known vulnerabilities in the dependencies
