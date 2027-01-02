@@ -130,13 +130,13 @@ pub fn World.lay_low(mut w: World, fallen: i32, victor: i32) {
     w.grudges.feelings[pair(victor, fallen)].triumphs += 1
 }
 
-/// How much nearer an enemy seems for being hated, in tiles, or farther for being liked. A hundred lords with the same enemy
-/// would end every match at once, so the anger counts for less where others are at it already.
+/// How much nearer an enemy seems for being hated, in tiles, or farther for being liked. Only one at a time takes revenge:
+/// three who march together leave nobody a chance.
 pub fn World.spite(w: World, p: i32, enemy: i32) -> i32 {
-    if !w.bears_grudges() { return 0 }
-    let crowd: i32 = 1
-    for o in 0..MAX_PLAYERS { if o != p && w.players[ix(o)].alive && w.minds[ix(o)].attacking && w.minds[ix(o)].enemy == enemy { crowd += 1 } }
-    -w.regard(p, enemy) * w.size / 100 / crowd
+    let regard = w.regard(p, enemy)
+    if regard == 0 { return 0 }
+    for o in 0..MAX_PLAYERS { if regard < 0 && o != p && w.players[ix(o)].alive && w.minds[ix(o)].attacking && w.minds[ix(o)].enemy == enemy { return 0 } }
+    -regard * w.size / 200
 }
 
 /// How many days sooner hatred rides out. Only a skilled ruler can turn anger into speed.
