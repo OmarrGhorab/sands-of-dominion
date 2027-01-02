@@ -115,6 +115,8 @@ pub struct Field {
 @derive(std.Json)
 pub struct World {
     pub version: i32, pub tick: i32, pub rng: Rng, pub size: i32, pub map: i32, pub no_fog: bool, pub editing: bool
+    /// The mode word that the match was made with. Fields with a default are younger than some saves, which then get it.
+    pub options: i32 = 0
     pub weather: i32, pub weather_until: i32, pub season: i32, pub winner: i32, pub next_shot: i32
     /// The tick at which the weakest side falls next, 0 in matches without the reckoning.
     pub reckoning: i32
@@ -172,6 +174,9 @@ impl std.Json for Cache {
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Cache fails { std.json.Bad } { std.json.skip_value_at(bytes, mut at, depth)?; Cache.new() }
     fn absent() -> Cache fails { std.json.Bad } { Cache.new() }
 }
+
+/// Was the match made with this MODE?
+pub fn World.plays(w: World, mode: i32) -> bool { w.options & mode != 0 }
 
 // ── Tiles ──────────────────────────────────────────────────────────────────────────────────────
 @inline

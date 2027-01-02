@@ -28,7 +28,7 @@ and `server/crates/protocol/src/generated.rs`. Never edit those by hand. An id i
 - A building's `x, y` is its north-west tile. Rotation is in quarter turns; odd rotations swap width and height.
 - Ids pack a slot in the low 16 bits and a generation above it, so a dead unit's id never returns to life.
 
-## Exports (ABI 2)
+## Exports
 
 All buffers are `i32` words. Every call takes the world handle first. A trap ends the instance: discard it.
 
@@ -43,14 +43,15 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `sod_inspect(world, viewer, building: u32, out: mut [i32]) -> u32` | `Inspect` record for an own building, 0 words otherwise |
 | `sod_check_build(world, player, kind, x, y, rotation: u32) -> u32` | `Reject` code for a placement preview |
 | `sod_save(world) -> u32`, `sod_save_read(world, out: mut [u8]) -> u32` | Prepare a JSON save and its length, then copy it out |
-| `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version |
+| `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version. A field younger than the save gets its declared default, so adding one with a default keeps old saves |
 | `sod_checksum(world) -> u64` | Hash of all game state |
 | `sod_world_free(world) -> bool` | Releases |
 
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
-`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. The mode is a set of bits:
+`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. The mode is a set of bits,
+listed in `modes` and `mechanics` of `shared/schemas/interface.json`:
 
 | Bit | Effect |
 |---|---|
@@ -58,6 +59,12 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | 2 | The reckoning, see below |
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
+| 16 and up | One rule each that a match may have or not (`mechanics`) |
+
+The world keeps the word (`World.options`, asked with `w.plays(MODE_...)`) and every view carries it (`ViewHeader.options`), so
+a host needs nothing else to know what a match plays with. With its bit off a mechanic changes nothing at all, not even a random
+draw: old saves, replays and the pinned checksums rest on that. A line in `mechanics` and the texts `mechanic.<key>.title` and
+`.info` are all that the setup screens, the room settings and the server need. Rated matches and missions have none of them.
 
 ### Starts
 

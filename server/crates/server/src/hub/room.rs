@@ -1,7 +1,7 @@
 //! The rules of one room, without connections or storage.
 use crate::error::{ErrorCode, Failure, Result};
 use protocol::{
-    generated::{controller, map_kind},
+    generated::{controller, map_kind, mode},
     messages::{Look, MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot, Style},
 };
 use uuid::Uuid;
@@ -26,7 +26,8 @@ fn check_settings(settings: &mut RoomSettings) -> Result<()> {
     // The showcase settlement is a demonstration for one player.
     let map = i32::from(settings.map) < map_kind::SHOWCASE;
     let size = (64..=512).contains(&settings.size) && settings.size.is_multiple_of(16);
-    if named && map && size && (10..=1000).contains(&settings.start_scale) {
+    let known = settings.mechanics & !mode::MECHANICS == 0;
+    if named && map && size && known && (10..=1000).contains(&settings.start_scale) {
         Ok(())
     } else {
         Err(Failure::invalid("the room settings are not valid"))
@@ -256,11 +257,6 @@ pub fn set_connected(room: &mut Room, user: Uuid, value: bool) {
     }
 }
 
-/// The bits of the mode word that decide how a match can end besides the fall of every other keep.
-const MODE_RECKONING: i32 = 2;
-const MODE_LAND: i32 = 4;
-const MODE_RICHES: i32 = 8;
-
 /// Words for `sod_world_new`.
 fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
     let seed = settings.seed.unwrap_or_else(rand::random);
@@ -274,14 +270,13 @@ fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
         scale,
         settings.no_fog.into(),
         [
-            (settings.reckoning, MODE_RECKONING),
-            (settings.land, MODE_LAND),
-            (settings.riches, MODE_RICHES),
+            (settings.reckoning, mode::RECKONING),
+            (settings.land, mode::LAND),
+            (settings.riches, mode::RICHES),
         ]
         .into_iter()
         .filter(|(on, _)| *on)
-        .map(|(_, bit)| bit)
-        .sum(),
+        .fold(settings.mechanics, |word, (_, bit)| word | bit),
     ];
     for player in players {
         let control = if player.user.is_some() {
@@ -401,6 +396,8 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
         reckoning: mode == Mode::FreeForAll,
         land: false,
         riches: false,
+        // A rating compares matches that were played by the same rules.
+        mechanics: if ranked { 0 } else { mode::MECHANICS },
         spectators: true,
     };
     Setup {
@@ -455,6 +452,7 @@ pub mod tests {
             reckoning: false,
             land: false,
             riches: false,
+            mechanics: 0,
             spectators: true,
         }
     }
@@ -493,6 +491,11 @@ pub mod tests {
             },
             RoomSettings {
                 map: map_kind::SHOWCASE as u8,
+                ..settings()
+            },
+            // Not a rule that a match may have or not, but the editor.
+            RoomSettings {
+                mechanics: mode::EDIT,
                 ..settings()
             },
             RoomSettings {
@@ -564,7 +567,7 @@ pub mod tests {
     fn everyone_for_themselves_means_no_friends_and_an_end() {
         let setup = |mode, count| matchmade(mode, true, (0..count).map(person).collect());
         let ten = setup(Mode::FreeForAll, 10);
-        assert_eq!((ten.info.size, ten.config[4], ten.config[7]), (320, 10, MODE_RECKONING));
+        assert_eq!((ten.info.size, ten.config[4], ten.config[7]), (320, 10, mode::RECKONING));
         assert_eq!(setup(Mode::OneVsOne, 2).config[7], 0);
     }
 
@@ -578,7 +581,7 @@ pub mod tests {
             },
             &[],
         );
-        assert_eq!(config[7], MODE_LAND + MODE_RICHES);
+        assert_eq!(config[7], mode::LAND + mode::RICHES);
     }
 
     #[test]

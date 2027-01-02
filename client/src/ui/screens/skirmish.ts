@@ -1,4 +1,5 @@
 import { BY_FORCE, modeBits, type Ends } from "../../game/ends.ts";
+import { ALL_MECHANICS } from "../../game/mechanics.ts";
 import { DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data.ts";
 import { Controller, MapKind, MAX_PLAYERS } from "../../generated/interface.ts";
 
@@ -12,6 +13,8 @@ export interface SkirmishSetup extends Ends {
   /** Percent of the normal start goods. */
   startGoods: number;
   fog: boolean;
+  /** Bits of `Mechanic`. */
+  mechanics: number;
   team: number;
   opponents: readonly Opponent[];
 }
@@ -43,7 +46,7 @@ export function configWords(setup: SkirmishSetup, mode = 0): number[] {
   const [low, high] = seedWords(setup.seed);
   const normal = DIFFICULTIES.indexOf("normal");
   return [
-    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, mode | modeBits(setup),
+    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, mode | modeBits(setup) | setup.mechanics,
     Controller.human, setup.team, 0, normal,
     ...setup.opponents.flatMap((one) => [Controller.computer, one.team, one.personality, one.difficulty]),
   ];
@@ -54,9 +57,9 @@ export const isRaider = (personality: number): boolean => NOMADS.includes(PERSON
 export const isSurvival = ({ opponents }: SkirmishSetup): boolean => opponents.length > 0 && opponents.every((one) => isRaider(one.personality));
 
 export function defaultSetup(): SkirmishSetup {
-  return { map: MapKind.riverValley, size: 128, seed: randomSeed(), startGoods: 100, fog: true, ...BY_FORCE, team: 0, opponents: [{ personality: PERSONALITIES.indexOf("falcon"), difficulty: DIFFICULTIES.indexOf("normal"), team: 1 }] };
+  return { map: MapKind.riverValley, size: 128, seed: randomSeed(), startGoods: 100, fog: true, mechanics: ALL_MECHANICS, ...BY_FORCE, team: 0, opponents: [{ personality: PERSONALITIES.indexOf("falcon"), difficulty: DIFFICULTIES.indexOf("normal"), team: 1 }] };
 }
 /** A calm first match: one beginner who builds rather than attacks. */
 export function tutorialSetup(): SkirmishSetup {
-  return { ...defaultSetup(), startGoods: 200, opponents: [{ personality: PERSONALITIES.indexOf("architect"), difficulty: DIFFICULTIES.indexOf("beginner"), team: 1 }] };
+  return { ...defaultSetup(), mechanics: 0, startGoods: 200, opponents: [{ personality: PERSONALITIES.indexOf("architect"), difficulty: DIFFICULTIES.indexOf("beginner"), team: 1 }] };
 }

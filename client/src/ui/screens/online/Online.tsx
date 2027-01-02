@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BY_FORCE, ENDS } from "../../../game/ends";
+import { ALL_MECHANICS, hasMechanic, MECHANICS } from "../../../game/mechanics";
 import { PERSONALITIES } from "../../../generated/data";
 import type { MessageKey } from "../../../localization";
 import type { Recording } from "../../../simulation/protocol";
@@ -10,7 +11,7 @@ import { Button, Checkbox, Cloth, Dialog, Emblem, Icon, IconButton, Portrait, Sc
 import { useText } from "../../context";
 import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "../names";
 import { roomFor, SIZES, START_GOODS } from "../skirmish";
-import { EndPicker, MapPicker } from "../Skirmish";
+import { EndPicker, MapPicker, MechanicPicker } from "../Skirmish";
 import { AccountDialog, isName, isPassword, NAME_LENGTH, PASSWORD_LENGTH } from "./Account";
 import { History, Leaderboard } from "./Board";
 import { useAttempt } from "./errors";
@@ -49,7 +50,7 @@ function SignIn({ online }: { online: OnlineApi }): JSX.Element {
 function CreateRoom({ online, onClose }: { online: OnlineApi; onClose: () => void }): JSX.Element {
   const text = useText();
   const { busy, problem, attempt } = useAttempt();
-  const [room, setRoom] = useState<RoomSettings>({ name: text.t("room.defaultName", { name: online.account.peek()?.name ?? "" }), mode: "duel", map: 0, size: 128, seats: 2, isPrivate: false, startGoods: 100, ...BY_FORCE, spectators: true });
+  const [room, setRoom] = useState<RoomSettings>({ name: text.t("room.defaultName", { name: online.account.peek()?.name ?? "" }), mode: "duel", map: 0, size: 128, seats: 2, isPrivate: false, startGoods: 100, mechanics: ALL_MECHANICS, ...BY_FORCE, spectators: true });
   const change = (patch: Partial<RoomSettings>): void => setRoom((old) => ({ ...old, ...patch }));
   const create = (): void => void attempt(() => online.createRoom(room));
   return (
@@ -62,6 +63,7 @@ function CreateRoom({ online, onClose }: { online: OnlineApi; onClose: () => voi
           {room.mode !== "duel" && <Segmented label={text.t("room.seats")} value={room.seats} options={SEATS.filter((seats) => room.mode !== "teams" || seats % 2 === 0).map((seats) => ({ value: seats, label: text.number(seats) }))} onChange={(seats) => change({ seats, size: Math.max(room.size, roomFor(seats)) })} />}
           <Segmented label={text.t("skirmish.size")} value={room.size} options={SIZES.map((size) => ({ value: size as number, label: text.t(SIZE_KEYS[size]!) }))} onChange={(size) => change({ size })} />
           <Segmented label={text.t("skirmish.goods")} value={room.startGoods} options={START_GOODS.map((percent) => ({ value: percent as number, label: text.t(`goods.${percent}`) }))} onChange={(startGoods) => change({ startGoods })} />
+          <MechanicPicker value={room.mechanics} onChange={(mechanics) => change({ mechanics })} />
           <EndPicker value={room} without={room.mode === "cooperative" ? "reckoning" : undefined} onChange={change} />
           <Checkbox label={text.t("room.private")} checked={room.isPrivate} onChange={(isPrivate) => change({ isPrivate })} />
           <Checkbox label={text.t("room.spectators")} checked={room.spectators} onChange={(spectators) => change({ spectators })} />
@@ -151,7 +153,7 @@ function RoomView({ online, room, account }: { online: OnlineApi; room: Room; ac
   return (
     <div class="sod-room">
       <section>
-        <p class="sod-room-facts"><span>{text.t(`mode.${room.mode}`)}</span><span>{text.t(MAP_KEYS[room.map] ?? "map.oasis")}</span><span>{text.t(SIZE_KEYS[room.size] ?? "size.medium")}</span>{ENDS.filter((end) => room[end]).map((end) => <span key={end}>{text.t(`${end}.title`)}</span>)}<span>{text.t("room.code")}: <bdi class="sod-code">{room.code}</bdi></span></p>
+        <p class="sod-room-facts"><span>{text.t(`mode.${room.mode}`)}</span><span>{text.t(MAP_KEYS[room.map] ?? "map.oasis")}</span><span>{text.t(SIZE_KEYS[room.size] ?? "size.medium")}</span>{ENDS.filter((end) => room[end]).map((end) => <span key={end}>{text.t(`${end}.title`)}</span>)}{MECHANICS.filter((key) => hasMechanic(room.mechanics, key)).map((key) => <span key={key}>{text.t(`mechanic.${key}.title`)}</span>)}<span>{text.t("room.code")}: <bdi class="sod-code">{room.code}</bdi></span></p>
         <ul class="sod-seats">
           {room.seatList.map((seat) => (
             <li key={seat.seat} class={seat.player || seat.computer ? "" : "is-open"}>

@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
-import { ABI_VERSION, BuildingRecord, Controller, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
 import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
@@ -22,8 +22,6 @@ const SEAT = 0;
 /** The viewer who sees every realm. */
 const OBSERVER = 255;
 const TILE = 1024;
-/** Config word 7: a world that stands still and can be edited. */
-const MODE_EDIT = 1;
 
 /** What a match is about, apart from the world itself: enough to restart it, save it and name it. */
 interface Plan {
@@ -148,7 +146,7 @@ export class App {
         start = { save: await this.#saves.load(from) };
         about = await this.#saves.entry(from);
       } else {
-        start = { config: configWords(from, MODE_EDIT) };
+        start = { config: configWords(from, Mode.edit) };
         about = { map: from.map, seed: from.seed, name: this.#services.localization.t("editor.newName") };
       }
     } catch (error) {
