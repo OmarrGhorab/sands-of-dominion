@@ -85,7 +85,8 @@ Everything else that could stand on a table is a picture too, wherever it is nam
 models of the world photographed in the same light, walls as a stretch of three tiles, fields with their crop. Goods
 (`client/public/goods`) are seen at 25 pixels in lists and prices, so each is one heap of few, stout things. Technologies and
 groups borrow the picture of what they are about. `Icon` decides by name: `PICTURES` in `client/src/ui/icons` lists what is a
-picture, and only signs such as arrows, check marks and warnings are drawn flat, in the color of the text around them.
+picture, and only signs such as arrows, check marks, warnings and the marks on the small map are drawn flat, in the color of the
+text around them.
 
 ## How assets are made
 
