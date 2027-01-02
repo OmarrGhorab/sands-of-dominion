@@ -128,3 +128,18 @@ pub const TITLES: [(&str, Unlock); 12] = [
     ("emir", Unlock::Tier(4)),
     ("sultan", Unlock::Tier(5)),
 ];
+
+/// Siege my castle.
+pub const CHALLENGE_RULES: i32 = 1;
+pub const CHALLENGE_SIZE: i32 = 96;
+pub const CHALLENGE_YARD: i32 = 15;
+/// How long a castle has to stand.
+pub const CHALLENGE_TICKS: i32 = 12000;
+/// Map and seed of each land.
+pub const CHALLENGE_LANDS: [(i32, i32); 5] = [(2, 50), (0, 74), (5, 72), (6, 45), (7, 62)];
+/// The ready armies: kind and number, those in front first.
+pub const CHALLENGE_ARMIES: [(&str, &[(u8, u16)]); 3] = [
+    ("hammer", &[(3, 30), (4, 24), (8, 30), (20, 2), (21, 3), (26, 5), (28, 2)]),
+    ("storm", &[(2, 20), (3, 20), (5, 20), (10, 12), (26, 2), (29, 3)]),
+    ("rain", &[(6, 30), (9, 50), (26, 2), (27, 2), (30, 3), (31, 6)]),
+];

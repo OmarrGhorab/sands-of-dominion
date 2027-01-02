@@ -5,7 +5,7 @@ mod reel;
 mod runner;
 pub mod settlement;
 
-pub use record::Setup;
+pub use record::{Attack, Setup};
 pub use runner::{Input, Place};
 
 use crate::App;
@@ -110,7 +110,13 @@ async fn start(app: &Arc<App>, setup: Setup, resume: Option<Resume>) -> Result<(
                 Some(save) => engine.load(save),
                 None => engine.create(&own_setup.config),
             };
-            let sim = sim.map_err(|error| anyhow::anyhow!("{error:#}"))?.ok_or(Refused)?;
+            let mut sim = sim.map_err(|error| anyhow::anyhow!("{error:#}"))?.ok_or(Refused)?;
+            if save.is_none() {
+                for words in &own_setup.opening {
+                    let reason = sim.command(0, words).map_err(|error| anyhow::anyhow!("{error:#}"))?;
+                    anyhow::ensure!(reason == 0, Refused);
+                }
+            }
             let mut runner = Runner::new(sim, own_setup.clone(), config, receiver, Recorder::new(records.clone()), load);
             if let Some(resume) = resume {
                 runner.resume(resume).map_err(|error| anyhow::anyhow!("{error:#}"))?;

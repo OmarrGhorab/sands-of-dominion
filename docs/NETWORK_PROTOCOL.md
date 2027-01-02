@@ -96,6 +96,13 @@ A player's part ends with `settled`, which carries their own result, the change 
 their realm falls, and from then on they may queue again while the others fight on. `match_ended` has the results of
 everybody and goes to whoever is still there.
 
+## Castles to break
+
+`POST /api/castles` publishes a plan: the server tries it with the armies of the lords and answers after some seconds with its code.
+`GET /api/castles/{code}` works without an account, and only the owner gets the garrison. `GET /api/castles?show=ranked`, `new` or
+`lords` lists them. `besiege` on the socket names a castle, a side of the land and the troops; then comes `match_found` like for
+any match, with `castle` in its info. See [the decision](decisions/0116-a-score-nobody-can-write.md).
+
 ## Replays
 
 `GET /api/matches/{id}/replay` is gzipped JSON without names: `config` for `sod_world_new`, `commands` as
