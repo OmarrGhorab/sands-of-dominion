@@ -4,7 +4,7 @@ import { UNITS } from "../generated/data";
 import { Formation } from "../generated/interface";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
-import type { MatchModel } from "./model";
+import { middlemost, type MatchModel } from "./model";
 import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
 
@@ -118,6 +118,12 @@ export class InputController {
   command(order: "hold" | "stop" | "retreat"): void {
     const units = this.#commanded();
     if (units.length) void this.o.orders.send(commands[order](units));
+  }
+  /** Everybody gathers in formation around the middlemost of them. The middle itself may lie in a wall or a lake. */
+  regroup(): void {
+    const units = this.#commanded();
+    const middle = middlemost(this.o.model.selectedUnits());
+    if (units.length && middle) this.#give(middle, commands.move(units, middle.x, middle.y, this.formation.peek()), "move");
   }
   setOverlay(overlay: Overlay): void {
     this.overlay.value = overlay;
@@ -344,6 +350,7 @@ export class InputController {
       case "zoomOut": return renderer.camera.zoomBy(1 / 1.2);
       case "attackMove": case "patrol": case "guard": if (selected) this.aim({ order: action }); return;
       case "hold": case "stop": case "retreat": return this.command(action);
+      case "regroup": return this.regroup();
       case "rotateBuilding": return placement.rotate();
       case "selectArmy": { const army = model.ownArmy(); if (army.length) { model.select(army.map((unit) => unit.id)); this.o.ordered("select"); } return; }
       case "cycleSelection": {

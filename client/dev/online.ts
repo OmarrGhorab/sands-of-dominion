@@ -118,7 +118,7 @@ export class FixtureOnline implements OnlineApi {
       profile: { id, name: person.name, guest: false, password: false, moderator: false, email: null, avatar: person.portrait, look: person.look, experience, created: Date.UTC(2026, 9, 1) },
       statistics: fresh ? { matches: 0, victories: 0, defeats: 0, draws: 0, kills: 0, losses: 0, buildings_lost: 0, seconds_played: 0 } : { matches: 48, victories: 19, defeats: 28, draws: 1, kills: 4210, losses: 3877, buildings_lost: 512, seconds_played: 98_000 },
       ratings: fresh ? [] : [{ mode: "1v1", rating: 1534, deviation: 74, games: 31, victories: 17, rank: 212 }, { mode: "ffa", rating: 1496, deviation: 160, games: 3, victories: 0, rank: null }],
-      achievements: fresh ? [] : [{ id: "online_first_victory", at: Date.UTC(2026, 10, 3) }, { id: "online_ranked_debut", at: Date.UTC(2026, 10, 9) }],
+      achievements: fresh ? [] : [{ id: "single_mission", at: Date.UTC(2026, 9, 2) }, { id: "online_first_victory", at: Date.UTC(2026, 10, 3) }, { id: "online_ranked_debut", at: Date.UTC(2026, 10, 9) }],
       peak: fresh ? null : 1571, full_weeks: fresh ? 0 : 2,
     };
   }

@@ -337,18 +337,20 @@ test "whoever holds most places for three days wins, and everybody hears of it" 
     assert w.winner == 0 && w.places() == [1, 3, 2]
 }
 
-test "a village that counts as land can be taken from its owner" {
-    for mode in [0i32, MODE_LAND] {
+test "a village that counts as land can be taken from its owner, but not in peace" {
+    for round in 0..3 {
+        let mode = if round == 0 { 0 } else { MODE_LAND }
         let config: [i32; 16] = [160, 3, 0, MAPKIND_DESERT, 2, 100, 1, mode, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
         let .Some(w) = move World.create(config) else { assert false; return }
         let square: i32 = -1
         for id in w.outposts { let b = w.find_building(id); if w.buildings[ix(b)].kind == B_PUBLIC_SQUARE { square = b } }
         assert square >= 0
         w.buildings[ix(square)].owner = 1
+        if round == 2 { w.set_relation(0, 1, RELATION_PEACE) }
         let t = w.open_tile(w.buildings[ix(square)].x - 1, w.buildings[ix(square)].y - 1, 4, 0, MODE_FOOT)
         let _ = w.spawn(U_SPEARMAN, 0, at(t % w.size), at(t / w.size))
         w.run(15)
-        assert w.buildings[ix(square)].owner == if mode == 0 { 1 } else { 0 }
+        assert w.buildings[ix(square)].owner == if round == 1 { 0 } else { 1 }
     }
 }
 

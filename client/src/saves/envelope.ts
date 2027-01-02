@@ -25,6 +25,8 @@ export interface SaveDetails {
   preview: string;
   /** Campaign mission id, for saves made during one. */
   mission?: string;
+  /** What a victory counts for, see `campaign/feats.ts`. */
+  feats?: readonly string[];
   /** For a map from the editor, and for saves of matches on it. */
   rules?: MapRules;
   /** Still open for editing: a map, not a saved match. */

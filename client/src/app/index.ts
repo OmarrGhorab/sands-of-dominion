@@ -2,7 +2,8 @@ import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
-import { ABI_VERSION, BuildingRecord, Controller, MapKind, PlayerRecord, UnitRecord } from "../generated/interface";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
 import type { MatchInfo } from "../network/online/messages";
@@ -31,6 +32,8 @@ interface Plan {
   seed: string;
   tutorial?: boolean;
   mission?: Mission;
+  /** What a victory counts for. */
+  feats?: readonly string[];
   /** A map from the editor. */
   rules?: MapRules;
 }
@@ -62,7 +65,7 @@ export class App {
     this.#online.onMatch((link, match) => void this.#join(link, match));
     // Without a server everything but the online screens works, and those say so themselves.
     this.#online.resume().catch(() => undefined);
-    follow(this.#online.api, this.#online.account, this.#saves, this.#services.settings);
+    follow(this.#online.api, this.#online.account, this.#saves, this.#services.settings, this.#missions.map(({ id }) => id));
   }
 
   menu(first?: MenuScreen): void {
@@ -82,9 +85,9 @@ export class App {
   async load(id: string): Promise<void> {
     try {
       const save = await this.#saves.load(id);
-      const { map, seed, rules, editable, mission: played } = await this.#saves.entry(id);
+      const { map, seed, rules, editable, mission: played, feats } = await this.#saves.entry(id);
       const mission = this.#missions.find((one) => one.id === played);
-      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(rules ? { rules } : {}) });
+      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) });
     } catch (error) {
       await this.#failed(error instanceof Error ? error.message : String(error));
     }
@@ -96,7 +99,7 @@ export class App {
     // A ranked opponent who turns up now would tear this match down.
     if (this.#online.queue.peek()) void this.#online.stopSearching().catch(() => undefined);
     const match = new LocalMatch(plan.start, SEAT);
-    const { mission, rules } = plan;
+    const { mission, rules, feats } = plan;
     const goals = signal<readonly Objective[]>([]);
     const text = this.#services.localization;
     const words = (): readonly string[] => mission?.goals.map((goal) => goal[text.language.value]) ?? rules?.goals.map((goal) => goalText(text, goal)) ?? [];
@@ -105,7 +108,12 @@ export class App {
     if (hasGoals) {
       match.onView((view) => {
         goals.value = objectives(words(), view);
-        if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#finished(mission.id, view.tick); }
+        if (mission && !won && goals.value.every((goal) => goal.done)) { won = true; void this.#finished([mission.id], view.tick); }
+      });
+    }
+    if (feats) {
+      match.onView((view) => {
+        if (!won && hasWon(view)) { won = true; void this.#finished(feats, view.tick); }
       });
     }
     this.#show(world, match, {
@@ -113,7 +121,7 @@ export class App {
       ...(hasGoals ? { objectives: goals } : {}),
       saves: {
         store: this.#saves, capture: () => match.capture(), load: (id) => void this.load(id),
-        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}), ...(rules ? { rules } : {}) },
+        details: { map: plan.map, seed: plan.seed, gameVersion: __VERSION__, ...(mission ? { mission: mission.id } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) },
       },
       onQuit: () => this.menu(),
       // A continued save can't go back to its beginning, only to the save.
@@ -123,10 +131,10 @@ export class App {
     this.#ownTime(match, plan);
   }
 
-  async #finished(mission: string, ticks: number): Promise<void> {
+  async #finished(what: readonly string[], ticks: number): Promise<void> {
     try {
-      await this.#saves.completeMission(mission, ticks);
-      if (this.#online.account.peek()) await followCampaign(this.#online.api, this.#saves);
+      for (const one of what) await this.#saves.completeMission(one, ticks);
+      if (this.#online.account.peek()) await followCampaign(this.#online.api, this.#saves, this.#missions.map(({ id }) => id));
     } catch { /* Without storage it counts for this visit only, and without a connection the next sign-in tells the account. */ }
   }
 
@@ -264,7 +272,7 @@ export class App {
   }
 }
 
-const skirmish = (setup: SkirmishSetup, tutorial: boolean): Plan => ({ start: { config: configWords(setup) }, map: setup.map, seed: setup.seed, tutorial });
+const skirmish = (setup: SkirmishSetup, tutorial: boolean): Plan => ({ start: { config: configWords(setup) }, map: setup.map, seed: setup.seed, tutorial, feats: featsOf(setup) });
 const campaign = (mission: Mission): Plan => ({ start: mission.start, map: mission.map, seed: mission.id, mission });
 
 /** Settings are lost, but the game still runs, where the browser forbids storage. */
@@ -281,6 +289,12 @@ function lookHome(world: World, view: View): void {
   for (const at of records(view.units)) if (UnitRecord.owner(words, at) === home) { x = UnitRecord.x(words, at); y = UnitRecord.y(words, at); break; }
   for (const at of records(view.buildings)) if (BuildingRecord.owner(words, at) === home && BuildingRecord.kind(words, at) === keep) { x = (BuildingRecord.x(words, at) + 3) * TILE; y = (BuildingRecord.y(words, at) + 4) * TILE; }
   world.camera.moveTo(x, y, true);
+}
+
+/** Has the side of whoever looks at this view won? */
+function hasWon(view: View): boolean {
+  for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === view.viewer) return PlayerRecord.team(view.words, at) === ViewHeaderRecord.winnerTeam(view.words, 0);
+  return false;
 }
 
 function objectives(goals: readonly string[], view: View): Objective[] {

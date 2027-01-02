@@ -195,13 +195,15 @@ test("selects and commands soldiers with mouse and keyboard", async ({ page, ope
   await expect(page.locator(".sod-details h3")).toHaveText(text.unit(2));
   await page.mouse.dblclick(spot.x, spot.y);
   await expect(page.locator(".sod-unit-card .sod-number")).toHaveText("12");
-  // Six orders and seven formations, each with its picture.
-  await expect.poll(() => page.locator(".sod-command-row .sod-order").evaluateAll((all) => all.filter((one) => (one as HTMLImageElement).naturalWidth > 0).length)).toBe(13);
+  // Seven orders and seven formations, each with its picture.
+  await expect.poll(() => page.locator(".sod-command-row .sod-order").evaluateAll((all) => all.filter((one) => (one as HTMLImageElement).naturalWidth > 0).length)).toBe(14);
   await page.mouse.click(620, 300, { button: "right" });
   await page.keyboard.press("KeyF");
   await expect(page.locator(".sod-banner")).toBeVisible();
   await page.mouse.click(640, 320);
   await page.keyboard.press("KeyH");
+  await page.keyboard.press("KeyU");
+  await expect.poll(async () => (await sent(page)).at(-1)?.slice(0, 1)).toEqual([Command.move]);
   await page.keyboard.press("Control+Digit3");
   await page.keyboard.press("Escape");
   await expect(page.locator(".sod-unit-card")).toHaveCount(0);

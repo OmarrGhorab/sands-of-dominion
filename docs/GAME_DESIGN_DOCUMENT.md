@@ -97,6 +97,8 @@ there is always time to ride out and prevent it. Losing the majority for a momen
 A free village that decides the match can be taken from its owner like a watchtower, and everybody knows from the start where
 the places lie. Computer lords send men for them, march on whoever is about to win, and keep no peace with that side.
 
+Ceasefire, peace and alliance settle the land as well: nobody can take a place from a realm they are not at war with.
+
 ## The Reckoning
 
 Ten castles on one map have two problems: the best plan is to hide, and the last two can take all evening. So from day 12 the
