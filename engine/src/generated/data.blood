@@ -730,7 +730,7 @@ pub const BUILDING: [BuildingDef; 56] = [
         BuildingDef {
             role: .Academy, category: 4
             w: 4, h: 4, hp: 2200, build_ticks: 480
-            cost: [400, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            cost: [250, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], uses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
             makes: [255, 255, 255]
             batch: 0, work_ticks: 0, workers: 0
             gathers: 0, store: 255, capacity: 0
@@ -760,7 +760,7 @@ pub const UNIT: [UnitDef; 33] = [
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Infantry, hp: 70, armor: 1, damage: 8, damage_kind: .Blunt
+            class: .Infantry, hp: 75, armor: 1, damage: 9, damage_kind: .Blunt
             cooldown: 26, range: 1024, min_range: 0, speed: 67
             vision: 8, train_ticks: 100, cost: [12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 1
             projectile: 255, splash: 0, radius: 358
@@ -771,16 +771,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Infantry, hp: 95, armor: 2, damage: 11, damage_kind: .Pierce
             cooldown: 28, range: 1536, min_range: 0, speed: 67
-            vision: 8, train_ticks: 140, cost: [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], upkeep: 1
+            vision: 8, train_ticks: 140, cost: [29, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], upkeep: 1
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 250, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Infantry, hp: 140, armor: 5, damage: 20, damage_kind: .Slash
+            class: .Infantry, hp: 155, armor: 5, damage: 20, damage_kind: .Slash
             cooldown: 24, range: 1024, min_range: 0, speed: 64
-            vision: 8, train_ticks: 220, cost: [45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0], upkeep: 2
+            vision: 8, train_ticks: 220, cost: [42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0], upkeep: 2
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -798,16 +798,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Infantry, hp: 210, armor: 8, damage: 24, damage_kind: .Slash
             cooldown: 30, range: 1024, min_range: 0, speed: 56
-            vision: 8, train_ticks: 300, cost: [70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0], upkeep: 3
+            vision: 8, train_ticks: 300, cost: [86, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0], upkeep: 3
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 35
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Infantry, hp: 130, armor: 4, damage: 26, damage_kind: .Slash
+            class: .Infantry, hp: 130, armor: 4, damage: 24, damage_kind: .Slash
             cooldown: 36, range: 1741, min_range: 0, speed: 64
-            vision: 8, train_ticks: 240, cost: [50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0], upkeep: 2
+            vision: 8, train_ticks: 240, cost: [55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0], upkeep: 2
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 200, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -825,16 +825,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Ranged, hp: 65, armor: 0, damage: 11, damage_kind: .Pierce
             cooldown: 38, range: 11264, min_range: 0, speed: 67
-            vision: 12, train_ticks: 140, cost: [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], upkeep: 1
+            vision: 12, train_ticks: 140, cost: [25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], upkeep: 1
             projectile: 0, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Ranged, hp: 75, armor: 1, damage: 14, damage_kind: .Pierce
+            class: .Ranged, hp: 75, armor: 1, damage: 16, damage_kind: .Pierce
             cooldown: 46, range: 14336, min_range: 0, speed: 67
-            vision: 14, train_ticks: 200, cost: [35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0], upkeep: 2
+            vision: 14, train_ticks: 200, cost: [30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0], upkeep: 2
             projectile: 0, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -843,7 +843,7 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Ranged, hp: 90, armor: 3, damage: 25, damage_kind: .Pierce
             cooldown: 64, range: 10240, min_range: 0, speed: 64
-            vision: 11, train_ticks: 220, cost: [45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0], upkeep: 2
+            vision: 11, train_ticks: 220, cost: [35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0], upkeep: 2
             projectile: 1, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -852,16 +852,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Ranged, hp: 65, armor: 0, damage: 9, damage_kind: .Fire
             cooldown: 52, range: 11264, min_range: 0, speed: 67
-            vision: 12, train_ticks: 180, cost: [40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], upkeep: 2
+            vision: 12, train_ticks: 180, cost: [30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], upkeep: 2
             projectile: 2, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Ranged, hp: 80, armor: 1, damage: 16, damage_kind: .Pierce
+            class: .Ranged, hp: 80, armor: 1, damage: 15, damage_kind: .Pierce
             cooldown: 44, range: 6144, min_range: 0, speed: 97
-            vision: 9, train_ticks: 140, cost: [22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], upkeep: 1
+            vision: 9, train_ticks: 140, cost: [32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], upkeep: 1
             projectile: 3, splash: 0, radius: 358
             vs_cavalry: 160, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -877,9 +877,9 @@ pub const UNIT: [UnitDef; 33] = [
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Cavalry, hp: 130, armor: 2, damage: 16, damage_kind: .Slash
+            class: .Cavalry, hp: 130, armor: 2, damage: 18, damage_kind: .Slash
             cooldown: 26, range: 1024, min_range: 0, speed: 159
-            vision: 11, train_ticks: 240, cost: [50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], upkeep: 3
+            vision: 11, train_ticks: 240, cost: [45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], upkeep: 3
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 160, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -888,16 +888,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Cavalry, hp: 220, armor: 7, damage: 26, damage_kind: .Slash
             cooldown: 30, range: 1024, min_range: 0, speed: 128
-            vision: 10, train_ticks: 360, cost: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0], upkeep: 5
+            vision: 10, train_ticks: 360, cost: [85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0], upkeep: 5
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 200, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Cavalry, hp: 115, armor: 1, damage: 15, damage_kind: .Slash
+            class: .Cavalry, hp: 115, armor: 1, damage: 17, damage_kind: .Slash
             cooldown: 24, range: 1024, min_range: 0, speed: 184
-            vision: 13, train_ticks: 240, cost: [55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], upkeep: 3
+            vision: 13, train_ticks: 240, cost: [35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], upkeep: 3
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 150, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -906,16 +906,16 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Cavalry, hp: 160, armor: 4, damage: 22, damage_kind: .Pierce
             cooldown: 36, range: 1638, min_range: 0, speed: 148
-            vision: 10, train_ticks: 300, cost: [75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0], upkeep: 4
+            vision: 10, train_ticks: 300, cost: [62, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0], upkeep: 4
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 260, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Cavalry, hp: 100, armor: 1, damage: 11, damage_kind: .Pierce
+            class: .Cavalry, hp: 105, armor: 1, damage: 13, damage_kind: .Pierce
             cooldown: 40, range: 9216, min_range: 0, speed: 164
-            vision: 12, train_ticks: 280, cost: [65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], upkeep: 4
+            vision: 12, train_ticks: 280, cost: [52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], upkeep: 3
             projectile: 0, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -949,9 +949,9 @@ pub const UNIT: [UnitDef; 33] = [
             stealth: false, climbs: false, docks: false, structures_only: false
         }
         UnitDef {
-            class: .Infantry, hp: 125, armor: 3, damage: 19, damage_kind: .Slash
+            class: .Infantry, hp: 150, armor: 4, damage: 19, damage_kind: .Slash
             cooldown: 24, range: 1024, min_range: 0, speed: 92
-            vision: 9, train_ticks: 80, cost: [120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 4
+            vision: 9, train_ticks: 80, cost: [78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 3
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -960,7 +960,7 @@ pub const UNIT: [UnitDef; 33] = [
         UnitDef {
             class: .Support, hp: 75, armor: 0, damage: 30, damage_kind: .Slash
             cooldown: 22, range: 1024, min_range: 0, speed: 108
-            vision: 11, train_ticks: 280, cost: [90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 3
+            vision: 11, train_ticks: 280, cost: [75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 3
             projectile: 255, splash: 0, radius: 358
             vs_cavalry: 100, charge: 100, shield: 0
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
@@ -1063,10 +1063,10 @@ pub const TECHNOLOGY: [TechnologyDef; 10] = [
 ]
 
 pub const PERSONALITY: [PersonalityDef; 7] = [
-    PersonalityDef { aggression: 90, economy: 45, defense: 25, expansion: 80, trade: 20, first_attack_day: 6, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 35, 0, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 90, economy: 40, defense: 25, expansion: 80, trade: 20, first_attack_day: 8, attack_size: 18, raids: true, nomad: false, layout: 0, army: [0, 20, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 70, economy: 50, defense: 40, expansion: 45, trade: 30, first_attack_day: 8, attack_size: 9, raids: true, nomad: false, layout: 2, army: [0, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 35, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 70, economy: 60, defense: 40, expansion: 45, trade: 30, first_attack_day: 7, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
     PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
@@ -1086,8 +1086,8 @@ pub const RAID: [[i32; 33]; 10] = [
     [0, 0, 0, 0, 0, 16, 10, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0]
 ]
 pub const DIFFICULTY: [DifficultyDef; 6] = [
-    DifficultyDef { think_ticks: 160, income_percent: 100, skill: 10 }
-    DifficultyDef { think_ticks: 100, income_percent: 100, skill: 30 }
+    DifficultyDef { think_ticks: 160, income_percent: 70, skill: 10 }
+    DifficultyDef { think_ticks: 100, income_percent: 85, skill: 30 }
     DifficultyDef { think_ticks: 60, income_percent: 100, skill: 50 }
     DifficultyDef { think_ticks: 40, income_percent: 100, skill: 75 }
     DifficultyDef { think_ticks: 20, income_percent: 110, skill: 90 }

@@ -1,8 +1,9 @@
-import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
-import type { Overlay, Pick, Placement, Quality, RenderStats, WorldRenderer } from "../game/contract";
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import type { AerialPhoto, Overlay, Pick, Placement, Quality, RenderStats, WorldRenderer } from "../game/contract";
 import { records, type View } from "../game/view";
 import { UNITS } from "../generated/data";
 import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
+import { Aerial } from "./aerial";
 import { Ambience } from "./ambience";
 import { Atmosphere, SUN } from "./atmosphere";
 import { Buildings } from "./buildings";
@@ -77,6 +78,7 @@ interface Layers {
   markers: Markers;
   weather: Weather;
   ambience: Ambience;
+  aerial: Aerial;
 }
 
 class GameRenderer implements World {
@@ -123,6 +125,10 @@ class GameRenderer implements World {
     return !this.drawn || this.library.loading || this.figures.loading;
   }
 
+  get aerial(): AerialPhoto | undefined {
+    return this.layers?.aerial.photo;
+  }
+
   async start(): Promise<void> {
     await Promise.all([this.openDevice(this.options.backend === "webgl2"), this.library.open(), this.figures.open()]);
     this.observer.observe(this.container);
@@ -157,6 +163,7 @@ class GameRenderer implements World {
     layers.scenery.touch(changes.tiles);
     const moved = layers.buildings.apply(view);
     if (changes.surface) layers.buildings.reseat();
+    if (moved || changes.tiles.length) layers.aerial.touch();
     if (moved) {
       layers.landscape.setOccupied(layers.buildings.tiles());
       layers.scenery.touch(layers.buildings.tiles());
@@ -351,6 +358,7 @@ class GameRenderer implements World {
       projectiles: new Projectiles(stage, particles, debris),
       weather: new Weather(stage, particles),
       ambience: new Ambience(stage, buildings, scenery, this.figures),
+      aerial: new Aerial(ground.size * TILE),
     };
   }
 
@@ -358,7 +366,7 @@ class GameRenderer implements World {
     const { layers } = this;
     if (!layers) return;
     this.layers = undefined;
-    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.stage.flames, layers.air]) layer.dispose();
+    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.aerial, layers.stage.flames, layers.air]) layer.dispose();
     for (const surface of [layers.stage.unitSurface, layers.stage.stillSurface, layers.stage.ghostSurface]) surface.dispose();
   }
 
@@ -395,7 +403,7 @@ class GameRenderer implements World {
     const { air } = layers;
     air.advance(seconds, camera.camera);
     layers.weather.update(seconds);
-    if (camera.moved) { this.aimSun(); layers.landscape.cull((x, z, radius) => camera.sees(x, z, radius)); }
+    if (camera.moved) { this.aimSun(camera.center, clamp(camera.reach * 1.06 + 6, 20, 190)); layers.landscape.cull((x, z, radius) => camera.sees(x, z, radius)); }
     this.tracks.advance(seconds, (x, z) => this.standAt(x, z));
     layers.stage.flames.begin();
     layers.buildings.update(seconds);
@@ -414,7 +422,28 @@ class GameRenderer implements World {
 
     this.renderer.render(this.scene, camera.camera);
     this.drawn = true;
+    if (!this.loading && layers.aerial.due(seconds)) this.photograph(layers, ground);
     this.measure(real, performance.now() - started);
+  }
+
+  /** Sets everything up for a look from above, and leaves it to the next frame to set it back. */
+  private photograph(layers: Layers, ground: Ground): void {
+    const { camera, scene } = this;
+    const { air, aerial, landscape, stage } = layers;
+    const hidden = scene.children.filter((one) => one instanceof Mesh && one.visible && one.material !== stage.stillSurface && !landscape.owns(one));
+    const middle = ground.size * TILE / 2;
+    camera.aloft = camera.moved = true;
+    air.aloft.value = 1;
+    air.advance(0, aerial.camera);
+    this.aimSun({ x: middle, z: middle }, middle * Math.SQRT2);
+    landscape.cull(() => true);
+    layers.scenery.update();
+    layers.buildings.update(0);
+    for (const one of hidden) one.visible = false;
+    void aerial.take(this.renderer, scene);
+    for (const one of hidden) one.visible = true;
+    air.aloft.value = 0;
+    camera.aloft = false;
   }
 
   /** People wade: they stand on the river bed but no deeper than their belts. */
@@ -439,22 +468,22 @@ class GameRenderer implements World {
   }
 
   /** One shadow map over what is on screen, moved in whole texels so that edges stand still while the camera pans. */
-  private aimSun(): void {
-    const { camera, sun } = this;
-    const reach = clamp(camera.reach * 1.06 + 6, 20, 190);
+  private aimSun(over: { readonly x: number; readonly z: number }, reach: number): void {
+    const { sun } = this;
     const box = sun.shadow.camera;
+    const away = Math.max(260, reach * 1.1);
     if (Math.abs(box.right - reach) > reach * 0.001) {
-      Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 520 });
+      Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: away * 2 });
       box.updateProjectionMatrix();
     }
     const texel = (reach * 2) / this.settings.shadowSize;
     const side = new Vector3(0, 1, 0).cross(SUN).normalize();
-    const over = SUN.clone().cross(side);
-    const center = new Vector3(camera.center.x, 0, camera.center.z);
-    const [a, b] = [center.dot(side), center.dot(over)];
-    center.addScaledVector(side, Math.round(a / texel) * texel - a).addScaledVector(over, Math.round(b / texel) * texel - b);
+    const up = SUN.clone().cross(side);
+    const center = new Vector3(over.x, 0, over.z);
+    const [a, b] = [center.dot(side), center.dot(up)];
+    center.addScaledVector(side, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
     sun.target.position.copy(center);
-    sun.position.copy(center).addScaledVector(SUN, 260);
+    sun.position.copy(center).addScaledVector(SUN, away);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = texel * 1.6;
     sun.shadow.radius = 1.6;

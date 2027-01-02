@@ -1,10 +1,10 @@
 {
   "$comment": "Order is the personality's id. Weights are 0 to 100. army: share of recruits by unit. Difficulty bonuses are explicit here and nowhere else.",
   "personalities": [
-    { "key": "falcon", "aggression": 90, "economy": 45, "defense": 25, "expansion": 80, "trade": 20, "first_attack_day": 6, "attack_size": 14, "raids": true, "layout": "open", "army": { "light_cavalry": 35, "desert_rider": 25, "archer": 25, "militia": 15 } },
+    { "key": "falcon", "aggression": 90, "economy": 40, "defense": 25, "expansion": 80, "trade": 20, "first_attack_day": 8, "attack_size": 18, "raids": true, "layout": "open", "army": { "light_cavalry": 30, "desert_rider": 20, "archer": 30, "militia": 20 } },
     { "key": "architect", "aggression": 30, "economy": 75, "defense": 95, "expansion": 35, "trade": 40, "first_attack_day": 18, "attack_size": 36, "raids": false, "layout": "layered", "army": { "crossbowman": 35, "swordsman": 25, "halberdier": 20, "trebuchet": 10, "engineer": 10 } },
-    { "key": "merchant", "aggression": 40, "economy": 95, "defense": 50, "expansion": 50, "trade": 95, "first_attack_day": 14, "attack_size": 26, "raids": false, "layout": "walled", "army": { "mercenary": 50, "crossbowman": 30, "lancer": 20 } },
-    { "key": "scorpion", "aggression": 70, "economy": 50, "defense": 40, "expansion": 45, "trade": 30, "first_attack_day": 8, "attack_size": 9, "raids": true, "layout": "walled", "army": { "infiltrator": 15, "javelin_thrower": 35, "desert_rider": 25, "archer": 25 } },
+    { "key": "merchant", "aggression": 40, "economy": 95, "defense": 50, "expansion": 50, "trade": 95, "first_attack_day": 14, "attack_size": 26, "raids": false, "layout": "walled", "army": { "mercenary": 35, "crossbowman": 25, "spearman": 25, "lancer": 15 } },
+    { "key": "scorpion", "aggression": 70, "economy": 60, "defense": 40, "expansion": 45, "trade": 30, "first_attack_day": 7, "attack_size": 14, "raids": true, "layout": "open", "army": { "infiltrator": 10, "javelin_thrower": 25, "desert_rider": 30, "archer": 20, "militia": 15 } },
     { "key": "iron_regent", "aggression": 60, "economy": 65, "defense": 80, "expansion": 45, "trade": 25, "first_attack_day": 15, "attack_size": 40, "raids": false, "layout": "layered", "army": { "heavy_infantry": 35, "swordsman": 20, "crossbowman": 20, "catapult": 10, "battering_ram": 10, "siege_tower": 5 } },
     { "key": "sand_queen", "aggression": 55, "economy": 70, "defense": 45, "expansion": 95, "trade": 60, "first_attack_day": 11, "attack_size": 22, "raids": true, "layout": "open", "army": { "mounted_archer": 45, "lancer": 20, "archer": 20, "spearman": 15 } },
     { "key": "raiders", "nomad": true, "aggression": 100, "economy": 0, "defense": 0, "expansion": 0, "trade": 0, "first_attack_day": 4, "attack_size": 10, "raids": true, "layout": "open", "army": { "militia": 50, "javelin_thrower": 20, "desert_rider": 30 } }
@@ -26,8 +26,8 @@
     ]
   },
   "difficulties": [
-    { "key": "beginner", "think_seconds": 8, "income_percent": 100, "skill": 10 },
-    { "key": "easy", "think_seconds": 5, "income_percent": 100, "skill": 30 },
+    { "key": "beginner", "think_seconds": 8, "income_percent": 70, "skill": 10 },
+    { "key": "easy", "think_seconds": 5, "income_percent": 85, "skill": 30 },
     { "key": "normal", "think_seconds": 3, "income_percent": 100, "skill": 50 },
     { "key": "hard", "think_seconds": 2, "income_percent": 100, "skill": 75 },
     { "key": "expert", "think_seconds": 1, "income_percent": 110, "skill": 90 },

@@ -1,8 +1,29 @@
-/// Maps from a seed. Every start gets the same ground and the same resources at the same distances.
+/// Maps from a seed. Every start gets the same ground and the same resources at the same distances, and on the same side of
+/// the castle: people come and go in the south, so woods behind the keep are a longer way. With two realms the halves of the
+/// map are alike, so that a duel is never decided by the place somebody got.
 namespace sod.sim
 
 /// Radius around a start that is flat and dry.
 priv const HOME: i32 = 15
+
+/// Where the other half of a duel has the same tile: left and right are swapped. A river between the two could then only run
+/// straight, so its valley is turned around the middle instead.
+priv fn twin(size: i32, map: i32, x: i32, y: i32) -> (i32, i32) { (size - 1 - x, if map == MAPKIND_RIVER_VALLEY { size - 1 - y } else { y }) }
+
+/// Noise that repeats in the other half of a duel. An odd one is turned around there, for a river that runs through the middle.
+priv fn terrain_noise(duel: bool, odd: bool, seed: u64, size: i32, map: i32, x: i32, y: i32, scale: i32) -> i32 {
+    let here = noise(seed, x, y, scale)
+    if !duel { return here }
+    let other = twin(size, map, x, y)
+    let there = noise(seed, other.0, other.1, scale)
+    clamp(128 + (here + if odd { -there } else { there - 256 }) * 7 / 10, 0, 255)
+}
+
+/// Starts lie on a ring. Two players face each other across the river or the pass, and in the plains beside the river.
+priv fn first_angle(map: i32, n: i32) -> i32 {
+    if map == MAPKIND_MOUNTAIN_PASS || map == MAPKIND_RIVER_VALLEY { return 0 }
+    if n == 2 { if map == MAPKIND_PLAINS { 28 } else { 0 } } else { 32 }
+}
 
 priv fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
     if map == MAPKIND_SHOWCASE {
@@ -11,20 +32,23 @@ priv fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
         let far = size - HOME - 4
         return match i { 0 => (size / 2 - 4, size / 2 - 4), 1 => (near, near), 2 => (near, far), _ => (far, if i % 2 == 1 { near } else { far }) }
     }
-    // Starts lie on a ring, turned so that two players face each other across the river or the pass.
-    let a = i * 256 / max(1, n) + if map == MAPKIND_MOUNTAIN_PASS || map == MAPKIND_RIVER_VALLEY { 0 } else { 32 }
+    if n == 2 && i == 1 { let first = start_of(size, map, 0, 2); return twin(size, map, first.0, first.1) }
+    let a = i * 256 / max(1, n) + first_angle(map, n)
     let r = size * 34 / 100
     (clamp(size / 2 + cosine(a) * r / 1024, HOME + 3, size - HOME - 4), clamp(size / 2 + cosine(a - 64) * r / 1024, HOME + 3, size - HOME - 4))
 }
 
 /// How deep into water a tile lies: below 0 is land, and every step is one tile.
-priv fn water_depth(seed: u64, size: i32, map: i32, x: i32, y: i32) -> i32 {
-    let sway = (noise(seed + 11, x + 64, y + 64, 34) - 128) * 10 / 128 + (noise(seed + 12, x + 64, y + 64, 11) - 128) * 3 / 128
+priv fn water_depth(seed: u64, size: i32, map: i32, duel: bool, x: i32, y: i32) -> i32 {
+    let odd = map == MAPKIND_RIVER_VALLEY
+    let sway = (terrain_noise(duel, odd, seed + 11, size, map, x, y, 34) - 128) * 10 / 128 + (terrain_noise(duel, odd, seed + 12, size, map, x, y, 11) - 128) * 3 / 128
+    // The bend of a river, a quarter of a wave later where it has to be odd.
+    let late = if duel { 64 } else { 0 }
     match map {
         MAPKIND_OASIS => size / 9 + sway - length(x - size / 2, y - size / 2)
-        MAPKIND_RIVER_VALLEY => 5 - (x - size / 2 + sway + cosine(y * 256 / size) * size / 12 / 1024).abs()
-        MAPKIND_COAST => x - size * 80 / 100 + sway
-        MAPKIND_PLAINS => 3 - (y - size / 2 + sway * 2 + cosine(x * 200 / size) * size / 10 / 1024).abs()
+        MAPKIND_RIVER_VALLEY => 5 - (x - size / 2 + sway + cosine(y * 256 / size - late) * size / 12 / 1024).abs()
+        MAPKIND_COAST => (if duel { size - 1 - y } else { x }) - size * 80 / 100 + sway
+        MAPKIND_PLAINS => 3 - (y - size / 2 + sway * 2 + cosine((if duel { x - size / 2 } else { x }) * 200 / size) * size / 10 / 1024).abs()
         MAPKIND_SHOWCASE => 7 - (x - size * 68 / 100 + sway + cosine(y * 200 / size) * size / 22 / 1024).abs()
         _ => -size
     }
@@ -32,6 +56,8 @@ priv fn water_depth(seed: u64, size: i32, map: i32, x: i32, y: i32) -> i32 {
 
 pub fn World.generate(mut w: World, seed: u64, players: i32) {
     let size = w.size
+    let map = w.map
+    let duel = players == 2 && map != MAPKIND_SHOWCASE
     let green = match w.map { MAPKIND_PLAINS => 70, MAPKIND_RIVER_VALLEY => 30, MAPKIND_COAST => 30, MAPKIND_SHOWCASE => 0, MAPKIND_OASIS => 5, _ => -25 }
     let crags = match w.map { MAPKIND_MOUNTAIN_PASS => 52, MAPKIND_DESERT => 26, MAPKIND_SHOWCASE => 0, MAPKIND_PLAINS => 8, _ => 18 }
     for y in 0..size { for x in 0..size {
@@ -41,21 +67,21 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
             let s = start_of(size, w.map, p, players)
             home = min(home, length(x - s.0, y - s.1))
         }
-        let hill = noise(seed + 1, x, y, 30) * 2 / 3 + noise(seed + 2, x, y, 13) / 3
-        let wet = water_depth(seed, size, w.map, x, y)
+        let hill = terrain_noise(duel, false, seed + 1, size, map, x, y, 30) * 2 / 3 + terrain_noise(duel, false, seed + 2, size, map, x, y, 13) / 3
+        let wet = water_depth(seed, size, map, duel, x, y)
         if home <= HOME { wet = min(wet, home - HOME - 1) }
         let height = clamp((hill - 96) / 12, 0, 9)
         let terrain = TERRAIN_SAND
         if hill > 168 { terrain = TERRAIN_DUNE }
         if wet > 2 { terrain = TERRAIN_DEEP } else if wet > 0 { terrain = TERRAIN_WATER } else if wet > -1 { terrain = TERRAIN_SHALLOW }
         else if wet > -7 { terrain = TERRAIN_FERTILE }
-        else if wet > -12 || noise(seed + 3, x, y, 22) + green > 200 { terrain = TERRAIN_GRASS }
+        else if wet > -12 || terrain_noise(duel, false, seed + 3, size, map, x, y, 22) + green > 200 { terrain = TERRAIN_GRASS }
         if wet > -3 { height = 0 } else if wet > -12 { height = min(height, 1) }
         // Crags: broken ground at the rim, a cliff inside.
-        let crag = noise(seed + 4, x, y, 24) + noise(seed + 5, x, y, 9) / 6 + crags - 210
+        let crag = terrain_noise(duel, false, seed + 4, size, map, x, y, 24) + terrain_noise(duel, false, seed + 5, size, map, x, y, 9) / 6 + crags - 210
         if w.map == MAPKIND_MOUNTAIN_PASS {
             // A ridge across the middle with a few gaps.
-            let ridge = 24 - (x - size / 2 + (noise(seed + 6, x, y, 26) - 128) / 9).abs() * 3
+            let ridge = 24 - (x - size / 2 + (terrain_noise(duel, true, seed + 6, size, map, x, y, 26) - 128) / 9).abs() * 3
             let gap = (y + size / 12) % (size / 4)
             crag = max(crag, if gap < size / 18 { -20 } else { ridge })
         }
@@ -71,7 +97,7 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         let roll = w.rng.below(1000)
         let feature = FEATURE_NONE
         let amount: i32 = 0
-        let grove = noise(seed + 7, x, y, 10)
+        let grove = terrain_noise(duel, false, seed + 7, size, map, x, y, 10)
         if home > HOME {
             match terrain {
                 TERRAIN_FERTILE => if roll < 30 + max(0, grove - 130) * 2 { feature = FEATURE_PALM; amount = 24 } else if roll > 975 { feature = FEATURE_BUSH; amount = 1 }
@@ -84,73 +110,105 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         w.feature[ix(t)] = feature.to_u8()
         w.amount[ix(t)] = amount.to_u8()
     } }
-    let taken: Vec<i32> = []
     for p in 0..players {
         let s = start_of(size, w.map, p, players)
         w.players[ix(p)].start_x = s.0
         w.players[ix(p)].start_y = s.1
-        w.provide_for(mut taken, s.0, s.1, p * 256 / max(1, players))
     }
+    if duel { w.mirror() }
+    let taken: Vec<i32> = []
+    for p in 0..if duel { 1 } else { players } { w.provide_for(mut taken, p, duel) }
     for p in 1..players { w.connect(w.players[0].start_x, w.players[0].start_y, w.players[ix(p)].start_x, w.players[ix(p)].start_y) }
 }
 
-/// A patch of one feature around a point.
-pub fn World.patch(mut w: World, cx: i32, cy: i32, r: i32, terrain: i32, feature: i32, amount: i32, percent: i32) {
-    for y in cy - r..cy + r + 1 { for x in cx - r..cx + r + 1 {
-        if !w.inside(x, y) || length(x - cx, y - cy) > r { continue }
+/// Gives the second realm of a duel the half of the first.
+priv fn World.mirror(mut w: World) {
+    let a = w.players[0]
+    let b = w.players[1]
+    for y in 0..w.size { for x in 0..w.size {
+        if length(x - b.start_x, y - b.start_y) >= length(x - a.start_x, y - a.start_y) { continue }
+        let other = twin(w.size, w.map, x, y)
+        let from = ix(w.tile(other.0, other.1))
+        let to = ix(w.tile(x, y))
+        w.terrain[to] = w.terrain[from]
+        w.height[to] = w.height[from]
+        w.feature[to] = w.feature[from]
+        w.amount[to] = w.amount[from]
+    } }
+}
+
+/// A patch of one feature around a point, or the same patch with left and right swapped.
+pub fn World.patch(mut w: World, cx: i32, cy: i32, r: i32, terrain: i32, feature: i32, amount: i32, percent: i32, flip: bool = false) {
+    for dy in -r..r + 1 { for dx in -r..r + 1 {
+        let here = w.rng.chance(percent)
+        let x = cx + if flip { -dx } else { dx }
+        let y = cy + dy
+        if !w.inside(x, y) || length(dx, dy) > r { continue }
         let t = ix(w.tile(x, y))
         let old = w.terrain[t].to_i32()
         if old == TERRAIN_WATER || old == TERRAIN_DEEP || old == TERRAIN_SHALLOW { continue }
         w.terrain[t] = terrain.to_u8()
         w.height[t] = min(w.height[t].to_i32(), 3).to_u8()
-        let here = w.rng.chance(percent)
         w.feature[t] = (if here { feature } else { FEATURE_NONE }).to_u8()
         w.amount[t] = (if here { amount } else { 0 }).to_u8()
     } }
 }
 
-/// The resources every start can count on. `taken` lists the spots of earlier starts, which stay untouched.
-priv fn World.provide_for(mut w: World, mut taken: Vec<i32>, sx: i32, sy: i32, turn: i32) {
+/// The resources every start can count on. `taken` lists the spots of earlier starts, which stay untouched. In a duel the
+/// other realm gets the same ones, with left and right swapped.
+priv fn World.provide_for(mut w: World, mut taken: Vec<i32>, p: i32, duel: bool) {
     // Angle, distance and radius of: stone, iron, fields, two palm groves, game.
     let places: [(i32, i32, i32); 6] = [(20, 18, 4), (44, 19, 3), (100, 15, 7), (150, 19, 6), (205, 17, 5), (236, 20, 3)]
-    let spots: Vec<(i32, i32)> = []
-    for at in places {
-        let spot = w.dry_spot(taken, sx, sy, turn + at.0, at.1, at.2)
-        spots.push(spot)
-        taken.push(w.tile(spot.0, spot.1) | (at.2 << 20))
+    let what: [(i32, i32, i32, i32); 6] = [
+        (TERRAIN_ROCK, FEATURE_STONE, 220, 60), (TERRAIN_ROCK, FEATURE_IRON, 200, 55), (TERRAIN_FERTILE, FEATURE_NONE, 0, 0)
+        (TERRAIN_GRASS, FEATURE_PALM, 60, 45), (TERRAIN_GRASS, FEATURE_PALM, 60, 40), (TERRAIN_GRASS, FEATURE_GAME, 90, 18)
+    ]
+    for i in 0..places.len() {
+        let (angle, distance, r) = places[i]
+        let (dx, dy) = w.dry_spot(taken, p, duel, angle, distance, r)
+        let (terrain, feature, amount, percent) = what[i]
+        let luck = w.rng
+        for k in p..if duel { p + 2 } else { p + 1 } {
+            let flip = k != p
+            let x = w.players[ix(k)].start_x + if flip { -dx } else { dx }
+            let y = w.players[ix(k)].start_y + dy
+            w.rng = luck
+            w.patch(x, y, r, terrain, feature, amount, percent, flip)
+            taken.push(w.tile(x, y) | (r << 20))
+        }
     }
-    w.patch(spots[0].0, spots[0].1, 4, TERRAIN_ROCK, FEATURE_STONE, 220, 60)
-    w.patch(spots[1].0, spots[1].1, 3, TERRAIN_ROCK, FEATURE_IRON, 200, 55)
-    w.patch(spots[2].0, spots[2].1, 7, TERRAIN_FERTILE, FEATURE_NONE, 0, 0)
-    w.patch(spots[3].0, spots[3].1, 6, TERRAIN_GRASS, FEATURE_PALM, 60, 45)
-    w.patch(spots[4].0, spots[4].1, 5, TERRAIN_GRASS, FEATURE_PALM, 60, 40)
-    w.patch(spots[5].0, spots[5].1, 3, TERRAIN_GRASS, FEATURE_GAME, 90, 18)
 }
 
-/// The place nearest to the wanted angle where a patch lies dry, on the map, and clear of the others.
-priv fn World.dry_spot(w: World, taken: Vec<i32>, sx: i32, sy: i32, angle: i32, distance: i32, r: i32) -> (i32, i32) {
-    let best = (sx, sy)
+/// The place nearest to the wanted angle where a patch lies dry, on the map, and clear of the others, seen from the start.
+priv fn World.dry_spot(w: World, taken: Vec<i32>, p: i32, duel: bool, angle: i32, distance: i32, r: i32) -> (i32, i32) {
+    let best = (0i32, 0i32)
     let least: i32 = 1 << 20
     for k in 0..32i32 {
         let a = angle + (if k % 2 == 0 { 1 } else { -1 }) * ((k + 1) / 2) * 8
-        let x = sx + cosine(a) * distance / 1024
-        let y = sy + cosine(a - 64) * distance / 1024
+        let spot = (cosine(a) * distance / 1024, cosine(a - 64) * distance / 1024)
         // Lower is better: wet or missing tiles, then tiles of others, then the turn away from the plan.
-        let bad = k
-        for dy in -r..r + 1 { for dx in -r..r + 1 {
-            if length(dx, dy) > r { continue }
-            if !w.inside(x + dx, y + dy) { bad += 40; continue }
-            let ground = w.terrain[ix(w.tile(x + dx, y + dy))].to_i32()
-            if ground == TERRAIN_WATER || ground == TERRAIN_DEEP || ground == TERRAIN_SHALLOW { bad += 20 }
-        } }
-        for t in taken {
-            let at = t & 0xFFFFF
-            let gap = r + (t >> 20) - length(at % w.size - x, at / w.size - y)
-            if gap > 0 { bad += gap * 100 }
-        }
-        if bad < least && w.inside(x, y) { least = bad; best = (x, y) }
+        let bad = k + w.unfit(taken, w.players[ix(p)].start_x + spot.0, w.players[ix(p)].start_y + spot.1, r)
+        if duel { bad += w.unfit(taken, w.players[ix(p + 1)].start_x - spot.0, w.players[ix(p + 1)].start_y + spot.1, r) }
+        if bad < least { least = bad; best = spot }
     }
     best
+}
+
+priv fn World.unfit(w: World, taken: Vec<i32>, x: i32, y: i32, r: i32) -> i32 {
+    if !w.inside(x, y) { return 1 << 20 }
+    let bad: i32 = 0
+    for dy in -r..r + 1 { for dx in -r..r + 1 {
+        if length(dx, dy) > r { continue }
+        if !w.inside(x + dx, y + dy) { bad += 40; continue }
+        let ground = w.terrain[ix(w.tile(x + dx, y + dy))].to_i32()
+        if ground == TERRAIN_WATER || ground == TERRAIN_DEEP || ground == TERRAIN_SHALLOW { bad += 20 }
+    } }
+    for t in taken {
+        let at = t & 0xFFFFF
+        let gap = r + (t >> 20) - length(at % w.size - x, at / w.size - y)
+        if gap > 0 { bad += gap * 100 }
+    }
+    bad
 }
 
 /// Makes sure that an army can walk between two starts: where nothing leads through, a ford or a pass is opened.
@@ -195,10 +253,11 @@ pub fn World.place_neutrals(mut w: World, players: i32) {
     // One between each two neighbours, so that no start is better than another.
     let n = max(2, players)
     for i in 0..n {
-        let a = i * 256 / n + 256 / n / 2 + 32
+        let a = i * 256 / n + 256 / n / 2 + first_angle(w.map, n)
         let x = w.size / 2 + cosine(a) * w.size * 26 / 100 / 1024
         let y = w.size / 2 + cosine(a - 64) * w.size * 26 / 100 / 1024
-        let _ = w.place_free(B_WATCHTOWER, NEUTRAL, x, y, 0, 8)
+        // By its middle: a tower one tile nearer to one of them falls to him every time.
+        let _ = w.place_free(B_WATCHTOWER, NEUTRAL, x - BUILDING[ix(B_WATCHTOWER)].w / 2, y - BUILDING[ix(B_WATCHTOWER)].h / 2, 0, 8)
         if w.size >= 160 {
             let vx = w.size / 2 + cosine(a + 20) * w.size * 40 / 100 / 1024
             let vy = w.size / 2 + cosine(a - 44) * w.size * 40 / 100 / 1024

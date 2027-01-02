@@ -35,6 +35,8 @@ jobs:
       - run: tools/scripts/build-engine.sh
       - name: The rules give the pinned results
         run: node tools/testing/checksums.mjs
+      - name: Every mission can be won
+        run: node tools/testing/missions.mjs
       - name: The models fit their budgets
         run: node tools/asset-pipeline/check_models.mjs
       - name: The figures fit their budgets and can do their work

@@ -144,7 +144,9 @@ priv fn World.look_about(mut w: World, slot: i32) {
     match o.kind {
         ORDER_ATTACK_MOVE | ORDER_PATROL => {
             if w.orders[s].wall == 0 {
-                let b = w.find_structure(slot, if def.class is .Siege { reach } else { 4 * TILE })
+                // An army that stops at every barn never reaches the castle: only where it was sent does it tear everything down.
+                let there = length(o.x - u.x, o.y - u.y) < 8 * TILE
+                let b = if there || def.class is .Siege { w.find_structure(slot, if def.class is .Siege { reach } else { 4 * TILE }, there) } else { -1 }
                 if b >= 0 { w.orders[s].wall = w.building_id(b); return }
             } else { return }
             if length(o.x - u.x, o.y - u.y) < 3 * TILE && !w.motion[s].going {
@@ -154,7 +156,7 @@ priv fn World.look_about(mut w: World, slot: i32) {
             }
         }
         ORDER_IDLE | ORDER_HOLD => {
-            if def.class is .Siege && def.projectile != NONE && w.orders[s].wall == 0 { let b = w.find_structure(slot, reach); if b >= 0 { w.orders[s].wall = w.building_id(b) } }
+            if def.class is .Siege && def.projectile != NONE && w.orders[s].wall == 0 { let b = w.find_structure(slot, reach, true); if b >= 0 { w.orders[s].wall = w.building_id(b) } }
             // Back to the post after a chase.
             if o.anchored && !w.motion[s].going { w.orders[s].anchored = false; w.go_to(slot, o.x, o.y, o.top) }
         }
@@ -228,8 +230,8 @@ priv fn World.clear_shot(w: World, slot: i32, other: i32) -> bool {
     true
 }
 
-/// Nearest enemy structure worth attacking within `reach`, or -1.
-priv fn World.find_structure(w: World, slot: i32, reach: i32) -> i32 {
+/// Nearest enemy structure worth attacking within `reach`, or -1. Without `any`, only works of defence count.
+priv fn World.find_structure(w: World, slot: i32, reach: i32, any: bool) -> i32 {
     let u = w.units[ix(slot)]
     let def = UNIT[ix(u.kind)]
     let best: i32 = -1
@@ -240,6 +242,7 @@ priv fn World.find_structure(w: World, slot: i32, reach: i32) -> i32 {
         let d = b.distance(u.x, u.y)
         if d > reach || d < def.min_range || b.seen & w.allies(u.owner) == 0 { continue }
         let wall = b.role() is .Wall | .Stairs
+        if !any && !wall && !(b.role() is .Tower | .Gate) { continue }
         // Soldiers only hack at a wall that bars their way, and then the search for a way points it out.
         if wall && !(def.class is .Siege) { continue }
         let score = d + if wall { 2 * TILE } else { 0 }
@@ -407,6 +410,8 @@ pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by
         if formation == FORMATION_LOOSE { n = n * 75 / 100 }
         if w.covered(foe) { n = n * 35 / 100 }
         if v.top { n = n * 70 / 100 }
+        // A horse at a gallop is hard to hit. Without this no rider lives to reach the archers.
+        if def.class is .Cavalry && w.motion[f].run > 2 * TILE { n = n * 50 / 100 }
     }
     if formation == FORMATION_DEFENSIVE { armor += 2 }
     if kind == DamageKind.Pierce { armor = armor * 3 / 4 }

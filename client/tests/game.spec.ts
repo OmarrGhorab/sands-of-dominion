@@ -116,10 +116,11 @@ test("a house and a wall are built, and soldiers recruited", async ({ page }) =>
   const soldiers = (await army(page)).length;
   const barracks = (await buildings(page, kindOf("barracks")))[0]!;
   await look(page, barracks.x + 2, barracks.y + 2);
-  // Nobody may walk in front of the barracks between finding them and the click.
+  // Nobody may walk in front of the barracks between finding them and the click, which would mean that person.
   await page.evaluate(() => window.sod.match.setPaused(true));
   const spot = await page.evaluate((id) => {
-    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if ([y, y + 8].every((at) => window.sod.world.pick(x, at)?.building === id)) return { x, y: y + 8 };
+    const free = (x: number, y: number): boolean => { const found = window.sod.world.pick(x, y); return found?.building === id && found.unit === undefined; };
+    for (let y = 120; y < 520; y += 8) for (let x = 400; x < 900; x += 8) if ([-16, 0, 16].every((off) => free(x + off, y) && free(x, y + off))) return { x, y };
     throw new Error("The barracks are not on screen");
   }, barracks.id);
   await page.mouse.click(spot.x, spot.y);
@@ -153,6 +154,7 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   await page.mouse.click(at.x, at.y - 10, { button: "right" });
   // Others come into view meanwhile, so counting them would not do.
   const broken = async () => { const now = new Set((await buildings(page, WALL, 1)).map((wall) => wall.id)); return before.filter((wall) => !now.has(wall.id)).length; };
+  await expect(page.locator(".sod-minimap.is-alarmed .sod-mark.is-danger").first()).toBeAttached({ timeout: 50_000 });
   await expect.poll(broken, { timeout: 50_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("siege.png") });
 

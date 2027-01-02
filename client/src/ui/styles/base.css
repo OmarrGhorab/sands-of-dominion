@@ -55,8 +55,12 @@
   .sod-root:not(.is-still) .sod-tooltip, .sod-root:not(.is-still) .sod-listbox { animation: sod-rise 120ms ease-out; }
   .sod-root:not(.is-still) .sod-window { animation: sod-open 180ms ease-out; }
   .sod-root:not(.is-still) .sod-toast { animation: sod-slide 220ms ease-out; }
+  .sod-root:not(.is-still) .sod-mark.is-alarm::before { animation: sod-ping 1.3s ease-out infinite; }
+  .sod-root:not(.is-still) .sod-minimap.is-alarmed::after { animation: sod-alarm 1.3s ease-in-out infinite; }
 }
 .sod-root.is-still * { transition: none !important; }
+@keyframes sod-ping { from { opacity: 1; scale: 0.8; } to { opacity: 0; scale: 2.4; } }
+@keyframes sod-alarm { 50% { opacity: 0.35; } }
 @keyframes sod-rise { from { opacity: 0; translate: 0 4px; } }
 @keyframes sod-open { from { opacity: 0; translate: 0 10px; } }
 @keyframes sod-slide { from { opacity: 0; translate: 0 14px; } }

@@ -23,13 +23,13 @@ license text of each font lies next to its files.
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`.
+Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
 
 ## Made for the game
 
 | What | Where |
 | --- | --- |
-| Signs, emblems, portraits, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
+| Signs, emblems, map pictures and the menu backdrop, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
 | Pictures of orders and formations, modelled and drawn in Blender by `studio/characters/orders.py` and `things.py` | `client/public/orders` |
 | Pictures of goods, modelled and drawn in Blender by `studio/characters/goods.py`, and of buildings, photographed from the game's own models by `studio/characters/buildings.py` | `client/public/goods`, `client/public/buildings` |
 | App icon | `client/public/icons` |
