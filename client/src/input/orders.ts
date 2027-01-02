@@ -25,6 +25,7 @@ export const commands = {
   hold: (ids: Ids) => words(Command.hold, 0, 0, 0, 0, ids),
   stop: (ids: Ids) => words(Command.stop, 0, 0, 0, 0, ids),
   retreat: (ids: Ids) => words(Command.retreat, 0, 0, 0, 0, ids),
+  torches: (ids: Ids, lit: boolean) => words(Command.torches, lit ? 1 : 0, 0, 0, 0, ids),
   setFormation: (ids: Ids, formation: number) => words(Command.setFormation, formation, 0, 0, 0, ids),
   build: (kind: number, x: number, y: number, rotation: number) => words(Command.build, kind, x, y, rotation),
   buildLine: (kind: number, x0: number, y0: number, x1: number, y1: number) => words(Command.buildLine, kind, packed(x0, y0), packed(x1, y1)),

@@ -11,7 +11,7 @@ export const ar: Record<MessageKey, Message> = {
 
   "season.spring": "الربيع", "season.summer": "الصيف", "season.autumn": "الخريف", "season.winter": "الشتاء",
   "weather.clear": "صحو", "weather.rain": "مطر", "weather.sandstorm": "عاصفة رملية", "weather.drought": "جفاف",
-  "time.title": "الوقت", "time.day": "اليوم {day}، {season}", "time.played": "مدة اللعب", "time.weather": "الطقس",
+  "time.title": "الوقت", "time.day": "اليوم {day}، {season}", "time.played": "مدة اللعب", "time.weather": "الطقس", "time.dusk": "يحلّ الليل بعد", "time.dawn": "ينتهي الليل بعد", "time.night.info": "في الظلام لا يرى أحد بعيدًا. المشاعل تضيء الطريق، وتكشف من بعيد أين أنت.",
   "speed.label": "سرعة اللعب", "speed.pause": "إيقاف الوقت", "speed.resume": "متابعة الوقت", "speed.times": "السرعة ×{speed}",
 
   "resource.food": "الطعام", "resource.stock": "في المخزن", "resource.of": "{have} من {limit}", "resource.perDay": "التغيّر اليومي", "resource.upkeep": "نفقة الجيش اليومية", "resource.price": "سعر السوق لكل 10", "resource.lasts": "يكفي الطعام",
@@ -56,8 +56,8 @@ export const ar: Record<MessageKey, Message> = {
   "formation.wedge": "إسفين", "formation.wedge.info": "يخترق وسط صفوف العدو.", "formation.shieldWall": "جدار التروس", "formation.shieldWall.info": "بطيء ومتراصّ، وهو الأفضل ضد السهام.", "formation.loose": "متفرّق", "formation.loose.info": "انتشار يقلّل أثر الصخور.", "formation.defensive": "حلقة", "formation.defensive.info": "تحمي من يقف في وسطها.",
 
   "action.cameraUp": "الكاميرا للأعلى", "action.cameraDown": "الكاميرا للأسفل", "action.cameraLeft": "الكاميرا لليسار", "action.cameraRight": "الكاميرا لليمين", "action.rotateLeft": "تدوير الكاميرا يسارًا", "action.rotateRight": "تدوير الكاميرا يمينًا", "action.zoomIn": "تقريب", "action.zoomOut": "إبعاد", "action.jumpToEvent": "انتقل إلى آخر إنذار",
-  "action.attackMove": "تقدّم وهاجم", "action.patrol": "دورية", "action.hold": "اثبت مكانك", "action.stop": "توقف", "action.guard": "احرس مبنى", "action.regroup": "تجمّعوا", "action.retreat": "انسحب", "action.cycleSelection": "انظر إلى الوحدة المحدَّدة التالية", "action.selectArmy": "حدّد الجيش كله",
-  "order.attackMove.info": "يسيرون إلى هناك ويقاتلون كل من يعترضهم.", "order.patrol.info": "يسيرون ذهابًا وإيابًا بين هنا وهناك.", "order.hold.info": "يثبتون ولا يقاتلون إلا من يقترب منهم.", "order.stop.info": "يتركون كل الأوامر.", "order.guard.info": "يلازمون مبنى ويدافعون عنه.", "order.regroup.info": "يتجمعون بتشكيلهم حول من يقف في وسطهم.", "order.retreat.info": "يعودون مسرعين إلى الحصن.",
+  "action.attackMove": "تقدّم وهاجم", "action.patrol": "دورية", "action.hold": "اثبت مكانك", "action.stop": "توقف", "action.guard": "احرس مبنى", "action.regroup": "تجمّعوا", "action.retreat": "انسحب", "action.torches": "المشاعل", "action.cycleSelection": "انظر إلى الوحدة المحدَّدة التالية", "action.selectArmy": "حدّد الجيش كله",
+  "order.attackMove.info": "يسيرون إلى هناك ويقاتلون كل من يعترضهم.", "order.patrol.info": "يسيرون ذهابًا وإيابًا بين هنا وهناك.", "order.hold.info": "يثبتون ولا يقاتلون إلا من يقترب منهم.", "order.stop.info": "يتركون كل الأوامر.", "order.guard.info": "يلازمون مبنى ويدافعون عنه.", "order.regroup.info": "يتجمعون بتشكيلهم حول من يقف في وسطهم.", "order.retreat.info": "يعودون مسرعين إلى الحصن.", "order.torches.info": "إشعالها أو إطفاؤها. بالمشاعل يرى الجنود طريقهم ليلًا ويراهم غيرهم من بعيد. ومن دونها يسيرون أبطأ، ولا يلاحظهم أحد حتى يقتربوا.",
   "action.openBuild": "فتح المباني", "action.rotateBuilding": "تدوير المبنى", "action.demolish": "هدم المبنى المحدَّد", "action.cycleOverlay": "تبديل طبقة الخريطة",
   "action.inventory": "الحقيبة", "action.economy": "الاقتصاد", "action.military": "الجيش", "action.diplomacy": "الدبلوماسية", "action.research": "الأبحاث", "action.objectives": "الأهداف", "action.performance": "أرقام الأداء",
   "action.menu": "القائمة", "action.pause": "إيقاف الوقت", "action.slower": "أبطأ", "action.faster": "أسرع", "action.quickSave": "حفظ سريع", "action.quickLoad": "تحميل سريع",
@@ -103,6 +103,7 @@ export const ar: Record<MessageKey, Message> = {
   "event.trade": "تمّت الصفقة: {name}، {count}", "event.caravan": "وصلت قافلة", "event.village": "سيطرنا على قرية", "event.research": "اكتمل البحث: {name}",
   "event.offer": "وصل مبعوث", "event.offer.info": "افتح الدبلوماسية للرد عليه", "event.relation": "تغيّرت العلاقات", "event.defeated": "سقطت مملكة {name}", "event.broken": "سقطت مملكة {name} على يد {other}", "event.struck": "كانت مملكة {name} الأضعف فسقطت", "event.reckoning": "التصفية غدًا", "event.reckoning.info": "ستسقط أضعف مملكة", "event.season": "حلّ {name}",
   "event.land": "{name}: معظم الأرض، والنصر بعد {time}", "event.land.over": "لم يعد أحد يسيطر على معظم الأرض", "event.riches": "{name}: ذهب يكفي، والنصر بعد {time}", "event.riches.over": "لم يعد لدى أحد ذهب يكفي للفوز",
+  "event.nightfall": "يحلّ الليل", "event.nightfall.info": "لا أحد يرى بعيدًا الآن. ابحثوا عن المشاعل", "event.daybreak": "تشرق الشمس",
   "event.drought": "جفاف", "event.drought.info": "يقلّ عطاء الآبار والمزارع حتى يهطل المطر",
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",

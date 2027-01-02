@@ -141,7 +141,7 @@ export class Particles {
     const feather = isFire.select(1, smoothstep(0.03, 0.17, uv().y));
     const alpha = texel.a.mul(out).mul(vTint.a).mul(feather);
     const sunny = mix(0.72, 1.22, smoothstep(0.75, 0.3, uv().x).mul(smoothstep(0, 0.6, uv().y)));
-    const body = isFire.select(texel.rgb.mul(vec3(4.6, 2.3, 1.2)), vTint.rgb.mul(sunny).mul(texel.r.mul(0.5).add(0.5)));
+    const body = isFire.select(texel.rgb.mul(vec3(4.6, 2.3, 1.2)), this.air.darken(vTint.rgb.mul(sunny).mul(texel.r.mul(0.5).add(0.5)) as unknown as Node<"vec3">));
     const seen = smoothstep(0.55, 0.95, this.air.sight());
     material.fragmentNode = vec4(body.mul(alpha), alpha.mul(isFire.select(0.35, 1))).mul(seen) as unknown as Node<"vec4">;
     return material;

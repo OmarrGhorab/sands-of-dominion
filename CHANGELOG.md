@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Nights, as an option: from day 4 the sun sets every six days, for two days. In the dark nobody sees far, but everybody sees a fire.
+  Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
+  away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and
+  computer rulers come at night. Under the map stands the sun or the moon, and how long it stays there.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.

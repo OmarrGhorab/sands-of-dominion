@@ -1,18 +1,20 @@
 import { Color } from "three/webgpu";
-import { GOODS, UNITS, type GoodKey } from "../generated/data";
+import { GOODS, NIGHT, UNITS, type GoodKey } from "../generated/data";
 import { Anim, UnitFlag } from "../generated/interface";
 import { instance, type Batch } from "./batch";
 import type { Model } from "./model";
 import type { FigureLibrary } from "./figure";
 import { FIGURE_SIZE, Figures } from "./figures";
 import { teamColor } from "./palette";
-import { clamp, hash } from "./scale";
+import { clamp, hash, TILE } from "./scale";
 import { loadShape, standIn } from "./standins";
 import { Batches, type Stage } from "./stage";
 import { presence, type Track, type Tracks } from "./tracks";
 
 /** Below this zoom a soldier is a few pixels tall, and the simple shape looks the same. */
 const FAR_ZOOM = 0.55;
+/** How far a torch lights the ground, in metres: a little farther than the rules say, because light ends softly. */
+const TORCHLIGHT = NIGHT.light_torch * TILE * 1.25;
 type Load = Parameters<typeof loadShape>[0];
 const LOADS: Partial<Record<GoodKey, Load>> = { wood: "logs", stone: "blocks", iron: "blocks", water: "jar", wheat: "sack", flour: "sack" };
 const load = (good: number): Load => LOADS[GOODS[good]?.key ?? "wheat"] ?? (GOODS[good]?.store === "armory" ? "gear" : "sack");
@@ -36,13 +38,16 @@ export class Units {
 
   /** Refills every batch with the units on screen. Returns them for the layers that mark units. */
   update(seconds: number): Track[] {
-    const { rig, settings } = this.stage;
+    const { rig, settings, air, firelight } = this.stage;
+    const torches = air.torches > 0.1;
     const shown: Track[] = [];
     for (const batches of [this.near, this.far, this.loads]) batches.begin();
     this.figures.begin(this.drawn);
     const far = rig.currentZoom < FAR_ZOOM;
     const made = this.made;
     for (const track of this.tracks.all.values()) {
+      const torch = torches && (track.flags & UnitFlag.torch) !== 0 && track.gone < 0;
+      if (torch && rig.sees(track.x, track.z, TORCHLIGHT)) firelight.at(track.x, track.z, TORCHLIGHT, track.id);
       if (!rig.sees(track.x, track.z, 5)) continue;
       const def = UNITS[track.kind]!;
       shown.push(track);
@@ -59,11 +64,12 @@ export class Units {
       made.roll = 0;
       made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
       made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
-      if (this.figures.push(def.key, track, seconds, made)) {
+      if (this.figures.push(def.key, track, seconds, made, FIGURE_SIZE, torch)) {
         if (track.carrying && !far && def.class === "civilian") this.carry(track);
         continue;
       }
       // Engines of war, and everybody whose figure has not arrived yet.
+      if (torch) this.stage.flames.push(track.x + Math.cos(track.yaw) * 0.5, track.y + 2.6, track.z - Math.sin(track.yaw) * 0.5, [0, 0, 0], 1.6, made.seed);
       const fall = dying ? clamp(track.animTime / 0.55, 0, 1) ** 2 : 0;
       made.a = dying ? Anim.idle : track.anim;
       made.b = dying ? 0 : track.gait;
@@ -89,6 +95,7 @@ export class Units {
   /** Clothes on fire, in a few places. `tall` is for riders. */
   private burn(track: Track, tall: number): void {
     const back = Math.min(track.speed, 4) * -0.3;
+    this.stage.firelight.at(track.x, track.z, NIGHT.light_flame * TILE, track.id);
     for (let i = 0; i < 3; i++) {
       const turn = track.yaw + hash(track.id, i) * Math.PI * 2;
       const height = (0.55 + i * 0.42) * tall * FIGURE_SIZE;
