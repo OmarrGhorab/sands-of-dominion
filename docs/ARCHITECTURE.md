@@ -48,6 +48,21 @@ sequenceDiagram
 
 The module imports nothing, so it has no clock, no randomness and no files. See [BLOOD_INTEGRATION.md](BLOOD_INTEGRATION.md).
 
+## The video of a match
+
+```mermaid
+flowchart LR
+  record[Record of the match: start and commands] --> scan[Scout: what happened when, seen by this player]
+  scan --> moment[Best moment]
+  moment --> reel[The same seconds again, one view every tenth of a second]
+  reel --> plan[Plan: seven cuts on the beat, a camera for each]
+  plan --> picture[The renderer, one picture after another] --> film[MP4]
+  reel --> sounds[What is heard, and the music] --> film
+```
+
+`scan` and `reel` run in a worker of their own (`client/src/highlights/worker.ts`) on the rules in `sod.wasm`, so nothing of a match
+has to be filmed while it is played. The reasons are in [0120](decisions/0120-the-best-moment-as-a-video.md).
+
 ## Drawing a frame
 
 ```mermaid

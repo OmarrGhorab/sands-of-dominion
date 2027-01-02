@@ -1,5 +1,6 @@
-import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DirectionalLight, type HemisphereLight, type Node, type Scene } from "three/webgpu";
-import { cameraPosition, dot, exp, float, fract, length, max, mix, mx_cell_noise_float, mx_fractal_noise_float, normalize, output, positionWorld, positionWorldDirection, pow, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { Color, type DirectionalLight, type HemisphereLight, type Node, type Scene } from "three/webgpu";
+import { fract, length, max, mix, mx_cell_noise_float, mx_fractal_noise_float, output, positionWorldDirection, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { farLand, heaven, through, type Tones } from "../../src/highlights/air";
 import { Atmosphere, SUN } from "../../src/renderer/atmosphere";
 
 type F = Node<"float">;
@@ -48,13 +49,7 @@ const toward = uniform(SUN);
 /** Color of the sand beyond the map, which no lamp reaches. */
 const sand = uniform(new Color());
 
-/** The color of the air towards `way`: bright at the horizon, more so around the sun. */
-function heaven(way: V3): V3 {
-  const up = max(way.y, 0) as unknown as F;
-  const toSun = max(dot(way, toward), 0) as unknown as F;
-  const base = mix(haze, zenith, pow(smoothstep(0, 0.75, up), 0.6));
-  return base.add(glare.mul(pow(toSun, 6).mul(0.28).add(pow(toSun, 90).mul(0.9)))) as unknown as V3;
-}
+const TONES = { haze, zenith, glare, toward, density, sand } as unknown as Tones;
 
 /** Puts the sun where the light has it and mixes the colors of the air. */
 export function shine(light: Light, sun: DirectionalLight, sky: HemisphereLight): void {
@@ -76,10 +71,7 @@ export function shine(light: Light, sun: DirectionalLight, sky: HemisphereLight)
 /** The game fades the top of the screen; a lens that sees the horizon needs air that thickens with distance. */
 export function install(scene: Scene): void {
   Atmosphere.prototype.finish = function finish(this: Atmosphere) {
-    const away = positionWorld.sub(cameraPosition);
-    const thick = float(1).sub(exp(away.length().mul(density).negate().mul(exp(positionWorld.y.mul(-0.018)))));
-    const way = normalize(away) as unknown as V3;
-    return vec4(mix(output.rgb.mul(this.grade), heaven(vec3(way.x, way.y.max(0.01), way.z) as unknown as V3), thick), output.a) as unknown as Node<"vec4">;
+    return vec4(through(output.rgb.mul(this.grade) as unknown as V3, TONES), output.a) as unknown as Node<"vec4">;
   };
   const way = positionWorldDirection as unknown as V3;
   const streaks = mx_fractal_noise_float(vec3(way.x.div(way.y.add(0.12)).mul(1.4), way.z.div(way.y.add(0.12)).mul(3.1), 3.7), 5) as unknown as F;
@@ -88,27 +80,8 @@ export function install(scene: Scene): void {
   const grid = way.div(max(max(way.x.abs(), way.y.abs()), way.z.abs())).mul(64) as unknown as V3;
   const luck = mx_cell_noise_float(grid) as unknown as F;
   const spark = smoothstep(0.2, 0.02, length(fract(grid).sub(0.5))).mul(smoothstep(0.55, 1, luck).pow(3)).mul(2.2).mul(smoothstep(0.03, 0.35, way.y)).mul(stars);
-  scene.backgroundNode = mix(heaven(way).add(spark), mix(haze, glare, 0.45).mul(1.15), cloud.mul(stars.mul(0.7).oneMinus())) as unknown as Node;
-  scene.add(farLand());
-}
-
-/** Dunes beyond the edge of the map, so that the land does not end. */
-function farLand(): Mesh {
-  const material = new MeshBasicNodeMaterial();
-  const geometry = new PlaneGeometry(5200, 5200, 260, 260).rotateX(-Math.PI / 2);
-  const spot = geometry.getAttribute("position");
-  for (let i = 0; i < spot.count; i++) {
-    const [x, z] = [spot.getX(i), spot.getZ(i)];
-    const out = Math.max(0, Math.hypot(x, z) - 190);
-    const wave = (Math.sin(x * 0.011 + Math.sin(z * 0.006) * 2.2) + Math.sin(z * 0.013 + x * 0.004) + Math.sin((x - z) * 0.0047 + 1.3) * 1.6) / 3.6 + 0.35;
-    spot.setY(i, -1.2 + Math.min(1, out / 420) * Math.max(0, wave) * 70);
-  }
-  geometry.computeVertexNormals();
-  const away = positionWorld.sub(cameraPosition);
-  const thick = float(1).sub(exp(away.length().mul(density).negate()));
-  const way = normalize(away) as unknown as V3;
-  material.colorNode = vec4(mix(sand, heaven(vec3(way.x, way.y.max(0.01), way.z) as unknown as V3), thick), 1);
-  const land = new Mesh(geometry, material);
+  scene.backgroundNode = mix(heaven(way, TONES).add(spark), mix(haze, glare, 0.45).mul(1.15), cloud.mul(stars.mul(0.7).oneMinus())) as unknown as Node;
+  const land = farLand(TONES);
   land.matrixAutoUpdate = true;
-  return land;
+  scene.add(land);
 }

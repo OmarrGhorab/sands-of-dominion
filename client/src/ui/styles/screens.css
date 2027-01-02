@@ -226,3 +226,18 @@ ul.sod-news .sod-cloth { inline-size: 1.3em; }
   .sod-profile { grid-template-columns: minmax(0, 1fr); }
   .sod-board-rank > small { display: none; }
 }
+
+/* The video of the best moment: an upright picture beside what can be done with it. */
+.sod-clip { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: var(--sod-s4); align-items: center; margin-block-end: var(--sod-s4); padding: var(--sod-s3); background: var(--sod-sunken); }
+.sod-clip:has(.sod-clip-picture:empty) { grid-template-columns: 1fr; }
+.sod-clip-picture:empty { display: none; }
+.sod-clip-picture { position: relative; aspect-ratio: 9 / 16; overflow: hidden; background: #000; border-radius: var(--sod-radius); }
+.sod-clip-picture :where(video, canvas) { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.sod-clip-picture video { cursor: pointer; }
+.sod-clip-picture .sod-icon-button { position: absolute; inset: 0; margin: auto; border-radius: 50%; opacity: 0.9; }
+.sod-clip-picture video.is-playing ~ .sod-icon-button:not(:hover, :focus-visible) { opacity: 0; }
+.sod-clip-picture .sod-progress { position: absolute; inset-inline: 0; inset-block-end: 0; }
+/* Both bars move many times a second, and a transition would only lag behind. */
+.sod-clip .sod-progress span { transition: none; }
+.sod-clip-words { display: grid; gap: 0.6em; }
+.sod-clip-actions { display: flex; flex-wrap: wrap; gap: 0.6em; }

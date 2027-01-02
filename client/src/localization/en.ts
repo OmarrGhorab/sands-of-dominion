@@ -149,7 +149,7 @@ export const en = {
   "saves.error.not_a_save": "That file isn't a Sands of Dominion save.", "saves.error.damaged": "That save is damaged and can't be opened.", "saves.error.newer_version": "That save was made with a newer version of the game.",
 
   "settings.title": "Settings", "settings.general": "General", "settings.graphics": "Graphics", "settings.audio": "Sound", "settings.controls": "Controls", "settings.accessibility": "Accessibility",
-  "settings.language": "Language", "settings.hints": "Show hints", "settings.hints.info": "First steps while you learn to play.", "settings.autosave": "Save automatically", "settings.autosave.info": "Every two days of game time. Keeps the last three.",
+  "settings.language": "Language", "settings.hints": "Show hints", "settings.hints.info": "First steps while you learn to play.", "settings.autosave": "Save automatically", "settings.autosave.info": "Every two days of game time. Keeps the last three.", "settings.clips": "Video of your best moment", "settings.clips.info": "Made on this computer after every match, if it is fast enough.",
   "settings.palette": "Interface colors", "palette.amber": "Amber", "palette.olive": "Olive", "palette.turquoise": "Turquoise",
   "settings.quality": "Detail", "settings.quality.info": "Automatic lowers detail when the picture gets choppy.", "quality.auto": "Automatic", "quality.low": "Low", "quality.medium": "Medium", "quality.high": "High", "quality.ultra": "Ultra", "quality.custom": "Custom",
   "detail.sharpness": "Sharpness", "detail.shadows": "Shadows", "detail.particles": "Smoke and dust", "detail.plants": "Wild plants",
@@ -240,4 +240,10 @@ export const en = {
   "terrain.sand": "Sand", "terrain.dune": "Dune", "terrain.grass": "Grass", "terrain.fertile": "Fertile", "terrain.rock": "Rock", "terrain.cliff": "Cliff", "terrain.shallow": "Shallows", "terrain.water": "Water", "terrain.deep": "Deep water", "terrain.road": "Road",
   "feature.none": "Clear", "feature.palm": "Palms", "feature.tree": "Trees", "feature.stone": "Stone", "feature.iron": "Iron", "feature.game": "Game", "feature.ruin": "Ruins", "feature.bush": "Bushes",
   "maps.downloads": { one: "{count} download", other: "{count} downloads" },
+  // Written into the picture of a clip, and then the clip itself.
+  "clip.over": "Day {day}", "clip.over.foe": "Day {day}, against {foe}",
+  "clip.conquest": "Their keep has fallen", "clip.breach": "We broke through", "clip.stand": "They did not pass", "clip.odds": "Outnumbered, never broken", "clip.battle": "Steel in the sand", "clip.fall": "The last stand", "clip.town": "My realm in the sand",
+  "clip.kills": { one: "enemy defeated", other: "enemies defeated" }, "clip.losses": { one: "soldier lost", other: "soldiers lost" }, "clip.mine": "stood with me", "clip.theirs": "came for us", "clip.days": { one: "day of my rule", other: "days of my rule" },
+  "clip.title": "Your best moment", "clip.offer": "Make a 30-second video of it, upright and with sound, ready for TikTok. This can take a few minutes.", "clip.make": "Make the video", "clip.searching": "Looking for it in the match…", "clip.filming": "Filming…", "clip.left": "{time} left", "clip.stop": "Stop",
+  "clip.facts": "{width} × {height}, {size} MB", "clip.save": "Save video", "clip.share": "Share", "clip.more": "Another moment", "clip.play": "Play the video", "clip.pause": "Pause the video", "clip.position": "Position in the video", "clip.failed": "The video could not be made.", "clip.retry": "Try again", "clip.unable": "This browser can't make videos. Current versions of Chrome, Edge and Safari can.",
 } as const satisfies Record<string, Message>;

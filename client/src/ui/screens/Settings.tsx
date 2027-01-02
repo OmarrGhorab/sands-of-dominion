@@ -107,6 +107,7 @@ export function SettingsView(): JSX.Element {
         <Segmented label={text.t("settings.palette")} value={value.palette} options={PALETTES.map((palette) => ({ value: palette, label: text.t(`palette.${palette}`), art: <i class="sod-palette" data-palette={palette} /> }))} onChange={(palette: Palette) => settings.update({ palette })} />
         <Toggle label={text.t("settings.hints")} info={text.t("settings.hints.info")} checked={value.hints} onChange={(hints) => settings.update({ hints })} />
         <Toggle label={text.t("settings.autosave")} info={text.t("settings.autosave.info")} checked={value.autosave} onChange={(autosave) => settings.update({ autosave })} />
+        <Toggle label={text.t("settings.clips")} info={text.t("settings.clips.info")} checked={value.clips} onChange={(clips) => settings.update({ clips })} />
       </>}
       {page === "graphics" && <>
         <Graphics />

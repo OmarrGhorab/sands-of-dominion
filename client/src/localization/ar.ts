@@ -149,7 +149,7 @@ export const ar: Record<MessageKey, Message> = {
   "saves.error.not_a_save": "هذا الملف ليس حفظًا من لعبة رمال السيادة.", "saves.error.damaged": "هذا الحفظ تالف ولا يمكن فتحه.", "saves.error.newer_version": "أُنشئ هذا الحفظ بإصدار أحدث من اللعبة.",
 
   "settings.title": "الإعدادات", "settings.general": "عام", "settings.graphics": "الرسوميات", "settings.audio": "الصوت", "settings.controls": "التحكم", "settings.accessibility": "سهولة الاستخدام",
-  "settings.language": "اللغة", "settings.hints": "إظهار الإرشادات", "settings.hints.info": "الخطوات الأولى أثناء تعلّم اللعب.", "settings.autosave": "حفظ تلقائي", "settings.autosave.info": "كل يومين من وقت اللعبة، مع الاحتفاظ بآخر ثلاثة.",
+  "settings.language": "اللغة", "settings.hints": "إظهار الإرشادات", "settings.hints.info": "الخطوات الأولى أثناء تعلّم اللعب.", "settings.autosave": "حفظ تلقائي", "settings.autosave.info": "كل يومين من وقت اللعبة، مع الاحتفاظ بآخر ثلاثة.", "settings.clips": "فيديو لأفضل لحظاتك", "settings.clips.info": "يُصنع على هذا الجهاز بعد كل مباراة إن كان سريعًا بما يكفي.",
   "settings.palette": "ألوان الواجهة", "palette.amber": "كهرماني", "palette.olive": "زيتوني", "palette.turquoise": "فيروزي",
   "settings.quality": "مستوى التفاصيل", "settings.quality.info": "الوضع التلقائي يخفض التفاصيل عندما تتقطّع الصورة.", "quality.auto": "تلقائي", "quality.low": "منخفض", "quality.medium": "متوسط", "quality.high": "عالٍ", "quality.ultra": "فائق", "quality.custom": "مخصّص",
   "detail.sharpness": "الحدّة", "detail.shadows": "الظلال", "detail.particles": "الدخان والغبار", "detail.plants": "النباتات البرية",
@@ -242,4 +242,9 @@ export const ar: Record<MessageKey, Message> = {
   "terrain.sand": "رمل", "terrain.dune": "كثيب", "terrain.grass": "عشب", "terrain.fertile": "أرض خصبة", "terrain.rock": "صخر", "terrain.cliff": "جرف", "terrain.shallow": "مياه ضحلة", "terrain.water": "ماء", "terrain.deep": "مياه عميقة", "terrain.road": "طريق",
   "feature.none": "أزل", "feature.palm": "نخيل", "feature.tree": "أشجار", "feature.stone": "حجر", "feature.iron": "حديد", "feature.game": "طرائد", "feature.ruin": "أطلال", "feature.bush": "شجيرات",
   "maps.downloads": { one: "تنزيل واحد", two: "تنزيلان", few: "{count} تنزيلات", many: "{count} تنزيلًا", other: "{count} تنزيل" },
+  "clip.over": "اليوم {day}", "clip.over.foe": "اليوم {day}، ضد {foe}",
+  "clip.conquest": "سقط حصنهم", "clip.breach": "اخترقنا الأسوار", "clip.stand": "لم يمرّوا", "clip.odds": "قلّة لا تنكسر", "clip.battle": "سيوف فوق الرمال", "clip.fall": "الوقفة الأخيرة", "clip.town": "مملكتي بين الرمال",
+  "clip.kills": { one: "عدو مهزوم", two: "عدوان مهزومان", few: "أعداء مهزومون", many: "عدوًا مهزومًا", other: "عدو مهزوم" }, "clip.losses": { one: "جندي فقدناه", two: "جنديان فقدناهما", few: "جنود فقدناهم", many: "جنديًا فقدناهم", other: "جندي فقدناهم" }, "clip.mine": "وقفوا معي", "clip.theirs": "جاؤوا لقتالنا", "clip.days": { one: "يوم من حكمي", two: "يومان من حكمي", few: "أيام من حكمي", many: "يومًا من حكمي", other: "يوم من حكمي" },
+  "clip.title": "أفضل لحظاتك", "clip.offer": "اصنع منها فيديو عموديًا بالصوت مدته 30 ثانية، جاهزًا لتيك توك. قد يستغرق ذلك بضع دقائق.", "clip.make": "اصنع الفيديو", "clip.searching": "نبحث عنها في المباراة…", "clip.filming": "جارٍ التصوير…", "clip.left": "بقي {time}", "clip.stop": "إيقاف",
+  "clip.facts": "\u2066{width} × {height}\u2069، {size} م.ب", "clip.save": "احفظ الفيديو", "clip.share": "مشاركة", "clip.more": "لحظة أخرى", "clip.play": "شغّل الفيديو", "clip.pause": "أوقف الفيديو مؤقتًا", "clip.position": "الموضع في الفيديو", "clip.failed": "تعذّر صنع الفيديو.", "clip.retry": "حاول مجددًا", "clip.unable": "هذا المتصفح لا يستطيع صنع الفيديو. الإصدارات الحديثة من Chrome وEdge وSafari تستطيع ذلك.",
 };

@@ -4,6 +4,9 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- After a match, its best moment becomes a video of 30 seconds, ready to post: upright, seven shots like in a film with slow motion,
+  titles, music and the sounds of the battle. It is made on the player's own computer, can be watched on the results screen, saved
+  and shared, and the settings can turn it off. In English and Arabic.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.

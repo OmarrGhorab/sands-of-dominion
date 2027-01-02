@@ -14,6 +14,7 @@ The choices that shape the code, and where each is explained. [ARCHITECTURE.md](
 | Interface | Preact and signals over the canvas, own components only | [0030](decisions/0030-preact-for-the-interface.md) |
 | Text | Every string in `client/src/localization`, English and Arabic, checked for gaps by a test | [0031](decisions/0031-fonts-and-digits.md) |
 | Sound | Voices, world sounds and music are files, loaded when first needed; signals of the interface are synthesized | [0070](decisions/0070-voices-and-recorded-sound.md) |
+| Video of the best moment | Filmed from the record of the match after it ended, on the player's computer | [0120](decisions/0120-the-best-moment-as-a-video.md) |
 | Online | The server simulates; clients get deltas of their own view | [NETWORK_PROTOCOL](NETWORK_PROTOCOL.md), [0041](decisions/0041-view-deltas.md) |
 | Saves and maps | One file format with a checksum | [0033](decisions/0033-save-files.md), [0038](decisions/0038-maps-are-saves.md) |
 | Crash | Resume from the last checkpoint and the command log, only on the same rules | [0042](decisions/0042-crash-recovery.md) |

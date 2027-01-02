@@ -92,6 +92,8 @@ jobs:
             run: npx playwright test renderer.spec.ts --workers=1
           - suite: offline
             run: npx playwright test offline.spec.ts packed.spec.ts
+          - suite: clip
+            run: npx playwright test clip.spec.ts
           - suite: interface
             run: npm run e2e:interface
     name: browser (${{ matrix.suite }})

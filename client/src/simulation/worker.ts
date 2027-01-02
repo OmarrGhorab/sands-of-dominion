@@ -1,13 +1,12 @@
 import { Reject } from "../generated/interface";
 import { loadEngine } from "./load";
-import { Simulation } from "./module";
+import type { Simulation } from "./module";
+import { begin, Playback } from "./playback";
 import type { Recorded, Recording, Reply, Request, Start } from "./protocol";
 
 const TICK_MS = 50;
 /** A view carries everything that happened since the last one, so fast matches need no more views than slow ones. */
 const MAX_BEHIND_MS = 250;
-/** Replays keep a save this often, so that jumping back is quick. */
-const CHECKPOINT_TICKS = 2400;
 /** The viewer who sees everything and rules nobody. In the editor its commands count as the first player's. */
 const OBSERVER = 255;
 
@@ -17,25 +16,14 @@ const answer = (id: number, value: unknown, transfer: Transferable[] = []): void
 let module: Promise<WebAssembly.Module> | undefined;
 const compile = (): Promise<WebAssembly.Module> => (module ??= loadEngine().then((bytes) => WebAssembly.compile(bytes)));
 
-async function begin(start: Start): Promise<Simulation> {
-  const made = "save" in start ? await Simulation.load(await compile(), start.save) : await Simulation.create(await compile(), start.config);
-  for (const words of start.setup ?? []) {
-    const reason = made.command(0, words);
-    if (reason !== Reject.ok) throw new Error(`The map refused a part of itself (${reason}: ${words.join(" ")})`);
-  }
-  return made;
-}
-
 class Match {
-  #sim: Simulation;
+  readonly #live: Simulation | Playback;
   readonly #start: Start;
   readonly #viewer: number;
   readonly #replay: Recording | undefined;
   readonly #commands: Recorded[] = [];
-  readonly #checkpoints: { tick: number; next: number; save: Uint8Array }[] = [];
   /** Ticks since the start of this match or this continuation of it. */
   #tick = 0;
-  #next = 0;
   #speed = 1;
   #paused = false;
   #whole = true;
@@ -43,14 +31,16 @@ class Match {
   #due = performance.now();
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(sim: Simulation, start: Start, viewer: number, replay?: Recording) {
-    this.#sim = sim;
+  constructor(live: Simulation | Playback, start: Start, viewer: number, replay?: Recording) {
+    this.#live = live;
     this.#start = start;
     this.#viewer = viewer;
     this.#replay = replay;
     this.publish(0);
     this.#pump();
   }
+
+  get #sim(): Simulation { return this.#live instanceof Playback ? this.#live.sim : this.#live; }
 
   publish(tickMs: number): void {
     const words = this.#sim.view(this.#viewer, this.#whole);
@@ -59,15 +49,7 @@ class Match {
   }
 
   #step(): void {
-    const replay = this.#replay;
-    if (replay) {
-      if (this.#tick % CHECKPOINT_TICKS === 0 && !this.#checkpoints.some((one) => one.tick === this.#tick)) this.#checkpoints.push({ tick: this.#tick, next: this.#next, save: this.#sim.save() });
-      for (; this.#next < replay.commands.length && replay.commands[this.#next]![0] <= this.#tick; this.#next++) {
-        const [, player, ...words] = replay.commands[this.#next]!;
-        this.#sim.command(player, words);
-      }
-    }
-    this.#sim.step();
+    this.#live.step();
     this.#tick++;
   }
 
@@ -104,15 +86,10 @@ class Match {
   seek(tick: number): Promise<void> { return (this.#jump = this.#jump.then(() => this.#seek(tick))); }
 
   async #seek(tick: number): Promise<void> {
+    if (!(this.#live instanceof Playback)) return;
     clearTimeout(this.#timer);
-    const goal = Math.max(0, Math.min(tick, this.#replay?.ticks ?? 0));
-    const from = this.#checkpoints.filter((one) => one.tick <= goal).at(-1);
-    if (from && (goal < this.#tick || from.tick > this.#tick)) {
-      this.#sim = await begin({ save: from.save });
-      this.#tick = from.tick;
-      this.#next = from.next;
-    }
-    while (this.#tick < goal) this.#step();
+    await this.#live.seek(Math.max(0, Math.min(tick, this.#replay?.ticks ?? 0)));
+    this.#tick = this.#live.tick;
     this.#whole = true;
     this.#due = performance.now();
     this.publish(0);
@@ -133,7 +110,7 @@ function fail(error: unknown): void {
 
 onmessage = ({ data }: MessageEvent<Request>): void => {
   if (data.kind === "start") {
-    begin(data.replay?.start ?? data.start).then((sim) => { match = new Match(sim, data.start, data.viewer, data.replay); }).catch(fail);
+    compile().then((wasm): Promise<Simulation | Playback> => (data.replay ? Playback.open(wasm, data.replay) : begin(wasm, data.start))).then((live) => { match = new Match(live, data.start, data.viewer, data.replay); }).catch(fail);
     return;
   }
   const running = match;
