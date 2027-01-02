@@ -342,6 +342,10 @@ test("says who is about to win by land or by gold", async ({ page, open, text })
   expect((await audit(page)).violations).toEqual([]);
   await page.evaluate(() => window.workbench.match.finish(1));
   await expect(page.locator(".sod-results-lead")).toHaveText(text.t("results.claim.lost"));
+  // What nobody told the player is not a zero.
+  const rivals = page.locator(".sod-results tbody tr:not(.is-me)");
+  for (const rival of await rivals.all()) await expect(rival.locator("td").filter({ hasText: /^–$/ })).toHaveCount(5);
+  await expect(page.locator(".sod-results .is-me")).toContainText("64");
 });
 
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {

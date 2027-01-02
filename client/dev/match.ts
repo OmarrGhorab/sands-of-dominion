@@ -35,6 +35,9 @@ function playerWords(p: { id: number; team: number; controller: number; alive?: 
   ];
 }
 
+/** What the engine tells about a realm that is neither one's own nor an ally's: who it is, its score, and where it finished. */
+const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= words.length - 2 ? word : 0));
+
 export class FixtureMatch implements GameLink, MatchClock {
   readonly speed = signal(1);
   readonly paused = signal(false);
@@ -64,6 +67,7 @@ export class FixtureMatch implements GameLink, MatchClock {
       for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
       Object.assign(this.#players[3]!, { [PlayerRecord.words - 2]: 10 });
     }
+    if (viewer === ME) this.#players = this.#players.map((words, id) => (id === ME ? words : veiled(words)));
     this.#layGround();
     this.#settle();
     this.#timer = window.setInterval(() => this.#step(), 50);
