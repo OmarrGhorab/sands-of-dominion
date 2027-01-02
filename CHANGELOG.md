@@ -4,6 +4,13 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Castles are inhabited. Women fetch water and bread and carry it home on their heads, children play around the houses, elders sit
+  in front of them, merchants praise their goods, and a drummer and a juggler draw a crowd to the public square and the tavern.
+  Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.
+  At night they sleep, and only the tavern and the fire have a long evening. A sandstorm drives everybody inside.
+- New animals: dogs, cows, sheep, donkeys, hens and a rooster, doves that rise when somebody walks among them, and crows that come
+  to a battlefield. Goats, camels and gazelles lie down, graze and run in a way of their own.
+- A castle can be heard as well: dogs, hens, the rooster, cows, sheep, donkeys, crows, children at play, and a drum where somebody dances.
 - Nights, as an option: from day 4 the sun sets every six days, for two days. In the dark nobody sees far, but everybody sees a fire.
   Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
   away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and

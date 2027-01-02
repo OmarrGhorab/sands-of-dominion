@@ -1,10 +1,11 @@
-import type { CameraRig } from "../game/contract";
+import type { WorldRenderer } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
 import { Anim, BuildingFlag, EventKind, ProjectileKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
 import type { AudioEngine, Sound } from "./engine";
 import { directSpeech } from "./heralds";
 import type { Mood } from "./music";
+import { cries } from "./town";
 
 const EVENT_SOUNDS: Partial<Record<number, Sound>> = {
   [EventKind.buildingPlaced]: "place", [EventKind.buildingCompleted]: "complete", [EventKind.buildingDestroyed]: "collapse", [EventKind.wallBreached]: "collapse",
@@ -21,6 +22,7 @@ export function soundOf({ kind, a }: GameEvent): Sound | undefined {
 }
 const CALM_AFTER = 18_000;
 const HEARING = 22;
+const LISTEN_MS = 250;
 
 /** How dangerous the moment is, from when fighting was last seen and whether enemies are in sight. */
 export function moodFor(sinceFight: number, enemiesNear: number): Mood {
@@ -29,7 +31,8 @@ export function moodFor(sinceFight: number, enemiesNear: number): Mood {
 }
 
 /** Listens to the match and decides what the camera would hear. Returns the function that stops it. */
-export function directAudio(audio: AudioEngine, model: MatchModel, camera: CameraRig): () => void {
+export function directAudio(audio: AudioEngine, model: MatchModel, world: Pick<WorldRenderer, "camera" | "bystanders">): () => void {
+  const { camera } = world;
   /** Whether each gate stood open when last looked at. */
   const gates = new Map<number, boolean>();
   let lastFight = -CALM_AFTER;
@@ -76,6 +79,11 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
     }
     if (fighting > 2) lastFight = performance.now();
 
+    const town = world.bystanders();
+    for (const { sound, x: ux, y: uy } of cries(town, LISTEN_MS, model.night > 128)) audio.playAt(sound, ux / UNITS_PER_TILE, uy / UNITS_PER_TILE);
+    let drum = 0;
+    for (const one of town) if (one.key === "musician" && one.act === "work") drum = Math.max(drum, 1 - Math.hypot(one.x / UNITS_PER_TILE - x, one.y / UNITS_PER_TILE - y) / HEARING);
+
     let market = 0;
     let fire = 0;
     for (const building of model.buildings(() => true)) {
@@ -115,8 +123,9 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
     const approach = forecast && WEATHER[forecast.weather] === "sandstorm" ? Math.max(0, 1 - forecast.seconds / 25) * 0.4 : 0;
     audio.setBed("sandstorm", weather === "sandstorm" ? 0.7 : approach);
     audio.setBed("water", sampled ? Math.min(0.8, (water / sampled) * 1.8) * closeness : 0);
-    audio.setBed("birds", sampled && !fighting && weather !== "rain" && weather !== "sandstorm" ? Math.min(0.7, 0.15 + (green / sampled) * 1.2) * closeness : 0);
+    audio.setBed("birds", sampled && !fighting && weather !== "rain" && weather !== "sandstorm" ? Math.min(0.7, 0.15 + (green / sampled) * 1.2) * closeness * (1 - model.night / 255) : 0);
     audio.setBed("market", market * 0.7 * closeness);
+    audio.setBed("drum", fighting ? 0 : drum * 0.8 * closeness);
     audio.setBed("battle", Math.min(0.8, fighting / 40));
     audio.setBed("fire", fire * 0.8);
     if (!over) audio.setMood(moodFor(performance.now() - lastFight, enemies));
@@ -124,7 +133,7 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
 
   const stopEvents = model.onEvents(onEvents);
   const stopSpeech = directSpeech(audio.speaker, model);
-  const timer = window.setInterval(listen, 250);
+  const timer = window.setInterval(listen, LISTEN_MS);
   return () => {
     over = true;
     stopEvents();

@@ -5,24 +5,32 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 const root = new URL("../../", import.meta.url), dir = new URL("client/public/figures/", root);
 const { units } = JSON.parse(readFileSync(new URL("data/units.json", root), "utf8"));
 const VERTEX = 20, PICTURES = ["color", "surface", "normal"];
-/** Most triangles per level of detail: on foot, mounted. */
-const BUDGET = [[6200, 11000], [1900, 3400], [620, 1050]];
+/** Most triangles per level of detail: on foot, mounted, birds. */
+const BUDGET = [[6200, 11000, 1600], [1900, 3400, 500], [620, 1050, 200]];
 
 /** Units with a second look. */
 const SECOND = ["villager", "militia", "spearman", "swordsman", "shieldman", "archer", "crossbowman", "longbowman", "fire_archer", "javelin_thrower",
   "heavy_infantry", "halberdier", "engineer", "mercenary"];
 
 const wanted = new Map();
-for (const key of ["horse", "goat", "gazelle"]) wanted.set(key, ["work"]);
-wanted.set("camel", []);
+for (const key of ["horse", "donkey", "goat", "sheep", "cow", "cow_b", "dog", "dog_b"]) wanted.set(key, key === "horse" || key === "donkey" ? ["work"] : ["work", "sit"]);
+wanted.set("camel", ["sit"]).set("gazelle", ["work", "sit", "die"]);
+for (const key of ["lion", "lion_b"]) wanted.set(key, ["attack", "sit", "die"]);
+/** Birds are small on screen, and made of little. */
+const BIRDS = ["hen", "rooster", "dove", "crow"];
+for (const key of BIRDS) wanted.set(key, ["work", "fly", "glide"]);
+/** Who lives in a castle without being a unit. */
+const FOLK = { child: ["cheer"], child_b: ["cheer"], woman: ["work", "carry", "cheer"], woman_b: ["work", "carry", "cheer"], elder: [], merchant: ["cheer"], musician: ["work"], juggler: ["work", "cheer"] };
+for (const [key, clips] of Object.entries(FOLK)) wanted.set(key, ["sit", "talk", ...clips]);
 for (const unit of units) {
   if (unit.class === "siege") continue;
   const clips = unit.key === "caravan" ? [] : unit.class === "civilian" ? ["work", "carry", "repair"] : unit.projectile ? ["shoot"] : unit.heals ? ["work"] : unit.repairs ? ["attack", "repair"] : ["attack"];
+  if (unit.class === "civilian" && unit.key !== "caravan") clips.push("sit", "talk", "cheer");
   for (const look of SECOND.includes(unit.key) ? [unit.key, `${unit.key}_b`] : [unit.key]) wanted.set(look, [...clips, "die"]);
 }
 /** Who has to carry fire. */
 const burning = new Set(units.filter((unit) => unit.projectile === "fire_arrow").map((unit) => unit.key));
-const large = new Set(["horse", "camel", "goat", "gazelle", "caravan", ...units.filter((unit) => unit.class === "cavalry").map((unit) => unit.key)]);
+const large = new Set(["horse", "donkey", "camel", "goat", "sheep", "cow", "cow_b", "dog", "dog_b", "gazelle", "lion", "lion_b", "caravan", ...units.filter((unit) => unit.class === "cavalry").map((unit) => unit.key)]);
 
 const problems = [], catalogue = {};
 for (const [key, clips] of wanted) {
@@ -38,7 +46,7 @@ for (const [key, clips] of wanted) {
   const rows = Object.values(head.clips).reduce((most, clip) => Math.max(most, clip.first + clip.count), 0);
   if (head.poses[1] !== rows * head.bones * 24) say(`${head.poses[1]} bytes of poses for ${rows} moments of ${head.bones} bones`);
   const triangles = head.levels.map(({ vertices: [first, count], indices: [start, size] }, level) => {
-    if (size / 3 > BUDGET[level][large.has(key) ? 1 : 0]) say(`level ${level} has ${size / 3} triangles`);
+    if (size / 3 > BUDGET[level][large.has(key) ? 1 : BIRDS.includes(key) ? 2 : 0]) say(`level ${level} has ${size / 3} triangles`);
     for (let i = 0; i < size; i++) if (body.readUInt16LE(head.indices[0] + (start + i) * 2) >= count) { say(`level ${level} points past its vertices`); break; }
     for (let i = first; i < first + count; i++) {
       const at = head.vertices[0] + i * VERTEX;

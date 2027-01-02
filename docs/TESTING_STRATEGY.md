@@ -22,7 +22,7 @@ flowchart BT
 | Balance | `tools/testing/balance.mjs` | by hand | A lord, a seat or a soldier that wins too often. Results are in [BALANCE](BALANCE.md) |
 | Generated contract | `shared/schemas`, `data` | `node tools/code-generation/generate.mjs --check` | Blood, TypeScript and Rust reading different layouts |
 | Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |
-| Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, network messages |
+| Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, townspeople who walk through walls or stay out in a battle, network messages |
 | The game in a browser | `client/tests/game.spec.ts` | `npm run e2e` | Building, recruiting, sieges, saving, map editor and survival, played with mouse and keys |
 | Renderer | `client/tests/renderer.spec.ts` | `npm run e2e` | Both graphics interfaces draw the settlement, answer picks and release memory |
 | Without a network | `client/tests/offline.spec.ts` | `npm run e2e` | After one match the game opens again and plays on another map with the network cut |

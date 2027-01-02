@@ -607,7 +607,8 @@ def build(name):
     """Dresses a character. Returns (frame, skeleton, grips): how the arms carry things when standing and on the march,
     to lay over clips."""
     w = Wardrobe()
-    frame, directions, ups, fists = globals()[name](w)
+    import townsfolk
+    frame, directions, ups, fists = (globals().get(name) or getattr(townsfolk, name))(w)
     groom(frame.body)
     skeleton, grips = motion.Skeleton(frame.rig), {}
     kind = name.removesuffix("_b")
@@ -655,7 +656,8 @@ STANDING = {
 
 
 def standing_as(name):
-    return STANDING.get(name) or STANDING.get(name.removesuffix("_b"), CASUAL)
+    import townsfolk
+    return townsfolk.STANDING.get(name) or townsfolk.STANDING.get(name.removesuffix("_b")) or STANDING.get(name) or STANDING.get(name.removesuffix("_b"), CASUAL)
 
 
 def stand(frame, skeleton, grips, name):

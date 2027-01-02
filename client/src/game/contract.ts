@@ -26,6 +26,9 @@ export interface Placement {
 
 export type Overlay = "none" | "fertility" | "water" | "happiness" | "height" | "defense";
 
+/** A townsperson or an animal that lives on screen only and that the rules don't know. The place is in simulation units. */
+export interface Bystander { key: string; /** What it is doing, when that is more than standing or walking. */ act?: string | undefined; x: number; y: number }
+
 /** Draws views. Owns the canvas, the camera and all effects. Knows nothing about rules, menus or input bindings. */
 export interface WorldRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -51,6 +54,8 @@ export interface WorldRenderer {
   pickRect(left: number, top: number, right: number, bottom: number): number[];
   /** Ground corners of the visible area, for the minimap. */
   viewBounds(): readonly { x: number; y: number }[];
+  /** Who can be seen now, for the ears. */
+  bystanders(): readonly Bystander[];
   dispose(): void;
 }
 

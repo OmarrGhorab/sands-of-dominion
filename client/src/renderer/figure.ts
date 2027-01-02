@@ -13,7 +13,8 @@ export interface Clip {
   once?: boolean;
 }
 
-export type ClipName = "idle" | "walk" | "run" | "charge" | "attack" | "shoot" | "work" | "repair" | "carry" | "die";
+export type ClipName = "idle" | "walk" | "run" | "charge" | "attack" | "shoot" | "work" | "repair" | "carry" | "die"
+  | "sit" | "talk" | "cheer" | "fly" | "glide";
 export type Clips = Partial<Record<ClipName, Clip>> & { idle: Clip; walk: Clip };
 
 interface Header {
