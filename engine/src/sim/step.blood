@@ -134,8 +134,7 @@ pub fn World.look(mut w: World, p: i32) {
     for s in 0..w.units.len() {
         let u = w.units[s]
         if !u.live || u.owner != p { continue }
-        let r = UNIT[ix(u.kind)].vision + if u.top { 2 } else { 0 }
-        if w.weather == WEATHER_SANDSTORM { r = max(4, r * 7 / 10) }
+        let r = w.eyes(UNIT[ix(u.kind)].vision + if u.top { 2 } else { 0 }, false)
         let t = w.tile_of(u.x, u.y)
         if w.cache.stamp[ix(t)] >= round + r && w.cache.stamp[ix(t)] < round + 64 { continue }
         w.cache.stamp[ix(t)] = round + r
@@ -143,7 +142,7 @@ pub fn World.look(mut w: World, p: i32) {
     }
     for s in 0..w.buildings.len() {
         let b = w.buildings[s]
-        if b.live && b.owner == p { w.light(b.x + b.wide() / 2, b.y + b.deep() / 2, if b.done { BUILDING[ix(b.kind)].vision } else { 3 }, mask) }
+        if b.live && b.owner == p { w.light(b.x + b.wide() / 2, b.y + b.deep() / 2, if b.done { w.eyes(BUILDING[ix(b.kind)].vision, true) } else { 3 }, mask) }
     }
     // Remember the structures in sight and drop memories that turned out wrong.
     for s in 0..w.buildings.len().to_i32() {

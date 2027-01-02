@@ -1,0 +1,14 @@
+/// How far people see, and whether fire burns: the one place where the sky changes either.
+namespace sod.sim
+
+/// However bad it gets, nobody is blind: this many tiles around anybody stay in sight.
+priv const LEAST_SIGHT: i32 = 4
+
+/// How far eyes that reach `tiles` on a clear day see now. `high` is for the lookouts of a building, who stand above the
+/// dust of an ordinary storm.
+pub fn World.eyes(w: World, tiles: i32, high: bool) -> i32 {
+    if w.weather == WEATHER_SANDSTORM && !high { max(LEAST_SIGHT, tiles * 7 / 10) } else { tiles }
+}
+
+/// Rain puts out whatever burns in the open.
+pub fn World.too_wet(w: World) -> bool { w.weather == WEATHER_RAIN }
