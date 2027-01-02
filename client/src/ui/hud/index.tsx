@@ -96,7 +96,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
           <Beacons />
           <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
-          <div class="sod-end"><IconButton icon="menu" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
+          <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
           <div class="sod-pocket"><MatchChat /><BagButton /></div>
           <DragBox />

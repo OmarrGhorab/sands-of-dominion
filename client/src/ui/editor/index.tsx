@@ -135,7 +135,7 @@ function Editor({ state }: { state: State }): JSX.Element {
         <Panel class="sod-editor-map">
           <h2><bdi>{title.value}</bdi>{session.changed.value && " *"}</h2>
           <div>
-            <IconButton icon="history" mirror label={text.t("editor.undo")} disabled={!session.canUndo.value} onClick={() => session.undo()} />
+            <IconButton icon="restart" mirror label={text.t("editor.undo")} disabled={!session.canUndo.value} onClick={() => session.undo()} />
             <IconButton icon={<OrderArt order="demolish" />} label={text.t("editor.erase")} toggle active={same(tool.value, erase)} onClick={() => { placement.cancel(); tool.value = same(tool.peek(), erase) ? undefined : erase; }} />
             <IconButton icon="objectives" label={text.t("editor.rules")} onClick={() => { window.value = "rules"; }} />
           </div>

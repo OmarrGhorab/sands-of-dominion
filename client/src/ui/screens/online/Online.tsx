@@ -211,7 +211,7 @@ export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; 
   const room = online.room.value;
   const tabs: readonly Tab<Page>[] = [{ id: "play", label: text.t("play.title"), icon: "online" }, { id: "profile", label: text.t("profile.title"), icon: "crown" }, { id: "friends", label: text.t("friends.title"), icon: "friends" }, { id: "board", label: text.t("board.title"), icon: "trophy" }, { id: "history", label: text.t("history.title"), icon: "history" }];
   return (
-    <Dialog size={account ? "large" : "small"} icon="menu.online" title={room ? room.name : text.t("main.online")} onClose={onBack}>
+    <Dialog size={account ? "large" : "small"} icon="online" title={room ? room.name : text.t("main.online")} onClose={onBack}>
         {!account ? <SignIn online={online} /> : room ? <RoomView online={online} room={room} account={account} /> : (
           <>
             <div class="sod-account"><div class="sod-account-portrait"><Portrait ruler={rulerOf(account.portrait)} /></div><strong><bdi>{account.name}</bdi></strong><span class="sod-second">{account.guest ? text.t("online.guestAccount") : titleName(text, account.look.title)}</span><span class="sod-second">{text.t("level", { level: levelOf(account.experience).level })}</span><Button size="small" variant="quiet" onClick={() => void online.signOut()}>{text.t("online.signOut")}</Button></div>

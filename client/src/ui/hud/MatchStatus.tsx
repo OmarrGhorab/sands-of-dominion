@@ -16,7 +16,7 @@ export function MatchStatus(): JSX.Element | null {
   if (!state.loading && !state.paused && !voting && !state.missing.length) return null;
   return (
     <div class="sod-status" role="status">
-      <Icon name={state.paused ? "command.pause" : "hourglass"} />
+      <Icon name={state.paused ? "paused" : "hourglass"} />
       <div>
         {state.loading ? <strong>{text.t("match.loading")}</strong> : state.paused && <strong>{text.t("match.paused")}</strong>}
         {state.missing.map(({ slot, seconds }) => <p key={slot}>{text.t("match.missing", { name: name(slot), time: text.duration(seconds) })}</p>)}

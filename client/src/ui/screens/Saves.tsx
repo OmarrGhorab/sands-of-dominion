@@ -68,7 +68,7 @@ export function SavesView({ store, onLoad, onSave }: SavesViewProps): JSX.Elemen
                   {onSave ? entry.kind === "manual" && <Button size="small" onClick={() => save(entry.id, entry.name)}>{text.t("saves.overwrite")}</Button> : <Button size="small" variant="primary" onClick={() => onLoad(entry.id)}>{text.t("saves.load")}</Button>}
                   <IconButton size="small" icon="credits" label={text.t("saves.rename")} onClick={() => setEditing({ id: entry.id, name: entry.name })} />
                   <IconButton size="small" icon="saveFile" label={text.t("saves.export")} onClick={() => void attempt(async () => download(entry.name, "sodsave", await store.export(entry.id)))} />
-                  <IconButton size="small" icon="command.demolish" danger label={text.t("saves.delete")} onClick={() => setDeleting(entry.id)} />
+                  <IconButton size="small" icon="demolish" danger label={text.t("saves.delete")} onClick={() => setDeleting(entry.id)} />
                 </>}
             </div>
           </li>
@@ -77,7 +77,7 @@ export function SavesView({ store, onLoad, onSave }: SavesViewProps): JSX.Elemen
       {!onSave && <>
         {/* The browser's file chooser can only be opened by a file input. It stays hidden and the button drives it. */}
         <input ref={picker} type="file" accept=".sodsave" hidden onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void attempt(async () => store.import(new Uint8Array(await file.arrayBuffer()))); }} />
-        <Button icon="load" onClick={() => picker.current?.click()}>{text.t("saves.import")}</Button>
+        <Button icon="openFile" onClick={() => picker.current?.click()}>{text.t("saves.import")}</Button>
       </>}
     </div>
   );

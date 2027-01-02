@@ -52,14 +52,14 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
   const [latest, setLatest] = useState<string>();
   useEffect(() => { void saves.list().then((list) => setLatest(list[0]?.id), () => undefined); }, [saves]);
   const entries: { icon: IconName; label: string; act: () => void }[] = [
-    ...(latest ? [{ icon: "menu.continue" as const, label: text.t("main.continue"), act: () => options.onLoad(latest) }] : []),
-    { icon: "menu.skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
-    ...(missions?.length ? [{ icon: "menu.campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
-    ...(online ? [{ icon: "menu.online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
-    ...(options.onEdit ? [{ icon: "menu.maps" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
-    ...(options.onShowcase ? [{ icon: "menu.showcase" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
-    { icon: "menu.tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
-    { icon: "menu.load", label: text.t("main.load"), act: () => go("load") }, { icon: "menu.settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "menu.credits", label: text.t("main.credits"), act: () => go("credits") },
+    ...(latest ? [{ icon: "hourglass" as const, label: text.t("main.continue"), act: () => options.onLoad(latest) }] : []),
+    { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
+    ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
+    ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
+    ...(options.onEdit ? [{ icon: "maps" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
+    ...(options.onShowcase ? [{ icon: "showcase" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
+    { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
+    { icon: "load", label: text.t("main.load"), act: () => go("load") }, { icon: "settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "credits", label: text.t("main.credits"), act: () => go("credits") },
   ];
   const other = text.language.value === "en" ? "ar" : "en";
   return (
@@ -80,7 +80,7 @@ function Campaign({ options, onBack }: { options: MenuOptions; onBack: () => voi
   const language = text.language.value;
   const mission = missions.find((one) => one.id === chosen);
   return (
-    <Dialog size="large" icon="menu.campaign" title={text.t("campaign.title")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="command.play" disabled={!mission || !open(mission)} onClick={() => mission && onMission?.(mission.id)}>{text.t("campaign.start")}</Button></>}>
+    <Dialog size="large" icon="campaign" title={text.t("campaign.title")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="command.play" disabled={!mission || !open(mission)} onClick={() => mission && onMission?.(mission.id)}>{text.t("campaign.start")}</Button></>}>
       <div class="sod-campaign">
         <ol class="sod-missions">
           {missions.map((one, i) => <li key={one.id}><button type="button" class="sod-mission" aria-pressed={one.id === chosen} aria-disabled={!open(one) || undefined} onClick={() => { if (open(one)) setChosen(one.id); }}><b class="sod-number">{text.number(i + 1)}</b><span>{one.title[language]}</span><Icon name={done.has(one.id) ? "check" : open(one) ? "next" : "lock"} mirror /></button></li>)}
@@ -93,7 +93,7 @@ function Campaign({ options, onBack }: { options: MenuOptions; onBack: () => voi
 
 function Credits({ text, onBack }: { text: Localization; onBack: () => void }): JSX.Element {
   return (
-    <Dialog size="medium" icon="menu.credits" title={text.t("credits.title")} onClose={onBack}>
+    <Dialog size="medium" icon="credits" title={text.t("credits.title")} onClose={onBack}>
       <div class="sod-credits">
         <section><h3>{text.t("credits.game")}</h3><p>{text.t("credits.game.info")}</p></section>
         <section><h3>{text.t("credits.art")}</h3><p>{text.t("credits.art.info")}</p></section>
@@ -116,8 +116,8 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
       {screen.value === "maps" && <MapsScreen store={options.saves} online={options.online} onNew={() => go("newMap")} onPlay={(id) => options.onPlayMap?.(id)} onEdit={(id) => options.onEdit?.(id)} onBack={back} />}
       {screen.value === "newMap" && <SkirmishScreen editor onBack={() => go("maps")} onStart={(setup) => options.onEdit?.(setup)} />}
       {screen.value === "campaign" && <Campaign options={options} onBack={back} />}
-      {screen.value === "load" && <Dialog size="large" icon="menu.load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
-      {screen.value === "settings" && <Dialog size="large" icon="menu.settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
+      {screen.value === "load" && <Dialog size="large" icon="load" title={text.t("saves.loadTitle")} onClose={back}><SavesView store={options.saves} onLoad={options.onLoad} /></Dialog>}
+      {screen.value === "settings" && <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>}
       {screen.value === "credits" && <Credits text={text} onBack={back} />}
       {screen.value === "online" && options.online && <OnlineScreen online={options.online} onBack={back} onReplay={options.onReplay} />}
       {options.online && <><OnlineBanner online={options.online} /><Invitations online={options.online} onAccepted={() => go("online")} /></>}

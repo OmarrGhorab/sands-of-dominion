@@ -58,7 +58,7 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
   [EventKind.playerDefeated]: {
-    tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "skull", everyone: true, sound: "notify",
+    tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "casualties", everyone: true, sound: "notify",
     params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }),
   },
   [EventKind.reckoning]: { tone: "warning", title: "event.reckoning", detail: "event.reckoning.info", icon: "hourglass", everyone: true, sound: "bell" },

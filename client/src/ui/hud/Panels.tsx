@@ -48,7 +48,7 @@ function Army({ me }: { me: PlayerInfo }): JSX.Element {
 }
 
 const RELATIONS: readonly { key: MessageKey; icon: IconName; tone: string }[] = [
-  { key: "relation.war", icon: "army", tone: "is-bad" }, { key: "relation.ceasefire", icon: "hourglass", tone: "is-warning" }, { key: "relation.peace", icon: "command.stop", tone: "" }, { key: "relation.allied", icon: "link", tone: "is-good" },
+  { key: "relation.war", icon: "army", tone: "is-bad" }, { key: "relation.ceasefire", icon: "hourglass", tone: "is-warning" }, { key: "relation.peace", icon: "diplomacy", tone: "" }, { key: "relation.allied", icon: "alliance", tone: "is-good" },
 ];
 const OFFER_KEYS: Partial<Record<number, MessageKey>> = { [Diplomacy.offerCeasefire]: "offer.ceasefire", [Diplomacy.offerPeace]: "offer.peace", [Diplomacy.offerAlliance]: "offer.alliance" };
 const GIFTS = [50, 100, 250] as const;
@@ -65,7 +65,7 @@ function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: Player
       <Emblem seat={player.id} personality={computer ? player.personality : undefined} />
       <div class="sod-neighbour-name">
         <h3>{place !== undefined && <b class="sod-number">{text.number(place)}. </b>}{nameOf(player)}</h3><p class="sod-second">{titleOf(player) ?? text.t("diplomacy.human")}</p>
-        {(place === undefined || !player.alive) && <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "skull"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>}
+        {(place === undefined || !player.alive) && <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "casualties"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>}
       </div>
       {!isNomad(player) && <div class="sod-neighbour-figures">{place !== undefined && <div class="sod-stat"><b class="sod-number">{text.number(player.conquests)}</b><span>{text.t("standing.conquests")}</span></div>}<div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div></div>}
       {player.alive && !ally && !isNomad(player) && !model.spectating && place === undefined && (
