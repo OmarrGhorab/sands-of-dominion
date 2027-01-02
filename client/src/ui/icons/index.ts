@@ -15,8 +15,14 @@ const OTHER_PICTURES = {
   worker: "goods/population",
 } as const;
 
+/** What the main menu offers, on its buttons and above what they open. */
+const MENU_PICTURES = {
+  continue: "menu/resume", skirmish: "goods/swords", campaign: "menu/campaign", online: "menu/online", maps: "menu/maps", showcase: "buildings/keep", tutorial: "orders/research",
+  load: "menu/load", settings: "menu/settings", credits: "menu/credits",
+} as const;
+
 export type IconName =
-  | `building.${BuildingKey}` | `good.${GoodKey}` | `technology.${TechnologyKey}` | `category.${Category}` | keyof typeof OTHER_PICTURES
+  | `building.${BuildingKey}` | `good.${GoodKey}` | `technology.${TechnologyKey}` | `category.${Category}` | `menu.${keyof typeof MENU_PICTURES}` | keyof typeof OTHER_PICTURES
   | `command.${keyof typeof COMMAND_ICONS}` | keyof typeof SYSTEM_ICONS;
 
 const prefixed = (prefix: string, icons: Record<string, string>): [string, string][] => Object.entries(icons).map(([key, art]) => [`${prefix}.${key}`, art]);
@@ -24,7 +30,7 @@ const prefixed = (prefix: string, icons: Record<string, string>): [string, strin
 /** What could stand on a table is a picture, made from models by `studio/characters`. Files in `client/public`, without their ending. */
 export const PICTURES: Partial<Record<IconName, string>> = Object.fromEntries([
   ...BUILDINGS.map(({ key }) => [`building.${key}`, `buildings/${key}`]), ...GOODS.map(({ key }) => [`good.${key}`, `goods/${key}`]),
-  ...prefixed("technology", TECHNOLOGY_PICTURES), ...prefixed("category", CATEGORY_PICTURES), ...Object.entries(OTHER_PICTURES),
+  ...prefixed("technology", TECHNOLOGY_PICTURES), ...prefixed("category", CATEGORY_PICTURES), ...prefixed("menu", MENU_PICTURES), ...Object.entries(OTHER_PICTURES),
 ]);
 
 /** Signs, such as arrows and check marks, are drawn in the color of the text around them. */

@@ -1,5 +1,5 @@
 import {
-  arrow, axe, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, place, ring, sabre, soft, softDisc, softLine, solid,
+  arrow, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, place, ring, sabre, soft, softDisc, softLine, solid,
   spear,
 } from "./parts";
 
@@ -54,8 +54,6 @@ export const SYSTEM_ICONS = {
   history: ring(25, 25, 18, 3.6) + line("M25 14V26L33 31", 3.6) + solid("M2 12L16 10L9 23Z"),
   link: line("M4 30H12M36 30H44", 3) + soft("M12 22H20V38H12ZM28 22H36V38H28Z") + line("M22 12L26 6M14 14L9 9M34 14L39 9", 3),
   tutorial: solid("M14 4H42V36H14C8 36 8 44 14 44H42V46H12C4 46 4 38 6 34V12C6 7 9 4 14 4Z") + cut("M19 12H36M19 19H36M19 26H30", 2.2),
-  campaign: solid("M3 9L17 4L31 9L45 4V39L31 44L17 39L3 44Z") + cut("M17 4V39M31 9V44", 1.8) + cut("M8 30l5-6M21 21l5 4M35 20l5-7", 2.4),
-  skirmish: place(axe, 17, 24, 1, -28, true) + place(axe, 31, 24, 1, 28),
   online: disc(9, 37, 6) + disc(39, 37, 6) + disc(24, 10, 7) + softLine("M21 16L12 32M27 16L36 32M15 38H33", 3),
   credits: solid("M30 3L45 18L22 41L6 43L8 27Z") + cut("M10 40L26 22", 2) + cut("M25 8L40 23", 1.6),
   moon: crescent(24, 24, 20),

@@ -88,6 +88,11 @@ groups borrow the picture of what they are about. `Icon` decides by name: `PICTU
 picture, and only signs such as arrows, check marks, warnings and the marks on the small map are drawn flat, in the color of the
 text around them.
 
+The main menu shows the game before it is played: a fortress in the last light and a caravan on its way to the gate, all of it
+models and figures of the game (`client/public/menu/view.webp`). The title and the buttons stand on the side where there is only
+sand, and the picture is mirrored with them in Arabic, so nothing in it may be written. What its buttons do that no building or
+good can say, has a picture of its own beside it.
+
 ## How assets are made
 
 ```mermaid
@@ -105,15 +110,15 @@ flowchart LR
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
     face --> rulers[rulers.py: portraits of the rulers]
-    bake --> orders[orders.py, goods.py, things.py: pictures of orders and goods]
-    photos[buildings.py: pictures of buildings]
+    bake --> orders[orders.py, goods.py, entries.py, things.py: pictures of orders, goods and the menu]
+    photos[buildings.py, menu.py: pictures of buildings and the view behind the menu]
   end
   bake --> figures[client/public/figures]
   headshot --> units[client/public/units]
   rulers --> portraits[client/public/rulers]
-  orders --> buttons[client/public/orders, goods]
+  orders --> buttons[client/public/orders, goods, menu]
   glb --> photos
-  photos --> cards[client/public/buildings]
+  photos --> cards[client/public/buildings, menu]
   glb --> renderer[client/src/renderer]
   sprites --> renderer
   figures --> renderer

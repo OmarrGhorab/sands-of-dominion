@@ -27,13 +27,6 @@ export function place(content: string, x: number, y: number, scale = 1, turn = 0
   return `<g transform="translate(${n(x)} ${n(y)})${turn ? ` rotate(${turn})` : ""} scale(${flip ? n(-scale) : n(scale)} ${n(scale)})">${content}</g>`;
 }
 
-/** Outline of a wall block with `teeth` merlons along its top. */
-export function battlement(x: number, top: number, width: number, bottom: number, teeth: number, tooth = 4): string {
-  const step = width / (2 * teeth - 1);
-  let d = `M${n(x)} ${n(bottom)}V${n(top)}`;
-  for (let i = 0; i < teeth; i++) d += `h${n(step)}${i < teeth - 1 ? `v${tooth}h${n(step)}v${-tooth}` : ""}`;
-  return `${d}V${n(bottom)}Z`;
-}
 /** Outline of a pointed-arch opening standing on `base`. */
 export function arch(x: number, base: number, width: number, height: number): string {
   const half = width / 2;
@@ -46,7 +39,6 @@ export const sabre = solid("M-2 9C-3 -2 -1 -11 7 -19C7.5 -8 5 1 2.4 9Z") + solid
 export const spear = line("M0 22V-10", 2.6) + solid("M0 -22L4.6 -12L0 -6L-4.6 -12Z");
 export const arrow = line("M0 18V-12", 2.2) + solid("M0 -20L4.4 -11H-4.4Z") + solid("M0 10l4.6 4v6L0 16.5L-4.6 20v-6Z");
 export const bow = line("M-4 -18C8 -12 8 12 -4 18", 3.4) + line("M-4 -18V18", 1.3);
-export const axe = line("M0 21V-19", 2.8) + solid("M1 -17C7 -20 12 -18 14 -15C11 -11 11 -7 14 -3C9 -1 5 -2 1 -5Z");
 export const hammer = line("M0 19V-8", 3.2) + solid("M-9 -17h18v9h-18Z") + cut("M-4 -17v9", 1.4);
 
 /** Horse head facing left. */

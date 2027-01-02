@@ -89,7 +89,7 @@ export function MapsScreen(props: MapsProps): JSX.Element {
   const [page, setPage] = useState<"own" | "shared">("own");
   const { online, onNew, onBack } = props;
   return (
-    <Dialog size="large" icon="graphics" title={text.t("main.maps")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="plus" onClick={onNew}>{text.t("maps.new")}</Button></>}>
+    <Dialog size="large" icon="menu.maps" title={text.t("main.maps")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="plus" onClick={onNew}>{text.t("maps.new")}</Button></>}>
       {online ? <Tabs label={text.t("main.maps")} tabs={[{ id: "own", label: text.t("maps.own") }, { id: "shared", label: text.t("maps.shared") }]} value={page} onChange={setPage}>{page === "own" ? <OwnMaps {...props} /> : <SharedMaps {...props} online={online} />}</Tabs> : <OwnMaps {...props} />}
     </Dialog>
   );
