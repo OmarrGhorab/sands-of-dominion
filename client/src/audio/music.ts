@@ -30,17 +30,24 @@ class Player {
     this.#gain = new GainNode(ctx, { gain: 0 });
     this.#gain.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE_SECONDS / (program.once ? 6 : 2));
     this.#gain.connect(into);
-    this.#start();
+    void this.#start();
   }
   get track(): string | undefined { return this.last; }
 
-  #start(): void {
-    this.last = pickTrack(this.program.tracks, this.last, Math.random);
-    // Streamed through an element, because a whole piece unpacked in memory takes 40 MB.
-    const element = (this.#element = new Audio(`/music/${this.last}.mp3`));
+  async #start(): Promise<void> {
+    const track = (this.last = pickTrack(this.program.tracks, this.last, Math.random));
+    // Fetched whole, because the requests of an audio element ask for parts, which the store for playing offline can't give.
+    // Played through an element all the same: a whole piece unpacked in memory takes 40 MB.
+    const file = await fetch(`/music/${track}.mp3`).then((answer) => (answer.ok ? answer.blob() : undefined), () => undefined);
+    if (!file || this.#done) return;
+    const url = URL.createObjectURL(file);
+    const element = (this.#element = new Audio(url));
     this.ctx.createMediaElementSource(element).connect(this.#gain);
-    element.onended = () => { if (!this.#done && !this.program.once) this.#rest = setTimeout(() => this.#start(), this.program.rest * 1000); };
-    void element.play().catch(() => undefined);
+    element.onended = () => {
+      URL.revokeObjectURL(url);
+      if (!this.#done && !this.program.once) this.#rest = setTimeout(() => void this.#start(), this.program.rest * 1000);
+    };
+    if (!document.hidden) this.resume();
   }
   pause(): void { this.#element?.pause(); }
   resume(): void { if (!this.#done && !this.#element?.ended) void this.#element?.play().catch(() => undefined); }
@@ -59,7 +66,7 @@ class Player {
     this.#done = true;
     clearTimeout(this.#rest);
     this.#element?.pause();
-    this.#element?.removeAttribute("src");
+    if (this.#element) URL.revokeObjectURL(this.#element.src);
     this.#gain.disconnect();
   }
 }
