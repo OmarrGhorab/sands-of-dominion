@@ -79,12 +79,19 @@ export class SaveStore {
     await settled(transaction);
   }
 
-  async campaignProgress(): Promise<string[]> {
-    return (await done((await this.#open()).transaction("campaign").objectStore("campaign").getAllKeys())) as string[];
+  /** Finished missions, each with the best time in ticks where that is known. */
+  async campaignProgress(): Promise<Map<string, number | undefined>> {
+    const store = (await this.#open()).transaction("campaign").objectStore("campaign");
+    const [missions, results] = await Promise.all([done(store.getAllKeys()), done(store.getAll())]);
+    // Before times were kept, the day of the victory stood here.
+    return new Map(missions.map((mission, i) => [mission as string, (results[i] as { ticks?: number }).ticks]));
   }
-  async completeMission(mission: string): Promise<void> {
+  async completeMission(mission: string, ticks?: number): Promise<void> {
     const transaction = (await this.#open()).transaction("campaign", "readwrite");
-    transaction.objectStore("campaign").put(Date.now(), mission);
+    const store = transaction.objectStore("campaign");
+    const before = ((await done(store.get(mission))) as { ticks?: number } | undefined)?.ticks;
+    const times = [before, ticks].filter((time) => time !== undefined);
+    store.put(times.length ? { ticks: Math.min(...times) } : {}, mission);
     await settled(transaction);
   }
 

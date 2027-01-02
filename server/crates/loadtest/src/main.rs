@@ -7,7 +7,7 @@ use anyhow::{Context, Result, bail};
 use loadtest::{Client, guest};
 use protocol::{
     generated::command,
-    messages::{ClientMessage, RoomSettings, ServerMessage, Style},
+    messages::{ClientMessage, Occupant, RoomSettings, ServerMessage, Style},
 };
 use std::time::{Duration, Instant};
 use tokio::task::JoinSet;
@@ -21,6 +21,8 @@ struct Options {
     size: u16,
     /// Starting goods in percent. The stand-in world turns 100 into 60 units for each player.
     scale: u16,
+    /// Seats for computer lords besides the players, so that settlements grow and go to war as in a real match.
+    lords: u8,
 }
 
 fn options() -> Result<Options> {
@@ -31,6 +33,7 @@ fn options() -> Result<Options> {
         seconds: 30,
         size: 256,
         scale: 100,
+        lords: 0,
     };
     let mut arguments = std::env::args().skip(1);
     while let Some(name) = arguments.next() {
@@ -42,6 +45,7 @@ fn options() -> Result<Options> {
             "--seconds" => options.seconds = value.parse()?,
             "--size" => options.size = value.parse()?,
             "--scale" => options.scale = value.parse()?,
+            "--lords" => options.lords = value.parse()?,
             _ => bail!("unknown option {name}"),
         }
     }
@@ -93,7 +97,13 @@ async fn play(options: Options) -> Result<Vec<Seen>> {
         spectators: false,
     };
     let players = options.players;
-    clients[0].send(&ClientMessage::CreateRoom { settings, players }).await?;
+    let seats = players + options.lords;
+    clients[0]
+        .send(&ClientMessage::CreateRoom {
+            settings,
+            players: seats,
+        })
+        .await?;
     let room = |m: &ServerMessage| {
         if let ServerMessage::Room { room } = m {
             Some(room.clone())
@@ -102,6 +112,21 @@ async fn play(options: Options) -> Result<Vec<Seen>> {
         }
     };
     let code = clients[0].expect(room).await?.code;
+    // A change to the room takes back every "ready", so the lords sit down first.
+    for slot in players..seats {
+        let occupant = Occupant::Computer {
+            personality: slot % 6,
+            difficulty: 3,
+        };
+        clients[0].send(&ClientMessage::SetSlot { slot, occupant }).await?;
+    }
+    let seated = |m: &ServerMessage| {
+        let count = room(m).map_or(0, |room| format!("{room:?}").matches("Computer {").count());
+        (count == usize::from(options.lords)).then_some(())
+    };
+    if options.lords > 0 {
+        clients[0].expect(seated).await?;
+    }
     for client in &mut clients[1..] {
         let code = code.clone();
         client.send(&ClientMessage::JoinRoom { code, spectate: false }).await?;
@@ -179,8 +204,8 @@ fn report(options: &Options, seen: &[Seen]) {
         println!("{name:<34} {middle:>9.1} {high:>9.1} {most:>9.1}  {unit}");
     };
     println!(
-        "{} matches of {} players on {} x {} tiles",
-        options.matches, options.players, options.size, options.size
+        "{} matches of {} players and {} lords on {} x {} tiles",
+        options.matches, options.players, options.lords, options.size, options.size
     );
     println!("{:<34} {:>9} {:>9} {:>9}", "", "median", "95 %", "max");
     let total = |one: &Seen| {

@@ -113,6 +113,27 @@ viewer, without WebSocket and TLS framing.
 
 The first view, which holds the whole map, is 305 KB.
 
+### A full server, with the real engine
+
+On 2027-01-02, on a 4-core cloud machine (Intel Xeon, 2.10 GHz) that ran nothing else, server and clients together,
+release build: 29 matches at once on 320×320 tiles, in each of them two people and eight computer lords, for twelve days
+of the game, which is twelve minutes.
+
+| | |
+|---|---|
+| Server processor time | 1.5 to 2 cores in the first four days, 3.3 at the most on day 8, 2.3 at the end |
+| Server memory | 650 MB |
+| Views for one player | 10.0 a second, 1.0 KB/s; 95 % at most 113 ms after the one before, the longest gap 0.4 s |
+| Command to verdict, 95 % | 11 ms |
+
+The same engine alone, `cargo run --release -p loadtest --example
+bandwidth -- 320 20 10`, used 0.065 cores for the world of a grown match and 0.044 for the views of ten people. A duel on
+128×128 used 0.005 to 0.010 in all. The server starts no new match when those that run will need more than four fifths of the
+cores, at 0.011 cores for each realm or what a match really uses, if that is more.
+
+Repeat with `scripts/with-services.sh`, a server in release mode, and `loadtest --matches 29 --players 2 --lords 8 --size 320
+--seconds 720` in `server/`.
+
 ### Whole server, with the stand-in world of the tests
 
 On 2027-01-01, on a shared 4-core cloud machine that was also compiling (load average 5 to 6), client and server on

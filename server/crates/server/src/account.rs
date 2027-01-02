@@ -118,38 +118,33 @@ pub async fn put_settings(State(app): State<Arc<App>>, user: User, Json(settings
 }
 
 pub async fn campaign(State(app): State<Arc<App>>, user: User) -> Result<axum::Json<Vec<CampaignMission>>> {
-    let rows: Vec<(String, i16, Option<i32>)> =
-        sqlx::query_as("SELECT mission, stars, best_ticks FROM campaign_progress WHERE user_id = $1 ORDER BY mission")
+    let rows: Vec<(String, Option<i32>)> =
+        sqlx::query_as("SELECT mission, best_ticks FROM campaign_progress WHERE user_id = $1 ORDER BY mission")
             .bind(user.id)
             .fetch_all(&app.db)
             .await?;
-    let mission = |(mission, stars, best_ticks)| CampaignMission {
-        mission,
-        stars,
-        best_ticks,
-    };
+    let mission = |(mission, best_ticks)| CampaignMission { mission, best_ticks };
     Ok(axum::Json(rows.into_iter().map(mission).collect()))
 }
 
-/// Keeps the best of both, so two devices can report in any order.
+/// Keeps the better time, so two devices can report in any order.
 pub async fn put_campaign(State(app): State<Arc<App>>, user: User, Json(mission): Json<CampaignMission>) -> Result<StatusCode> {
     let named = (1..=64).contains(&mission.mission.len())
         && mission
             .mission
             .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-    if !named || !(0..=3).contains(&mission.stars) || mission.best_ticks.is_some_and(|ticks| ticks <= 0) {
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    if !named || mission.best_ticks.is_some_and(|ticks| ticks <= 0) {
         return Err(Failure::invalid("not a mission result"));
     }
     let stored = sqlx::query(
-        "INSERT INTO campaign_progress (user_id, mission, stars, best_ticks)
-         SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM campaign_progress WHERE user_id = $1) < 200
-         ON CONFLICT (user_id, mission) DO UPDATE SET stars = greatest(campaign_progress.stars, $3),
-            best_ticks = least(campaign_progress.best_ticks, $4), updated_at = now()",
+        "INSERT INTO campaign_progress (user_id, mission, best_ticks)
+         SELECT $1, $2, $3 WHERE (SELECT count(*) FROM campaign_progress WHERE user_id = $1) < 200
+         ON CONFLICT (user_id, mission) DO UPDATE SET best_ticks = least(campaign_progress.best_ticks, $3),
+            updated_at = now()",
     )
     .bind(user.id)
     .bind(&mission.mission)
-    .bind(mission.stars)
     .bind(mission.best_ticks)
     .execute(&app.db)
     .await?;

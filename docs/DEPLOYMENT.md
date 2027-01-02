@@ -26,6 +26,11 @@ domain at it, and open ports 80 and 443. Caddy fetches the certificate. `PROXY_H
 front; with another proxy before it, such as Cloudflare's orange cloud, per-address limits would see that proxy, so
 keep the API's DNS record unproxied.
 
+**How large a machine.** For each core the server starts about seven matches of ten realms, or thirty-five duels, and a
+large match takes about 25 MB of memory. That leaves a fifth of the cores free, see
+[the measurement](NETWORK_PROTOCOL.md#a-full-server-with-the-real-engine). The server counts for itself; `MAX_MATCHES` only
+sets a lower ceiling, for a machine that has other work.
+
 `.env.example` explains every setting. Google sign-in, Sentry and S3 or R2 storage stay off until their variables are
 set, and the client is told so by `/api/info`.
 
@@ -60,6 +65,7 @@ All commands run in `deployment/` on the host.
   keeps 14 days.
 - **Restore.** `scripts/restore.sh /var/backups/sod/<time> --yes`. Practice it on another machine.
 - **Moderators.** `docker compose exec server sod-server moderator <player name>`. The person must already have an account.
+  After signing in again they find a page *Reports* under *Multiplayer*, and can mute or ban from anybody's profile.
 - **New season.** It begins by itself after 90 days. `docker compose exec server sod-server season "Season 2"` begins one
   earlier. Ratings start halfway between the old one and 1500; old ones remain.
 
@@ -73,7 +79,7 @@ Start with `docker compose ps`, `docker compose logs --tail 100 server` (JSON, w
 | `server` does not start, "is not set" or "is not valid" | Setting in `.env` | Compare with `.env.example` |
 | Players can open the page but not sign in | `CLIENT_ORIGINS` differs from the address in the browser, or the two hosts are not on one site | Correct it, then `docker compose up -d` |
 | "Version mismatch" for players | The client is older than the server | Reload; if it stays, deploy the client |
-| Alert *MatchesFallBehind* | Too little processor time | Lower `MAX_MATCHES`, or a larger machine |
+| Alert *MatchesFallBehind* | Too little processor time | Set `MAX_MATCHES` below what runs now, or take a larger machine |
 | Alert *RecordsFail* | PostgreSQL or storage is down or full | `df -h`. Records wait in memory and are written once it works again; do not restart before that |
 | Views skipped for one player | That player's connection | Nothing |
 | One address floods the server | | `sod_rate_limited_total` shows it is refused; block it in the firewall |

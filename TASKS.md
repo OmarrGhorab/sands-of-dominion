@@ -14,7 +14,6 @@ Open work, most useful first. Finished work is in [CHANGELOG.md](CHANGELOG.md), 
 
 - [ ] Measure frame time, draw calls and load time on a real graphics card and write them into the
       [performance budget](docs/PERFORMANCE_BUDGET.md).
-- [ ] Measure how many matches one server holds, and set `MAX_MATCHES` from that.
 
 ## Release
 

@@ -388,7 +388,7 @@ pub async fn identify(db: &PgPool, token: &str) -> Result<User> {
 
 pub async fn profile(db: &PgPool, user: Uuid, own: bool) -> Result<Profile> {
     let row = sqlx::query(
-        "SELECT u.id, u.name::text, u.guest, u.moderator, u.email::text, p.avatar, p.banner, p.title, p.experience,
+        "SELECT u.id, u.name::text, u.guest, u.moderator, u.email::text, u.password_hash IS NOT NULL AS password, p.avatar, p.banner, p.title, p.experience,
             (extract(epoch FROM u.created_at) * 1000)::bigint AS created
          FROM users u JOIN player_profiles p ON p.user_id = u.id WHERE u.id = $1",
     )
@@ -400,6 +400,7 @@ pub async fn profile(db: &PgPool, user: Uuid, own: bool) -> Result<Profile> {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
         guest: row.try_get("guest")?,
+        password: own && row.try_get("password")?,
         moderator: row.try_get("moderator")?,
         email: if own { row.try_get("email")? } else { None },
         avatar: row.try_get("avatar")?,
