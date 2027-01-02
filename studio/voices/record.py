@@ -139,7 +139,7 @@ def main():
             mark = judge(x, text, voices[who])
             if best is None or worth(mark) > worth(best[0]):
                 best = mark, x, seed
-            if mark["match"] > 0.95 and mark["like"] > 0.72 and mark["pace"] < 1.1:
+            if mark["match"] > 0.95 and mark["like"] > 0.72 and mark["mos"] > 2.6 and mark["pace"] < 1.1:
                 break
         mark, x, seed = best
         sf.write("/tmp/take.wav", leveled(x), RATE, subtype="PCM_24")
