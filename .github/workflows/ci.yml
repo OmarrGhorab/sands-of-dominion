@@ -88,6 +88,8 @@ jobs:
             run: npx playwright test game.spec.ts
           - suite: renderer
             run: npx playwright test renderer.spec.ts --workers=1
+          - suite: offline
+            run: npx playwright test offline.spec.ts
           - suite: interface
             run: npm run e2e:interface
     name: browser (${{ matrix.suite }})
