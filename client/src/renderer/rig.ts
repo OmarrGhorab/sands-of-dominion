@@ -1,15 +1,17 @@
 import { OrthographicCamera, Vector3 } from "three/webgpu";
 import { TILT, type CameraRig } from "../game/contract";
 import type { Ground } from "./ground";
-import { clamp, METRES_PER_UNIT, mix } from "./scale";
+import { clamp, METRES_PER_UNIT, mix, TILE } from "./scale";
 
 /** Metres of view height at zoom 1. */
 const VIEW_HEIGHT = 58;
 const MIN_ZOOM = 0.22;
+/** How far past the end of the land the screen may go, as a share of its height: the ends come out from under the map and the orders. */
+const BEYOND = 0.18;
 const MAX_ZOOM = 4;
 const DISTANCE = 400;
 
-/** An orthographic isometric camera that glides to where it was told to look. */
+/** A camera without perspective that glides to where it was told to look. Unturned, north is up, as on the map. */
 export class Rig implements CameraRig {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
   reducedMotion = false;
@@ -32,7 +34,7 @@ export class Rig implements CameraRig {
   get zoom(): number { return this.goal.zoom; }
   get rotation(): number { return ((this.goal.turn % 4) + 4) % 4; }
   get tilt(): number { return this.goal.tilt; }
-  set tilt(degrees: number) { this.anchor = undefined; this.goal.tilt = clamp(degrees, TILT.flat, TILT.steep); }
+  set tilt(degrees: number) { this.anchor = undefined; this.goal.tilt = clamp(degrees, TILT.flat, TILT.steep); this.bound(); }
   /** Where the camera is now, in metres. */
   get center(): { readonly x: number; readonly y: number; readonly z: number } { return this.at; }
   get currentZoom(): number { return this.aloft ? 0 : this.at.zoom; }
@@ -46,6 +48,7 @@ export class Rig implements CameraRig {
   resize(width: number, height: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
+    this.zoomBy(1);
     this.place();
   }
 
@@ -73,7 +76,8 @@ export class Rig implements CameraRig {
       const [x, z] = this.groundOffset(dx, dy, this.at.zoom, this.at.turn);
       this.anchor = { x: this.at.x + x, z: this.at.z + z, dx, dy };
     } else this.anchor = undefined;
-    this.goal.zoom = clamp(this.goal.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    this.goal.zoom = clamp(this.goal.zoom * factor, this.widest, MAX_ZOOM);
+    if (!this.anchor) this.bound();
   }
 
   rotateBy(quarterTurns: number): void {
@@ -84,6 +88,12 @@ export class Rig implements CameraRig {
   turnBy(quarterTurns: number): void {
     this.anchor = undefined;
     this.goal.turn += quarterTurns;
+  }
+
+  faceNorth(): void {
+    this.anchor = undefined;
+    this.goal.turn = Math.round(this.goal.turn / 4) * 4;
+    this.bound();
   }
 
   advance(seconds: number): void {
@@ -97,7 +107,7 @@ export class Rig implements CameraRig {
       const [x, z] = this.groundOffset(this.anchor.dx, this.anchor.dy, at.zoom, at.turn);
       goal.x = at.x = this.anchor.x - x;
       goal.z = at.z = this.anchor.z - z;
-      this.bound();
+      this.bound(at.zoom);
       at.x = goal.x;
       at.z = goal.z;
       if (at.zoom === goal.zoom) this.anchor = undefined;
@@ -157,7 +167,7 @@ export class Rig implements CameraRig {
   private get steepness(): number { return Math.sin((this.at.tilt * Math.PI) / 180); }
 
   private azimuth(turn: number): number {
-    return Math.PI / 4 + (turn * Math.PI) / 2;
+    return (turn * Math.PI) / 2;
   }
 
   /** Ground distance in metres covered by a distance on the screen. */
@@ -169,11 +179,24 @@ export class Rig implements CameraRig {
     return [across * Math.cos(a) + along * Math.sin(a), -across * Math.sin(a) + along * Math.cos(a)];
   }
 
-  private bound(): void {
+  /** The zoom at which the land is as wide as the screen. */
+  private get widest(): number {
+    return this.ground ? clamp((VIEW_HEIGHT * this.width) / this.height / (this.ground.size * TILE), MIN_ZOOM, 1) : MIN_ZOOM;
+  }
+
+  /** Keeps the screen on the land. The more the camera looks across the corners, the less of that is possible. */
+  private bound(zoom = this.goal.zoom): void {
     if (!this.ground) return;
-    const edge = this.ground.size * 2;
-    this.goal.x = clamp(this.goal.x, 0, edge);
-    this.goal.z = clamp(this.goal.z, 0, edge);
+    const edge = this.ground.size * TILE;
+    const turn = this.azimuth(this.goal.turn);
+    const [c, s] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
+    const view = VIEW_HEIGHT / zoom;
+    const across = ((view * this.width) / this.height) * 0.5 - view * BEYOND;
+    const along = (view * (0.5 - BEYOND)) / Math.sin((this.goal.tilt * Math.PI) / 180);
+    const straight = Math.abs(Math.cos(2 * turn));
+    const keep = (value: number, half: number): number => { const inset = Math.min(half * straight, edge / 2); return clamp(value, inset, edge - inset); };
+    this.goal.x = keep(this.goal.x, c * across + s * along);
+    this.goal.z = keep(this.goal.z, s * across + c * along);
   }
 
   private place(): void {

@@ -63,7 +63,7 @@ export interface AerialPhoto {
 }
 
 /** How steeply the camera may look down, in degrees above the horizon. */
-export const TILT = { flat: 28, usual: 38, steep: 65 } as const;
+export const TILT = { flat: 28, usual: 55, steep: 75 } as const;
 
 export interface CameraRig {
   /** Ground point at the center of the screen, in simulation units. */
@@ -82,6 +82,8 @@ export interface CameraRig {
   /** On to the next quarter that way, which a turn by hand may have left. */
   rotateBy(quarterTurns: number): void;
   turnBy(quarterTurns: number): void;
+  /** Back to north at the top. */
+  faceNorth(): void;
 }
 
 export interface RenderStats {

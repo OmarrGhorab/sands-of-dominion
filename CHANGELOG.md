@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The map lies straight with north at the top, and the camera looks down more steeply, as in classic strategy games. Nothing turns it
+  by accident any more: turning with Q, E and the middle mouse button is a setting, and the middle button moves the land instead.
+- The camera moves as soon as the pointer comes near the edge of the screen, and goes on when it slips out of the window.
+- The camera stays on the land, so that no more than a margin of the darkness around it shows.
 - The game can be packed into one file that plays with a double-click, without a server: `tools/scripts/pack-game.mjs`.
 - The game speaks. Soldiers answer when they are selected and ordered, each kind in its own voice, rulers greet you, offer peace
   and fall with their own words and face, and a narrator warns of attacks, fires and hunger and tells the tutorial. The missions

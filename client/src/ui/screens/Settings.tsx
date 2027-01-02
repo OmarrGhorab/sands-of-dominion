@@ -35,7 +35,7 @@ function Graphics(): JSX.Element {
 
 function Controls(): JSX.Element {
   const { settings, localization: text } = useServices();
-  const { bindings, preset, edgeScroll, cameraSpeed, cameraTilt, lockRotation } = settings.signal.value;
+  const { bindings, preset, edgeScroll, cameraSpeed, viewAngle, freeCamera } = settings.signal.value;
   const [waiting, setWaiting] = useState<Action>();
   const [displaced, setDisplaced] = useState<Action>();
   // Before the next frame, or a quick key press would be lost.
@@ -62,11 +62,11 @@ function Controls(): JSX.Element {
       <div class="sod-columns">
         <Segmented label={text.t("settings.preset")} value={preset} options={(["explorer", "commander"] as const).map((value) => ({ value, label: text.t(`settings.preset.${value}`) }))} onChange={(next: BindingPreset) => settings.update({ preset: next, bindings: defaultBindings(next) })} />
         <Slider label={text.t("settings.cameraSpeed")} value={cameraSpeed} min={0.5} max={2} step={0.1} format={(value) => text.percent(Math.round(value * 100))} onChange={(value) => settings.update({ cameraSpeed: value })} />
-        <Slider label={text.t("settings.cameraTilt")} value={cameraTilt} min={TILT.flat} max={TILT.steep} step={1} format={(value) => `${text.number(value)}°`} onChange={(value) => settings.update({ cameraTilt: value })} />
+        <Slider label={text.t("settings.viewAngle")} value={viewAngle} min={TILT.flat} max={TILT.steep} step={1} format={(value) => `${text.number(value)}°`} onChange={(value) => settings.update({ viewAngle: value })} />
       </div>
       <p class="sod-second">{text.t(`settings.preset.${preset}.info`)}</p>
       <Toggle label={text.t("settings.edgeScroll")} info={text.t("settings.edgeScroll.info")} checked={edgeScroll} onChange={(value) => settings.update({ edgeScroll: value })} />
-      <Toggle label={text.t("settings.lockRotation")} info={text.t("settings.lockRotation.info")} checked={lockRotation} onChange={(value) => settings.update({ lockRotation: value })} />
+      <Toggle label={text.t("settings.freeCamera")} info={text.t("settings.freeCamera.info")} checked={freeCamera} onChange={(value) => settings.update({ freeCamera: value })} />
       {displaced && <p class="is-warning" role="status">{text.t("settings.displaced", { name: text.t(`action.${displaced}`) })}</p>}
       {Object.entries(ACTION_GROUPS).map(([group, actions]) => (
         <section key={group}>

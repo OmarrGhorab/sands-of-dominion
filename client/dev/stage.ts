@@ -8,6 +8,7 @@ import { FULL } from "../src/input/model";
 const GROUND = ["#d5b274", "#c9a262", "#a3a457", "#7d8f43", "#b39a74", "#8d7353", "#58a8ac", "#2f8c9c", "#246f83", "#b9935a"];
 const OWNERS = ["#9f3030", "#2b5d8c", "#d1a32f", "#3f7d4a"];
 const TILE = 34;
+const FLATTENED = Math.sin((TILT.usual * Math.PI) / 180);
 
 export class Stage implements WorldRenderer {
   readonly canvas = document.createElement("canvas");
@@ -39,6 +40,7 @@ export class Stage implements WorldRenderer {
       tilt: TILT.usual,
       rotateBy: (turns) => { this.#turn = (this.#turn + turns + 4) % 4; },
       turnBy: (turns) => { this.#turn = (this.#turn + turns + 4) % 4; },
+      faceNorth: () => { this.#turn = 0; },
     };
     const fit = (): void => { this.canvas.width = innerWidth; this.canvas.height = innerHeight; };
     addEventListener("resize", fit, { signal: this.#abort.signal });
@@ -64,14 +66,12 @@ export class Stage implements WorldRenderer {
     let dy = (y - this.#y) / UNITS_PER_TILE;
     for (let i = 0; i < this.#turn; i++) [dx, dy] = [-dy, dx];
     const s = TILE * this.#zoom;
-    return { x: innerWidth / 2 + (dx - dy) * s * 0.7, y: innerHeight / 2 + (dx + dy) * s * 0.38 };
+    return { x: innerWidth / 2 + dx * s, y: innerHeight / 2 + dy * s * FLATTENED };
   }
   #ground(clientX: number, clientY: number): { x: number; y: number } {
     const s = TILE * this.#zoom;
-    const across = (clientX - innerWidth / 2) / (s * 0.7);
-    const down = (clientY - innerHeight / 2) / (s * 0.38);
-    let dx = (across + down) / 2;
-    let dy = (down - across) / 2;
+    let dx = (clientX - innerWidth / 2) / s;
+    let dy = (clientY - innerHeight / 2) / (s * FLATTENED);
     for (let i = 0; i < this.#turn; i++) [dx, dy] = [dy, -dx];
     return { x: Math.round(this.#x + dx * UNITS_PER_TILE), y: Math.round(this.#y + dy * UNITS_PER_TILE) };
   }
@@ -119,7 +119,7 @@ export class Stage implements WorldRenderer {
       shape(quad(x - 0.02, y - 0.02, 1.04, 1.04), GROUND[data & 255]!);
       if ((data >> 16) & 255) { pen.fillStyle = (data & 255) === 4 ? "#8a7a63" : "#3f6a35"; pen.beginPath(); pen.arc(middle.x, middle.y - 9, 11, 0, 7); pen.fill(); }
     }
-    for (const at of [...records(view.buildings)].sort((a, b) => BuildingRecord.x(view.words, a) + BuildingRecord.y(view.words, a) - BuildingRecord.x(view.words, b) - BuildingRecord.y(view.words, b))) {
+    for (const at of [...records(view.buildings)].sort((a, b) => BuildingRecord.y(view.words, a) - BuildingRecord.y(view.words, b))) {
       const def = BUILDINGS[BuildingRecord.kind(view.words, at)]!;
       const [w, d] = this.#extent(view, at);
       const base = quad(BuildingRecord.x(view.words, at) + 0.05, BuildingRecord.y(view.words, at) + 0.05, w - 0.1, d - 0.1);

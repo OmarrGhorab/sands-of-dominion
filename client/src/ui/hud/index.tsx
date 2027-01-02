@@ -215,8 +215,9 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       if (settings.value.autosave && saves && model.day >= savedDay + AUTOSAVE_DAYS && !model.spectating) { savedDay = model.day; void saveGame(text.t("saves.autoName", { day: model.day }), undefined, "auto"); }
     }),
     effect(() => {
-      const { quality, reducedMotion, colorblind, cameraTilt } = settings.signal.value;
-      renderer.camera.tilt = cameraTilt;
+      const { quality, reducedMotion, colorblind, viewAngle, freeCamera } = settings.signal.value;
+      renderer.camera.tilt = viewAngle;
+      if (!freeCamera) renderer.camera.faceNorth();
       renderer.setQuality(quality);
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);

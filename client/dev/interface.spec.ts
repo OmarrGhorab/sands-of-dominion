@@ -30,10 +30,11 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 /** Its name ends with the number of offers waiting inside. */
 const bagButton = (page: Page, text: Localization) => page.getByRole("button", { name: new RegExp(`^${text.t("action.inventory")}`) });
 const sent = (page: Page): Promise<number[][]> => page.evaluate(() => window.workbench.match.sent);
-/** Screen position of an own unit of a kind. */
+/** Screen position of an own unit of a kind, brought to the middle, where nothing of the interface covers it. */
 const unitAt = (page: Page, kind: number): Promise<{ x: number; y: number }> => page.evaluate((wanted) => {
   const { hud, stage } = window.workbench;
   const unit = hud.model.units((k, owner) => k === wanted && owner === 0)[0]!;
+  stage.camera.moveTo(unit.x, unit.y);
   const { x, y } = stage.place(unit.x, unit.y);
   return { x, y: y - 7 };
 }, kind);
@@ -70,9 +71,9 @@ test("places buildings and explains what is missing", async ({ page, open, text 
   await card("warehouse").click();
   // Whatever is picked leaves the bag, and the world is in sight again.
   await expect(bag).toHaveCount(0);
-  await page.mouse.move(520, 330);
+  await page.mouse.move(515, 398);
   await expect(page.locator(".sod-banner")).toBeVisible();
-  await page.mouse.click(520, 330);
+  await page.mouse.click(515, 398);
   // The tile, not only the order: the ground right beside it is taken, and there the ghost would rightly stay in hand.
   await expect.poll(async () => (await sent(page)).find((words) => words[0] === Command.build)?.slice(2, 4)).toEqual([41, 52]);
   await bagButton(page, text).click();

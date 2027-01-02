@@ -47,40 +47,80 @@ async function ready(page: Page): Promise<void> {
   await expect(page.locator(".sod-loading")).toHaveCount(0);
 }
 
-test("the camera moves, zooms and turns", async ({ page }) => {
-  const errors = await open(page);
+const camera = (page: Page) => page.evaluate(() => { const { x, y, zoom, rotation, tilt } = window.sod.world.camera; return { x, y, zoom, rotation, tilt }; });
+/** The camera once it has glided to where it was sent. */
+async function atRest(page: Page): ReturnType<typeof camera> {
+  let last = await camera(page);
+  await expect.poll(async () => { const now = await camera(page); const still = now.x === last.x && now.y === last.y && now.rotation === last.rotation; last = now; return still; }, { intervals: [300] }).toBe(true);
+  return last;
+}
+async function middleDrag(page: Page): Promise<void> {
+  await page.mouse.move(640, 300);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(740, 360, { steps: 3 });
+  await page.mouse.up({ button: "middle" });
+}
+
+test("keys, the edges of the screen and the middle button move the camera, and nothing turns it", async ({ page }) => {
+  const errors = await open(page, "/?play&sharpness=0.1");
   await ready(page);
-  const camera = () => page.evaluate(() => { const { x, y, zoom, rotation, tilt } = window.sod.world.camera; return { x, y, zoom, rotation, tilt }; });
-  const middleDrag = async () => { await page.mouse.move(640, 300); await page.mouse.down({ button: "middle" }); await page.mouse.move(740, 360, { steps: 3 }); await page.mouse.up({ button: "middle" }); };
-  const before = await camera();
+  const before = await camera(page);
   await page.keyboard.down("KeyD");
-  await expect.poll(async () => { const now = await camera(); return Math.hypot(now.x - before.x, now.y - before.y); }).toBeGreaterThan(2 * TILE);
+  await expect.poll(async () => (await camera(page)).x - before.x).toBeGreaterThan(2 * TILE);
   await page.keyboard.up("KeyD");
+
+  // The edges of the screen are the ways on the map: nothing but east, west, north and south.
+  for (const [x, y, east, south] of [[1279, 400, 1, 0], [0, 400, -1, 0], [640, 0, 0, -1], [640, 719, 0, 1]] as const) {
+    await page.mouse.move(640, 300);
+    const from = await atRest(page);
+    await page.mouse.move(x, y);
+    await expect.poll(async () => { const now = await camera(page); return (now.x - from.x) * east + (now.y - from.y) * south; }).toBeGreaterThan(2 * TILE);
+    await page.mouse.move(640, 300);
+    const to = await atRest(page);
+    expect(Math.abs((to.x - from.x) * south) + Math.abs((to.y - from.y) * east)).toBeLessThan(TILE / 10);
+  }
+
+  // The middle button takes the land along.
+  const level = await atRest(page);
+  await middleDrag(page);
+  await page.keyboard.press("KeyE");
+  const moved = await atRest(page);
+  expect(moved.x).toBeLessThan(level.x - TILE);
+  expect(moved.y).toBeLessThan(level.y - TILE);
+  expect(moved).toMatchObject({ rotation: 0, tilt: level.tilt });
+  expect(errors).toEqual([]);
+});
+
+test("the camera zooms, and turns for whoever allows it", async ({ page }) => {
+  const errors = await open(page, "/?play&sharpness=0.1");
+  await ready(page);
+  const before = await camera(page);
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 400);
-  await expect.poll(async () => (await camera()).zoom).toBeLessThan(before.zoom * 0.95);
-  await page.keyboard.press("KeyE");
-  await expect.poll(async () => (await camera()).rotation).not.toBe(before.rotation);
+  await expect.poll(async () => (await camera(page)).zoom).toBeLessThan(before.zoom * 0.95);
 
-  const quarter = await camera();
-  await middleDrag();
-  const turned = await camera();
-  expect(Math.abs(turned.rotation - quarter.rotation)).toBeCloseTo(100 / 420, 2);
+  const allowTurning = async () => {
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("tab", { name: "Controls" }).click();
+    const angle = await page.getByRole("slider", { name: "Viewing angle" }).getAttribute("aria-valuenow");
+    await page.getByRole("switch", { name: "Turn the camera" }).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    return Number(angle);
+  };
+  await allowTurning();
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await camera(page)).rotation).toBe(1);
+  await middleDrag(page);
+  const turned = await camera(page);
+  expect(Math.abs(turned.rotation - 1)).toBeCloseTo(100 / 420, 2);
   expect(turned.tilt).toBeCloseTo(before.tilt + 9, 1);
 
-  // With the rotation locked the same hand moves the land, and the keys turn nothing.
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Controls" }).click();
-  await expect(page.getByRole("slider", { name: "Viewing angle" })).toHaveAttribute("aria-valuenow", String(Math.round(turned.tilt)));
-  await page.getByRole("switch", { name: "Lock rotation" }).click();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await middleDrag();
-  await page.keyboard.press("KeyE");
-  await expect.poll(async () => { const now = await camera(); return Math.hypot(now.x - turned.x, now.y - turned.y); }).toBeGreaterThan(TILE);
-  expect((await camera()).rotation).toBe(turned.rotation);
+  // Whoever takes that back is not left with a crooked map.
+  expect(await allowTurning()).toBe(Math.round(turned.tilt));
+  expect((await camera(page)).rotation).toBe(0);
   expect(errors).toEqual([]);
 });
 
