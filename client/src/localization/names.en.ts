@@ -1,3 +1,4 @@
+import type { RegionKey } from "../generated/conquest";
 import type { BuildingKey, GoodKey, PersonalityKey, TechnologyKey, UnitKey } from "../generated/data";
 
 /** Names and one-line descriptions of everything in `data/`. Missing entries fail the type check. */
@@ -7,6 +8,7 @@ export interface Names {
   good: Record<GoodKey, string>;
   technology: Record<TechnologyKey, readonly [name: string, info: string]>;
   lord: Record<PersonalityKey, readonly [name: string, title: string, info: string]>;
+  region: Record<RegionKey, string>;
 }
 
 export const names: Names = {
@@ -128,5 +130,8 @@ export const names: Names = {
     iron_regent: ["Aldric of Kaldmark", "The Iron Regent", "Heavy infantry, siege engines and patience."],
     sand_queen: ["Queen Tamira", "The Sand Queen", "Spreads across the map behind a screen of mounted archers."],
     raiders: ["The Raiders", "Riders of the Empty Quarter", "No castle, only growing raids. Beat back the last one to win."],
+  },
+  region: {
+    petra: "Petra", dumat: "Dumat al-Jandal", ula: "Al-Ula", hail: "Hail", yanbu: "Yanbu", qasim: "Al-Qasim", kazima: "Kazima", ahsa: "Al-Ahsa", najd: "Najd", tihama: "Tihama", asir: "Asir", najran: "Najran", marib: "Marib", aden: "Aden", hadramawt: "Hadramawt", dhofar: "Dhofar", wabar: "Wabar", nizwa: "Nizwa", sohar: "Sohar",
   },
 };

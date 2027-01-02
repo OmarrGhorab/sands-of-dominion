@@ -24,6 +24,7 @@ flowchart BT
 | Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |
 | Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, townspeople who walk through walls or stay out in a battle, network messages |
 | The game in a browser | `client/tests/game.spec.ts` | `npm run e2e` | Building, recruiting, sieges, saving, map editor and survival, played with mouse and keys |
+| The war for Arabia in a browser | `client/tests/conquest.spec.ts` | `npm run e2e` | From the map into a battle and back: a castle that is won, one that is defended, a siege that is given up |
 | Renderer | `client/tests/renderer.spec.ts` | `npm run e2e` | Both graphics interfaces draw the settlement, answer picks and release memory |
 | Without a network | `client/tests/offline.spec.ts` | `npm run e2e` | After one match the game opens again and plays on another map with the network cut |
 | As one file | `client/tests/packed.spec.ts` | `npm run e2e` | The packed game opened from the disk: a match, its pictures, saving, loading and the video of its best moment |

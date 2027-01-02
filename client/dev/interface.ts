@@ -1,5 +1,6 @@
 import { sharedBy, type SharedCastle } from "../src/game/offices";
 import { signal } from "@preact/signals";
+import { Conquest } from "../src/conquest/campaign";
 import { EventKind } from "../src/generated/interface";
 import { SaveStore } from "../src/saves/store";
 import { createHud, createMenu, createServices, type HudHandle, type Mission, type Objective } from "../src/ui";
@@ -22,6 +23,7 @@ if (language === "ar" || language === "en") services.settings.update({ language 
 if (query.has("scale")) services.settings.update({ textScale: Number(query.get("scale")) });
 if (query.has("still")) services.settings.update({ reducedMotion: true });
 const saves = new SaveStore();
+const conquest = new Conquest(saves);
 
 const missions: Mission[] = [
   { id: "sample-1", speaker: "architect", title: { en: "Sample: The dry well", ar: "مثال: البئر الجافة" }, briefing: { en: "The caravans no longer stop here.\nRaise a keep beside the old well and bring water to forty settlers before summer.", ar: "لم تعد القوافل تتوقف هنا.\nشيّد حصنًا قرب البئر القديمة وأوصل الماء إلى أربعين ساكنًا قبل الصيف." } },
@@ -36,7 +38,7 @@ Object.assign(window, { workbench });
 let leave = (): void => undefined;
 function menu(first?: Parameters<typeof createMenu>[2]): void {
   leave();
-  leave = createMenu(root, { ...services, saves, version: "0.1.0", missions, online, onStart: (_, tutorial) => play(tutorial), onMission: () => play(false), onLoad: () => play(false) }, first);
+  leave = createMenu(root, { ...services, saves, version: "0.1.0", missions, online, conquest: { war: conquest, onBattle: () => play(false) }, onStart: (_, tutorial) => play(tutorial), onMission: () => play(false), onLoad: () => play(false) }, first);
 }
 function play(tutorial: boolean, match = new FixtureMatch(state === "watch" ? SPECTATOR : 0, query.has("reckoning")), remote = false, castle?: SharedCastle): void {
   leave();

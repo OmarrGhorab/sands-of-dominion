@@ -4,6 +4,9 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The war for Arabia, a new way to play alone: nineteen castles on one painted map, and every castle you take stays yours with its
+  damage. Recruit, repair, send armies out, and lead the battles yourself or leave them to your commander. The lords do the same,
+  to you and to each other. Whoever holds twelve regions wins.
 - Castles are inhabited. Women fetch water and bread and carry it home on their heads, children play around the houses, elders sit
   in front of them, merchants praise their goods, and a drummer and a juggler draw a crowd to the public square and the tavern.
   Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.

@@ -1,3 +1,4 @@
+import type { Stamp } from "../conquest/campaign";
 import type { MapRules } from "../game/edit";
 
 /**
@@ -25,6 +26,8 @@ export interface SaveDetails {
   preview: string;
   /** Campaign mission id, for saves made during one. */
   mission?: string;
+  /** The battle of a conquest that this match decides. */
+  conquest?: Stamp;
   /** What a victory counts for, see `campaign/feats.ts`. */
   feats?: readonly string[];
   /** For a map from the editor, and for saves of matches on it. */

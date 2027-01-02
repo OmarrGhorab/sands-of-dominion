@@ -1,4 +1,5 @@
 import { computed, type ReadonlySignal } from "@preact/signals";
+import { REGIONS } from "../generated/conquest";
 import { BUILDINGS, GOODS, PERSONALITIES, TECHNOLOGIES, UNITS } from "../generated/data";
 import { ar } from "./ar";
 import { en } from "./en";
@@ -65,6 +66,7 @@ export class Localization {
   good = (good: number): string => NAMES[this.language.value].good[GOODS[good]!.key];
   technology = (id: number): string => NAMES[this.language.value].technology[TECHNOLOGIES[id]!.key][0];
   technologyInfo = (id: number): string => NAMES[this.language.value].technology[TECHNOLOGIES[id]!.key][1];
+  region = (id: number): string => NAMES[this.language.value].region[REGIONS[id]!.key];
   lord = (personality: number): string => NAMES[this.language.value].lord[PERSONALITIES[personality]!][0];
   lordTitle = (personality: number): string => NAMES[this.language.value].lord[PERSONALITIES[personality]!][1];
   lordInfo = (personality: number): string => NAMES[this.language.value].lord[PERSONALITIES[personality]!][2];

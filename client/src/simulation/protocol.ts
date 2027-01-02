@@ -22,6 +22,7 @@ export type Request =
   | { kind: "inspect"; id: number; building: number }
   | { kind: "checkBuild"; id: number; building: number; x: number; y: number; rotation: number }
   | { kind: "save"; id: number }
+  | { kind: "castle"; id: number; player: number }
   | { kind: "record"; id: number }
   | { kind: "pace"; speed: number; paused: boolean }
   /** Replays only: jumps to a tick. */

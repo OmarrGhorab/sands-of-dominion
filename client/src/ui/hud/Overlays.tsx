@@ -128,8 +128,8 @@ export function Performance(): JSX.Element | null {
 }
 
 export function PauseMenu(): JSX.Element | null {
-  const { menu, clock, saves, online, model, orders, castle, saveGame, onQuit, onRestart, localization: text } = useHud();
-  const [confirm, setConfirm] = useState<"quit" | "restart" | "surrender" | "handOver">();
+  const { menu, clock, saves, online, model, orders, castle, battle, saveGame, onQuit, onRestart, nameOf, localization: text } = useHud();
+  const [confirm, setConfirm] = useState<"quit" | "restart" | "surrender" | "handOver" | "withdraw">();
   const view = menu.value;
   const close = (): void => { menu.value = "closed"; };
   const back = (): void => { menu.value = "pause"; };
@@ -146,29 +146,34 @@ export function PauseMenu(): JSX.Element | null {
   if (view === "settings") return <Dialog key={view} size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
   if ((view === "save" || view === "load") && saves) return <Dialog key={view} size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
   if (confirm) {
-    const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); }, handOver: () => void orders.send(commands.surrender()).then(onQuit) }[confirm];
-    const name = castle?.partner.name ?? "";
-    return <Dialog key={confirm} size="small" icon="warning" title={text.t(`menu.${confirm}`, { name })} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`, { name })}</Button></>}><p>{text.t(`menu.${confirm}.info`, { name })}</p></Dialog>;
+    const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); }, handOver: () => void orders.send(commands.surrender()).then(onQuit), withdraw: () => { battle?.withdraw?.(); onQuit(); } }[confirm];
+    const key = confirm === "withdraw" ? "battle.withdraw" : confirm === "quit" && battle ? "battle.quit" : `menu.${confirm}` as const;
+    const rival = battle && model.players().find(({ id }) => id !== model.viewer);
+    const about = { name: castle?.partner.name ?? "", lord: rival ? nameOf(rival) : "" };
+    return <Dialog key={confirm} size="small" icon="warning" title={text.t(key, about)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(key, about)}</Button></>}><p>{text.t(`${key}.info`, about)}</p></Dialog>;
   }
   // The realm goes on with the other ruler. Only the last one can give it up.
   const shared = castle && !online?.matchState.value?.left.includes(castle.partner.id);
+  const decided = model.winner !== undefined;
   return (
     <Dialog key="menu" size="small" icon={clock ? "paused" : "settings"} title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
       <div class="sod-menu-list">
         <Button size="large" variant="primary" icon="hourglass" autoFocus onClick={close}>{text.t("menu.resume")}</Button>
         {saves && <><Button size="large" icon="save" onClick={() => { menu.value = "save"; }}>{text.t("menu.save")}</Button><Button size="large" icon="load" onClick={() => { menu.value = "load"; }}>{text.t("menu.load")}</Button></>}
         <Button size="large" icon="settings" onClick={() => { menu.value = "settings"; }}>{text.t("menu.settings")}</Button>
-        {onRestart && <Button size="large" icon="restart" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
+        {/* A battle that has changed the map can't be fought again. */}
+        {onRestart && !(battle && decided) && <Button size="large" icon="restart" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
         {online && !model.spectating && !online.matchState.value?.loading && <Button size="large" icon="paused" disabled={online.matchState.value?.votes.includes(model.viewer)} onClick={() => { void online.votePause(!online.matchState.peek()?.paused); close(); }}>{text.t(online.matchState.value?.paused ? "match.resume" : "match.pause")}</Button>}
         {online && !model.spectating && (shared ? <Button size="large" icon="friends" onClick={() => setConfirm("handOver")}>{text.t("menu.handOver", { name: castle!.partner.name })}</Button> : <Button size="large" icon="surrender" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>)}
-        <Button size="large" icon="leave" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
+        {battle?.withdraw && !decided && <Button size="large" icon="surrender" onClick={() => setConfirm("withdraw")}>{text.t("battle.withdraw")}</Button>}
+        <Button size="large" icon="leave" onClick={() => { if (battle && decided) onQuit(); else setConfirm("quit"); }}>{text.t(battle ? "battle.quit" : "menu.quit")}</Button>
       </div>
     </Dialog>
   );
 }
 
 export function Results(): JSX.Element | null {
-  const { model, audio, online, objectives, studio, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
+  const { model, audio, online, objectives, battle, studio, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
   const me = useMe();
   const closed = useSignal<"fallen" | "ended" | undefined>(undefined);
   const decided = model.winner !== undefined;
@@ -195,8 +200,8 @@ export function Results(): JSX.Element | null {
   const allies = standings.some(({ player }) => player.alive && player.team === me.team && player.id !== me.id);
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
-    <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
-      <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && !battle && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t(battle ? "battle.quit" : "results.leave")}</Button></>}>
+      <p class="sod-results-lead">{battle ? text.t(battle.past ? "battle.past" : `battle.${won ? "won" : "lost"}.${battle.attack ? "attack" : "defend"}`, { region: text.region(battle.region), lord: nameOf(standings.find(({ player }) => player.id !== me.id)!.player) }) : many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
       {settled ? <Rewards settled={settled} /> : online && !model.spectating && !result && <p class="sod-second" role="status">{text.t(allies ? "reward.allies" : "reward.wait")}</p>}
       {/* The server only hands out a match to look back on once it is over for everybody. */}
       {studio && !model.spectating && model.seconds > 60 && (!online || result) && <ClipCard studio={studio} won={won} />}

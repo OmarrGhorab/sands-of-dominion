@@ -145,7 +145,8 @@ export function Stores({ me }: { me: PlayerInfo }): JSX.Element {
 /** Only what hurts the realm right now. Nothing while all is well. */
 export function Shortages(): JSX.Element | null {
   const me = useMe();
-  if (!me?.alive) return null;
+  // An army before foreign walls has no stores.
+  if (!me?.alive || useHud().battle?.attack) return null;
   return (
     <div class="sod-resources is-short">
       {me.goods[0]! < LOW.gold! && <GoodItem good="gold" me={me} />}
