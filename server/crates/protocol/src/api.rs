@@ -157,6 +157,8 @@ dto! {
         experience: i32,
         rating: Option<RatingChange>,
         players: Vec<HistoryPlayer>,
+        /// Name of the castle, in a siege.
+        castle: Option<String>,
         replay: bool,
     }
     HistoryPlayer { user: Option<Uuid>, name: String, team: u8, outcome: Outcome }
@@ -184,6 +186,59 @@ dto! {
         downloads: i32,
         public: bool,
         updated: Millis,
+    }
+
+    /// A castle as its builder laid it out, in tiles from the north-west corner of the yard. The simulation judges it.
+    CastlePlan {
+        /// An index into the lands of data/challenge.json.
+        land: u8,
+        /// Kind, x, y, rotation.
+        buildings: Vec<[u8; 4]>,
+        /// Kind, x, y, 1 on top of a wall, duty. Empty when the castle is somebody else's.
+        men: Vec<[u8; 5]>,
+    }
+    PublishCastle { name: String, plan: CastlePlan }
+    CastleSummary {
+        code: String,
+        name: String,
+        /// Empty for the castle of a lord.
+        owner: Option<CastleOwner>,
+        land: u8,
+        /// Ticks until it fell in the best attack so far.
+        survived: i32,
+        /// Somebody took it, or the army of a lord did when it was new.
+        broken: bool,
+        attempts: i32,
+        /// How many different players took it, and how many good ones it held off.
+        breaks: i32,
+        held: i32,
+        /// Place among the castles that enough players have tried.
+        rank: Option<i32>,
+        created: Millis,
+    }
+    CastleOwner { id: Uuid, name: String }
+    CastlePage {
+        castle: CastleSummary,
+        plan: CastlePlan,
+        mine: bool,
+        /// How the armies of the lords fared when it was published.
+        trial: Vec<Trial>,
+        /// The fastest, each with their best attack.
+        breakers: Vec<CastleAttack>,
+        /// The latest. Only for the owner.
+        attacks: Vec<CastleAttack>,
+    }
+    Trial { army: String, side: u8, fell: bool, ticks: i32 }
+    CastleAttack {
+        /// Also names the replay.
+        id: Uuid,
+        player: String,
+        fell: bool,
+        ticks: i32,
+        men: i32,
+        lost: i32,
+        side: u8,
+        at: Millis,
     }
 
     /// `best_ticks` is missing for victories from before times were kept.

@@ -37,6 +37,8 @@ export class Socket {
   constructor(private readonly server: string, private readonly token: () => Promise<string>, private readonly events: SocketEvents) {}
 
   get state(): SocketState { return this.#state; }
+  /** The browser closes a socket before it says so, for example while the page reloads. */
+  get #live(): boolean { return this.#state === "open" && this.#socket?.readyState === WebSocket.OPEN; }
 
   /** Connects and waits for the welcome. Does nothing when already connected. */
   async connect(): Promise<void> {
@@ -59,7 +61,7 @@ export class Socket {
   request(message: Request): Promise<void> {
     const id = ++this.#sequence;
     return new Promise((resolve, reject) => {
-      if (this.#state !== "open") return reject(new OnlineError("offline"));
+      if (!this.#live) return reject(new OnlineError("offline"));
       this.#requests.set(id, { resolve, reject });
       this.#socket!.send(JSON.stringify({ request: id, ...message }));
     });
@@ -67,7 +69,7 @@ export class Socket {
 
   /** Returns false when there is no connection. */
   frame(bytes: Uint8Array<ArrayBuffer>): boolean {
-    if (this.#state !== "open") return false;
+    if (!this.#live) return false;
     this.#socket!.send(bytes);
     return true;
   }

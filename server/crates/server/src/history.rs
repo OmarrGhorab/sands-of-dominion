@@ -44,7 +44,8 @@ pub async fn history(
     Query(page): Query<Page>,
 ) -> Result<axum::Json<Vec<HistoryEntry>>> {
     let rows = sqlx::query(
-        "SELECT m.id, m.mode, m.ranked, m.map, m.ticks, m.reason, m.setup->'info'->>'style' AS style, p.outcome, p.place, p.experience, p.rating_before, p.rating_after,
+        "SELECT m.id, m.mode, m.ranked, m.map, m.ticks, m.reason, m.setup->'info'->>'style' AS style,
+            m.setup->'info'->'castle'->>'name' AS castle, p.outcome, p.place, p.experience, p.rating_before, p.rating_after,
             (extract(epoch FROM m.ended_at) * 1000)::bigint AS ended,
             EXISTS (SELECT FROM replay_metadata r WHERE r.match_id = m.id) AS replay
          FROM match_players p JOIN matches m ON m.id = p.match_id
@@ -92,6 +93,7 @@ pub async fn history(
             experience: row.try_get("experience")?,
             rating: rating.0.zip(rating.1).map(|(before, after)| RatingChange { before, after }),
             players: players.remove(&id).unwrap_or_default(),
+            castle: row.try_get("castle")?,
             replay: row.try_get("replay")?,
         })
     };

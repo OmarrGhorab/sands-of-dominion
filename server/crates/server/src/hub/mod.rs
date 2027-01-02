@@ -429,7 +429,10 @@ impl Hub {
                 let (Place { slot, .. }, live) = state.fighting(user)?;
                 live.handle.send(Input::VotePause { slot, pause });
             }
-            ClientMessage::Hello { .. } | ClientMessage::Chat { .. } | ClientMessage::JoinQueue { .. } => {
+            ClientMessage::Hello { .. }
+            | ClientMessage::Chat { .. }
+            | ClientMessage::JoinQueue { .. }
+            | ClientMessage::Besiege { .. } => {
                 return Err(Failure::invalid("not now"));
             }
         }
@@ -452,6 +455,16 @@ impl Hub {
         });
         state.report_queue(Instant::now());
         Ok(())
+    }
+
+    /// Somebody who is free to attack a castle now.
+    pub fn free_person(&self, user: Uuid) -> Result<Person> {
+        let mut state = self.lock();
+        state.require_free(user)?;
+        if state.room_of.contains_key(&user) {
+            return Err(Failure::new(ErrorCode::AlreadyPlaying, "leave the room first"));
+        }
+        state.people.get(&user).map(|p| p.person.clone()).ok_or_else(not_here)
     }
 
     /// Forms matches from the queue. Call once a second.

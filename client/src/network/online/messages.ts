@@ -9,16 +9,83 @@ export type AddFriend = { name: string, };
  */
 export type ApiError = { code: ErrorCode, message: string, };
 
+export type Besieged = { code: string, name: string, 
+/**
+ * Who built it. Empty for the castle of a lord.
+ */
+owner: string | null, };
+
 /**
  * `best_ticks` is missing for victories from before times were kept.
  */
 export type CampaignMission = { mission: string, best_ticks: number | null, };
 
+export type CastleAttack = { 
+/**
+ * Also names the replay.
+ */
+id: string, player: string, fell: boolean, ticks: number, men: number, lost: number, side: number, at: number, };
+
+export type CastleOwner = { id: string, name: string, };
+
+export type CastlePage = { castle: CastleSummary, plan: CastlePlan, mine: boolean, 
+/**
+ * How the armies of the lords fared when it was published.
+ */
+trial: Array<Trial>, 
+/**
+ * The fastest, each with their best attack.
+ */
+breakers: Array<CastleAttack>, 
+/**
+ * The latest. Only for the owner.
+ */
+attacks: Array<CastleAttack>, };
+
+/**
+ * A castle as its builder laid it out, in tiles from the north-west corner of the yard. The simulation judges it.
+ */
+export type CastlePlan = { 
+/**
+ * An index into the lands of data/challenge.json.
+ */
+land: number, 
+/**
+ * Kind, x, y, rotation.
+ */
+buildings: Array<[number, number, number, number]>, 
+/**
+ * Kind, x, y, 1 on top of a wall, duty. Empty when the castle is somebody else's.
+ */
+men: Array<[number, number, number, number, number]>, };
+
+export type CastleSummary = { code: string, name: string, 
+/**
+ * Empty for the castle of a lord.
+ */
+owner: CastleOwner | null, land: number, 
+/**
+ * Ticks until it fell in the best attack so far.
+ */
+survived: number, 
+/**
+ * Somebody took it, or the army of a lord did when it was new.
+ */
+broken: boolean, attempts: number, 
+/**
+ * How many different players took it, and how many good ones it held off.
+ */
+breaks: number, held: number, 
+/**
+ * Place among the castles that enough players have tried.
+ */
+rank: number | null, created: number, };
+
 export type ChangePassword = { current: string, new: string, };
 
 export type Channel = "lobby" | "room" | "team" | "match";
 
-export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "share_castle", shared: boolean, } | { "type": "set_office", office: Office, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
+export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "share_castle", shared: boolean, } | { "type": "set_office", office: Office, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "besiege", castle: string, side: number, troops: Array<[number, number]>, } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
 
 /**
  * The save itself is uploaded and downloaded as bytes.
@@ -57,7 +124,11 @@ export type HistoryEntry = { id: string, mode: Mode, style: Style, ranked: boole
 /**
  * 0 if it was never decided.
  */
-place: number, experience: number, rating: RatingChange | null, players: Array<HistoryPlayer>, replay: boolean, };
+place: number, experience: number, rating: RatingChange | null, players: Array<HistoryPlayer>, 
+/**
+ * Name of the castle, in a siege.
+ */
+castle: string | null, replay: boolean, };
 
 export type HistoryPlayer = { user: string | null, name: string, team: number, outcome: Outcome, };
 
@@ -86,7 +157,11 @@ export type MatchInfo = { id: string, mode: Mode, style: Style, ranked: boolean,
 /**
  * Your player number. Empty when watching.
  */
-you: number | null, players: Array<MatchPlayer>, spectators: boolean, };
+you: number | null, players: Array<MatchPlayer>, spectators: boolean, 
+/**
+ * The castle under attack, in a siege.
+ */
+castle: Besieged | null, };
 
 export type MatchPlayer = { 
 /**
@@ -198,6 +273,8 @@ avatar: number, look: Look,
  * Decides the level.
  */
 experience: number, created: number, };
+
+export type PublishCastle = { name: string, plan: CastlePlan, };
 
 /**
  * Of the current season.
@@ -377,7 +454,9 @@ export type Statistics = { matches: number, victories: number, defeats: number, 
 /**
  * What kind of game a room is for. It deals the teams, which the host may then change.
  */
-export type Style = "duel" | "teams" | "free_for_all" | "cooperative";
+export type Style = "duel" | "teams" | "free_for_all" | "cooperative" | "siege";
+
+export type Trial = { army: string, side: number, fell: boolean, ticks: number, };
 
 export type UpdateProfile = { name: string | null, avatar: number | null, banner: number | null, title: string | null, };
 

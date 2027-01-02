@@ -1115,6 +1115,7 @@ pub const DIFFICULTY: [DifficultyDef; 6] = [
 ]
 
 // Siege my castle. A price of -1 is not for sale.
+pub const CHALLENGE_RULES: i32 = 1
 pub const CHALLENGE_SIZE: i32 = 96
 pub const CHALLENGE_YARD: i32 = 15
 pub const CHALLENGE_CAMP: i32 = 32
