@@ -1,0 +1,383 @@
+/// The rulers themselves. They ride with their soldiers, lend them courage and three powers, and never die: whoever beats
+/// them in the field with more men around carries them off, and then their side pays or sets them free by force.
+/// All of it rests while `World.rulers` is empty, which it is in a match without them.
+namespace sod.sim
+
+@derive(Copy, std.Json)
+pub struct Ruler {
+    pub state: i32
+    /// The rider, or the prisoner on foot.
+    pub unit: i32
+    /// Who holds the ruler, what the ruler was worth on that day, and how many percent of it the captor asks.
+    pub captor: i32, pub worth: i32, pub demand: i32
+    /// The tick of the capture, or of the return with `hp` percent.
+    pub since: i32, pub hp: i32
+    /// Seconds for which friends have held the ground around the prisoner.
+    pub rescue: i32
+    pub xp: i32, pub level: i32
+    /// When each power can be used again.
+    pub rally: i32, pub charge: i32, pub stand: i32
+}
+
+priv const NOBODY: Ruler = Ruler { state: RULERSTATE_NONE, unit: 0, captor: NEUTRAL, worth: 0, demand: 100, since: 0, hp: 100, rescue: 0, xp: 0, level: 0, rally: 0, charge: 0, stand: 0 }
+
+pub fn Ruler.ready(r: Ruler, power: i32) -> i32 { match power { POWER_RALLY => r.rally, POWER_CHARGE => r.charge, _ => r.stand } }
+
+/// Gives every realm and every army its ruler.
+pub fn World.enthrone(mut w: World) {
+    if !w.plays(MODE_RULERS) || !w.rulers.is_empty() { return }
+    for p in 0..MAX_PLAYERS {
+        w.rulers.push(NOBODY)
+        if !w.players[ix(p)].alive || w.nomad(p) { continue }
+        w.rulers[ix(p)].state = RULERSTATE_AWAY
+        w.ride_out(p)
+    }
+}
+
+pub fn World.ruler_of(w: World, p: i32) -> Ruler { if w.rulers.is_empty() || p >= MAX_PLAYERS { NOBODY } else { w.rulers[ix(p)] } }
+
+/// Who holds this realm's ruler, or NEUTRAL.
+pub fn World.captor_of(w: World, p: i32) -> i32 { let r = w.ruler_of(p); if r.state == RULERSTATE_CAPTIVE { r.captor } else { NEUTRAL } }
+
+/// What the captor asks today. A prisoner who is kept loses worth: a realm learns to live without its ruler.
+pub fn World.ransom(w: World, p: i32) -> i32 {
+    let r = w.ruler_of(p)
+    if r.state != RULERSTATE_CAPTIVE { return 0 }
+    r.worth * max(RULER_RANSOM_LEAST, 100 - (w.tick - r.since) / DAY * RULER_RANSOM_DAILY_FALL) / 100 * r.demand / 100
+}
+
+// ── In the field ───────────────────────────────────────────────────────────────────────────────
+/// Is this soldier's own ruler within `reach`?
+pub fn World.near_ruler(w: World, slot: i32, reach: i32) -> bool {
+    let u = w.units[ix(slot)]
+    let r = w.ruler_of(u.owner)
+    if r.state != RULERSTATE_FREE { return false }
+    let s = w.find_unit(r.unit)
+    s >= 0 && length(w.units[ix(s)].x - u.x, w.units[ix(s)].y - u.y) < reach
+}
+
+/// Does a power of their ruler carry this soldier along now?
+pub fn World.stirred(w: World, slot: i32, power: i32) -> bool {
+    let owner = w.units[ix(slot)].owner
+    w.tick < w.ruler_of(owner).ready(power) - POWER_COOLDOWN[ix(power)] + POWER_LASTS[ix(power)] && w.near_ruler(slot, RULER_REACH * TILE)
+}
+
+pub fn World.use_power(mut w: World, player: i32, power: i32) -> i32 {
+    let r = w.ruler_of(player)
+    let s = w.find_unit(r.unit)
+    if power < 0 || power > POWER_STAND || r.state != RULERSTATE_FREE || s < 0 { return REJECT_NOT_AVAILABLE }
+    if w.tick < r.ready(power) { return REJECT_NOT_READY }
+    let next = w.tick + POWER_COOLDOWN[ix(power)]
+    match power { POWER_RALLY => w.rulers[ix(player)].rally = next, POWER_CHARGE => w.rulers[ix(player)].charge = next, _ => w.rulers[ix(player)].stand = next }
+    if power == POWER_RALLY {
+        for i in 0..w.units.len().to_i32() {
+            if !w.units[ix(i)].live || w.units[ix(i)].owner != player || !w.is_soldier(i) || !w.near_ruler(i, RULER_REACH * TILE) { continue }
+            w.vigor[ix(i)].morale = 100
+            w.vigor[ix(i)].stamina = 100
+            if w.vigor[ix(i)].broken { w.vigor[ix(i)].broken = false; w.order_done(i) }
+        }
+    }
+    w.tell_near(EVENTKIND_POWER_USED, player, power, w.units[ix(s)].x, w.units[ix(s)].y, r.unit)
+    REJECT_OK
+}
+
+/// Soldiers who still stand for `a` and for `b` around a point. Engines and the one at `except` don't count.
+priv fn World.sides_near(w: World, a: i32, b: i32, x: i32, y: i32, reach: i32, except: i32) -> (i32, i32) {
+    let zones = (w.size + ZONE - 1) / ZONE
+    let ours: i32 = 0
+    let theirs: i32 = 0
+    for zy in max(0, (y - reach) >> 13)..min(zones, ((y + reach) >> 13) + 1) { for zx in max(0, (x - reach) >> 13)..min(zones, ((x + reach) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let s = o
+            o = w.cache.zone_next[ix(o)]
+            let u = w.units[ix(s)]
+            if !u.live || s == except || w.vigor[ix(s)].broken || UNIT[ix(u.kind)].class is .Civilian | .Siege || length(u.x - x, u.y - y) > reach { continue }
+            if w.friends(a, u.owner) { ours += 1 } else if w.friends(b, u.owner) { theirs += 1 }
+        }
+    } }
+    (ours, theirs)
+}
+
+/// The blow that would kill anybody else. Where the enemy has more men around, the ruler is taken. Otherwise the guard
+/// carries them home.
+pub fn World.unhorse(mut w: World, slot: i32, by: i32) {
+    let u = w.units[ix(slot)]
+    if by < MAX_PLAYERS && w.players[ix(by)].alive && w.hostile(u.owner, by) {
+        let sides = w.sides_near(u.owner, by, u.x, u.y, RULER_CAPTURE_REACH * TILE, slot)
+        if sides.1 > sides.0 { w.take_ruler(u.owner, by); return }
+    }
+    w.tell_near(EVENTKIND_RULER_WOUNDED, u.owner, 0, u.x, u.y, w.unit_id(slot))
+    w.leave_field(u.owner, RULER_WOUNDED_SECONDS)
+}
+
+/// Takes the ruler's unit off the map. They come back to their keep later.
+priv fn World.leave_field(mut w: World, p: i32, seconds: i32) {
+    let s = w.find_unit(w.rulers[ix(p)].unit)
+    if s >= 0 { w.remember_deeds(p, s); w.remove_unit(s) }
+    w.rulers[ix(p)] = Ruler { state: RULERSTATE_AWAY, unit: 0, captor: NEUTRAL, since: w.tick + seconds * SECOND, hp: RULER_RETURNED_HP, rescue: 0, ..w.rulers[ix(p)] }
+}
+
+priv fn World.remember_deeds(mut w: World, p: i32, slot: i32) {
+    if w.units[ix(slot)].kind != U_RULER { return }
+    w.rulers[ix(p)].xp = w.vigor[ix(slot)].xp
+    w.rulers[ix(p)].level = w.vigor[ix(slot)].level
+}
+
+/// Out of the keep's door or the tents of an army, if there is room.
+priv fn World.ride_out(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let keep = w.find_building(q.keep)
+    let s: i32 = -1
+    if keep >= 0 { s = w.arrive(p, U_RULER, keep) } else if w.host(p) {
+        let t = w.open_tile(q.start_x, q.start_y, 8, p, MODE_HEAVY)
+        if t >= 0 { s = w.spawn(U_RULER, p, (t % w.size) * TILE + TILE / 2, (t / w.size) * TILE + TILE / 2) }
+    }
+    if s >= 0 { w.mount(p, s, w.rulers[ix(p)].hp) }
+}
+
+priv fn World.mount(mut w: World, p: i32, slot: i32, hp: i32) {
+    let r = w.rulers[ix(p)]
+    w.units[ix(slot)].hp = UNIT[ix(U_RULER)].hp * hp / 100
+    w.vigor[ix(slot)].xp = r.xp
+    w.vigor[ix(slot)].level = r.level
+    w.rulers[ix(p)] = Ruler { state: RULERSTATE_FREE, unit: w.unit_id(slot), captor: NEUTRAL, rescue: 0, ..r }
+}
+
+// ── Captured ───────────────────────────────────────────────────────────────────────────────────
+/// `by` takes the ruler of `p` prisoner where they are.
+pub fn World.take_ruler(mut w: World, p: i32, by: i32) {
+    let s = w.find_unit(w.ruler_of(p).unit)
+    if s < 0 || w.rulers[ix(p)].state != RULERSTATE_FREE { return }
+    let u = w.units[ix(s)]
+    w.remember_deeds(p, s)
+    w.remove_unit(s)
+    let prisoner = w.spawn(U_CAPTIVE, p, u.x, u.y)
+    w.units[ix(prisoner)].facing = u.facing
+    let captor = w.players[ix(by)]
+    w.rulers[ix(p)] = Ruler {
+        state: RULERSTATE_CAPTIVE, unit: w.unit_id(prisoner), captor: by, since: w.tick, rescue: 0
+        worth: clamp(RULER_RANSOM_BASE + w.score(p) * RULER_RANSOM_SCORE_PERCENT / 100, RULER_RANSOM_BASE, RULER_RANSOM_MOST)
+        demand: if captor.controller == CONTROLLER_COMPUTER || captor.steward { RULER_DEMAND[ix(captor.personality)] } else { 100 }, ..w.rulers[ix(p)]
+    }
+    for i in 0..w.units.len() { if w.units[i].live && w.units[i].owner == p { w.vigor[i].morale = max(0, w.vigor[i].morale - RULER_CAPTURE_MORALE) } }
+    w.tell(EVERYONE, EVENTKIND_RULER_CAPTURED, p, by, u.x, u.y, w.ransom(p))
+}
+
+/// Ends the captivity. Those freed by force ride on from there; the others are brought home.
+pub fn World.free_ruler(mut w: World, p: i32, how: i32) {
+    let s = w.find_unit(w.ruler_of(p).unit)
+    if w.captor_of(p) == NEUTRAL { return }
+    let captor = w.rulers[ix(p)].captor
+    let x = if s >= 0 { w.units[ix(s)].x } else { w.players[ix(p)].start_x * TILE }
+    let y = if s >= 0 { w.units[ix(s)].y } else { w.players[ix(p)].start_y * TILE }
+    w.leave_field(p, RULER_RELEASED_SECONDS)
+    w.tell(EVERYONE, EVENTKIND_RULER_FREED, p, how, x, y, captor)
+    if how != FREED_RESCUE && how != FREED_FALL { return }
+    let t = w.open_tile(x >> 10, y >> 10, 4, p, MODE_HEAVY)
+    if t < 0 { return }
+    let rider = w.spawn(U_RULER, p, (t % w.size) * TILE + TILE / 2, (t / w.size) * TILE + TILE / 2)
+    if rider >= 0 { w.mount(p, rider, RULER_RESCUED_HP) }
+}
+
+pub fn World.step_rulers(mut w: World) {
+    for p in 0..w.rulers.len().to_i32() {
+        let r = w.rulers[ix(p)]
+        let s = w.find_unit(r.unit)
+        if r.state == RULERSTATE_CAPTIVE && s >= 0 { w.units[ix(s)].anim = if w.motion[ix(s)].going { ANIM_WALK } else { ANIM_IDLE } }
+        if (w.tick + p) % SECOND != 0 { continue }
+        if r.state == RULERSTATE_AWAY && w.tick >= r.since {
+            w.ride_out(p)
+            let back = w.find_unit(w.rulers[ix(p)].unit)
+            if back >= 0 { w.tell(bit(p), EVENTKIND_RULER_RETURNED, p, 0, w.units[ix(back)].x, w.units[ix(back)].y, w.rulers[ix(p)].unit) }
+        }
+        if r.state == RULERSTATE_CAPTIVE { if s < 0 { w.leave_field(p, RULER_RELEASED_SECONDS) } else { w.lead_away(p, s) } }
+    }
+}
+
+/// A prisoner walks to the captor's keep. Friends who outnumber the guards around stop the way there, and after a few
+/// seconds end it.
+priv fn World.lead_away(mut w: World, p: i32, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let captor = w.rulers[ix(p)].captor
+    let sides = w.sides_near(p, captor, u.x, u.y, RULER_RESCUE_REACH * TILE, slot)
+    if sides.0 > sides.1 {
+        w.halt(slot)
+        w.rulers[ix(p)].rescue += 1
+        if w.rulers[ix(p)].rescue >= RULER_RESCUE_SECONDS { w.free_ruler(p, FREED_RESCUE) }
+        return
+    }
+    w.rulers[ix(p)].rescue = 0
+    if w.motion[s].going || (w.motion[s].failed && w.tick % (5 * SECOND) >= SECOND) { return }
+    let keep = w.find_building(w.players[ix(captor)].keep)
+    if keep >= 0 { if !w.beside(slot, keep) { w.go_to_building(slot, keep) }; return }
+    // Nomads have no keep, only the place where they gather.
+    let x = w.players[ix(captor)].start_x * TILE + TILE / 2
+    let y = w.players[ix(captor)].start_y * TILE + TILE / 2
+    if length(x - u.x, y - u.y) > 4 * TILE { w.go_to(slot, x, y, false) }
+}
+
+/// What the captor asks, in percent of the worth. Nothing at all means to let the prisoner go.
+pub fn World.set_ransom(mut w: World, player: i32, prisoner: i32, percent: i32) -> i32 {
+    if prisoner < 0 || prisoner >= MAX_PLAYERS || w.captor_of(prisoner) != player { return REJECT_NO_SUCH_TARGET }
+    if percent < 0 || percent > RULER_RANSOM_MOST_PERCENT { return REJECT_NOT_AVAILABLE }
+    w.rulers[ix(prisoner)].demand = percent
+    if percent == 0 { w.free_ruler(prisoner, FREED_RELEASED) }
+    REJECT_OK
+}
+
+/// The ruler's own side pays, which may be an ally.
+pub fn World.pay_ransom(mut w: World, player: i32, prisoner: i32) -> i32 {
+    if prisoner < 0 || prisoner >= MAX_PLAYERS || w.captor_of(prisoner) == NEUTRAL || !w.friends(player, prisoner) { return REJECT_NO_SUCH_TARGET }
+    let gold = w.ransom(prisoner)
+    if w.stock(player, GOLD) < gold { return REJECT_TOO_EXPENSIVE }
+    w.earn(player, GOLD, -gold)
+    w.earn(w.captor_of(prisoner), GOLD, gold)
+    w.free_ruler(prisoner, FREED_RANSOM)
+    REJECT_OK
+}
+
+/// A realm is no more: its prisoners are free, and nobody can hold its ruler.
+pub fn World.end_reign(mut w: World, p: i32) {
+    if w.rulers.is_empty() { return }
+    for o in 0..MAX_PLAYERS { if w.captor_of(o) == p { w.free_ruler(o, FREED_FALL) } }
+    w.rulers[ix(p)] = NOBODY
+}
+
+// ── Computer players ───────────────────────────────────────────────────────────────────────────
+/// What a lord puts aside for the ransom instead of hiring with it.
+pub fn World.ransom_savings(w: World, p: i32) -> i32 { min(600, w.ransom(p)) }
+
+/// The ruler of an army in the field fights like the rest of it, and lends it powers.
+pub fn World.lead_host(mut w: World, p: i32) {
+    w.seize_rulers(p)
+    let s = w.find_unit(w.ruler_of(p).unit)
+    if s < 0 || w.ruler_of(p).state != RULERSTATE_FREE { return }
+    w.choose_power(p, s, w.press_around(p, w.units[ix(s)].x, w.units[ix(s)].y), DIFFICULTY[ix(w.players[ix(p)].difficulty)].skill)
+}
+
+/// The lord's own horse, prisoners and purse.
+pub fn World.guide_ruler(mut w: World, p: i32, keep: i32) {
+    if w.rulers.is_empty() { return }
+    let k = w.buildings[ix(keep)]
+    let kx = k.center_x()
+    let ky = k.center_y() + 5 * TILE
+    let threat = w.nearest_threat(p, kx, ky)
+    // Whoever comes home to a siege is soon taken again.
+    if threat < 0 { w.settle_ransoms(p) }
+    w.seize_rulers(p)
+    let r = w.rulers[ix(p)]
+    let s = w.find_unit(r.unit)
+    if r.state != RULERSTATE_FREE || s < 0 { return }
+    let me = PERSONALITY[ix(w.players[ix(p)].personality)]
+    let skill = DIFFICULTY[ix(w.players[ix(p)].difficulty)].skill
+    let u = w.units[ix(s)]
+    let far = length(u.x - kx, u.y - ky) > 10 * TILE
+    let sides = w.press_around(p, u.x, u.y)
+    w.choose_power(p, s, sides, skill)
+    let one: Vec<i32> = [s]
+    // The careful turn back earlier. Beginners fight on until they are carried away.
+    let share = u.hp * 100 / UNIT[ix(U_RULER)].hp
+    if skill >= 30 && far && (share < 25 + me.defense / 4 || (sides.1 > sides.0 * 2 + 1 && share < 70)) {
+        if w.orders[ix(s)].kind != ORDER_MOVE { w.order_units(p, COMMAND_MOVE, kx, ky, -1, one) }
+        return
+    }
+    if w.orders[ix(s)].kind == ORDER_MOVE && w.motion[ix(s)].going && far { return }
+    // Hurt rulers wait at the keep until they have healed.
+    if share < 60 { if far { w.order_units(p, COMMAND_MOVE, kx, ky, -1, one) }; return }
+    if threat >= 0 {
+        let crowd = w.press_around(p, w.units[ix(threat)].x, w.units[ix(threat)].y)
+        if skill >= 30 && crowd.1 > crowd.0 { if far { w.order_units(p, COMMAND_MOVE, kx, ky, -1, one) }; return }
+        if w.orders[ix(s)].foe == 0 { w.order_units(p, COMMAND_ATTACK_MOVE, w.units[ix(threat)].x, w.units[ix(threat)].y, -1, one) }
+        return
+    }
+    if w.minds[ix(p)].attacking && me.aggression >= 50 {
+        let leader = w.vanguard(p, s, kx, ky)
+        if leader >= 0 {
+            // One torch would give away an army that comes in the dark.
+            w.carry_torch(p, s, w.units[ix(leader)].torch)
+            if w.orders[ix(s)].kind != ORDER_FOLLOW || w.find_unit(w.orders[ix(s)].target) < 0 { w.order_units(p, COMMAND_FOLLOW, w.unit_id(leader), 0, 0, one) }
+            return
+        }
+    }
+    w.carry_torch(p, s, true)
+    if far && w.orders[ix(s)].foe == 0 { w.order_units(p, COMMAND_MOVE, kx, ky, -1, one) }
+}
+
+priv fn World.carry_torch(mut w: World, p: i32, slot: i32, lit: bool) {
+    if w.gloom() > 0 && w.units[ix(slot)].torch != lit { let one: Vec<i32> = [slot]; w.order_units(p, COMMAND_TORCHES, if lit { 1 } else { 0 }, 0, 0, one) }
+}
+
+/// An enemy ruler who rides too far ahead of their men is worth more than whatever else goes on there.
+priv fn World.seize_rulers(mut w: World, p: i32) {
+    if DIFFICULTY[ix(w.players[ix(p)].difficulty)].skill < 30 { return }
+    for o in 0..w.rulers.len().to_i32() {
+        let s = w.find_unit(w.rulers[ix(o)].unit)
+        if s < 0 || w.rulers[ix(o)].state != RULERSTATE_FREE || !w.may_target(p, s) { continue }
+        let prey = w.units[ix(s)]
+        let sides = w.press_around(p, prey.x, prey.y)
+        if sides.0 < 6 || sides.0 * 2 <= sides.1 * 3 { continue }
+        let hunters: Vec<i32> = []
+        for i in 0..w.units.len().to_i32() {
+            let u = w.units[ix(i)]
+            if !u.live || u.owner != p || u.kind == U_RULER || u.top || !w.is_soldier(i) || w.vigor[ix(i)].broken || length(u.x - prey.x, u.y - prey.y) > RULER_REACH * TILE { continue }
+            if w.orders[ix(i)].kind != ORDER_ATTACK_UNIT || w.orders[ix(i)].target != w.unit_id(s) { hunters.push(i) }
+        }
+        if !hunters.is_empty() { w.order_units(p, COMMAND_ATTACK_UNIT, w.unit_id(s), 0, 0, hunters) }
+    }
+}
+
+/// Own side and visible enemies around a point.
+priv fn World.press_around(w: World, p: i32, x: i32, y: i32) -> (i32, i32) {
+    let ours: i32 = 0
+    let theirs: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || UNIT[ix(u.kind)].class is .Civilian || length(u.x - x, u.y - y) > RULER_REACH * TILE { continue }
+        if w.friends(p, u.owner) { ours += 1 } else if w.hostile(p, u.owner) && w.sees(p, w.tile_of(u.x, u.y)) && !w.is_hidden(s, p) { theirs += 1 }
+    }
+    (ours, theirs)
+}
+
+priv fn World.choose_power(mut w: World, p: i32, slot: i32, sides: (i32, i32), skill: i32) {
+    if sides.1 < 3 || sides.0 < 4 || w.rng.below(100) >= skill { return }
+    let u = w.units[ix(slot)]
+    let shaken: i32 = 0
+    let hit: i32 = 0
+    let closing: i32 = 0
+    for i in 0..w.units.len().to_i32() {
+        let v = w.units[ix(i)]
+        if !v.live || v.owner != p || !w.is_soldier(i) || length(v.x - u.x, v.y - u.y) > RULER_REACH * TILE { continue }
+        if w.vigor[ix(i)].broken || w.vigor[ix(i)].morale < 55 { shaken += 1 }
+        if w.tick - w.vigor[ix(i)].hit_at < 2 * SECOND { hit += 1 }
+        if w.orders[ix(i)].foe != 0 && w.motion[ix(i)].going { closing += 1 }
+    }
+    let wanted = if shaken * 4 > sides.0 { POWER_RALLY } else if hit * 3 > sides.0 { POWER_STAND } else if closing * 3 > sides.0 { POWER_CHARGE } else { return }
+    let _ = w.say(p, COMMAND_POWER, wanted, 0, 0, 0)
+}
+
+/// The soldier of the attacking army whom the ruler rides with: one on foot near the ruler, so that they stay in the crowd.
+priv fn World.vanguard(w: World, p: i32, slot: i32, kx: i32, ky: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let best: i32 = -1
+    let best_d: i32 = std.i32.MAX
+    for s in 0..w.units.len().to_i32() {
+        let v = w.units[ix(s)]
+        if !v.live || v.owner != p || s == slot || w.vigor[ix(s)].broken || !(UNIT[ix(v.kind)].class is .Infantry | .Ranged) { continue }
+        let order = w.orders[ix(s)].kind
+        if order != ORDER_ATTACK_MOVE && order != ORDER_ATTACK_BUILDING && length(v.x - kx, v.y - ky) < 32 * TILE { continue }
+        let d = length(v.x - u.x, v.y - u.y)
+        if d < best_d { best_d = d; best = s }
+    }
+    best
+}
+
+/// Pays for the own ruler when the purse allows it, and for an ally's out of plenty.
+priv fn World.settle_ransoms(mut w: World, p: i32) {
+    for o in 0..MAX_PLAYERS {
+        if w.captor_of(o) == NEUTRAL || !w.friends(p, o) || w.tick - w.rulers[ix(o)].since < 20 * SECOND { continue }
+        let gold = w.ransom(o)
+        if w.stock(p, GOLD) >= (if o == p { gold + w.players[ix(p)].upkeep } else { gold * 3 }) { let _ = w.say(p, COMMAND_PAY_RANSOM, o, 0, 0, 0) }
+    }
+}

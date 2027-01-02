@@ -1,0 +1,30 @@
+{
+  "$comment": "Rulers who ride out themselves. Distances are in tiles, times in seconds, everything else in percent, morale, happiness or gold.",
+  "presence": 8,
+  "presence_damage": 10,
+  "reach": 10,
+  "capture_reach": 8,
+  "capture_morale": 25,
+  "captive_happiness": -12,
+  "rescue_reach": 5,
+  "rescue_seconds": 6,
+  "rescued_hp": 50,
+  "wounded_seconds": 60,
+  "released_seconds": 10,
+  "returned_hp": 60,
+  "ransom_base": 150,
+  "ransom_score_percent": 8,
+  "ransom_most": 600,
+  "ransom_daily_fall": 5,
+  "ransom_least": 30,
+  "ransom_most_percent": 200,
+  "powers": [
+    { "key": "rally", "cooldown": 90, "lasts": 2 },
+    { "key": "charge", "cooldown": 75, "lasts": 10 },
+    { "key": "stand", "cooldown": 90, "lasts": 12 }
+  ],
+  "charge_speed": 35,
+  "charge_damage": 35,
+  "stand_shelter": 40,
+  "demands": { "falcon": 100, "architect": 75, "merchant": 150, "scorpion": 150, "iron_regent": 100, "sand_queen": 100, "raiders": 75 }
+}

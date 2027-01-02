@@ -12,7 +12,7 @@ pub enum DamageKind { Blunt, Pierce, Slash, Fire, Siege }
 pub const NONE: i32 = 255
 pub const GOODS: i32 = 21
 pub const BUILDINGS: i32 = 56
-pub const UNITS: i32 = 33
+pub const UNITS: i32 = 35
 pub const TECHNOLOGIES: i32 = 10
 
 pub struct BuildingDef {
@@ -35,7 +35,7 @@ pub struct TechnologyDef { pub at: i32, pub cost: [i32; 21], pub ticks: i32, pub
 
 pub struct PersonalityDef {
     pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
-    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; 33]
+    pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; 35]
 }
 
 @derive(Copy)
@@ -160,6 +160,8 @@ pub const U_SIEGE_TOWER: i32 = 29
 pub const U_BALLISTA: i32 = 30
 pub const U_MOBILE_SHIELD: i32 = 31
 pub const U_CARAVAN: i32 = 32
+pub const U_RULER: i32 = 33
+pub const U_CAPTIVE: i32 = 34
 
 // Technologies
 pub const T_CROP_ROTATION: i32 = 0
@@ -749,7 +751,7 @@ pub const BUILDING: [BuildingDef; 56] = [
         }
 ]
 
-pub const UNIT: [UnitDef; 33] = [
+pub const UNIT: [UnitDef; 35] = [
         UnitDef {
             class: .Civilian, hp: 40, armor: 0, damage: 2, damage_kind: .Blunt
             cooldown: 30, range: 1024, min_range: 0, speed: 77
@@ -1047,6 +1049,24 @@ pub const UNIT: [UnitDef; 33] = [
             aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
             stealth: false, climbs: false, docks: false, structures_only: false
         }
+        UnitDef {
+            class: .Cavalry, hp: 520, armor: 8, damage: 32, damage_kind: .Slash
+            cooldown: 24, range: 1024, min_range: 0, speed: 148
+            vision: 13, train_ticks: 0, cost: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 0
+            projectile: 255, splash: 0, radius: 358
+            vs_cavalry: 100, charge: 180, shield: 0
+            aura: 8192, cover: 0, heals: 0, repairs: 0, limit: 1
+            stealth: false, climbs: false, docks: false, structures_only: false
+        }
+        UnitDef {
+            class: .Civilian, hp: 100, armor: 0, damage: 0, damage_kind: .Blunt
+            cooldown: 100, range: 1024, min_range: 0, speed: 67
+            vision: 3, train_ticks: 0, cost: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], upkeep: 0
+            projectile: 255, splash: 0, radius: 358
+            vs_cavalry: 100, charge: 100, shield: 0
+            aura: 0, cover: 0, heals: 0, repairs: 0, limit: 0
+            stealth: false, climbs: false, docks: false, structures_only: false
+        }
 ]
 
 pub const TECHNOLOGY: [TechnologyDef; 10] = [
@@ -1063,27 +1083,27 @@ pub const TECHNOLOGY: [TechnologyDef; 10] = [
 ]
 
 pub const PERSONALITY: [PersonalityDef; 7] = [
-    PersonalityDef { aggression: 90, economy: 40, defense: 25, expansion: 80, trade: 20, first_attack_day: 8, attack_size: 18, raids: true, nomad: false, layout: 0, army: [0, 20, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 70, economy: 60, defense: 40, expansion: 45, trade: 30, first_attack_day: 7, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
-    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 90, economy: 40, defense: 25, expansion: 80, trade: 20, first_attack_day: 8, attack_size: 18, raids: true, nomad: false, layout: 0, army: [0, 20, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 70, economy: 60, defense: 40, expansion: 45, trade: 30, first_attack_day: 7, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 ]
 pub const RAID_FIRST_DAY: i32 = 4
 pub const RAID_EVERY_DAYS: i32 = 2
-pub const RAID: [[i32; 33]; 10] = [
-    [0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 8, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 0, 10, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
-    [0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 0, 0, 0, 10, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    [0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0]
-    [0, 0, 0, 0, 0, 16, 10, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0]
+pub const RAID: [[i32; 35]; 10] = [
+    [0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 8, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 10, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 10, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 16, 10, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0]
 ]
 pub const DIFFICULTY: [DifficultyDef; 6] = [
     DifficultyDef { think_ticks: 160, income_percent: 70, skill: 10 }
@@ -1105,14 +1125,42 @@ pub const CHALLENGE_ARMY_GOLD: i32 = 6000
 pub const CHALLENGE_CASTLE_MEN: i32 = 120
 pub const CHALLENGE_ARMY_MEN: i32 = 160
 pub const CHALLENGE_BUILDING: [i32; 56] = [2, 5, 14, 5, 72, 36, 36, 96, 114, 352, 4, 4, 20, 124, 132, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1]
-pub const CHALLENGE_GARRISON: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, -1, 73, 126, 63, 89, 74, -1, -1, 50, 78, -1, 80, 275, 144, -1, -1, -1, 126, -1, -1]
-pub const CHALLENGE_ARMY: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, 46, 73, 126, 63, 89, 74, -1, 40, 50, 78, 75, 80, 275, 144, 288, 132, 232, 126, 44, -1]
+pub const CHALLENGE_GARRISON: [i32; 35] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, -1, 73, 126, 63, 89, 74, -1, -1, 50, 78, -1, 80, 275, 144, -1, -1, -1, 126, -1, -1, -1, -1]
+pub const CHALLENGE_ARMY: [i32; 35] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, 46, 73, 126, 63, 89, 74, -1, 40, 50, 78, 75, 80, 275, 144, 288, 132, 232, 126, 44, -1, -1, -1]
 /// The most of each kind on one side, 0 for no limit.
-pub const CHALLENGE_GARRISON_LIMIT: [i32; 33] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 3, 0, 0]
-pub const CHALLENGE_ARMY_LIMIT: [i32; 33] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 5, 2, 4, 4, 4, 0, 0]
+pub const CHALLENGE_GARRISON_LIMIT: [i32; 35] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 3, 0, 0, 1, 0]
+pub const CHALLENGE_ARMY_LIMIT: [i32; 35] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 5, 2, 4, 4, 4, 0, 0, 1, 0]
 pub const DUTY_HOLD: i32 = 0
 pub const DUTY_RESERVE: i32 = 1
 pub const DUTY_SALLY: i32 = 2
+
+// Rulers
+pub const RULER_PRESENCE: i32 = 8
+pub const RULER_PRESENCE_DAMAGE: i32 = 10
+pub const RULER_REACH: i32 = 10
+pub const RULER_CAPTURE_REACH: i32 = 8
+pub const RULER_CAPTURE_MORALE: i32 = 25
+pub const RULER_CAPTIVE_HAPPINESS: i32 = -12
+pub const RULER_RESCUE_REACH: i32 = 5
+pub const RULER_RESCUE_SECONDS: i32 = 6
+pub const RULER_RESCUED_HP: i32 = 50
+pub const RULER_WOUNDED_SECONDS: i32 = 60
+pub const RULER_RELEASED_SECONDS: i32 = 10
+pub const RULER_RETURNED_HP: i32 = 60
+pub const RULER_RANSOM_BASE: i32 = 150
+pub const RULER_RANSOM_SCORE_PERCENT: i32 = 8
+pub const RULER_RANSOM_MOST: i32 = 600
+pub const RULER_RANSOM_DAILY_FALL: i32 = 5
+pub const RULER_RANSOM_LEAST: i32 = 30
+pub const RULER_RANSOM_MOST_PERCENT: i32 = 200
+pub const RULER_CHARGE_SPEED: i32 = 35
+pub const RULER_CHARGE_DAMAGE: i32 = 35
+pub const RULER_STAND_SHELTER: i32 = 40
+/// By power, in ticks.
+pub const POWER_COOLDOWN: [i32; 3] = [1800, 1500, 1800]
+pub const POWER_LASTS: [i32; 3] = [40, 200, 240]
+/// What share of a fair ransom each personality asks for.
+pub const RULER_DEMAND: [i32; 7] = [100, 75, 150, 150, 100, 100, 75]
 
 // Balance
 pub const TICKS_PER_SECOND: i32 = 20

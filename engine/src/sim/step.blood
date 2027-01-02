@@ -32,7 +32,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
         terrain: Vec.filled<u8>(tiles, 0), height: Vec.filled<u8>(tiles, 0), feature: Vec.filled<u8>(tiles, 0), amount: Vec.filled<u8>(tiles, 0)
         explored: Vec.filled<u16>(tiles, 0), visible: Vec.filled<u16>(tiles, 0)
         units: [], motion: [], orders: [], vigor: [], jobs: [], later: [], free_units: []
-        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], cache: Cache.new()
+        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], rulers: [], cache: Cache.new()
     }
     if w.plays(MODE_RECKONING) { w.reckoning = (RECKONING_FIRST_DAY - 1) * DAY }
     w.claims[ix(WAY_LAND)].open = w.plays(MODE_LAND)
@@ -59,6 +59,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
         for p in 0..n { if w.players[ix(p)].alive && !w.nomad(p) { w.settle(p, percent) } }
     }
     if map == MAPKIND_SHOWCASE { w.showcase() }
+    if !w.editing { w.enthrone() }
     w.rebuild()
     for p in 0..MAX_PLAYERS { w.look(p); w.take_census(p) }
     .Some(w)
@@ -98,6 +99,7 @@ pub fn World.step(mut w: World) {
     w.light_up()
     w.step_buildings()
     w.step_caravans()
+    w.step_rulers()
     w.step_training()
     w.step_market()
     w.step_navigation()
@@ -105,7 +107,7 @@ pub fn World.step(mut w: World) {
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
         if !u.live { continue }
-        if u.kind == U_VILLAGER { if (w.tick + s) % 4 == 0 { w.live_day(s, 4) } } else if u.kind != U_CARAVAN { w.fight(s) }
+        if u.kind == U_VILLAGER { if (w.tick + s) % 4 == 0 { w.live_day(s, 4) } } else if u.kind != U_CARAVAN && u.kind != U_CAPTIVE { w.fight(s) }
         // Villagers at work stand still, and most of a castle is at work.
         if w.units[ix(s)].live && (w.motion[ix(s)].going || u.kind != U_VILLAGER) { w.walk(s) }
     }
@@ -200,6 +202,7 @@ pub fn World.defeat(mut w: World, p: i32, struck: bool) {
     let side = w.players[ix(p)].team
     if !w.stands(side) { w.take_place(side, w.sides_left() + 1) }
     w.tell(EVERYONE, EVENTKIND_PLAYER_DEFEATED, p, victor, w.players[ix(p)].start_x * TILE, w.players[ix(p)].start_y * TILE, if struck { 1 } else { 0 })
+    w.end_reign(p)
     for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p { w.remove_unit(s) } }
     if w.siege { w.hand_over(p, victor) }
     for s in 0..w.buildings.len().to_i32() {

@@ -21,7 +21,7 @@ import gear
 import look
 import roster
 from cloth import finish
-from things import arc, arrow, book, cauldron, gateway, gauntlet, gilt, hammer, masonry, pickaxe, purse, put, rubble, saif, scroll, slab, standard, torch, tower, trowel
+from things import arc, arrow, book, cauldron, gateway, gauntlet, gilt, hammer, horn, masonry, pickaxe, purse, put, rubble, saif, scroll, slab, standard, torch, tower, trowel
 
 FIGURES = Path(__file__).parents[2] / "client/public/figures"
 
@@ -130,6 +130,27 @@ def retreat(w):
     soldier(figure("archer", "run", 0.35), 0.0, -0.25, -66)
     arrow([(0.96, 0.1, 0.1), (0.96, 0.1, 1.15), *arc((0, 0.1, 1.15), 0.96, 4, 180), (-0.96, 0.1, 1.05)], 0.4, (0.96, 0.7), gilt(), 0.09, 0.12)
     return dict(turn=-10, pitch=12)
+
+
+def power_rally(w):
+    horn(w)
+    return dict(turn=-14, pitch=10)
+
+
+def power_charge(w):
+    soldier(figure("ruler", "charge", 0.3), 0, 0, -62)
+    return dict(turn=-4, pitch=12)
+
+
+def power_stand(w):
+    """A wall of three shields with their points in the ground, spears over it."""
+    for k, (x, y) in enumerate(((-0.42, 0.1), (0.42, 0.1), (0, -0.06))):
+        put(gear.shield("kite", fabric.painted(f"kite{k}", roster.CRIMSON, roster.GOLD, 0.42, (0, 0.05, 0.3)), w.pale, w.brass, w.steel, 0.42), (x, y, 0.62), (0, 0, 10 * (x > 0) - 10 * (x < 0)), 1.12)
+    for x, lean in ((-0.5, -16), (0.5, 16), (-0.2, -5), (0.2, 5)):
+        shaft = finish(gear.sweep("shaft", [(0, 0, -0.3), (0, 0, 0.95)], [0.03, 0.03], 14), w.pale, 0)
+        point = gear.blade("point", 0.34, 0.15, 0.022, 0, w.blade, start=0.5, point=0.74, fuller=False)
+        put(put([shaft, *put([point], (0, 0, 0.45))], turn=(0, 0, 90)), (x, 0.24, 0.5), (0, lean, 0))
+    return dict(turn=-10, pitch=10)
 
 
 def line(w):
@@ -262,7 +283,7 @@ def military(w):
     return dict(turn=-10, pitch=8)
 
 
-SCENES = {"attackMove": attack_move, "patrol": patrol, "guard": guard, "hold": hold, "stop": stop, "retreat": retreat,
+SCENES = {"attackMove": attack_move, "patrol": patrol, "guard": guard, "hold": hold, "stop": stop, "retreat": retreat, "powerRally": power_rally, "powerCharge": power_charge, "powerStand": power_stand,
           "line": line, "column": column, "square": square, "wedge": wedge, "shieldWall": shield_wall, "loose": loose, "defensive": defensive,
           "openGate": open_gate, "closeGate": close_gate, "pourOil": pour_oil, "pauseWork": pause_work, "resumeWork": resume_work, "rally": rally,
           "upgrade": upgrade, "repair": repair, "demolish": demolish, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military, "torches": torches}

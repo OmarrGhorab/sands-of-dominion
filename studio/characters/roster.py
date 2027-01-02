@@ -607,7 +607,8 @@ def build(name):
     """Dresses a character. Returns (frame, skeleton, grips): how the arms carry things when standing and on the march,
     to lay over clips."""
     w = Wardrobe()
-    frame, directions, ups, fists = globals()[name](w)
+    import royals
+    frame, directions, ups, fists = royals.walk(w, royals.TAKEN[name]) if name in royals.TAKEN else globals()[name](w)
     groom(frame.body)
     skeleton, grips = motion.Skeleton(frame.rig), {}
     kind = name.removesuffix("_b")

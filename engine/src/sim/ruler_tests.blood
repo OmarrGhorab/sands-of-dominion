@@ -1,0 +1,266 @@
+namespace sod.sim
+
+/// The arena of the match tests with rulers, who stand in front of their keeps.
+priv fn court(seed: u64) -> World {
+    let config: [i32; 16] = [64, seed.to_i32(), 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT | MODE_RULERS, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
+    let .Some(w) = move World.create(config) else { return court(seed) }
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live { w.remove_unit(s) } }
+    for s in 0..w.buildings.len().to_i32() { if w.buildings[ix(s)].live { w.remove_building(s) } }
+    for t in 0..w.terrain.len() { w.terrain[t] = 0; w.height[t] = 2; w.feature[t] = 0; w.amount[t] = 0 }
+    assert w.tell_edit(EDIT_UNITS, U_RULER | (1 << 16), 20 | (20 << 16), 0) == REJECT_NOT_AVAILABLE
+    assert w.tell_edit(EDIT_BUILDING, B_KEEP, 4 | (4 << 16), 0) == REJECT_OK
+    assert w.tell_edit(EDIT_BUILDING, B_KEEP | (1 << 8), 54 | (54 << 16), 0) == REJECT_OK
+    assert w.rulers.is_empty()
+    assert w.tell_edit(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    w
+}
+priv fn World.rider(w: World, p: i32) -> i32 { w.find_unit(w.rulers[ix(p)].unit) }
+priv fn World.place_at(mut w: World, slot: i32, x: i32, y: i32) { w.units[ix(slot)].x = at(x); w.units[ix(slot)].y = at(y); w.halt(slot) }
+/// Soldiers who hold their ground around a place.
+priv fn World.post(mut w: World, kind: i32, p: i32, n: i32, x: i32, y: i32) {
+    for i in 0..n { let s = w.spawn(kind, p, at(x + i % 3), at(y + i / 3)); w.orders[ix(s)].kind = ORDER_HOLD }
+    w.index_units()
+}
+/// The ruler of player 0 falls to player 1 in the open field.
+priv fn taken(seed: u64) -> World {
+    let w = court(seed)
+    w.place_at(w.rider(0), 30, 30)
+    w.post(U_SPEARMAN, 1, 2, 31, 30)
+    w.units[ix(w.rider(0))].hp = 1
+    w.run(4)
+    assert w.captor_of(0) == 1
+    w
+}
+
+test "every realm has a ruler who rides, and none where the match is without them" {
+    let w = court(1)
+    for p in 0..2i32 {
+        let s = w.rider(p)
+        assert s >= 0 && w.units[ix(s)].kind == U_RULER && w.units[ix(s)].owner == p && w.units[ix(s)].hp == UNIT[ix(U_RULER)].hp
+        w.take_census(p)
+        assert w.players[ix(p)].army == 0
+    }
+    assert w.rulers[2].state == RULERSTATE_NONE
+    assert w.ask_unit(0, COMMAND_MOVE, at(20), at(20), -1, 0, w.rider(0)) == REJECT_OK
+    w.run(8)
+    assert length(w.units[ix(w.rider(0))].x - at(20), w.units[ix(w.rider(0))].y - at(20)) < 2 * TILE
+    let plain = arena(1)
+    assert plain.rulers.is_empty() && plain.alive(U_RULER, 0) == 0
+    assert plain.ask(0, COMMAND_POWER, POWER_RALLY, 0, 0, 0) == REJECT_NOT_AVAILABLE
+}
+
+test "a beaten ruler is taken by the stronger side and carried home by the other" {
+    let w = taken(2)
+    assert w.alive(U_RULER, 0) == 0 && w.alive(U_CAPTIVE, 0) == 1
+    w.take_census(0)
+    assert w.players[0].army == 0 && w.players[0].losses == 0
+    let v = court(2)
+    v.place_at(v.rider(0), 30, 30)
+    v.post(U_SPEARMAN, 1, 2, 31, 30)
+    v.post(U_SWORDSMAN, 0, 4, 28, 30)
+    v.units[ix(v.rider(0))].hp = 1
+    v.run(4)
+    assert v.rulers[0].state == RULERSTATE_AWAY && v.captor_of(0) == NEUTRAL
+    v.run(RULER_WOUNDED_SECONDS + 2)
+    assert v.rulers[0].state == RULERSTATE_FREE && v.buildings[ix(v.find_building(v.players[0].keep))].distance(v.units[ix(v.rider(0))].x, v.units[ix(v.rider(0))].y) < 4 * TILE
+    assert v.units[ix(v.rider(0))].hp >= UNIT[ix(U_RULER)].hp * RULER_RETURNED_HP / 100
+}
+
+test "a prisoner walks through the captor's gate to the keep and nobody can hurt or order them" {
+    let w = taken(3)
+    // A closed castle with one gate that is shut.
+    for i in 48..64i32 { if i < 53 || i > 54 { let _ = w.raise(B_SANDSTONE_WALL, 1, i, 50, 0, true) }; if i > 50 { let _ = w.raise(B_SANDSTONE_WALL, 1, 48, i, 0, true) } }
+    let gate = w.raise(B_GATEHOUSE, 1, 53, 50, 0, true)
+    if gate >= 0 { w.buildings[ix(gate)].shut = true; let b = w.buildings[ix(gate)]; w.route_changed(b.x, b.y, b.wide(), b.deep()) }
+    let s = w.rider(0)
+    let hp = w.units[ix(s)].hp
+    assert w.ask_unit(0, COMMAND_MOVE, at(5), at(20), -1, 0, s) == REJECT_NOT_YOURS
+    let guard = w.spawn(U_SPEARMAN, 1, at(33), at(33))
+    assert w.ask_unit(1, COMMAND_ATTACK_UNIT, w.unit_id(s), 0, 0, 0, guard) == REJECT_NO_SUCH_TARGET
+    w.run(60)
+    assert w.beside(s, w.find_building(w.players[1].keep)) && w.units[ix(s)].hp == hp
+}
+
+test "a ransom frees the ruler and pays the captor" {
+    let w = taken(4)
+    let asked = w.ransom(0)
+    assert asked >= RULER_RANSOM_BASE && asked <= RULER_RANSOM_MOST
+    assert w.ask(0, COMMAND_SET_RANSOM, 0, 50, 0, 0) == REJECT_NO_SUCH_TARGET
+    assert w.ask(1, COMMAND_SET_RANSOM, 0, RULER_RANSOM_MOST_PERCENT + 1, 0, 0) == REJECT_NOT_AVAILABLE
+    assert w.ask(1, COMMAND_SET_RANSOM, 0, 200, 0, 0) == REJECT_OK
+    assert w.ransom(0) == asked * 2
+    assert w.ask(1, COMMAND_PAY_RANSOM, 0, 0, 0, 0) == REJECT_NO_SUCH_TARGET
+    w.goods[ix(GOLD)] = asked * 2 - 1
+    assert w.ask(0, COMMAND_PAY_RANSOM, 0, 0, 0, 0) == REJECT_TOO_EXPENSIVE
+    w.goods[ix(GOLD)] = asked * 2
+    let purse = w.stock(1, GOLD)
+    assert w.ask(0, COMMAND_PAY_RANSOM, 0, 0, 0, 0) == REJECT_OK
+    assert w.stock(0, GOLD) == 0 && w.stock(1, GOLD) == purse + asked * 2
+    assert w.captor_of(0) == NEUTRAL && w.alive(U_CAPTIVE, 0) == 0
+    w.run(RULER_RELEASED_SECONDS + 2)
+    assert w.rulers[0].state == RULERSTATE_FREE
+}
+
+test "a prisoner is worth less every day, and a captor may let them go" {
+    let w = taken(5)
+    let asked = w.ransom(0)
+    w.tick += 4 * DAY
+    assert w.ransom(0) == asked * (100 - 4 * RULER_RANSOM_DAILY_FALL) / 100
+    w.tick += 50 * DAY
+    assert w.ransom(0) == asked * RULER_RANSOM_LEAST / 100
+    assert w.ask(1, COMMAND_SET_RANSOM, 0, 0, 0, 0) == REJECT_OK
+    assert w.captor_of(0) == NEUTRAL
+}
+
+test "friends who outnumber the guards set the ruler free on the spot" {
+    let w = taken(6)
+    w.post(U_HEAVY_INFANTRY, 0, 6, 32, 32)
+    w.run(25)
+    assert w.rulers[0].state == RULERSTATE_FREE && w.alive(U_CAPTIVE, 0) == 0
+    assert length(w.units[ix(w.rider(0))].x - at(32), w.units[ix(w.rider(0))].y - at(32)) < 14 * TILE
+}
+
+test "peace, an alliance and the captor's fall end a captivity" {
+    let w = taken(7)
+    w.set_relation(0, 1, RELATION_PEACE)
+    assert w.captor_of(0) == NEUTRAL
+    let v = taken(7)
+    v.defeat(1, false)
+    assert v.captor_of(0) == NEUTRAL && v.rulers[1].state == RULERSTATE_NONE && v.alive(U_RULER, 1) == 0
+    assert v.rulers[0].state == RULERSTATE_FREE
+    let u = taken(7)
+    u.defeat(0, false)
+    assert u.rulers[0].state == RULERSTATE_NONE && u.alive(U_CAPTIVE, 0) == 0
+}
+
+test "the three powers reach only the ruler's own men around them and then rest" {
+    let w = court(8)
+    w.place_at(w.rider(0), 20, 20)
+    let near = w.spawn(U_SPEARMAN, 0, at(22), at(20))
+    let far = w.spawn(U_SPEARMAN, 0, at(20), at(40))
+    let foe = w.spawn(U_SPEARMAN, 1, at(20), at(26))
+    for s in [near, far, foe] { w.vigor[ix(s)].morale = 10; w.vigor[ix(s)].broken = true }
+    assert w.ask(0, COMMAND_POWER, 3, 0, 0, 0) == REJECT_NOT_AVAILABLE
+    assert w.ask(0, COMMAND_POWER, POWER_RALLY, 0, 0, 0) == REJECT_OK
+    assert w.vigor[ix(near)].morale == 100 && !w.vigor[ix(near)].broken
+    assert w.vigor[ix(far)].broken && w.vigor[ix(foe)].broken
+    assert w.ask(0, COMMAND_POWER, POWER_RALLY, 0, 0, 0) == REJECT_NOT_READY
+    assert w.ask(0, COMMAND_POWER, POWER_CHARGE, 0, 0, 0) == REJECT_OK
+    assert w.stirred(near, POWER_CHARGE) && !w.stirred(far, POWER_CHARGE) && !w.stirred(foe, POWER_CHARGE)
+    assert w.damage_of(near) > w.damage_of(far)
+    assert w.speed_of(near) > UNIT[ix(U_SPEARMAN)].speed
+    // Stand fast: the same blow hurts less.
+    let hit = w.spawn(U_MILITIA, 0, at(21), at(21))
+    let full = w.units[ix(hit)].hp
+    w.hurt_unit(hit, 30, DamageKind.Slash, 1, -1, false)
+    let open = full - w.units[ix(hit)].hp
+    w.units[ix(hit)].hp = full
+    assert w.ask(0, COMMAND_POWER, POWER_STAND, 0, 0, 0) == REJECT_OK
+    w.hurt_unit(hit, 30, DamageKind.Slash, 1, -1, false)
+    assert full - w.units[ix(hit)].hp < open
+    w.run(POWER_LASTS[ix(POWER_STAND)] / SECOND + 1)
+    assert !w.stirred(near, POWER_STAND) && !w.stirred(near, POWER_CHARGE)
+}
+
+/// Three lords with rulers on a small map.
+priv fn lords(seed: i32, mode: i32) -> World {
+    let config: [i32; 20] = [96, seed, 0, MAPKIND_PLAINS, 3, 100, 0, mode, CONTROLLER_COMPUTER, 0, 0, 5, CONTROLLER_COMPUTER, 1, 3, 5, CONTROLLER_COMPUTER, 2, 4, 5]
+    let .Some(w) = move World.create(config) else { return lords(seed + 1, mode) }
+    w
+}
+
+test "a saved match with rulers goes on exactly like the original" {
+    let w = lords(11, MODE_RULERS)
+    w.run(200)
+    let n = w.prepare_save()
+    let bytes = Vec.filled<u8>(n, 0)
+    assert w.read_save(mut bytes) == n
+    let .Some(v) = move World.load(bytes) else { assert false; return }
+    assert v.checksum() == w.checksum() && v.rulers.len() == ix(MAX_PLAYERS)
+    w.run(60)
+    v.run(60)
+    assert v.checksum() == w.checksum()
+}
+
+test "a lord uses the ruler's powers in a fight, pays for the ruler and hears the captor's price" {
+    let w = lords(12, MODE_RULERS)
+    let u = w.units[ix(w.rider(0))]
+    w.post(U_SPEARMAN, 0, 9, u.x / TILE + 1, u.y / TILE)
+    w.post(U_MILITIA, 1, 9, u.x / TILE + 1, u.y / TILE + 5)
+    w.run(20)
+    assert w.rulers[0].rally + w.rulers[0].charge + w.rulers[0].stand > 0
+    w.take_ruler(1, 2)
+    assert w.rulers[1].demand == RULER_DEMAND[ix(w.players[2].personality)]
+    w.goods[ix(GOODS + GOLD)] = RULER_RANSOM_MOST * 3
+    w.run(30)
+    assert w.captor_of(1) == NEUTRAL
+}
+
+test "a bold lord rides with the army and a hurt one goes home" {
+    let w = lords(13, MODE_RULERS)
+    let s = w.rider(0)
+    let u = w.units[ix(s)]
+    for i in 0..30i32 { let _ = w.spawn(U_SWORDSMAN, 0, u.x + (i % 6) * TILE, u.y + (i / 6) * TILE) }
+    w.minds[0].attacking = true
+    w.minds[0].enemy = 1
+    let army: Vec<i32> = []
+    for i in 0..w.units.len().to_i32() { if w.units[ix(i)].live && w.units[ix(i)].kind == U_SWORDSMAN { army.push(i) } }
+    w.order_units(0, COMMAND_ATTACK_MOVE, w.players[1].start_x * TILE, w.players[1].start_y * TILE, -1, army)
+    w.run(25)
+    let away = length(w.units[ix(s)].x - u.x, w.units[ix(s)].y - u.y)
+    assert w.units[ix(s)].live && away > 14 * TILE
+    w.units[ix(s)].hp = 60
+    w.run(12)
+    assert length(w.units[ix(s)].x - u.x, w.units[ix(s)].y - u.y) < away
+}
+
+test "at night a lord rides as dark as the army, and a prisoner has no torch" {
+    let w = lords(13, MODE_RULERS | MODE_NIGHTS)
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    let s = w.rider(0)
+    let u = w.units[ix(s)]
+    let army: Vec<i32> = []
+    for i in 0..9i32 { let one = w.spawn(U_SWORDSMAN, 0, u.x + (i % 3) * TILE, u.y + (i / 3) * TILE); w.units[ix(one)].torch = false; army.push(one) }
+    assert u.torch && !w.takes_torch(U_CAPTIVE)
+    w.minds[0].attacking = true
+    w.order_units(0, COMMAND_ATTACK_MOVE, w.players[1].start_x * TILE, w.players[1].start_y * TILE, -1, army)
+    let keep = w.find_building(w.players[0].keep)
+    w.guide_ruler(0, keep)
+    assert !w.units[ix(s)].torch && w.orders[ix(s)].kind == ORDER_FOLLOW
+    w.minds[0].attacking = false
+    w.guide_ruler(0, keep)
+    assert w.units[ix(s)].torch
+}
+
+test "a lord's men seize a ruler who rides too far ahead, but not one among soldiers" {
+    for guarded in [false, true] {
+        let w = court(12)
+        w.players[1].controller = CONTROLLER_COMPUTER
+        w.players[1].difficulty = 3
+        w.place_at(w.rider(0), 30, 30)
+        w.post(U_SWORDSMAN, 1, 9, 36, 30)
+        if guarded { w.post(U_SHIELDMAN, 0, 9, 26, 29) }
+        w.guide_ruler(1, w.find_building(w.players[1].keep))
+        let hunters: i32 = 0
+        for s in 0..w.units.len() { if w.units[s].live && w.units[s].owner == 1 && w.orders[s].kind == ORDER_ATTACK_UNIT && w.orders[s].target == w.rulers[0].unit { hunters += 1 } }
+        assert hunters == if guarded { 0 } else { 9 }
+    }
+}
+
+test "in a siege both sides have a ruler, and an army without soldiers is beaten all the same" {
+    let w = field_with(6, CONTROLLER_COMPUTER, MODE_RULERS)
+    w.fort()
+    assert w.put(EDIT_UNITS, U_SPEARMAN | (1 << 8) | (6 << 16), 50, 32, 0) == REJECT_OK
+    w.go()
+    let leader = w.rider(1)
+    assert w.rider(0) >= 0 && leader >= 0 && length(w.units[ix(leader)].x - at(50), w.units[ix(leader)].y - at(32)) < 8 * TILE
+    // The army that is carried into the next match has no ruler in it: that match brings its own.
+    let out = Vec.filled<i32>(w.castle_bound(), 0)
+    assert w.write_castle(1, mut out) > 0 && out[CASTLEHEADER_UNITS] == 6
+    w.take_ruler(1, 0)
+    w.pass(1)
+    assert w.winner == 255 && w.captor_of(1) == 0
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].kind == U_SPEARMAN { w.remove_unit(s) } }
+    w.pass(1)
+    assert w.winner == 0 && w.rulers[1].state == RULERSTATE_NONE
+}

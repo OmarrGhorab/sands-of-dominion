@@ -61,8 +61,8 @@ The worst tick of any scene is under half of the 25 ms target, on a machine slow
 A browser with empty storage on 2027-01-02, medium quality, files as they lie on the disk: 2.0 MB for the main menu and 13 MB once a
 skirmish has begun, of which code, engine and styles are 1.5 MB and 2.2 MB. Sound loads after the first click, without holding anything
 up: the music of the moment and the sounds near the camera add 1.5 MB in the menu and about 2.5 MB in the first seconds of a skirmish.
-The whole game, which is fetched in the background to play without a network, is 59 MB in 745 files, 21 MB of it music, voices and
-sounds. Soldiers a match does not show are loaded when they first appear.
+The whole game, which is fetched in the background to play without a network, is 67 MB in 806 files, 21 MB of it music, voices and
+sounds and 8 MB the seven rulers on horseback and as prisoners. Soldiers and rulers a match does not show are loaded when they first appear.
 
 ## Measured: network
 

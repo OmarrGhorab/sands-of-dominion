@@ -18,6 +18,7 @@ const conquest = await json("data/conquest.json");
 const regionCastles = await json("data/conquest-castles.json");
 const challenge = await json("data/challenge.json");
 const lordCastles = await json("data/castles.json");
+const { powers, demands, ...rulers } = await json("data/rulers.json");
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
 const camel = (s) => s.replace(/_(\w)/g, (_, c) => c.toUpperCase());
@@ -238,6 +239,14 @@ pub const CHALLENGE_GARRISON_LIMIT: [i32; ${units.length}] = ${u32s(limits(chall
 pub const CHALLENGE_ARMY_LIMIT: [i32; ${units.length}] = ${u32s(limits(challenge.most_in_army))}
 ${consts("i32", challenge.duties, "DUTY_")}
 
+// Rulers
+${Object.entries(rulers).filter(([, n]) => typeof n === "number").map(([k, n]) => `pub const RULER_${upper(k)}: i32 = ${n}`).join("\n")}
+/// By power, in ticks.
+pub const POWER_COOLDOWN: [i32; ${powers.length}] = ${u32s(schema.enums.Power.map((key) => powers[index(powers, key, "power")].cooldown * tps))}
+pub const POWER_LASTS: [i32; ${powers.length}] = ${u32s(schema.enums.Power.map((key) => powers[index(powers, key, "power")].lasts * tps))}
+/// What share of a fair ransom each personality asks for.
+pub const RULER_DEMAND: [i32; ${personalities.length}] = ${u32s(personalities.map((p) => demands[p.key]))}
+
 // Balance
 ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
 
@@ -401,6 +410,8 @@ export const ARMY_PRICES: ReadonlyMap<UnitKey, number> = new Map<UnitKey, number
 export const GARRISON_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_garrison))};
 export const ARMY_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_army))};
 export const ARMIES: readonly { key: ArmyKey; troops: Partial<Record<UnitKey, number>> }[] = ${JSON.stringify(challenge.armies)};
+
+export const RULERS = ${JSON.stringify({ ...rulers, $comment: undefined, powers })} as const;
 `;
 
 // ── Rust ───────────────────────────────────────────────────────────────────────────────────────

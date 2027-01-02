@@ -13,6 +13,8 @@ type Soldier = "guard" | "recruit" | "archer" | "rider" | "engineer" | "villager
 const OWN_VOICE: Partial<Record<string, Soldier>> = {
   militia: "recruit", spearman: "recruit", engineer: "engineer", infiltrator: "shadow", scout: "shadow",
   commander: "captain", mounted_commander: "captain", standard_bearer: "captain", royal_guard: "captain", medic: "villager",
+  // The player gives the orders, so it is the escort that answers.
+  ruler: "guard",
 };
 const CLASS_VOICE: Record<(typeof UNITS)[number]["class"], Soldier> = { civilian: "villager", infantry: "guard", ranged: "archer", cavalry: "rider", support: "engineer", siege: "engineer" };
 export const voiceOf = (unit: number): Soldier => { const { key, class: group } = UNITS[unit]!; return OWN_VOICE[key] ?? CLASS_VOICE[group]; };

@@ -31,7 +31,7 @@ export function UnitArt({ kind }: { kind: number }): JSX.Element {
 }
 
 export const ORDER_PICTURES = [
-  "attackMove", "patrol", "guard", "hold", "stop", "retreat", "torches", ...(Object.keys(Formation) as (keyof typeof Formation)[]),
+  "attackMove", "patrol", "guard", "hold", "stop", "retreat", "torches", "powerRally", "powerCharge", "powerStand", ...(Object.keys(Formation) as (keyof typeof Formation)[]),
   "openGate", "closeGate", "pourOil", "pauseWork", "resumeWork", "rally", "upgrade", "repair", "demolish",
   "trade", "diplomacy", "research", "military",
 ] as const;

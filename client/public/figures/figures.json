@@ -43,5 +43,19 @@
   "infiltrator": {"triangles":[5720,1715,486],"bytes":435290},
   "standard_bearer": {"triangles":[5720,1715,485],"bytes":532658},
   "commander": {"triangles":[5719,1715,484],"bytes":464972},
-  "caravan": {"triangles":[9520,2856,810],"bytes":739906}
+  "caravan": {"triangles":[9520,2856,810],"bytes":739906},
+  "ruler": {"triangles":[10040,3012,854],"bytes":792060},
+  "ruler_falcon": {"triangles":[10040,3012,854],"bytes":758320},
+  "ruler_architect": {"triangles":[10040,3012,854],"bytes":788318},
+  "ruler_merchant": {"triangles":[10040,3012,854],"bytes":770990},
+  "ruler_scorpion": {"triangles":[10040,3012,854],"bytes":746950},
+  "ruler_iron_regent": {"triangles":[10040,3012,854],"bytes":814324},
+  "ruler_sand_queen": {"triangles":[10038,3010,852],"bytes":802170},
+  "captive": {"triangles":[5199,1558,440],"bytes":434068},
+  "captive_falcon": {"triangles":[5200,1560,441],"bytes":415690},
+  "captive_architect": {"triangles":[5199,1558,441],"bytes":420246},
+  "captive_merchant": {"triangles":[5199,1558,441],"bytes":429094},
+  "captive_scorpion": {"triangles":[5199,1559,441],"bytes":398014},
+  "captive_iron_regent": {"triangles":[5200,1560,441],"bytes":496306},
+  "captive_sand_queen": {"triangles":[5200,1559,442],"bytes":433982}
 }

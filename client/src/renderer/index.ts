@@ -2,8 +2,8 @@ import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, 
 import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
-import { UNITS } from "../generated/data";
-import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
+import { PERSONALITIES, UNITS } from "../generated/data";
+import { Controller, EventKind, EventRecord, PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
 import { Aerial } from "./aerial";
 import { Ambience } from "./ambience";
 import { Atmosphere, SUN } from "./atmosphere";
@@ -174,6 +174,10 @@ class GameRenderer implements World {
     for (const at of records(view.players)) if (PlayerRecord.id(words, at) === view.viewer) team = PlayerRecord.team(words, at);
     for (const at of records(view.players)) if (PlayerRecord.team(words, at) === team || PlayerRecord.relation(words, at) === Relation.allied) allies.add(PlayerRecord.id(words, at));
     layers.markers.friendly = (owner) => allies.has(owner);
+    const lords = new Map<number, string>();
+    for (const at of records(view.players)) if (PlayerRecord.controller(words, at) === Controller.computer) lords.set(PlayerRecord.id(words, at), PERSONALITIES[PlayerRecord.personality(words, at)]!);
+    layers.units.lordOf = (owner) => lords.get(owner);
+    for (const at of records(view.events)) if (EventRecord.kind(words, at) === EventKind.powerUsed) layers.markers.power(EventRecord.b(words, at), EventRecord.a(words, at));
   }
 
   // Requests from the interface --------------------------------------------------------------------------------------------

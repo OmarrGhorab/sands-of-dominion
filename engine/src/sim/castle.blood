@@ -24,7 +24,8 @@ pub fn World.host(w: World, p: i32) -> bool { w.siege && w.players[ix(p)].keep =
 
 pub fn World.soldiers(w: World, p: i32) -> i32 {
     let n: i32 = 0
-    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p && w.is_soldier(s) { n += 1 } }
+    // A ruler alone is no army.
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p && w.is_soldier(s) && w.units[ix(s)].kind != U_RULER { n += 1 } }
     n
 }
 
@@ -70,7 +71,8 @@ pub fn World.write_castle(w: World, player: i32, mut out: [i32]) -> u64 {
     let units: i32 = 0
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
-        if !u.live || u.owner != player || !w.is_soldier(s) { continue }
+        // Every match gives its rulers itself.
+        if !u.live || u.owner != player || !w.is_soldier(s) || u.kind == U_RULER { continue }
         units += 1
         put(mut out, mut o, pack(u.kind, clamp(u.hp * 100 / UNIT[ix(u.kind)].hp, 1, 100), w.vigor[ix(s)].level, if u.top { 1 } else { 0 }))
         put(mut out, mut o, (u.x >> 10) | ((u.y >> 10) << 16))
@@ -134,7 +136,7 @@ pub fn World.put_building(mut w: World, kind: i32, owner: i32, x: i32, y: i32, r
 
 /// `EDIT_UNITS`. `state` is its last word.
 pub fn World.put_units(mut w: World, kind: i32, owner: i32, x: i32, y: i32, count: i32, state: i32) -> i32 {
-    if kind >= UNITS || owner >= MAX_PLAYERS || !w.inside(x, y) || state < 0 || state > EDIT_ON_WALL { return REJECT_NOT_AVAILABLE }
+    if kind >= UNITS || kind == U_RULER || kind == U_CAPTIVE || owner >= MAX_PLAYERS || !w.inside(x, y) || state < 0 || state > EDIT_ON_WALL { return REJECT_NOT_AVAILABLE }
     let on_wall = state & EDIT_ON_WALL != 0
     if on_wall && w.top_cost(w.tile(x, y), mode_of(kind)) == 0 { return REJECT_BLOCKED_TERRAIN }
     // The camp of an army is where its first men stand.

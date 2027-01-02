@@ -329,6 +329,28 @@ def standard(w):
     return parts
 
 
+def horn(w):
+    """A war horn of ox horn with gilt bands, its mouth to the upper right."""
+    path = arc((0, 0, 0.62), 0.78, 205, 318, steps=40)
+    thick = [0.05 + 0.19 * (k / 39) ** 1.7 for k in range(40)]
+    metal = gilt(0.05)
+    body = finish(gear.sweep("horn", path, thick, 40), fabric.plain("ox_horn", (0.5, 0.36, 0.2), 0.28), 0)
+    parts = [body]
+    for k, wide in ((1, 0.02), (13, 0.022), (26, 0.03), (38, 0.045)):
+        way = (path[k + 1] - path[k - 1]).normalized()
+        parts.append(finish(gear.sweep("band", [path[k] + way * d * wide for d in (-1.4, -0.9, 0.9, 1.4)], [thick[k] + 0.006, thick[k] + 0.026, thick[k] + 0.026, thick[k] + 0.006], 40), metal, 0))
+    parts.append(ball(tuple(path[0]), 0.072, metal, 18))
+    # The dark inside of the mouth.
+    way = (path[-1] - path[-2]).normalized()
+    parts.append(finish(gear.sweep("mouth", [path[-1] + way * 0.024, path[-1] + way * 0.025], [thick[-1] - 0.03, 0.001], 40), w.dark, 0))
+    cord = [path[13] + Vector((0, -0.02, -0.1)), Vector((-0.42, -0.06, -0.52)), Vector((0.0, -0.1, -0.66)), Vector((0.36, -0.06, -0.44)), path[26] + Vector((0, -0.02, -0.16))]
+    smooth = [cord[i].lerp(cord[i + 1], t) for i in range(4) for t in np.linspace(0, 1, 8, endpoint=False)] + [cord[-1]]
+    for _ in range(6):
+        smooth = [smooth[0], *((smooth[i - 1] + smooth[i] * 2 + smooth[i + 1]) / 4 for i in range(1, len(smooth) - 1)), smooth[-1]]
+    parts.append(finish(gear.sweep("cord", smooth, [0.026] * len(smooth), 12), w.flag, 0))
+    return parts
+
+
 def coins(metal, x, y, count, r=0.17):
     """A pile of coins, each a little off the one below."""
     rng, parts = np.random.default_rng(int(abs(x * 100)) + count), []

@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import type { AudioEngine, Sound } from "../../audio/engine";
 import { BUILDINGS } from "../../generated/data";
-import { EventKind, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
+import { EventKind, Freed, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
 import type { Localization, MessageKey } from "../../localization";
 import type { ToastTone } from "../components/Toast";
@@ -38,7 +38,22 @@ interface Rule {
 // A claim to win without a siege has the way in `a` and the ticks left in `b`. It belongs to nobody when it has ended.
 // When a ruler falls `a` is the one who broke the keep, or NEUTRAL, and `b` is set if the reckoning took the realm.
 const building = (event: GameEvent, text: Localization): Record<string, string> => ({ name: BUILDINGS[event.a] ? text.building(event.a) : "" });
-const RULES: Partial<Record<number, Rule>> = {
+// A captured ruler is `player`, and `a` the captor. Of one who is free again `a` says how and `b` who held them.
+const FREED: Record<number, MessageKey> = { [Freed.ransom]: "event.freed.ransom", [Freed.rescue]: "event.freed.rescue", [Freed.released]: "event.freed.released", [Freed.fall]: "event.freed.fall" };
+const captured = (event: GameEvent, viewer: number): Rule => ({
+  icon: "lock", everyone: true, params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }),
+  ...(event.player === viewer ? { tone: "danger", title: "event.taken.own", detail: "event.taken.own.info", urgent: true, sound: "bell" }
+    : event.a === viewer ? { tone: "good", title: "event.taken.ours", detail: "event.taken.ours.info", sound: "horn" } : { tone: "info", title: "event.taken", sound: "notify" }),
+});
+const freed = (event: GameEvent, viewer: number): Rule => ({
+  icon: "crown", everyone: true, params: (e, _, name) => ({ name: name(e.player), other: name(e.b) }), title: event.player === viewer ? "event.freed.own" : "event.freed",
+  ...(event.player === viewer ? { tone: "good", detail: FREED[event.a]!, sound: "horn" } : event.b === viewer ? { tone: "info", detail: FREED[event.a]!, sound: event.a === Freed.ransom ? "coin" : "notify" } : { tone: "info" }),
+});
+const RULES: Partial<Record<number, Rule | ((event: GameEvent, viewer: number) => Rule)>> = {
+  [EventKind.rulerCaptured]: captured,
+  [EventKind.rulerFreed]: freed,
+  [EventKind.rulerWounded]: { tone: "warning", title: "event.wounded", detail: "event.wounded.info", icon: "crown", urgent: true, sound: "warning" },
+  [EventKind.rulerReturned]: { tone: "good", title: "event.returned", icon: "crown", sound: "horn" },
   [EventKind.underAttack]: { tone: "danger", title: "event.underAttack", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
   [EventKind.wallBreached]: { tone: "danger", title: "event.wallBreached", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
   [EventKind.fireStarted]: { tone: "danger", title: "event.fire", detail: "event.jump", icon: "fire", urgent: true, sound: "warning" },
@@ -94,7 +109,8 @@ export class Notices {
   }
 
   receive(event: GameEvent): void {
-    const rule = RULES[event.kind];
+    const found = RULES[event.kind];
+    const rule = typeof found === "function" ? found(event, this.model.viewer) : found;
     if (!rule || rule.skip?.(event) || (!rule.everyone && event.player !== this.model.viewer && !this.model.spectating)) return;
     const place = event.x || event.y ? { x: event.x, y: event.y } : undefined;
     if (rule.urgent && place) this.#latest = place;
@@ -133,6 +149,6 @@ export class Notices {
 
 const REJECT_KEYS: readonly MessageKey[] = [
   "reject.ok", "reject.unknown", "reject.notYours", "reject.noTarget", "reject.offMap", "reject.terrain", "reject.occupied", "reject.tooExpensive", "reject.limit", "reject.fertile", "reject.shore",
-  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office", "reject.yard",
+  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office", "reject.yard", "reject.notReady",
 ];
 export const rejectKey = (reason: Reject): MessageKey => REJECT_KEYS[reason] ?? "reject.unknown";

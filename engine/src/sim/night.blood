@@ -63,8 +63,8 @@ pub fn World.lights_out(mut w: World) { w.cache.night = 0 }
 /// Does this unit's torch burn now? Rain puts it out.
 pub fn World.shows_torch(w: World, slot: i32) -> bool { w.units[ix(slot)].torch && w.gloom() > 0 && !w.too_wet() }
 
-/// Those who live by not being seen carry no torch unless told to, and people at work have none.
-pub fn World.takes_torch(w: World, kind: i32) -> bool { w.plays(MODE_NIGHTS) && kind != U_VILLAGER && kind != U_SCOUT && !UNIT[ix(kind)].stealth }
+/// Those who live by not being seen carry no torch unless told to. People at work and prisoners have none.
+pub fn World.takes_torch(w: World, kind: i32) -> bool { w.plays(MODE_NIGHTS) && kind != U_VILLAGER && kind != U_CAPTIVE && kind != U_SCOUT && !UNIT[ix(kind)].stealth }
 
 /// How far the fires of a building reach, in tiles. Fields, mines and walls lie in the dark.
 priv fn lamplight(b: Building) -> i32 {

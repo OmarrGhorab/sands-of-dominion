@@ -9,6 +9,8 @@ pub const MODE_FOOT: i32 = 1
 /// Cavalry and siege engines: no stairs, no trenches.
 pub const MODE_HEAVY: i32 = 2
 pub const MODE_CLIMB: i32 = 3
+/// A prisoner goes through every gate, but never over a wall.
+pub const MODE_LED: i32 = 4
 
 /// Node expansions per tick for all fields, and for one.
 priv const BUDGET: i32 = 9000
@@ -90,11 +92,13 @@ priv fn pop_heap(mut h: Vec<u64>) -> u64 {
 pub fn mode_of(kind: i32) -> i32 {
     let def = UNIT[ix(kind)]
     match def.class {
-        .Civilian => if kind == U_CARAVAN { MODE_HEAVY } else { MODE_CIVIL }
+        .Civilian => if kind == U_CARAVAN { MODE_HEAVY } else if kind == U_CAPTIVE { MODE_LED } else { MODE_CIVIL }
         .Cavalry | .Siege => MODE_HEAVY
         _ => if def.climbs { MODE_CLIMB } else { MODE_FOOT }
     }
 }
+
+priv fn stays_down(mode: i32) -> bool { mode == MODE_CIVIL || mode == MODE_HEAVY || mode == MODE_LED }
 
 priv fn terrain_cost(terrain: i32) -> i32 {
     match terrain {
@@ -126,11 +130,11 @@ pub fn World.ground_cost(w: World, tile: i32, owner: i32, mode: i32) -> i32 {
     if !b.done { return if base == 0 { 0 } else { base + 10 } }
     let friend = w.friends(owner, b.owner)
     match role {
-        .Gate => if friend && !b.shut { return 10 }
+        .Gate => if (friend && !b.shut) || mode == MODE_LED { return 10 }
         .Stairs => if !heavy { return 14 }
         _ => {}
     }
-    if mode == MODE_CIVIL || !w.hostile(owner, b.owner) { return 0 }
+    if mode == MODE_CIVIL || mode == MODE_LED || !w.hostile(owner, b.owner) { return 0 }
     // The full strength, not what is left: saved searches must repeat exactly.
     BREAK + min(BUILDING[ix(b.kind)].hp / 12, 540)
 }
@@ -138,7 +142,7 @@ pub fn World.ground_cost(w: World, tile: i32, owner: i32, mode: i32) -> i32 {
 /// Cost of standing on top of a structure, or 0.
 pub fn World.top_cost(w: World, tile: i32, mode: i32) -> i32 {
     let slot = w.cache.at[ix(tile)] - 1
-    if slot < 0 || mode == MODE_CIVIL || mode == MODE_HEAVY { return 0 }
+    if slot < 0 || stays_down(mode) { return 0 }
     let b = w.buildings[ix(slot)]
     if b.done && BUILDING[ix(b.kind)].top { 10 } else { 0 }
 }
@@ -229,7 +233,7 @@ priv fn World.expand(mut w: World, i: i32) -> bool {
     if d > w.cache.flows[ix(i)].at((w.size + PAGE - 1) / PAGE, tx, ty, top) { return true }
     // Stepping from a neighbour onto this node costs what this node costs. Goal tiles are free to touch.
     let here = if d == 0 { 10 } else { w.cost(tile, top, f.owner, f.mode) }
-    let climbs = f.mode != MODE_CIVIL && f.mode != MODE_HEAVY
+    let climbs = !stays_down(f.mode)
     let beside: [i32; 4] = [0, 0, 0, 0]
     for k in 0..4 {
         let nx = tx + STEP_X[k]
@@ -356,7 +360,7 @@ pub fn World.next_step(mut w: World, i: i32, tile: i32, top: bool) -> Step {
 }
 
 priv fn World.try_link(w: World, i: i32, tile: i32, next: i32, top: bool, f: Field, mut best: i32, mut found: Step) {
-    if f.mode == MODE_CIVIL || f.mode == MODE_HEAVY { return }
+    if stays_down(f.mode) { return }
     let d = w.cache.flows[ix(i)].get(w.size, next, !top)
     if d >= best { return }
     let on = if top { tile } else { next }

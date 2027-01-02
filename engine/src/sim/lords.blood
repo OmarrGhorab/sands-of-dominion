@@ -10,7 +10,7 @@ pub fn World.step_lords(mut w: World) {
         if !q.alive || (q.controller != CONTROLLER_COMPUTER && !q.steward) || w.tick < w.minds[ix(p)].think_at { continue }
         let d = DIFFICULTY[ix(q.difficulty)].think_ticks
         w.minds[ix(p)].think_at = w.tick + d + w.rng.below(d / 4 + 1)
-        if w.nomad(p) { w.raid(p) } else if w.host(p) { w.besiege(p) } else if !w.challenge { w.rule(p) }
+        if w.nomad(p) { w.raid(p) } else if w.host(p) { w.besiege(p); w.lead_host(p) } else if !w.challenge { w.rule(p) }
     }
 }
 
@@ -70,10 +70,11 @@ priv fn World.rule(mut w: World, p: i32) {
     if !w.develop(p, keep) { w.fortify(p, keep) }
     w.raise_army(p)
     w.command_army(p, keep)
+    w.guide_ruler(p, keep)
     w.talk(p)
 }
 
-priv fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+pub fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
     let words: [i32; 6] = [kind, a, b, c, d, 0]
     w.command(p, words)
 }
@@ -330,7 +331,7 @@ priv fn World.raise_army(mut w: World, p: i32) {
     let most = (40 + me.attack_size + w.day() + me.defense / 8 + min(40, w.stock(p, GOLD) / 60)) * (25 + skill) / 100
     // A lord whose best men come from the academy saves for it once the castle can hold.
     let academy = me.army[ix(U_MERCENARY)] + me.army[ix(U_INFILTRATOR)] > 0 && w.day() > me.first_attack_day && q.army >= 14 && q.population > 26 && w.count(p, B_MILITARY_ACADEMY) == 0
-    let keep_back = q.upkeep + if academy { 40 + BUILDING[ix(B_MILITARY_ACADEMY)].cost[ix(GOLD)] } else { 40 }
+    let keep_back = q.upkeep + w.ransom_savings(p) + if academy { 40 + BUILDING[ix(B_MILITARY_ACADEMY)].cost[ix(GOLD)] } else { 40 }
     if q.army >= min(most, 12 + q.population) || q.population < 12 || w.stock(p, GOLD) < keep_back { return }
     // The kind that lags farthest behind its share.
     let have = Vec.filled<i32>(ix(UNITS), 0)
@@ -414,7 +415,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let strays: Vec<i32> = []
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
-        if !u.live || u.owner != p || !w.is_soldier(s) || w.vigor[ix(s)].broken || u.top { continue }
+        if !u.live || u.owner != p || u.kind == U_RULER || !w.is_soldier(s) || w.vigor[ix(s)].broken || u.top { continue }
         let order = w.orders[ix(s)].kind
         if order == ORDER_IDLE && w.orders[ix(s)].foe == 0 && length(u.x - kx, u.y - ky) > 20 * TILE { strays.push(s) }
         if order == ORDER_ATTACK_MOVE || order == ORDER_ATTACK_BUILDING || length(u.x - kx, u.y - ky) > 32 * TILE { away.push(s); continue }
@@ -542,12 +543,12 @@ priv fn World.retake(mut w: World, p: i32, home: Vec<i32>, kx: i32, ky: i32) -> 
 }
 
 /// Closest visible enemy near the castle, or -1.
-priv fn World.nearest_threat(w: World, p: i32, kx: i32, ky: i32) -> i32 {
+pub fn World.nearest_threat(w: World, p: i32, kx: i32, ky: i32) -> i32 {
     let best: i32 = -1
     let best_d: i32 = 24 * TILE
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
-        if !u.live || u.kind == U_VILLAGER || u.kind == U_CARAVAN || !w.hostile(p, u.owner) { continue }
+        if !u.live || u.kind == U_VILLAGER || u.kind == U_CARAVAN || u.kind == U_CAPTIVE || !w.hostile(p, u.owner) { continue }
         let d = length(u.x - kx, u.y - ky)
         if d < best_d && w.sees(p, w.tile_of(u.x, u.y)) && !w.is_hidden(s, p) { best_d = d; best = s }
     }
@@ -613,6 +614,7 @@ pub fn World.choose_enemy(w: World, p: i32) -> i32 {
         let score = length(o.start_x - me.start_x, o.start_y - me.start_y) + known * 6
         // Whoever is about to win comes first.
         if w.claims_victory(e) { score -= 4 * w.size }
+        if w.captor_of(p) == e { score -= 2 * w.size }
         if score < best_score { best_score = score; best = e }
     }
     best
@@ -638,7 +640,7 @@ priv fn World.talk(mut w: World, p: i32) {
         }
         // Traders and the weaker side like peace; the aggressive like it only when they are losing.
         let weaker = other.army > q.army * 3 / 2 + 3
-        let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) - me.aggression / 2
+        let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) + (if w.captor_of(p) == o { 30 } else { 0 }) - me.aggression / 2
         if offer != 0 {
             let needs = match offer { DIPLOMACY_OFFER_CEASEFIRE => 25, DIPLOMACY_OFFER_PEACE => 45, _ => 75 }
             let _ = w.say(p, COMMAND_DIPLOMACY, o, if like >= needs && !(to_the_end && foes == 1 && w.hostile(p, o)) { DIPLOMACY_ACCEPT } else { DIPLOMACY_REJECT }, 0, 0)

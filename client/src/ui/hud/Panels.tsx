@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BUILDINGS, PERSONALITIES, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
+import { BUILDINGS, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
 import { TERMS } from "../../game/ends";
 import { Command, Controller, Diplomacy, Relation } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
@@ -13,6 +13,7 @@ import { Build } from "./BuildMenu";
 import { Recruits } from "./BuildingPanel";
 import { Goods, People, Trade } from "./Economy";
 import { Reserved } from "./Offices";
+import { faceOf, Prisoners } from "./Ruler";
 import { Row, Speed, Stores, Watching } from "./Stores";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
 
@@ -90,6 +91,7 @@ function Neighbours({ me }: { me: PlayerInfo }): JSX.Element {
   if (model.reckoning !== undefined) {
     return (
       <>
+        <Prisoners me={me} />
         <p>{text.t("reckoning.info", TERMS.reckoning)}</p>
         <ol class="sod-neighbours is-ranking">{model.standings().map(({ player, place }) => <Neighbour key={player.id} player={player} me={me} gift={gift} place={place} />)}</ol>
       </>
@@ -97,10 +99,13 @@ function Neighbours({ me }: { me: PlayerInfo }): JSX.Element {
   }
   const others = model.players().filter((player) => player.id !== me.id || model.spectating);
   return (
-    <Reserved command={Command.diplomacy}>
-      {!model.spectating && others.length > 0 && <Segmented label={text.t("diplomacy.gift")} value={gift} options={GIFTS.map((value) => ({ value, label: text.number(value) }))} onChange={setGift} />}
-      {others.length ? <ul class="sod-neighbours">{others.map((player) => <Neighbour key={player.id} player={player} me={me} gift={gift} />)}</ul> : <p class="sod-empty">{text.t("diplomacy.alone")}</p>}
-    </Reserved>
+    <>
+      <Prisoners me={me} />
+      <Reserved command={Command.diplomacy}>
+        {!model.spectating && others.length > 0 && <Segmented label={text.t("diplomacy.gift")} value={gift} options={GIFTS.map((value) => ({ value, label: text.number(value) }))} onChange={setGift} />}
+        {others.length ? <ul class="sod-neighbours">{others.map((player) => <Neighbour key={player.id} player={player} me={me} gift={gift} />)}</ul> : <p class="sod-empty">{text.t("diplomacy.alone")}</p>}
+      </Reserved>
+    </>
   );
 }
 
@@ -197,7 +202,7 @@ export function Bag(): JSX.Element | null {
       <div class="sod-bag-tools"><Speed /><IconButton icon="cross" label={text.t("close")} keys={chordLabel(settings.signal.value.bindings.inventory[0])} showKeys onClick={() => { panel.value = undefined; }} /></div>
       <section class="sod-bag-stores"><ScrollArea><Watching /><h3>{text.t("resource.stock")}</h3><Stores me={me} /></ScrollArea></section>
       <section class="sod-bag-ruler"><ScrollArea>
-        <div class="sod-lord-portrait"><Portrait ruler={me.controller === Controller.computer ? PERSONALITIES[me.personality]! : "player"} /></div>
+        <div class="sod-lord-portrait"><Portrait ruler={faceOf(me)} /></div>
         <h3>{nameOf(me)}</h3><p class="sod-second">{text.t("lord.status", { count: me.army, tax: text.t(TAX_WORDS[me.tax] ?? TAX_WORDS[2]) })}</p>
         <ArmyList me={me} />
       </ScrollArea></section>

@@ -76,7 +76,7 @@ pub fn World.take_census(mut w: World, player: i32) {
         let u = w.units[s]
         if !u.live || u.owner != player { continue }
         if u.kind == U_VILLAGER { population += 1; if w.jobs[s].place == 0 { unemployed += 1 } }
-        else if u.kind != U_CARAVAN { army += 1; upkeep += UNIT[ix(u.kind)].upkeep }
+        else if u.kind != U_CARAVAN && u.kind != U_RULER && u.kind != U_CAPTIVE { army += 1; upkeep += UNIT[ix(u.kind)].upkeep }
     }
     w.players[p].housing = housing
     w.players[p].drilled = w.count_staffed(player, B_TRAINING_GROUNDS) > 0
@@ -164,7 +164,7 @@ priv fn World.judge_mood(mut w: World, player: i32) {
     part[ix(HAPPY_SERVICES)] = min(24, comfort)
     let needed = max(1, q.population / 4)
     w.players[p].security = clamp((q.army + guards) * 100 / needed, 0, 100)
-    part[ix(HAPPY_SAFETY)] = (if w.players[p].security >= 50 { 4 } else { 0 }) - (if w.tick - q.warned_at < 20 * SECOND && q.warned_at > 0 { 8 } else { 0 })
+    part[ix(HAPPY_SAFETY)] = (if w.players[p].security >= 50 { 4 } else { 0 }) - (if w.tick - q.warned_at < 20 * SECOND && q.warned_at > 0 { 8 } else { 0 }) + if w.captor_of(player) != NEUTRAL { RULER_CAPTIVE_HAPPINESS } else { 0 }
     part[ix(HAPPY_JOBS)] = if q.unemployed * 3 > q.population && q.population > 12 { UNEMPLOYMENT_HAPPINESS } else { 0 }
     part[ix(HAPPY_CASUALTIES)] = max(-20, q.casualties * CASUALTY_HAPPINESS)
     if w.tick % (6 * SECOND) < SECOND && q.casualties > 0 { w.players[p].casualties = min(18, q.casualties - 1) }

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 
 const root = new URL("../../", import.meta.url), dir = new URL("client/public/figures/", root);
 const { units } = JSON.parse(readFileSync(new URL("data/units.json", root), "utf8"));
+const { personalities } = JSON.parse(readFileSync(new URL("data/personalities.json", root), "utf8"));
 const VERTEX = 20, PICTURES = ["color", "surface", "normal"];
 /** Most triangles per level of detail: on foot, mounted. */
 const BUDGET = [[6200, 11000], [1900, 3400], [620, 1050]];
@@ -12,17 +13,20 @@ const BUDGET = [[6200, 11000], [1900, 3400], [620, 1050]];
 const SECOND = ["villager", "militia", "spearman", "swordsman", "shieldman", "archer", "crossbowman", "longbowman", "fire_archer", "javelin_thrower",
   "heavy_infantry", "halberdier", "engineer", "mercenary"];
 
+/** All looks of a unit. Every computer lord rides out in person, and is taken in person. */
+const looksOf = ({ key }) => key === "ruler" || key === "captive" ? [key, ...personalities.filter(({ nomad }) => !nomad).map((lord) => `${key}_${lord.key}`)] : SECOND.includes(key) ? [key, `${key}_b`] : [key];
+
 const wanted = new Map();
 for (const key of ["horse", "goat", "gazelle"]) wanted.set(key, ["work"]);
 wanted.set("camel", []);
 for (const unit of units) {
   if (unit.class === "siege") continue;
-  const clips = unit.key === "caravan" ? [] : unit.class === "civilian" ? ["work", "carry", "repair"] : unit.projectile ? ["shoot"] : unit.heals ? ["work"] : unit.repairs ? ["attack", "repair"] : ["attack"];
-  for (const look of SECOND.includes(unit.key) ? [unit.key, `${unit.key}_b`] : [unit.key]) wanted.set(look, [...clips, "die"]);
+  const clips = ["caravan", "captive"].includes(unit.key) ? [] : unit.class === "civilian" ? ["work", "carry", "repair"] : unit.projectile ? ["shoot"] : unit.heals ? ["work"] : unit.repairs ? ["attack", "repair"] : ["attack"];
+  for (const look of looksOf(unit)) wanted.set(look, [...clips, "die"]);
 }
 /** Who has to carry fire. */
 const burning = new Set(units.filter((unit) => unit.projectile === "fire_arrow").map((unit) => unit.key));
-const large = new Set(["horse", "camel", "goat", "gazelle", "caravan", ...units.filter((unit) => unit.class === "cavalry").map((unit) => unit.key)]);
+const large = new Set(["horse", "camel", "goat", "gazelle", "caravan", ...units.filter((unit) => unit.class === "cavalry").flatMap(looksOf)]);
 
 const problems = [], catalogue = {};
 for (const [key, clips] of wanted) {

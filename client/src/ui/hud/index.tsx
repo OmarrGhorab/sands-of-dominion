@@ -4,11 +4,12 @@ import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
 import { ZOOM } from "../../game/contract";
 import type { Manner } from "../../audio/speech";
-import { ABI_VERSION, Controller } from "../../generated/interface";
+import { UNITS } from "../../generated/data";
+import { ABI_VERSION, Command, Controller, Power } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { InputController } from "../../input/controller";
 import { MatchModel, type PlayerInfo } from "../../input/model";
-import { Orders } from "../../input/orders";
+import { commands, Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { SaveKind } from "../../saves/store";
 import { Icon, IconButton, Loading, Minimap, MinimapPainter, Panel, usePlayerColor } from "../components";
@@ -26,6 +27,7 @@ import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, 
 import { MatchStatus } from "./MatchStatus";
 import { Rulers } from "./Offices";
 import { Bag } from "./Panels";
+import { Ransoms, Throne } from "./Ruler";
 import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
 import { UnitPanel } from "./UnitPanel";
@@ -98,11 +100,11 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
       {panel.value ? <Bag /> : (
         <>
           <Beacons />
-          <div class="sod-start"><WorldMap /><Rulers /><Watching /><Shortages /><Goal /><Hints /></div>
+          <div class="sod-start"><WorldMap /><Rulers /><Watching /><Shortages /><Goal /><Ransoms /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
-          <div class="sod-pocket"><MatchChat /><BagButton /></div>
+          <div class="sod-pocket"><MatchChat /><Throne /><BagButton /></div>
           <DragBox />
         </>
       )}
@@ -176,9 +178,10 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     // A click is confirmed before the selection changes, and the new one is who answers.
     queueMicrotask(() => {
       const units = model.selectedUnits();
-      if (units.length && units.every((unit) => unit.owner === model.viewer)) audio.speaker.answer(units.map((unit) => unit.kind), kind);
+      if (units.length && units.every((unit) => unit.owner === model.viewer && UNITS[unit.kind]!.key !== "captive")) audio.speaker.answer(units.map((unit) => unit.kind), kind);
     });
   };
+  const usePower = (power: Power): void => { if (!model.spectating && model.may(Command.power)) void orders.send(commands.power(power)); };
   const input = new InputController({
     model, renderer, orders, placement, settings, ordered,
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },
@@ -194,6 +197,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       demolish: () => { const id = model.selection.peek().building; if (id !== undefined && model.building(id)?.owner === model.viewer) document.querySelector<HTMLElement>(".sod-selection .is-danger")?.click(); },
       jumpToEvent: () => { const place = notices.latest(); if (place) renderer.camera.moveTo(place.x, place.y); },
       pause: () => clock?.setPaused(!clock.paused.peek()), slower: () => stepSpeed(-1), faster: () => stepSpeed(1),
+      powerRally: () => usePower(Power.rally), powerCharge: () => usePower(Power.charge), powerStand: () => usePower(Power.stand),
       quickSave: () => void saveGame(text.t("saves.quickName"), undefined, "quick"),
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },

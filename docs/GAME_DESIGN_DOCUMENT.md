@@ -51,10 +51,28 @@ and material resistance, can burn, and leaves a gap where it falls.
 
 ## War
 
-33 unit kinds. The triangle is readable: spears stop horses, horses reach archers, archers wear down infantry, armor shrugs
+33 kinds of soldiers, engines and workers. The triangle is readable: spears stop horses, horses reach archers, archers wear down infantry, armor shrugs
 off arrows, and only engines hurt stone quickly. A galloping horse is hard to hit, which is how riders arrive at all. What each
 kind is worth for its price is in [BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more.
 Morale ends most fights: beaten soldiers run home before they die, and commanders hold them together.
+
+## Your ruler
+
+You are on the field yourself, on horseback and in your own colours. Soldiers near you fight harder, and you have three powers:
+
+| Power | What it does | Again after |
+|---|---|---|
+| Rally | Courage and breath are back, and those who fled turn around | 90 s |
+| Charge | For 10 s everybody runs faster and strikes 35 percent harder | 75 s |
+| Stand firm | For 12 s everybody takes 40 percent less damage and nobody flees | 90 s |
+
+They reach ten tiles, so you have to be where it matters. A ruler never dies. Beaten beside the own army, the guard carries them
+home for a minute. Beaten among enemies, they are taken, and walk to the captor's keep with bound hands. Then there are two ways:
+pay the ransom, or send more men than there are guards and hold the ground around them for six seconds. The captor names the
+price, which falls from day to day, or lets them go. Meanwhile your people are unhappy, but nothing is lost for good.
+
+The other lords ride too. The bold come with their army, the careful stay at the wall, and each asks the price that suits them. They
+send men after a ruler who rides too far ahead of the army, and buy nobody back while the enemy still stands at the gate. See [the decision](decisions/0085-rulers-ride-out.md).
 
 ## Nights
 
