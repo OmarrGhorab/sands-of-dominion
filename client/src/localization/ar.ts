@@ -73,6 +73,7 @@ export const ar: Record<MessageKey, Message> = {
   "mechanic.nights.title": "الليالي", "mechanic.nights.info": "يحلّ الليل كل بضعة أيام. لا أحد يرى بعيدًا في الظلام، والمشاعل تكشف أين أنت، والغزاة يأتون ليلًا.",
   "land.title": "النصر بالأرض", "land.info": { one: "من يسيطر على معظم القرى والأبراج الحرّة لمدة يوم يفوز.", two: "من يسيطر على معظم القرى والأبراج الحرّة لمدة يومين يفوز.", few: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} أيام يفوز.", many: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} يومًا يفوز.", other: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} يوم يفوز." },
   "riches.title": "النصر بالذهب", "riches.info": { one: "من يحتفظ بـ {gold} قطعة ذهب لمدة يوم يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", two: "من يحتفظ بـ {gold} قطعة ذهب لمدة يومين يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", few: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} أيام يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", many: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} يومًا يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", other: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} يوم يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه." },
+  "mechanic.wildlife.title": "الحيوانات البرية", "mechanic.wildlife.info": "ترعى الغزلان في قطعان، فأبقِ على بعضها وإلا لم يبقَ ما يُصطاد. وتسكن الأسود الأرض بين القلاع، والجائع منها يهاجم الأهالي.",
   "claim.ways": "طرق أخرى للفوز", "claim.land": { one: "سيطر على {needed} من القرى والأبراج الحرّة لمدة يوم", two: "سيطر على {needed} من القرى والأبراج الحرّة لمدة يومين", few: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} أيام", many: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} يومًا", other: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} يوم" }, "claim.riches": { one: "احتفظ بـ {needed} قطعة ذهب لمدة يوم", two: "احتفظ بـ {needed} قطعة ذهب لمدة يومين", few: "احتفظ بـ {needed} قطعة ذهب لمدة {count} أيام", many: "احتفظ بـ {needed} قطعة ذهب لمدة {count} يومًا", other: "احتفظ بـ {needed} قطعة ذهب لمدة {count} يوم" }, "claim.soon": "{name}: النصر بعد {time}",
   "standing.place": "المركز {place} من {count}", "standing.next": "تسقط أضعف مملكة بعد {time}", "standing.weakest": "أنت الأضعف، وتسقط بعد {time}", "standing.conquests": "ممالك أسقطها", "standing.column": "المركز",
   "economy.idle": "لا تعمل الآن",
@@ -102,6 +103,7 @@ export const ar: Record<MessageKey, Message> = {
   "event.foodLow": "الطعام يوشك على النفاد", "event.foodLow.info": "خفّض الحصص أو ابنِ مزارع أخرى",
   "event.waterLow": "الماء يوشك على النفاد", "event.waterLow.info": "احفر بئرًا أو ابنِ صهريجًا",
   "event.goldLow": "بيت المال يكاد يفرغ", "event.goldLow.info": "ارفع الضرائب أو بِع البضائع",
+  "event.lions": "الأسود تطارد أهلنا", "event.lionSlain": "صُرع أسد: {count} ذهبًا",
   "event.raid": "الغارة {n} من {limit}", "event.raid.info": "الغزاة في طريقهم إلى القلاع",
   "event.disease": "المرض ينتشر", "event.disease.info": "البيمارستان يساعد على احتوائه",
   "event.villagerLeft": "الأهالي يرحلون", "event.villagerLeft.info": "افتح صفحة الأهالي لمعرفة السبب",
@@ -132,7 +134,7 @@ export const ar: Record<MessageKey, Message> = {
   "hint.wall": "سدّ الثغرات. ابحث في القلعة واختر سورًا واسحب خطًا، واترك مكانًا للبوابة.",
   "hint.ready": "وقفت مملكتك على قدميها. حافظ على رضا الناس وامتلاء المخازن، وراقب الأفق.",
 
-  "sound.bell": "[جرس إنذار]", "sound.collapse": "[أسوار تنهار]", "sound.boulder": "[ارتطام صخرة]", "sound.ignite": "[اندلاع حريق]", "sound.catapult": "[آلة حصار تقذف]", "sound.gate": "[البوابة تتحرك]", "sound.horn": "[بوق]", "sound.hooves": "[وقع حوافر]", "sound.swordClash": "[صليل سيوف]",
+  "sound.bell": "[جرس إنذار]", "sound.collapse": "[أسوار تنهار]", "sound.boulder": "[ارتطام صخرة]", "sound.ignite": "[اندلاع حريق]", "sound.catapult": "[آلة حصار تقذف]", "sound.gate": "[البوابة تتحرك]", "sound.horn": "[بوق]", "sound.hooves": "[وقع حوافر]", "sound.lion": "[أسد يزأر]", "sound.swordClash": "[صليل سيوف]",
   "perf.backend": "الرسوميات", "perf.fps": "إطارات في الثانية", "perf.frame": "زمن الإطار", "perf.draws": "أوامر الرسم", "perf.triangles": "المثلثات", "perf.units": "وحدات مرسومة", "perf.buildings": "مبانٍ مرسومة", "perf.tick": "النبضة", "perf.view": "حجم المشهد", "perf.rules": "القواعد، نبضة واحدة", "perf.memory": "القواعد، الذاكرة", "perf.latency": "الاتصال",
 
   "menu.title": "القائمة", "menu.paused": "اللعبة متوقفة", "menu.resume": "متابعة", "menu.save": "حفظ اللعبة", "menu.load": "تحميل لعبة", "menu.settings": "الإعدادات", "menu.restart": "البدء من جديد", "menu.restart.info": "ستخسر كل ما جرى منذ آخر حفظ.", "menu.surrender": "الاستسلام", "menu.surrender.info": "ستخسر المباراة، ويمكنك متابعة المشاهدة.", "menu.quit": "مغادرة المباراة", "menu.quit.info": "سيضيع كل ما لم تحفظه.",

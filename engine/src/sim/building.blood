@@ -389,7 +389,7 @@ priv fn World.capture(mut w: World, slot: i32) {
         let o = w.cache.tile_head[ix(w.tile(x, y))]
         while o >= 0 {
             let u = w.units[ix(o)]
-            if u.live && !(UNIT[ix(u.kind)].class is .Civilian) {
+            if u.live && !(UNIT[ix(u.kind)].class is .Civilian | .Beast) {
                 if holder == NEUTRAL { holder = u.owner } else if !w.friends(holder, u.owner) { contested = true }
                 if b.owner != NEUTRAL && !w.hostile(b.owner, u.owner) { contested = true }
             }

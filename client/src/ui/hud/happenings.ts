@@ -1,4 +1,5 @@
 import { effect, signal } from "@preact/signals";
+import { isBeast } from "../../game/beasts";
 import { BUILDINGS, UNITS } from "../../generated/data";
 import { Anim, EventKind, UNITS_PER_TILE } from "../../generated/interface";
 import { centerOf, type GameEvent, type MatchModel } from "../../input/model";
@@ -21,6 +22,7 @@ const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.buildingDestroyed]: { icon: "skull", tone: "danger", alarm: false, title: "event.buildingLost" },
   [EventKind.villageCaptured]: { icon: "command.rally", tone: "good", alarm: false, title: "event.village" },
   [EventKind.raid]: { icon: "warning", tone: "warning", alarm: true, title: "event.raid.info" },
+  [EventKind.lionsProwl]: { icon: "unit.lion", tone: "danger", alarm: true, title: "event.lions" },
   [EventKind.caravanArrived]: { icon: "coin", tone: "good", alarm: false, title: "event.caravan" },
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
 };
@@ -57,7 +59,7 @@ export class Happenings {
 
   #look(): void {
     const { model } = this;
-    for (const unit of model.units((kind) => UNITS[kind]!.class !== "civilian")) {
+    for (const unit of model.units((kind) => UNITS[kind]!.class !== "civilian" && !isBeast(kind))) {
       if (unit.anim !== Anim.attack && unit.anim !== Anim.shoot) continue;
       const relation = model.relationTo(unit.owner);
       const ours = !model.spectating && relation !== "neutral";

@@ -32,7 +32,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
         terrain: Vec.filled<u8>(tiles, 0), height: Vec.filled<u8>(tiles, 0), feature: Vec.filled<u8>(tiles, 0), amount: Vec.filled<u8>(tiles, 0)
         explored: Vec.filled<u16>(tiles, 0), visible: Vec.filled<u16>(tiles, 0)
         units: [], motion: [], orders: [], vigor: [], jobs: [], later: [], free_units: []
-        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], cache: Cache.new()
+        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], wild: false, pastures: [], dens: [], hunted: [], cache: Cache.new()
     }
     if w.plays(MODE_RECKONING) { w.reckoning = (RECKONING_FIRST_DAY - 1) * DAY }
     w.claims[ix(WAY_LAND)].open = w.plays(MODE_LAND)
@@ -102,10 +102,11 @@ pub fn World.step(mut w: World) {
     w.step_market()
     w.step_navigation()
     if w.tick % SECOND == 7 { w.find_ladders() }
+    if w.tick % SECOND == 1 && w.plays(MODE_WILDLIFE) { w.step_wildlife() }
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
         if !u.live { continue }
-        if u.kind == U_VILLAGER { if (w.tick + s) % 4 == 0 { w.live_day(s, 4) } } else if u.kind != U_CARAVAN { w.fight(s) }
+        if u.kind == U_VILLAGER { if (w.tick + s) % 4 == 0 { w.live_day(s, 4) } } else if u.kind == U_GAZELLE || u.kind == U_LION { w.roam(s) } else if u.kind != U_CARAVAN { w.fight(s) }
         // Villagers at work stand still, and most of a castle is at work.
         if w.units[ix(s)].live && (w.motion[ix(s)].going || u.kind != U_VILLAGER) { w.walk(s) }
     }

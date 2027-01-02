@@ -1,0 +1,179 @@
+namespace sod.sim
+
+/// The flat ground of `arena` with wild animals allowed, but none there yet.
+priv fn wilds(seed: u64) -> World {
+    let w = arena(seed)
+    w.options = w.options | MODE_WILDLIFE
+    w.wild = true
+    w.hunted = Vec.filled<i32>(MAX_PLAYERS.to_u64(), 0)
+    w
+}
+priv fn World.live_on(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+priv fn World.living(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
+priv fn World.news(w: World, kind: i32) -> i32 { let n: i32 = 0; for e in w.cache.happenings { if e.kind == kind { n += 1 } }; n }
+priv fn World.herd(mut w: World, x: i32, y: i32, amount: i32) {
+    w.set_feature(w.tile(x, y), FEATURE_GAME, amount)
+    w.pastures.push(Pasture { tile: w.tile(x, y), full: amount, due: 0, grows: w.tick + HERD_REGROWTH_DAYS * DAY })
+}
+priv fn World.one(w: World, kind: i32) -> i32 { for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].kind == kind { return s } }; -1 }
+/// A lion at a place, with its den there.
+priv fn World.lion(mut w: World, x: i32, y: i32) -> i32 {
+    w.dens.push(Den { x: at(x), y: at(y), due: w.tick + 90 * DAY, warned: 0 })
+    let s = w.spawn(U_LION, NEUTRAL, at(x), at(y))
+    w.jobs[ix(s)] = Job { tile: w.dens.len().to_i32() - 1, rest: w.tick, ..NO_JOB }
+    s
+}
+
+test "a herd lives by its pasture, and runs from soldiers but not far" {
+    let w = wilds(3)
+    w.herd(32, 32, 90)
+    w.live_on(2)
+    assert w.living(U_GAZELLE, NEUTRAL) == HERD_SIZE
+    let moved = false
+    let fed = false
+    for _ in 0..90 {
+        w.live_on(1)
+        for s in 0..w.units.len() {
+            let u = w.units[s]
+            if !u.live || u.kind != U_GAZELLE { continue }
+            assert length(u.x - at(32), u.y - at(32)) < 9 * TILE
+            if length(u.x - at(32), u.y - at(32)) > 2 * TILE { moved = true }
+            if u.anim == ANIM_WORK { fed = true }
+        }
+    }
+    assert moved && fed
+    for k in 0..4i32 { let _ = w.spawn(U_SPEARMAN, 0, at(32 + k), at(32)) }
+    w.live_on(4)
+    for s in 0..w.units.len() {
+        let u = w.units[s]
+        if u.live && u.kind == U_GAZELLE { assert length(u.x - at(33), u.y - at(32)) > 5 * TILE && length(u.x - at(32), u.y - at(32)) < 20 * TILE }
+    }
+    assert w.living(U_GAZELLE, NEUTRAL) == HERD_SIZE
+}
+
+/// Meat brought home by one lodge in five minutes, and what is left of its pastures.
+priv fn hunted(seed: u64, wild: bool) -> (i32, i32) {
+    let w = wilds(seed)
+    if !wild { w.options = 0 }
+    for i in 0..4i32 { w.herd(20 + i * 2, 20 + i % 2 * 3, 90) }
+    let lodge = w.place_free(B_HUNTING_LODGE, 0, 14, 16, 0, 2)
+    let store = w.place_free(B_GRANARY, 0, 10, 14, 0, 2)
+    assert lodge >= 0 && store >= 0
+    w.units.clear(); w.motion.clear(); w.orders.clear(); w.vigor.clear(); w.jobs.clear(); w.later.clear(); w.free_units.clear()
+    w.rebuild()
+    for _ in 0..2 { let _ = w.spawn(U_VILLAGER, 0, at(14), at(20)) }
+    let before = w.stock(0, MEAT)
+    let gained: i32 = 0
+    for _ in 0..300 * SECOND {
+        let had = w.stock(0, MEAT)
+        w.step()
+        gained += max(0, w.stock(0, MEAT) - had)
+    }
+    let left: i32 = 0
+    for i in 0..4i32 { left += w.amount[ix(w.pastures[ix(i)].tile)].to_i32() }
+    assert before >= 0
+    (gained, left)
+}
+
+test "hunters bring home as much meat from living herds as from a place on the ground" {
+    let still: i32 = 0
+    let alive: i32 = 0
+    for seed in 1..5 {
+        let (a, _) = hunted(seed, false)
+        let (b, left) = hunted(seed, true)
+        still += a
+        alive += b
+        assert b > 0 && left < 360
+    }
+    assert alive > still * 75 / 100 && alive < still * 130 / 100
+}
+
+test "a pasture hunted empty stays empty, and one in peace fills up again" {
+    let w = wilds(5)
+    w.herd(32, 32, 20)
+    w.pastures[0].full = 60
+    w.live_on(2)
+    assert w.living(U_GAZELLE, NEUTRAL) == 1
+    for _ in 0..HERD_REGROWTH_DAYS * 5 { w.live_on(SECONDS_PER_DAY) }
+    assert w.amount[ix(w.tile(32, 32))].to_i32() == 60 && w.living(U_GAZELLE, NEUTRAL) == 2
+    while w.one(U_GAZELLE) >= 0 || w.amount[ix(w.tile(32, 32))].to_i32() > 0 {
+        let s = w.one(U_GAZELLE)
+        if s >= 0 { w.hurt_unit(s, 99, DamageKind.Pierce, 0, -1, true) }
+        w.live_on(1)
+    }
+    w.live_on(SECONDS_PER_DAY * 5)
+    assert w.living(U_GAZELLE, NEUTRAL) == 0
+}
+
+test "a lion takes a gazelle that it gets close to, and then lies down" {
+    let w = wilds(7)
+    w.herd(32, 32, 90)
+    w.live_on(1)
+    let s = w.lion(40, 32)
+    w.jobs[ix(s)].rest = w.tick - 2 * DAY
+    let ate = false
+    for _ in 0..120 { w.live_on(1); if w.tick - w.jobs[ix(s)].rest < 2 * SECOND { ate = true } }
+    assert ate && w.units[ix(s)].live && w.amount[ix(w.tile(32, 32))].to_i32() < 90
+}
+
+test "whoever walks up to a lion is mauled, and soldiers who kill it are paid" {
+    let w = wilds(9)
+    let s = w.lion(32, 32)
+    let lion = w.unit_id(s)
+    let _ = w.spawn(U_SCOUT, 0, at(36), at(32))
+    w.live_on(15)
+    assert w.living(U_SCOUT, 0) == 0 && w.find_unit(lion) >= 0
+    let gold = w.stock(0, GOLD)
+    for k in 0..6i32 { let _ = w.spawn(U_ARCHER, 0, at(38), at(29 + k)) }
+    w.live_on(15)
+    assert w.find_unit(lion) < 0
+    assert w.news(EVENTKIND_LION_SLAIN) == 1
+    assert w.stock(0, GOLD) - gold == LION_BOUNTY
+    assert w.players[0].kills == 0
+}
+
+test "starving lions come for the people, and a wall keeps them out" {
+    for walled in 0..2i32 {
+        let w = wilds(11)
+        w.tick = PROWL_FIRST_DAY * DAY
+        if walled == 1 { for i in 0..9i32 { for p in [(28i32 + i, 28i32), (28 + i, 36), (28, 28 + i), (36, 28 + i)] { if w.building_at(w.tile(p.0, p.1)) < 0 { assert w.place_free(B_SANDSTONE_WALL, 1, p.0, p.1, 0, 0) >= 0 } } } }
+        let people: Vec<i32> = []
+        for k in 0..3i32 { people.push(w.unit_id(w.spawn(U_VILLAGER, 1, at(31 + k), at(32)))) }
+        let s = w.lion(32, 52)
+        w.jobs[ix(s)].rest = w.tick - 5 * DAY
+        w.live_on(30)
+        assert w.news(EVENTKIND_LIONS_PROWL) > 0
+        let left: i32 = 0
+        for id in people { if w.find_unit(id) >= 0 { left += 1 } }
+        assert if walled == 1 { left == 3 } else { left < 3 }
+    }
+}
+
+test "animals see in the dark, and soldiers without torches don't" {
+    let strides: Vec<i32> = []
+    for dark in 0..2 {
+        let w = wilds(9)
+        w.options = w.options | MODE_NIGHTS
+        w.weather_until = 100 * DAY
+        if dark == 1 { w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND }
+        for kind in [U_LION, U_SCOUT] { w.cache.night = 0; w.light_up(); strides.push(w.speed_of(w.spawn(kind, 1, at(30), at(30)))) }
+    }
+    assert strides[2] == strides[0] && strides[3] < strides[1]
+}
+
+test "every map has its herds, and no den lies near a castle" (seed: u64) {
+    for map in 0..MAPKIND_SHOWCASE {
+        let config: [i32; 24] = [160, seed.to_i32(), 0, map, 4, 100, 1, MODE_WILDLIFE | MODE_NIGHTS, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0, CONTROLLER_HUMAN, 2, 0, 0, CONTROLLER_HUMAN, 3, 0, 0]
+        let .Some(w) = move World.create(config) else { assert false; return }
+        w.live_on(2)
+        assert w.pastures.len() >= 8 && w.dens.len() >= 2
+        for d in w.dens { for p in 0..4i32 { assert length(d.x / TILE - w.players[ix(p)].start_x, d.y / TILE - w.players[ix(p)].start_y) >= 27 } }
+        assert w.living(U_LION, NEUTRAL) == w.dens.len().to_i32() * PRIDE_SIZE
+        for u in w.units { assert !(u.owner == NEUTRAL && u.torch) }
+        assert w.living(U_GAZELLE, NEUTRAL) >= 8 && w.living(U_GAZELLE, NEUTRAL) <= MOST_GAZELLES + 20
+        let .Some(copy) = move World.load(std.bytes.of_str(std.json.encode(w))) else { assert false; return }
+        w.live_on(20)
+        copy.live_on(20)
+        assert w.checksum() == copy.checksum()
+    }
+}

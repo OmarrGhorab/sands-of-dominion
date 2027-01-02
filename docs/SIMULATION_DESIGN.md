@@ -191,6 +191,26 @@ sides still standing plus one, and the winners get 1. `Player.conquests` counts 
 struck the keep last, if that was within two minutes of the fall. The event `player_defeated` names that player in `a`, or 255,
 and has `b` = 1 if the reckoning took the realm.
 
+### Wild animals
+
+With the mechanic `wildlife` (16384), `wildlife.blood` puts animals on the land in the first second of a match. They are units
+of class `beast` and owner `NEUTRAL`, take no orders, capture nothing and count for nobody. So a unit may belong to nobody: never
+index `players` by an owner without a look, and ask `World.foes(player, slot)`, not `hostile`, whether a soldier may strike a unit.
+
+- Every tile with game (`FEATURE_GAME`) is a `Pasture`. Its herd has one gazelle for each 30 of the `amount` left, up to
+  `herd_size`, and on lands full of game fewer, so that a map has at most about `most_gazelles`. A gazelle that falls takes 10 from
+  the tile, or what the hunter carries. After `herd_regrowth_days` without a loss 10 come back, up to what there was, but never to
+  a tile that is empty.
+- A `Den` lies halfway between each two neighbours on the ring, nearer to the edge than the towers and at least 27 tiles from
+  every start. It has `pride_size` lions, and one comes back every `pride_return_days`.
+- A hungry lion takes the nearest gazelle within 18 tiles. One that has not eaten for three days goes for villagers within 48
+  tiles from day `prowl_first_day`, always for those of the realm that lions have left in peace the longest. That player gets the
+  event `lions_prowl`. Whoever kills a lion gets `lion_bounty` and the event `lion_slain` with the gold in `a`.
+- Hunters follow a living gazelle and throw a javelin from five tiles or less instead of working on the tile.
+
+What an animal is about stands in its `Job`: `tile` is the index of its home, `timer` the tick until which it goes on, `rest` the
+tick of its last meal.
+
 ### Commands
 
 `[command, a, b, c, d, n, id...]`, where the `n` ids are the acting units.

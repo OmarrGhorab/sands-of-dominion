@@ -247,7 +247,7 @@ class GameRenderer implements World {
     for (const track of this.tracks.all.values()) {
       if (track.gone >= 0 || !camera.sees(track.x, track.z, 6)) continue;
       const def = UNITS[track.kind]!;
-      const [wide, tall] = def.class === "siege" ? [(def.radius ?? 0.8) * 1.5, 2.6] : def.class === "cavalry" || def.key === "caravan" ? [1.15, 3.2] : [0.5, 2.3];
+      const [wide, tall] = def.class === "siege" ? [(def.radius ?? 0.8) * 1.5, 2.6] : def.class === "cavalry" || def.key === "caravan" ? [1.15, 3.2] : def.class === "beast" ? [0.9, 1.5] : [0.5, 2.3];
       const foot = camera.project(track.x, track.y, track.z, at);
       const scale = 1 / camera.metresPerPixel;
       const [dx, dy] = [Math.abs(px - foot.x), foot.y - py];

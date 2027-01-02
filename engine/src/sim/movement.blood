@@ -65,7 +65,7 @@ pub fn World.beside(w: World, slot: i32, building: i32) -> bool {
 }
 
 /// Full walking speed per tick, before terrain.
-priv fn World.speed_of(w: World, slot: i32) -> i32 {
+pub fn World.speed_of(w: World, slot: i32) -> i32 {
     let s = ix(slot)
     let u = w.units[s]
     let def = UNIT[ix(u.kind)]
@@ -74,7 +74,7 @@ priv fn World.speed_of(w: World, slot: i32) -> i32 {
     if w.vigor[s].broken { return v * 115 / 100 }
     if w.orders[s].formation == FORMATION_SHIELD_WALL { v = v * 60 / 100 }
     if w.vigor[s].stamina < 15 { v = v * 75 / 100 }
-    if !(def.class is .Civilian) && w.in_shadow(slot) { v = v * NIGHT_PACE_PERCENT / 100 }
+    if !(def.class is .Civilian | .Beast) && w.in_shadow(slot) { v = v * NIGHT_PACE_PERCENT / 100 }
     if u.kind == U_VILLAGER && w.jobs[s].amount > 0 { v = v * 85 / 100 }
     let pace = w.motion[s].pace
     if pace > 0 && pace < v { pace } else { v }

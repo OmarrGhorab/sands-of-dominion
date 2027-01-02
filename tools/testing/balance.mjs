@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with weather]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with nights,weather,wildlife]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
@@ -22,7 +22,7 @@ const TEMPERS = PERSONALITIES.filter((lord) => !NOMADS.includes(lord));
 const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains, MapKind.forest, MapKind.ruins];
 const HARD = DIFFICULTIES.indexOf("hard");
 /** Soldiers that fight on open ground. */
-const ARMS = UNITS.filter((unit) => unit.damage >= 8 && unit.class !== "siege" && !unit.limit);
+const ARMS = UNITS.filter((unit) => unit.damage >= 8 && unit.class !== "siege" && unit.class !== "beast" && !unit.limit);
 const PURSE = 1600;
 
 /** What a unit costs with its arms at market price, where prices are for ten. */

@@ -61,7 +61,7 @@ export function smartOrder(model: MatchModel, pick: Pick, formation: number, que
   const ids = [...units];
   const targetUnit = pick.unit === undefined ? undefined : model.unit(pick.unit);
   if (targetUnit && !units.has(targetUnit.id)) {
-    const relation = model.relationTo(targetUnit.owner);
+    const relation = model.relationToUnit(targetUnit);
     if (relation === "enemy") return { words: commands.attackUnit(ids, targetUnit.id, flags), mark: "attack" };
     if (relation !== "neutral") return { words: commands.follow(ids, targetUnit.id, flags), mark: "move" };
   }

@@ -7,7 +7,7 @@ import type { Model } from "./model";
 import type { ClipName, FigureLibrary } from "./figure";
 import { FIGURE_SIZE, Figures } from "./figures";
 import { teamColor } from "./palette";
-import { clamp, hash, TILE } from "./scale";
+import { ANIMAL_SIZES, clamp, hash, TILE } from "./scale";
 import { loadShape, standIn } from "./standins";
 import { Batches, type Stage } from "./stage";
 import { presence, type Track, type Tracks } from "./tracks";
@@ -70,10 +70,12 @@ export class Units {
       made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
       made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
       if (def.key === "villager") this.idle(track);
-      if (this.figures.push(def.key, track, seconds, made, FIGURE_SIZE, torch)) {
+      if (this.figures.push(def.key, track, seconds, made, FIGURE_SIZE * (ANIMAL_SIZES[def.key] ?? 1), torch)) {
         if (track.carrying && !far && def.class === "civilian") this.carry(track);
         continue;
       }
+      // An animal is better missing for a moment than a box.
+      if (def.class === "beast") continue;
       // Engines of war, and everybody whose figure has not arrived yet.
       if (torch) this.stage.flames.push(track.x + Math.cos(track.yaw) * 0.5, track.y + 2.6, track.z - Math.sin(track.yaw) * 0.5, [0, 0, 0], 1.6, made.seed);
       const fall = dying ? clamp(track.animTime / 0.55, 0, 1) ** 2 : 0;
@@ -132,7 +134,7 @@ export class Units {
   /** Mounts and engines lean with the ground; people stay upright. */
   private slope(track: Track): number {
     const def = UNITS[track.kind]!;
-    if ((def.class !== "cavalry" && def.class !== "siege" && def.key !== "caravan") || track.flags & UnitFlag.onWall) return 0;
+    if ((def.class !== "cavalry" && def.class !== "siege" && def.class !== "beast" && def.key !== "caravan") || track.flags & UnitFlag.onWall) return 0;
     const { ground } = this.stage;
     const [s, c] = [Math.sin(track.yaw), Math.cos(track.yaw)];
     return -Math.atan((ground.heightAt(track.x + s, track.z + c) - ground.heightAt(track.x - s, track.z - c)) / 2);

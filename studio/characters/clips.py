@@ -284,7 +284,7 @@ for shot, drawn in (("bow", 0.6), ("ride_bow", 0.55)):
     STAGES[shot].update(nocked=CARRIED - 0.03, gone=(0.02, drawn))
 # Who fights how: the stages for attack, shoot and work.
 DOES = {
-    "villager": dict(attack="dig", work="dig", repair="dig"),
+    "villager": dict(attack="dig", work="dig", repair="dig", shoot="throw"),
     "child": {}, "woman": dict(work="tend"), "elder": {}, "merchant": {}, "musician": dict(work="drum"), "juggler": dict(work="juggle"),
     "militia": dict(attack="pike"), "spearman": dict(attack="thrust"), "shieldman": dict(attack="thrust"), "halberdier": dict(attack="chop"), "mercenary": dict(attack="chop"),
     "swordsman": dict(attack="slash"), "heavy_infantry": dict(attack="slash"), "royal_guard": dict(attack="slash"), "commander": dict(attack="slash"), "infiltrator": dict(attack="stab"),
@@ -296,7 +296,7 @@ DOES = {
 # Who sits down, talks and claps, and who of them keeps something in hand meanwhile.
 TOWN = ("villager", "child", "woman", "elder", "merchant", "musician", "juggler")
 LADEN = ("elder", "musician")
-# Whose right hand is empty but for what these clips need: a mattock, an arrow.
+# Whose right hand is empty but for what these clips need: a mattock, an arrow. What a hunter throws is drawn by the game.
 EMPTY_HANDED = ("villager", "archer", "longbowman", "mounted_archer")
 # Walks and runs: recording, first and last frame, seen in a mirror.
 STRIDES = {"soldier": ("08_01", 1, None, False), "other": ("08_01", 1, None, True), "run": ("09_03", 1, None, False)}
@@ -523,7 +523,7 @@ def of(name, person, mount, saved):
         bones = mine + ["m:" + b for b in beasts]
     if name in EMPTY_HANDED:
         for key, (start, _) in made.spans.items():
-            if key not in does:
+            if key not in does or does[key] == "throw":
                 made.rows[start][:, mine.index("held_r")] *= np.diag([0, 0, 0, 1.0])
     poses = to_game(np.concatenate(made.rows_in_order()))[:, :, :3]
     return {"bones": bones, "clips": made.table, "poses": poses, "height": float(s.head("head")[2] + 0.25 + (place[2, 3] if mount else 0))}

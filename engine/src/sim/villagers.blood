@@ -13,6 +13,10 @@ pub const JOB_BUILD: i32 = 8
 pub const JOB_REST: i32 = 9
 pub const JOB_FLEE: i32 = 10
 pub const JOB_WAIT: i32 = 11
+// A hunter behind a living animal, after the throw, and at what he brought down.
+pub const JOB_STALK: i32 = 12
+pub const JOB_THROW: i32 = 13
+pub const JOB_BUTCHER: i32 = 14
 
 /// Load of one trip before better carts.
 priv const LOAD: i32 = 10
@@ -151,6 +155,18 @@ pub fn World.live_day(mut w: World, slot: i32, dt: i32) {
             w.set_feature(j.tile, w.feature[ix(j.tile)].to_i32(), left - took)
             w.haul(slot, def.makes[0], took)
         }
+        JOB_STALK => if place < 0 { w.release_job(slot) } else if !w.follow_game(slot, dt) { w.start_shift(slot, place) }
+        JOB_THROW => {
+            w.jobs[s].timer -= dt
+            w.units[s].anim = ANIM_SHOOT
+            if w.jobs[s].timer <= 0 { w.start_shift(slot, place) }
+        }
+        JOB_BUTCHER => {
+            if going { return }
+            w.units[s].anim = ANIM_WORK
+            w.jobs[s].timer -= w.pace_of(slot, dt)
+            if w.jobs[s].timer <= 0 { w.haul(slot, MEAT, j.good) }
+        }
         JOB_HAUL => {
             if going { return }
             w.deliver(slot)
@@ -188,7 +204,7 @@ priv fn World.pace_of(w: World, slot: i32, dt: i32) -> i32 {
     max(1, dt * q.productivity / 100)
 }
 
-priv fn World.load_of(w: World, player: i32, batch: i32) -> i32 { max(batch, LOAD * (100 + w.technology(player, E_CARRY)) / 100 * batch / LOAD) }
+pub fn World.load_of(w: World, player: i32, batch: i32) -> i32 { max(batch, LOAD * (100 + w.technology(player, E_CARRY)) / 100 * batch / LOAD) }
 
 priv fn World.idle(mut w: World, slot: i32, going: bool) {
     let s = ix(slot)
@@ -223,6 +239,7 @@ priv fn World.start_shift(mut w: World, slot: i32, place: i32) {
             w.buildings[ix(place)].no_resource = t < 0
             if t < 0 { w.set_job(slot, JOB_WAIT, 5 * SECOND); return }
             if w.room_for(u.owner, def.makes[0], place) <= 0 { w.set_job(slot, JOB_WAIT, 4 * SECOND); return }
+            if def.gathers == FEATURE_GAME && w.plays(MODE_WILDLIFE) { if !w.stalk(slot, place) { w.set_job(slot, JOB_WAIT, 3 * SECOND) }; return }
             w.set_job(slot, JOB_TO_RESOURCE, 0)
             w.jobs[s].tile = t
             w.go_to_tile(slot, t)
@@ -368,7 +385,7 @@ priv fn World.danger_near(w: World, slot: i32) -> bool {
         let o = w.cache.zone_head[ix(zy * zones + zx)]
         while o >= 0 {
             let v = w.units[ix(o)]
-            if v.live && v.owner != u.owner && v.kind != U_VILLAGER && v.kind != U_CARAVAN && length(v.x - u.x, v.y - u.y) < 6 * TILE && w.hostile(u.owner, v.owner) { return true }
+            if v.live && v.owner != u.owner && v.kind != U_VILLAGER && v.kind != U_CARAVAN && length(v.x - u.x, v.y - u.y) < 6 * TILE && w.foes(u.owner, o) { return true }
             o = w.cache.zone_next[ix(o)]
         }
     } }

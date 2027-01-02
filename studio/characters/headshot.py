@@ -1,4 +1,4 @@
-"""The pictures of units that the game's panels show: faces of people, and the engines as they stand.
+"""The pictures of units that the game's panels show: faces of people and beasts, and the engines as they stand.
 Usage: python headshot.py <folder with portraits> <out folder> <name>..."""
 import math
 import sys
@@ -15,6 +15,8 @@ import look
 SIZE = 192
 MODELS = Path(__file__).parents[2] / "client/public/models"
 ENGINES = ["catapult", "trebuchet", "battering_ram", "siege_tower", "ballista", "mobile_shield"]
+#: How far the camera stands from the head of an animal, in metres, and how far back from the head it looks.
+BEASTS = {"gazelle": (1.95, 0.0, 0.1), "lion": (2.15, 0.06, -0.02)}
 
 
 def dress():
@@ -47,6 +49,14 @@ def headshot(folder, out, name):
     picture(out / f"{name}.webp", rig.matrix_world @ head.head + Vector((0, 0, 0.055)), 0.98, turn=math.degrees(math.atan2(ahead.x, -ahead.y)) - 22)
 
 
+def beast(folder, out, name):
+    bpy.ops.wm.open_mainfile(filepath=str(folder / f"{name}.blend"))
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    head = rig.pose.bones["head"]
+    away, back, up = BEASTS[name]
+    picture(out / f"{name}.webp", rig.matrix_world @ head.head.lerp(head.tail, 0.5 - back) + Vector((0, 0, up)), away, turn=-32)
+
+
 def engine(out, name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(MODELS / f"{name}.glb"))
@@ -58,4 +68,7 @@ def engine(out, name):
 
 if __name__ == "__main__":
     for unit in sys.argv[3:]:
-        engine(Path(sys.argv[2]), unit) if unit in ENGINES else headshot(Path(sys.argv[1]), Path(sys.argv[2]), unit)
+        if unit in ENGINES:
+            engine(Path(sys.argv[2]), unit)
+        else:
+            (beast if unit in BEASTS else headshot)(Path(sys.argv[1]), Path(sys.argv[2]), unit)

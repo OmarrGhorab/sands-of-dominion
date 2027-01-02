@@ -4,6 +4,9 @@ export const METRES_PER_UNIT = TILE / 1024;
 /** Tile heights count quarter tiles. */
 export const HEIGHT_STEP = TILE / 4;
 
+/** Small animals are modelled two or three times as large as they are, for the sake of thin legs and feathers. */
+export const ANIMAL_SIZES: Readonly<Record<string, number>> = { goat: 0.5, gazelle: 0.5, sheep: 0.5, dog: 0.5, hen: 0.4, rooster: 0.43, dove: 0.27, crow: 0.4 };
+
 /** Turn about +Y that points a model's front (+Z) along a simulation facing (0 is +x, 64 is +y). */
 export const yawOfFacing = (facing: number): number => Math.PI / 2 - (facing / 256) * Math.PI * 2;
 /** Quarter turns run clockwise seen from above, starting with the front to the south. */

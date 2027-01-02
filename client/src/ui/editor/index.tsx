@@ -1,6 +1,7 @@
 import { effect, signal, type Signal } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { EditSession, type Tool } from "../../editor/session";
+import { isBeast } from "../../game/beasts";
 import { ZOOM, type GameLink, type WorldRenderer } from "../../game/contract";
 import type { MapRules } from "../../game/edit";
 import { BUILDINGS, UNITS } from "../../generated/data";
@@ -82,7 +83,7 @@ function Palette({ state }: { state: State }): JSX.Element {
     );
     case "units": return (
       <ScrollArea horizontal class="sod-cards">
-        {UNITS.map((def, unit) => <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><UnitArt kind={unit} /></Card>)}
+        {UNITS.map((def, unit) => !isBeast(unit) && <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><UnitArt kind={unit} /></Card>)}
       </ScrollArea>
     );
   }

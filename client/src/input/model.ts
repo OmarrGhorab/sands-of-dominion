@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import { isPredator } from "../game/beasts";
 import type { GameLink } from "../game/contract";
 import { hasMechanic, type MechanicKey } from "../game/mechanics";
 import { officeOf, type OfficeName } from "../game/offices";
@@ -217,6 +218,9 @@ export class MatchModel {
     }
     return "neutral";
   }
+
+  /** The same for one unit: lions belong to nobody and are everybody's enemies. */
+  relationToUnit(unit: { kind: number; owner: number }): "own" | "friend" | "enemy" | "neutral" { return isPredator(unit.kind) ? "enemy" : this.relationTo(unit.owner); }
 
   /** Selects units, or one building when there are none. */
   select(units: Iterable<number>, building?: number): void {

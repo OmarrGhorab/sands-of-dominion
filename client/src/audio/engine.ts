@@ -8,9 +8,9 @@ import { renderSound, SIGNALS, type Signal } from "./synth";
 import { admit, hear, type Voice } from "./voices";
 
 export type Sound = Signal | Recorded;
-const PRIORITY: Partial<Record<Sound, number>> = { bell: 9, warning: 9, horn: 9, collapse: 8, boulder: 6, catapult: 6, gate: 5, ignite: 5, cry: 3, neigh: 3, camel: 3, swordClash: 2, arrow: 2, shieldHit: 2, arrowHit: 1, hammer: 1, chop: 1, pick: 1, hooves: 1, march: 1, dog: 1, sheep: 1, hen: 1, rooster: 1, cow: 1, donkey: 1, crow: 1, wings: 1, children: 1 };
+const PRIORITY: Partial<Record<Sound, number>> = { bell: 9, warning: 9, horn: 9, collapse: 8, boulder: 6, catapult: 6, lion: 6, gate: 5, ignite: 5, cry: 3, neigh: 3, camel: 3, swordClash: 2, arrow: 2, shieldHit: 2, arrowHit: 1, hammer: 1, chop: 1, pick: 1, hooves: 1, march: 1, dog: 1, sheep: 1, hen: 1, rooster: 1, cow: 1, donkey: 1, crow: 1, wings: 1, children: 1 };
 /** Sounds that carry information the player would miss without hearing them. */
-const SUBTITLES: Partial<Record<Sound, MessageKey>> = { bell: "sound.bell", horn: "sound.horn", collapse: "sound.collapse", boulder: "sound.boulder", ignite: "sound.ignite", catapult: "sound.catapult", gate: "sound.gate", hooves: "sound.hooves", swordClash: "sound.swordClash" };
+const SUBTITLES: Partial<Record<Sound, MessageKey>> = { bell: "sound.bell", horn: "sound.horn", collapse: "sound.collapse", boulder: "sound.boulder", ignite: "sound.ignite", catapult: "sound.catapult", gate: "sound.gate", hooves: "sound.hooves", lion: "sound.lion", swordClash: "sound.swordClash" };
 const SUBTITLE_MS = 2600;
 /** How far music and the world step back while somebody tells something. */
 const HUSHED = 0.4;

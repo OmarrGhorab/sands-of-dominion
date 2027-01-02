@@ -31,7 +31,7 @@ function modelOf(scene: Scene): { model: MatchModel; show: (next: Scene) => void
 
 describe("smart orders", () => {
   const { model } = modelOf({
-    units: [[1, "archer", 0], [2, "engineer", 0], [3, "archer", 1], [4, "archer", 2], [5, "archer", 3]],
+    units: [[1, "archer", 0], [2, "engineer", 0], [3, "archer", 1], [4, "archer", 2], [5, "archer", 3], [6, "lion", NEUTRAL], [7, "gazelle", NEUTRAL]],
     buildings: [[10, "sandstone_wall", 0, 50], [11, "keep", 1], [12, "barracks", 0], [13, "house", NEUTRAL]],
   });
   const ground = { x: 100, y: 200 };
@@ -43,6 +43,10 @@ describe("smart orders", () => {
     expect(order([1], { unit: 4 })?.words[0]).toBe(Command.move);
     expect(order([1], { building: 11 })?.words[0]).toBe(Command.attackBuilding);
     expect(order([1], { building: 13 })?.words[0]).toBe(Command.move);
+  });
+  it("fights lions, which belong to nobody, and leaves gazelles to the hunters", () => {
+    expect(order([1], { unit: 6 })).toMatchObject({ mark: "attack", words: [Command.attackUnit, 6, 0, 0, 0, 1, 1] });
+    expect(order([1], { unit: 7 })?.words[0]).toBe(Command.move);
   });
   it("sends engineers to repair and everyone else onto the wall", () => {
     expect(order([2], { building: 10 })?.words[0]).toBe(Command.repair);

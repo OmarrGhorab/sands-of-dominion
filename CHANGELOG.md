@@ -4,6 +4,9 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Wild animals that matter, an option for every match that is on by default. Gazelles graze in herds and flee, and hunters go after
+  them with javelins. Herds that are hunted too hard never come back. Prides of lions live between the castles, attack whoever comes
+  too close, and come for villagers when they are hungry. There is a bounty on each of them, and a wall keeps them out.
 - Castles are inhabited. Women fetch water and bread and carry it home on their heads, children play around the houses, elders sit
   in front of them, merchants praise their goods, and a drummer and a juggler draw a crowd to the public square and the tavern.
   Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.

@@ -74,6 +74,7 @@ export const en = {
   "mechanic.nights.title": "Nights", "mechanic.nights.info": "Every few days night falls. Nobody sees far in the dark, torches show where you are, and raiders come.",
   "land.title": "Land wins", "land.info": "Whoever holds most of the free villages and towers for {count} days wins.",
   "riches.title": "Gold wins", "riches.info": "Whoever holds {gold} gold for {count} days wins. A team needs as much for each of its rulers.",
+  "mechanic.wildlife.title": "Wild animals", "mechanic.wildlife.info": "Gazelles graze in herds. Leave some alive, or there is nothing left to hunt. Lions guard the land between the castles, and hungry ones come for your people.",
   "claim.ways": "Other ways to win", "claim.land": "Hold {needed} of the free villages and towers for {count} days", "claim.riches": "Hold {needed} gold for {count} days", "claim.soon": "{name}: victory in {time}",
   "standing.place": "Place {place} of {count}", "standing.next": "The weakest falls in {time}", "standing.weakest": "You are the weakest and fall in {time}", "standing.conquests": "Realms broken", "standing.column": "Place",
   "economy.idle": "Not working",
@@ -102,6 +103,7 @@ export const en = {
   "event.foodLow": "Food is running low", "event.foodLow.info": "Lower the rations or build more farms",
   "event.waterLow": "Water is running low", "event.waterLow.info": "Dig a well or build a cistern",
   "event.goldLow": "The treasury is nearly empty", "event.goldLow.info": "Raise taxes or sell goods",
+  "event.lions": "Lions are hunting your people", "event.lionSlain": "A lion is slain: {count} gold",
   "event.raid": "Raid {n} of {limit}", "event.raid.info": "Raiders are riding for the castles",
   "event.disease": "Disease is spreading", "event.disease.info": "A hospital will help",
   "event.villagerLeft": "Villagers are leaving", "event.villagerLeft.info": "Open the People page to see why",
@@ -132,7 +134,7 @@ export const en = {
   "hint.wall": "Close the gaps. Look under Castle, choose a wall and drag a line. Leave room for a gatehouse.",
   "hint.ready": "Your realm is on its feet. Keep people happy, keep the stores full, and watch the horizon.",
 
-  "sound.bell": "[Alarm bell]", "sound.collapse": "[Walls collapse]", "sound.boulder": "[Boulder strikes]", "sound.ignite": "[Fire breaks out]", "sound.catapult": "[Siege engine fires]", "sound.gate": "[Gate moves]", "sound.horn": "[Horn]", "sound.hooves": "[Hooves]", "sound.swordClash": "[Swords clash]",
+  "sound.bell": "[Alarm bell]", "sound.collapse": "[Walls collapse]", "sound.boulder": "[Boulder strikes]", "sound.ignite": "[Fire breaks out]", "sound.catapult": "[Siege engine fires]", "sound.gate": "[Gate moves]", "sound.horn": "[Horn]", "sound.hooves": "[Hooves]", "sound.lion": "[A lion roars]", "sound.swordClash": "[Swords clash]",
   "perf.backend": "Graphics", "perf.fps": "Frames per second", "perf.frame": "Frame time", "perf.draws": "Draw calls", "perf.triangles": "Triangles", "perf.units": "Units drawn", "perf.buildings": "Buildings drawn", "perf.tick": "Tick", "perf.view": "View size", "perf.rules": "Rules, one tick", "perf.memory": "Rules, memory", "perf.latency": "Connection",
 
   "menu.title": "Menu", "menu.paused": "Paused", "menu.resume": "Resume", "menu.save": "Save game", "menu.load": "Load game", "menu.settings": "Settings", "menu.restart": "Start over", "menu.restart.info": "You will lose everything since the last save.", "menu.surrender": "Surrender", "menu.surrender.info": "You lose the match and may keep watching.", "menu.quit": "Leave match", "menu.quit.info": "Anything you haven't saved will be lost.",
