@@ -1,0 +1,108 @@
+/// Two people may rule one realm: the vizier runs the economy and the general commands the army. The world knows realms and
+/// not people, so a host says with every command which office is speaking. Who gives what is in shared/schemas/interface.json.
+namespace sod.sim
+
+/// A command names its realm in the low byte and the office of whoever gives it in the next. 0 is a ruler with both.
+pub fn World.command(mut w: World, who: i32, words: [i32]) -> i32 {
+    let player = who & 255
+    let office = who >> 8
+    if office != OFFICE_BOTH && player < MAX_PLAYERS && words.len() >= 6 {
+        let needed = w.office_for(player, words)
+        if needed != OFFICE_BY_BUILDING && needed != office { return REJECT_OTHER_OFFICE }
+    }
+    w.obey(player, words)
+}
+
+/// The office that gives this command. OFFICE_BY_BUILDING if there is no such building: then the rules know a better answer.
+priv fn World.office_for(w: World, player: i32, words: [i32]) -> i32 {
+    let kind = words[0]
+    let a = words[1]
+    if kind < 0 || ix(kind) >= COMMAND_OFFICE.len() { return OFFICE_BY_BUILDING }
+    let office = COMMAND_OFFICE[ix(kind)]
+    if office != OFFICE_BY_BUILDING { return office }
+    // Soldiers who mend a wall still take their orders from the general.
+    if kind == COMMAND_REPAIR && words[5] > 0 { return OFFICE_GENERAL }
+    let building = match kind {
+        COMMAND_BUILD | COMMAND_BUILD_LINE => a
+        COMMAND_RESEARCH => if a >= 0 && a < TECHNOLOGIES { TECHNOLOGY[ix(a)].at } else { -1 }
+        _ => { let slot = w.find_building(a); if slot < 0 { -1 } else { w.buildings[ix(slot)].kind } }
+    }
+    if building < 0 || building >= BUILDINGS { OFFICE_BY_BUILDING } else { CATEGORY_OFFICE[ix(BUILDING[ix(building)].category)] }
+}
+
+priv fn World.speak(mut w: World, office: i32, kind: i32, a: i32, b: i32, c: i32) -> i32 {
+    let words: [i32; 6] = [kind, a, b, c, 0, 0]
+    w.command(office << 8, words)
+}
+
+/// A realm of one ruler with a hundred of everything.
+priv fn rich() -> World {
+    let config: [i32; 16] = [96, 3, 0, MAPKIND_PLAINS, 2, 100, 1, 0, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
+    let .Some(w) = move World.create(config) else { return rich() }
+    w
+}
+/// Where the realm of player 0 may put this.
+priv fn World.spot(w: World, kind: i32) -> (i32, i32) {
+    for y in 0..w.size { for x in 0..w.size { if w.check_build(0, kind, x, y, 0) == REJECT_OK { return (x, y) } } }
+    (-1, -1)
+}
+
+test "each office builds and runs its own half of the castle" {
+    let w = rich()
+    let (x, y) = w.spot(B_HOUSE)
+    assert w.speak(OFFICE_GENERAL, COMMAND_BUILD, B_HOUSE, x, y) == REJECT_OTHER_OFFICE
+    assert w.building_at(w.tile(x, y)) < 0
+    assert w.speak(OFFICE_VIZIER, COMMAND_BUILD, B_HOUSE, x, y) == REJECT_OK
+    let house = w.building_id(w.building_at(w.tile(x, y)))
+    let (wall_x, wall_y) = w.spot(B_PALISADE)
+    assert w.speak(OFFICE_VIZIER, COMMAND_BUILD, B_PALISADE, wall_x, wall_y) == REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_GENERAL, COMMAND_BUILD, B_PALISADE, wall_x, wall_y) == REJECT_OK
+    assert w.speak(OFFICE_GENERAL, COMMAND_DEMOLISH, house, 0, 0) == REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_VIZIER, COMMAND_DEMOLISH, house, 0, 0) == REJECT_OK
+}
+
+test "taxes are the vizier's, soldiers the general's, and giving up takes both" {
+    let w = rich()
+    assert w.speak(OFFICE_GENERAL, COMMAND_SET_TAX, 4, 0, 0) == REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_VIZIER, COMMAND_SET_TAX, 4, 0, 0) == REJECT_OK && w.players[0].tax == 4
+    let s = w.spawn(U_SPEARMAN, 0, 40 * TILE, 40 * TILE)
+    let march: [i32; 7] = [COMMAND_MOVE, 50 * TILE, 50 * TILE, 0, 0, 1, w.unit_id(s)]
+    assert w.command(OFFICE_VIZIER << 8, march) == REJECT_OTHER_OFFICE
+    assert w.command(OFFICE_GENERAL << 8, march) == REJECT_OK
+    for office in OFFICE_VIZIER..OFFICE_GENERAL + 1 {
+        assert w.speak(office, COMMAND_SURRENDER, 0, 0, 0) == REJECT_OTHER_OFFICE
+        assert w.speak(office, COMMAND_AUTOPILOT, 1, 2, 0) == REJECT_OTHER_OFFICE
+    }
+    assert w.players[0].alive
+    assert w.speak(OFFICE_BOTH, COMMAND_SURRENDER, 0, 0, 0) == REJECT_OK && !w.players[0].alive
+}
+
+test "knowledge belongs to the building that teaches it" {
+    let w = rich()
+    assert w.speak(OFFICE_GENERAL, COMMAND_RESEARCH, T_CROP_ROTATION, 0, 0) == REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_VIZIER, COMMAND_RESEARCH, T_TEMPERED_BLADES, 0, 0) == REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_VIZIER, COMMAND_RESEARCH, T_CROP_ROTATION, 0, 0) == REJECT_NEEDS_BUILDING
+    assert w.speak(OFFICE_GENERAL, COMMAND_RESEARCH, 999, 0, 0) != REJECT_OTHER_OFFICE
+    assert w.speak(OFFICE_GENERAL, COMMAND_DEMOLISH, 12345, 0, 0) == REJECT_NO_SUCH_TARGET
+}
+
+test "two readers of one realm each hear everything once" {
+    let w = rich()
+    let out = Vec.filled<i32>(w.view_bound(), 0)
+    let second = 1 << 8
+    let _ = w.write_view(0, true, mut out)
+    let _ = w.write_view(second, true, mut out)
+    w.tell(EVERYONE, EVENTKIND_VICTORY, 0, 0, 0, 0, 0)
+    w.set_feature(5, FEATURE_TREE, 9)
+    w.tile_changed(5)
+    for _ in 0..2 {
+        // The first reader looks twice and finds nothing new. The second still has all of it to come.
+        let _ = w.write_view(0, false, mut out)
+    }
+    assert out[VIEWHEADER_EVENTS] == 0 && out[VIEWHEADER_TILES] == 0
+    let _ = w.write_view(second, false, mut out)
+    assert out[VIEWHEADER_EVENTS] == 1 && out[VIEWHEADER_TILES] > 0 && out[VIEWHEADER_VIEWER] == 0
+    let _ = w.write_view(second, false, mut out)
+    assert out[VIEWHEADER_EVENTS] == 0
+    assert w.write_view(2 << 8, false, mut out) == 0
+}

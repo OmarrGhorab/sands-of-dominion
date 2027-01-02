@@ -24,6 +24,20 @@ const index = (list, key, what) => {
 };
 const good = (key) => index(goods, key, "good");
 
+// ── Offices ────────────────────────────────────────────────────────────────────────────────────
+const categories = [...new Set(buildings.map((b) => b.category))];
+/** The number of the list that holds `key`. A command or category that nobody was given would silently belong to neither of two partners. */
+const officeOf = (key, what, lists) => {
+  const found = Object.entries(lists).filter(([, list]) => list.includes(key));
+  if (found.length !== 1) throw new Error(`${what} "${key}" has to stand in exactly one list of "offices" in shared/schemas/interface.json, not in ${found.length}`);
+  return found[0][0] === "by_building" ? BY_BUILDING : index(schema.enums.Office, found[0][0], "office");
+};
+const BY_BUILDING = schema.enums.Office.length;
+const { vizier, general, by_building, both } = schema.offices;
+const commandOffices = schema.enums.Command.map((key) => officeOf(key, "the command", { vizier: vizier.commands, general: general.commands, by_building, both }));
+const categoryOffices = categories.map((key) => officeOf(key, "the building category", { vizier: vizier.categories, general: general.categories }));
+for (const key of [...vizier.commands, ...general.commands, ...by_building, ...both]) index(schema.enums.Command, key, "command");
+
 // ── Records ────────────────────────────────────────────────────────────────────────────────────
 function layout(record) {
   let word = 0;
@@ -62,7 +76,7 @@ const none = 255;
 for (const p of [...personalities, ...raids.waves.map((army) => ({ army }))]) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
 
 const buildingRow = (b) => `        BuildingDef {
-            role: .${pascal(b.role)}, category: ${index([...new Set(buildings.map((x) => x.category))], b.category, "category")}
+            role: .${pascal(b.role)}, category: ${index(categories, b.category, "category")}
             w: ${b.size[0]}, h: ${b.size[1]}, hp: ${b.hp}, build_ticks: ${b.build * tps}
             cost: ${u32s(goodsRow(b.cost))}, uses: ${u32s(goodsRow(b.uses))}
             makes: ${u32s([0, 1, 2].map((i) => (b.makes === undefined ? none : [b.makes].flat()[i] === undefined ? none : good([b.makes].flat()[i]))))}
@@ -190,6 +204,11 @@ ${consts("i32", schema.objectives, "GOAL_")}
 ${consts("i32", schema.stores, "STORE_")}
 ${consts("i32", schema.happiness_parts, "HAPPY_")}
 
+/// The office of each command, by its number. OFFICE_BY_BUILDING looks at the building that the command is about.
+pub const OFFICE_BY_BUILDING: i32 = ${BY_BUILDING}
+pub const COMMAND_OFFICE: [i32; ${commandOffices.length}] = ${u32s(commandOffices)}
+pub const CATEGORY_OFFICE: [i32; ${categoryOffices.length}] = ${u32s(categoryOffices)}
+
 ${Object.entries(records).map(([name, r]) => `pub const ${upper(name)}_WORDS: u64 = ${r.words}\n${r.fields.map((f) => `pub const ${upper(name)}_${upper(f.name)}: u64 = ${f.word}`).join("\n")}`).join("\n\n")}
 `;
 
@@ -216,6 +235,9 @@ export const WEATHER = ${JSON.stringify(schema.weather)} as const;
 export const HAPPINESS_PARTS = ${JSON.stringify(schema.happiness_parts)} as const;
 export const OBJECTIVES = ${JSON.stringify(schema.objectives)} as const;
 export const STORES = ${JSON.stringify(schema.stores)} as const;
+/** The office of each command, by its number. OFFICE_BY_BUILDING looks at the building that the command is about. */
+export const OFFICE_BY_BUILDING = ${BY_BUILDING};
+export const COMMAND_OFFICE: readonly number[] = ${JSON.stringify(commandOffices)};
 
 /** Readers for packed records: \`UnitRecord.hp(words, offset)\`. */
 ${Object.entries(records).map(([n, r]) => `export const ${n}Record = {\n  words: ${r.words},\n${r.fields.map(tsField).join("\n")}\n} as const;`).join("\n\n")}
@@ -229,7 +251,7 @@ export type UnitKey = ${units.map((u) => `"${u.key}"`).join(" | ")};
 export type TechnologyKey = ${technologies.map((t) => `"${t.key}"`).join(" | ")};
 export type PersonalityKey = ${personalities.map((p) => `"${p.key}"`).join(" | ")};
 export type DifficultyKey = ${difficulties.map((d) => `"${d.key}"`).join(" | ")};
-export type Category = ${[...new Set(buildings.map((b) => b.category))].map((c) => `"${c}"`).join(" | ")};
+export type Category = ${categories.map((c) => `"${c}"`).join(" | ")};
 export type Role = ${roles.map((r) => `"${r}"`).join(" | ")};
 export type Cost = Partial<Record<GoodKey, number>>;
 
@@ -255,6 +277,8 @@ export const UNITS: readonly UnitDef[] = ${JSON.stringify(strip(units), null, 0)
 export const TECHNOLOGIES: readonly TechnologyDef[] = ${JSON.stringify(strip(technologies))};
 export const PERSONALITIES: readonly PersonalityKey[] = ${JSON.stringify(personalities.map((p) => p.key))};
 export const DIFFICULTIES: readonly DifficultyKey[] = ${JSON.stringify(difficulties.map((d) => d.key))};
+/** Who builds and runs a category when two people share a castle. */
+export const CATEGORY_OFFICE: Readonly<Record<Category, "vizier" | "general">> = ${JSON.stringify(Object.fromEntries(categories.map((key, i) => [key, schema.enums.Office[categoryOffices[i]]])))};
 /** What a nomad realm sends. Waves grow with the difficulty and with the number of people against them. */
 export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: raids.every_days, waves: raids.waves.length })} as const;
 export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
@@ -269,7 +293,7 @@ pub const ABI_VERSION: u32 = ${schema.abi};
 pub const TICKS_PER_SECOND: u32 = ${tps};
 pub const MAX_PLAYERS: usize = ${schema.max_players};
 
-${["Command", "Reject", "EventKind", "MapKind", "Controller"].map((n) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n${schema.enums[n].map((k, i) => `    pub const ${upper(k)}: i32 = ${i};`).join("\n")}\n}`).join("\n\n")}
+${["Command", "Reject", "EventKind", "MapKind", "Controller", "Office"].map((n) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n${schema.enums[n].map((k, i) => `    pub const ${upper(k)}: i32 = ${i};`).join("\n")}\n}`).join("\n\n")}
 
 ${Object.entries(records).map(([n, r]) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n    pub const WORDS: usize = ${r.words};\n${r.fields.map((f) => `    pub const ${upper(f.name)}: usize = ${f.word};`).join("\n")}\n}`).join("\n\n")}
 `;

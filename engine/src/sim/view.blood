@@ -24,7 +24,12 @@ pub fn World.view_bound(w: World) -> u64 {
         + w.cache.happenings.len() * EVENT_WORDS + tiles * TILE_WORDS + tiles / 16 + 1 + ix(MAX_PLAYERS) * PLAYER_WORDS
 }
 
-pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i32]) -> u64 {
+/// Two people may look at one realm. Each of them is a reader, with a number in the second byte of `who`, and hears of
+/// everything once.
+pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32]) -> u64 {
+    let viewer = who & 255
+    let reader = who >> 8
+    if reader < 0 || reader >= READERS { return 0 }
     let spectator = viewer == SPECTATOR
     if !spectator && (viewer < 0 || viewer >= MAX_PLAYERS) { return 0 }
     let allies = if spectator { EVERYONE } else { w.allies(viewer) }
@@ -94,9 +99,9 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         put(mut out, mut o, s.to_y)
         put(mut out, mut o, min(65535, s.from_z) | (min(65535, s.to_z) << 16))
     }
-    let who = if spectator { ix(MAX_PLAYERS) } else { ix(viewer) }
+    let ear = ix(reader * (MAX_PLAYERS + 1) + (if spectator { MAX_PLAYERS } else { viewer }))
     let events: i32 = 0
-    let first = std.num.max(w.cache.heard[who], w.cache.happenings_base)
+    let first = std.num.max(w.cache.heard[ear], w.cache.happenings_base)
     for i in first - w.cache.happenings_base..w.cache.happenings.len() {
         let e = w.cache.happenings[i]
         if !all && e.audience & allies == 0 && e.audience != EVERYONE { continue }
@@ -108,11 +113,11 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         put(mut out, mut o, e.b)
     }
     let tiles: i32 = 0
-    if all_tiles || w.cache.sent[who] < w.cache.changed_base {
+    if all_tiles || w.cache.sent[ear] < w.cache.changed_base {
         for t in 0..w.terrain.len().to_i32() { w.put_tile(mut out, mut o, t) }
         tiles = w.terrain.len().to_i32()
     } else {
-        for i in w.cache.sent[who] - w.cache.changed_base..w.cache.changed.len() { w.put_tile(mut out, mut o, w.cache.changed[i]); tiles += 1 }
+        for i in w.cache.sent[ear] - w.cache.changed_base..w.cache.changed.len() { w.put_tile(mut out, mut o, w.cache.changed[i]); tiles += 1 }
     }
     let fog: i32 = 0
     let word: u32 = 0
@@ -128,8 +133,8 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         w.put_player(mut out, mut o, p, viewer, spectator || w.friends(viewer, p))
     }
     if o.at > out.len() { return 0 }
-    w.cache.heard[who] = w.cache.happenings_base + w.cache.happenings.len()
-    w.cache.sent[who] = w.cache.changed_base + w.cache.changed.len()
+    w.cache.heard[ear] = w.cache.happenings_base + w.cache.happenings.len()
+    w.cache.sent[ear] = w.cache.changed_base + w.cache.changed.len()
     let land = w.claims[ix(WAY_LAND)]
     let riches = w.claims[ix(WAY_RICHES)]
     let team = if viewer < MAX_PLAYERS { w.players[ix(viewer)].team } else { 255 }

@@ -33,7 +33,12 @@ use config::Config;
 use error::{ErrorCode, Failure};
 use hub::{Hub, RoomChange};
 use limits::{Limit, Limiter, network};
-use protocol::{PROTOCOL_VERSION, api::ServerInfo, generated::ABI_VERSION, messages::Room};
+use protocol::{
+    PROTOCOL_VERSION,
+    api::ServerInfo,
+    generated::ABI_VERSION,
+    messages::{MatchPlayer, Room},
+};
 use redis::{AsyncCommands, aio::ConnectionManager};
 use simulation_host::Engine;
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -321,7 +326,7 @@ async fn matchmaking(app: Arc<App>, stop: CancellationToken) {
             continue;
         }
         for setup in app.hub.matchmake() {
-            let players: Vec<_> = setup.info.players.iter().filter_map(|player| player.user).collect();
+            let players: Vec<_> = setup.info.players.iter().flat_map(MatchPlayer::people).collect();
             if let Err(error) = game::launch(&app, setup).await {
                 tracing::error!(error = format!("{error:#}"), "could not start a matchmade game");
                 let message = protocol::messages::ServerMessage::QueueLeft;
