@@ -127,6 +127,10 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
   });
+  it("tells everybody when night falls and ends", () => {
+    expect(newsOf(event(EventKind.nightfall, NEUTRAL), 0, players)).toBe("narrator.nightfall");
+    expect(newsOf(event(EventKind.daybreak, NEUTRAL), 0, players)).toBe("narrator.daybreak");
+  });
   it("announces the weather, and says when it is here", () => {
     const says = (weather: (typeof WEATHER)[number], ticks: number) => newsOf({ ...event(EventKind.weather, NEUTRAL, WEATHER.indexOf(weather)), b: ticks }, 0, players);
     expect(says("sandstorm", 1200)).toBe("narrator.stormComing");

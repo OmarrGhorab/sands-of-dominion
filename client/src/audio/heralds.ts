@@ -13,7 +13,7 @@ const NEWS: Partial<Record<number, SpeechId>> = {
   [EventKind.caravanArrived]: "narrator.caravan", [EventKind.villageCaptured]: "narrator.village", [EventKind.researchDone]: "narrator.research", [EventKind.diplomacyOffer]: "narrator.offer",
 };
 /** And what everybody hears. */
-const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought" };
+const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought", [EventKind.nightfall]: "narrator.nightfall", [EventKind.daybreak]: "narrator.daybreak" };
 /** Weather is announced a day ahead, and some of it again when it is here. */
 const COMING: Partial<Record<WeatherKey, SpeechId>> = { sandstorm: "narrator.stormComing", rain: "narrator.rainComing", drought: "narrator.droughtComing" };
 const HERE: Partial<Record<WeatherKey, SpeechId>> = { sandstorm: "narrator.storm", drought: "narrator.drought" };
