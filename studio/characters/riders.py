@@ -5,6 +5,8 @@ import numpy as np
 from mathutils import Matrix
 
 import animal
+import beasts
+import birds
 import gear
 import motion
 import pose
@@ -30,7 +32,7 @@ class Steed:
 def mounted(w, steed, name, **who):
     """A body with its saddled animal, before it is dressed: what it wears has to fall over the saddle."""
     f = base(name, **who)
-    rig, parts, flesh = getattr(animal, steed.kind)(steed.color, seed=steed.seed, blaze=steed.blaze)
+    rig, parts, flesh = beast(steed)
     f.steed, f.mount = steed, tack.Mount(rig, parts[0], flesh, under([parts[0]]))
     lift = f.mount.top(SADDLE) + 0.075 - (f.crotch - 0.02)
     f.place = Matrix.Translation((0, -SADDLE - f.bone("thigh_l")[1], lift))
@@ -177,7 +179,15 @@ def caravan(w):
 
 RIDERS = ["caravan", "scout", "light_cavalry", "heavy_cavalry", "desert_rider", "lancer", "mounted_archer", "mounted_commander"]
 # Without a rider, as they stand in the stables, the pens and the wild.
-ALONE = {"horse": Steed("bay", seed=7), "camel": Steed("dun", "camel", seed=8), "goat": Steed("dark", "goat", seed=9), "gazelle": Steed("fawn", "gazelle", seed=10)}
+ALONE = {"horse": Steed("bay", seed=7), "camel": Steed("dun", "camel", seed=8), "goat": Steed("dark", "goat", seed=9), "gazelle": Steed("fawn", "gazelle", seed=10),
+         "lion": Steed("male", "lion", seed=11), "lion_b": Steed("female", "lion", seed=12), "dog": Steed("hound", "dog", seed=13), "dog_b": Steed("street", "dog", seed=14),
+         "cow": Steed("brown", "cow", seed=15), "cow_b": Steed("pale", "cow", seed=16), "sheep": Steed("white", "sheep", seed=17), "donkey": Steed("grey", "donkey", seed=18),
+         "hen": Steed("hen", "bird", seed=19), "rooster": Steed("cock", "bird", seed=20), "dove": Steed("dove", "bird", seed=21), "crow": Steed("crow", "bird", seed=22)}
+
+
+def beast(steed):
+    """The animal of a steed: (rig, parts, flesh)."""
+    return getattr(next(m for m in (animal, beasts, birds) if hasattr(m, steed.kind)), steed.kind)(steed.color, seed=steed.seed, blaze=steed.blaze)
 
 
 def build(name):

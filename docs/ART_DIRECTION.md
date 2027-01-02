@@ -59,6 +59,7 @@ soldier recognizable next to a wall without making doors look wrong.
 | Archers, longbowmen, fire archers, crossbowmen | Bow on the left; taller bow; burning arrow; crossbow across the chest |
 | Commander, standard bearer | Gold breastplate and cape; banner over everyone's head |
 | Medic, engineer, infiltrator | Green turban and lamp; apron and hammer; black hood and two knives |
+| Townspeople | No weapon and no grey metal: women with a jar or a bread basket on the head, elders with a staff, merchants in a wide green coat, a drummer with a feather, children half as tall as anybody else |
 | Riders | Each has its own coat of horse: chestnut, bay, black with plates, grey with a long cloth, dun, white; the desert rider has a camel |
 
 ## Movement
@@ -69,6 +70,9 @@ soldier recognizable next to a wall without making doors look wrong.
 - A walk that would look hurried becomes a run.
 - A blow starts with the whole body: hips first, then the trunk, then arm and weapon. It ends in guard, not in a frozen pose.
 - Horses stand, walk, trot and gallop, camels pace, each with its own order of footfalls. Herds lower their heads to graze.
+- People who are not units live by the same clips and by rules of their own, see [0130](decisions/0130-a-castle-that-lives.md). What somebody does
+  has to be readable from above: a seat on the ground, a jar on the head, arms in the air.
+- Small animals are modelled two or three times life size, so that thin legs and feathers survive, and are drawn smaller.
 - The common soldiers come in two looks (`militia` and `militia_b`): another face, other trousers, other headgear. What they
   carry and the shape from afar stay the same, so a kind can still be told at a glance.
 
@@ -115,7 +119,8 @@ flowchart LR
   subgraph Blender, in Python
     body[MakeHuman base mesh] --> roster[roster.py, riders.py: clothes, armor, tack]
     face[face.py: features, skin, hair] --> roster
-    animals[animal.py: horse, camel, goat, gazelle] --> roster
+    animals[animal.py, beasts.py, birds.py: from horse to crow] --> roster
+    town[townsfolk.py: who is not a unit] --> roster
     mocap[CMU recordings] --> clips[clips.py, gait.py]
     roster --> bake[bake.py: one mesh, three levels, three pictures]
     clips --> bake

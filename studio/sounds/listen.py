@@ -15,7 +15,10 @@ WORDS = {
     "boulder": "a boulder crashing into a wall", "collapse": "a building collapsing, rumble", "ignite": "fire igniting with a whoosh", "hooves": "a horse galloping", "march": "soldiers marching, footsteps",
     "neigh": "a horse neighing", "camel": "a camel groaning", "gate": "chains rattling and a heavy wooden gate", "bell": "a large bell ringing", "horn": "a war horn blowing", "cheer": "a crowd cheering",
     "battle": "a battle with shouting and swords", "wind": "wind blowing", "sandstorm": "a strong storm wind howling", "rain": "rain falling", "water": "a river flowing", "market": "a crowd talking at a market",
-    "birds": "birds singing", "fire": "fire crackling", "music": "music playing", "speech": "a person speaking", "silence": "silence", "static": "electronic noise and static",
+    "birds": "birds singing", "fire": "fire crackling",
+    "dog": "a dog barking", "sheep": "sheep and goats bleating", "hen": "hens clucking", "rooster": "a rooster crowing", "cow": "a cow mooing", "donkey": "a donkey braying",
+    "crow": "crows cawing", "wings": "birds flapping their wings", "children": "children laughing and playing", "drum": "a hand drum beating a rhythm",
+    "music": "music playing", "speech": "a person speaking", "silence": "silence", "static": "electronic noise and static",
 }
 
 

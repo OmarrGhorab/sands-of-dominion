@@ -468,7 +468,11 @@ def hair_to_mesh(ob):
 
 
 def bake(folder, out, name, triangles=5200):
+    global SIZE
     start = time.time()
+    # Birds are never more than a few dozen pixels high.
+    bird = name.removesuffix("_b") in clips.BIRDS
+    SIZE = 512 if bird else 1024
     bpy.ops.wm.open_mainfile(filepath=str(folder / f"{name}.blend"))
     for ob in list(bpy.data.objects):
         if ob.type in ("LIGHT", "CAMERA") or ob.name == "floor":
@@ -477,7 +481,7 @@ def bake(folder, out, name, triangles=5200):
     rigs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     for ob in bpy.data.objects:
         ob.hide_render = False
-    mount = next((r for r in rigs if "scapula_l" in r.data.bones), None)
+    mount = next((r for r in rigs if "Root" not in r.data.bones), None)
     person = next((r for r in rigs if r is not mount), None)
     if person:
         if mount:
@@ -505,7 +509,7 @@ def bake(folder, out, name, triangles=5200):
             verts, faces = seen(verts, faces, skeleton.head("thigh_l")[2])
         light = to_object(f"light{prefix}", verts, faces)
         skull = motion.Skeleton(rig).head("head")
-        thin(light, triangles if not prefix else 4200, lambda co: np.exp(-(np.linalg.norm(co - skull, axis=1) / 0.25) ** 2))
+        thin(light, triangles if not prefix else 1500 if bird else 4200, lambda co: np.exp(-(np.linalg.norm(co - skull, axis=1) / 0.25) ** 2))
         pairs.append((light, soft)); clouds.append(cloud); cuts.append(46)
         for kind, count in (("held", 520), ("tool", 200), ("shield", 260), (None, 120)):
             part = [o for o in objects if (o.get("gear") == kind and o in hard) or (kind is None and o.name.startswith("rein"))]
