@@ -24,6 +24,8 @@ export class Atmosphere {
   /** 1 for the ground to show green, less in a dry season. */
   readonly lushness = uniform(1);
   readonly wetness = uniform(0);
+  /** 1 while flying sand hides everything nobody is near to. */
+  readonly dust = uniform(0);
   /** 1 while the map is photographed from above: no clouds, haze or fog of war, and no overlay on the ground. */
   readonly aloft = uniform(0);
   /** The camera's axes, for everything that turns to face it. */
@@ -113,7 +115,12 @@ export class Atmosphere {
     const memory = mix(vec3(ink), color, 0.8).mul(vec3(0.76, 0.75, 0.7));
     const unknown = mix(vec3(ink), color, 0.7).mul(vec3(0.57, 0.57, 0.53));
     const known = mix(unknown, memory, smoothstep(0.06, 0.44, sight));
-    return mix(known, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
+    // In a storm that blinds people, sand drives over whatever they can't see.
+    const drift = positionWorld.xz.mul(0.02).sub(vec2(this.time.mul(0.2), this.time.mul(0.09)));
+    const swirl = this.layer(drift, Layer.cloud).rg.dot(vec2(0.55, 0.45));
+    const sand = this.haze.mul(swirl.mul(0.55).add(0.42));
+    const buried = mix(known, sand, this.dust.mul(swirl.mul(0.5).add(0.5))) as unknown as Node<"vec3">;
+    return mix(buried, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
   }
 
   dispose(): void {

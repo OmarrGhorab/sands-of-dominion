@@ -10,7 +10,11 @@ export const ar: Record<MessageKey, Message> = {
   seconds: { zero: "فورًا", one: "ثانية واحدة", two: "ثانيتان", few: "{count} ثوانٍ", many: "{count} ثانية", other: "{count} ثانية" },
 
   "season.spring": "الربيع", "season.summer": "الصيف", "season.autumn": "الخريف", "season.winter": "الشتاء",
-  "weather.clear": "صحو", "weather.rain": "مطر", "weather.sandstorm": "عاصفة رملية", "weather.drought": "جفاف",
+  "weather.clear": "صحو", "weather.rain": "مطر", "weather.sandstorm": "عاصفة رملية", "weather.drought": "جفاف", "weather.soon": "{name} بعد {time}", "weather.left": "{name}، بقي {time}",
+  "weather.rain.info": "لا تشتعل نار، وتنطفئ البيوت المحترقة. يبقى الزيت باردًا، وتصل السهام المشتعلة سهامًا عادية. ويزيد عطاء الحقول والآبار.",
+  "weather.sandstorm.info": "لا يبلغ النظر سوى {percent}٪ من مداه، حتى من فوق الأبراج. تقصر السهام وتطيش. ويبقى الجيش خفيًّا حتى يقف أمام السور.",
+  "weather.drought.info": "تعطي الحقول والآبار {percent}٪ فقط ما لم تسقها قناة. يشرب الناس ضعف ما اعتادوا، ويرفع التجار سعر الطعام والماء، وتنتشر النار بسرعة.",
+  "mechanic.weather.title": "الطقس سلاح", "mechanic.weather.info": "تخفي العواصف الرملية الجيوش، ويطفئ المطر النار، ويُفرغ الجفاف المخازن. ويصل الإنذار إلى الجميع قبلها بيوم.",
   "time.title": "الوقت", "time.day": "اليوم {day}، {season}", "time.played": "مدة اللعب", "time.weather": "الطقس",
   "speed.label": "سرعة اللعب", "speed.pause": "إيقاف الوقت", "speed.resume": "متابعة الوقت", "speed.times": "السرعة ×{speed}",
 
@@ -104,6 +108,9 @@ export const ar: Record<MessageKey, Message> = {
   "event.offer": "وصل مبعوث", "event.offer.info": "افتح الدبلوماسية للرد عليه", "event.relation": "تغيّرت العلاقات", "event.defeated": "سقطت مملكة {name}", "event.broken": "سقطت مملكة {name} على يد {other}", "event.struck": "كانت مملكة {name} الأضعف فسقطت", "event.reckoning": "التصفية غدًا", "event.reckoning.info": "ستسقط أضعف مملكة", "event.season": "حلّ {name}",
   "event.land": "{name}: معظم الأرض، والنصر بعد {time}", "event.land.over": "لم يعد أحد يسيطر على معظم الأرض", "event.riches": "{name}: ذهب يكفي، والنصر بعد {time}", "event.riches.over": "لم يعد لدى أحد ذهب يكفي للفوز",
   "event.drought": "جفاف", "event.drought.info": "يقلّ عطاء الآبار والمزارع حتى يهطل المطر",
+  "event.weather.sandstorm.soon": "لن يرى أحد من يسير فيها. اجمع جيشك أو أغلق البوابات", "event.weather.sandstorm.now": "لا أحد يرى أبعد من بضع خطوات",
+  "event.weather.rain.soon": "سيطفئ كل نار، نارك ونارهم", "event.weather.rain.now": "لا تشتعل نار حتى يتوقف",
+  "event.weather.drought.soon": "املأ المخازن ماءً وطعامًا، وأوصل القنوات إلى الحقول", "event.weather.drought.now": "الحقول الجافة قليلة العطاء، والخشب الجاف سريع الاحتراق",
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",
   "reject.limit": "لديك أقصى عدد مسموح به.", "reject.fertile": "يحتاج إلى تربة خصبة.", "reject.shore": "يحتاج إلى شاطئ.", "reject.resource": "لا شيء يُجمع في الجوار.", "reject.population": "لا أحد من الأهالي متاح للتجنيد.", "reject.equipment": "مخزن السلاح ينقصه العتاد.", "reject.queue": "قائمة التدريب ممتلئة.",

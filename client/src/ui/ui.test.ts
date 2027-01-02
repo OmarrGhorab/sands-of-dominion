@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Controller } from "../generated/interface";
+import { Controller, Mechanic } from "../generated/interface";
 import { TIERS } from "../generated/progression";
 import { ORDER_PICTURES } from "./components/Art";
 import { placeNear } from "./components/overlay";
@@ -57,8 +57,8 @@ describe("world setup", () => {
     for (const word of seedWords("واحة")) expect(word | 0).toBe(word);
   });
   it("writes the config words the engine expects", () => {
-    const words = configWords({ ...defaultSetup(), seed: "7", fog: false, team: 2, opponents: [{ personality: 3, difficulty: 5, team: 1 }] });
-    expect(words).toEqual([128, 7, 0, 1, 2, 100, 1, 0, Controller.human, 2, 0, 2, Controller.computer, 1, 3, 5]);
+    const words = configWords({ ...defaultSetup(), seed: "7", fog: false, mechanics: Mechanic.weather, team: 2, opponents: [{ personality: 3, difficulty: 5, team: 1 }] });
+    expect(words).toEqual([128, 7, 0, 1, 2, 100, 1, Mechanic.weather, Controller.human, 2, 0, 2, Controller.computer, 1, 3, 5]);
   });
 });
 describe("keyboard and placement helpers", () => {

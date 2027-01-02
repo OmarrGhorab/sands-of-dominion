@@ -142,6 +142,9 @@ pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32])
         if land.open { w.land_needed() } else { 0 }, w.land_held(team), land.team, land.until
         if riches.open { w.riches_needed(team) } else { 0 }, w.riches_held(team), riches.team, riches.until, w.options]
     for i in 0..25 { out[i] = head[i] }
+    let sky = w.forecast()
+    out[VIEWHEADER_WEATHER_NEXT] = sky.0
+    out[VIEWHEADER_WEATHER_AT] = sky.1
     o.at
 }
 
@@ -184,7 +187,7 @@ priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i
     put(mut out, mut o, w.score(p))
     for g in 0..GOODS { put(mut out, mut o, if open { w.stock(p, g) } else { 0 }) }
     for g in 0..GOODS { put(mut out, mut o, if open { w.income[ix(p * GOODS + g)] } else { 0 }) }
-    for g in 0..GOODS { put(mut out, mut o, if open { GOOD_PRICE[ix(g)] * w.price[ix(g)] / 100 } else { 0 }) }
+    for g in 0..GOODS { put(mut out, mut o, if open { w.price_of(g) } else { 0 }) }
     for s in 0..4i32 { put(mut out, mut o, if open { w.capacity(p, s) } else { 0 }) }
     let values: [i32; 7] = [q.population, q.housing, q.unemployed, q.jobs, q.army, q.upkeep, q.happiness]
     for v in values { put(mut out, mut o, if open { v } else { 0 }) }
@@ -271,6 +274,7 @@ pub fn World.checksum(w: World) -> u64 {
     for v in w.visible { h = mix(h, v.to_u64()) }
     for f in w.amount { h = mix(h, f.to_u64()) }
     for c in w.claims { if c.open { h = mix(h, (c.until.to_u64() << 32) | c.team.to_u64()) } }
+    if w.plays(MODE_WEATHER) { h = mix(h, (w.weather_until.to_u64() << 32) | w.weather_next.to_u64()) }
     h
 }
 

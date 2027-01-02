@@ -1,9 +1,10 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
+import { hasMechanic } from "../game/mechanics";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
 import { UNITS } from "../generated/data";
-import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
+import { PlayerRecord, Relation, TICKS_PER_SECOND, ViewHeaderRecord } from "../generated/interface";
 import { Aerial } from "./aerial";
 import { Ambience } from "./ambience";
 import { Atmosphere, SUN } from "./atmosphere";
@@ -164,7 +165,11 @@ class GameRenderer implements World {
     }
     layers.projectiles.apply(view, arrival);
     layers.air.setFog(view, first);
-    layers.weather.set(ViewHeaderRecord.season(words, 0), ViewHeaderRecord.weather(words, 0));
+    const due = ViewHeaderRecord.weatherAt(words, 0);
+    layers.weather.set(
+      ViewHeaderRecord.season(words, 0), ViewHeaderRecord.weather(words, 0), hasMechanic(ViewHeaderRecord.options(words, 0), "weather"),
+      due ? { weather: ViewHeaderRecord.weatherNext(words, 0), seconds: (due - view.tick) / TICKS_PER_SECOND } : undefined,
+    );
     layers.markers.viewer = view.viewer;
     let team = -1;
     const allies = new Set<number>();

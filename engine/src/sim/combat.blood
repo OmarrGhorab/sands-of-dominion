@@ -472,7 +472,7 @@ priv fn World.hearten(mut w: World, slot: i32) {
         let b = w.find_building(w.players[ix(u.owner)].keep)
         if b >= 0 && w.buildings[ix(b)].distance(u.x, u.y) < 6 * TILE { w.units[s].hp = min(def.hp, u.hp + GROUND_KEEP_HEAL + def.hp / 100) }
     }
-    if u.burning > 0 {
+    if u.burning > 0 && w.no_flame() { w.units[s].burning = 0 } else if u.burning > 0 {
         w.units[s].burning -= 1
         w.hurt_unit(slot, 4, DamageKind.Fire, NEUTRAL, -1, false)
         if !w.units[s].live { return }
@@ -626,7 +626,8 @@ pub fn World.step_shots(mut w: World) {
 }
 
 priv fn World.land(mut w: World, shot: Shot) {
-    let kind = kind_from(shot.damage_kind)
+    // Wet, a burning arrow is an arrow, and hot oil is only hot.
+    let kind = if kind_from(shot.damage_kind) == DamageKind.Fire && w.no_flame() { DamageKind.Pierce } else { kind_from(shot.damage_kind) }
     let shooter = w.find_unit(shot.shooter)
     if shot.kind == PROJECTILEKIND_BOULDER || shot.kind == PROJECTILEKIND_OIL || shot.kind == PROJECTILEKIND_FIRE_ARROW { w.tell_near(EVENTKIND_IMPACT, shot.owner, shot.kind, shot.to_x, shot.to_y, 0) }
     let t = w.tile_of(shot.to_x, shot.to_y)
@@ -677,7 +678,7 @@ pub fn World.splash_units(mut w: World, x: i32, y: i32, radius: i32, damage: i32
 pub const OIL_HOT: i32 = 20
 
 /// Oil stations heat a cauldron while somebody tends the fire.
-pub fn World.heat_oil(mut w: World, slot: i32) { if w.buildings[ix(slot)].present > 0 && w.buildings[ix(slot)].input < OIL_HOT { w.buildings[ix(slot)].input += 1 } }
+pub fn World.heat_oil(mut w: World, slot: i32) { if !w.no_flame() && w.buildings[ix(slot)].present > 0 && w.buildings[ix(slot)].input < OIL_HOT { w.buildings[ix(slot)].input += 1 } }
 
 pub fn World.pour_oil(mut w: World, player: i32, slot: i32) -> i32 {
     let b = w.buildings[ix(slot)]

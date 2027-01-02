@@ -5,9 +5,10 @@ namespace sod.sim
 priv const LEAST_SIGHT: i32 = 4
 
 /// How far eyes that reach `tiles` on a clear day see now. `high` is for the lookouts of a building, who stand above the
-/// dust of an ordinary storm.
+/// dust of an ordinary storm. Where weather decides battles, the dust swallows them too.
 pub fn World.eyes(w: World, tiles: i32, high: bool) -> i32 {
-    if w.weather == WEATHER_SANDSTORM && !high { max(LEAST_SIGHT, tiles * 7 / 10) } else { tiles }
+    if w.weather != WEATHER_SANDSTORM { return tiles }
+    if w.plays(MODE_WEATHER) { max(LEAST_SIGHT, tiles * STORM_SIGHT_PERCENT / 100) } else if high { tiles } else { max(LEAST_SIGHT, tiles * 7 / 10) }
 }
 
 /// Rain puts out whatever burns in the open.

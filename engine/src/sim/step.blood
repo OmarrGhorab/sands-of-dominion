@@ -22,7 +22,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
     let players = MAX_PLAYERS.to_u64()
     let w = World {
         version: SAVE_VERSION, tick: 0, rng: Rng.new(seed), size, map, no_fog: config[6] != 0, editing: config[7] & MODE_EDIT != 0
-        options: config[7], weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
+        options: config[7], weather: WEATHER_CLEAR, weather_until: DAY * 2, weather_next: WEATHER_CLEAR, season: SEASON_SPRING, winner: 255, next_shot: 0
         reckoning: 0, siege: config[7] & (MODE_SIEGE | MODE_CHALLENGE) != 0, challenge
         claims: [Claim { open: false, team: 255, until: 0 }, Claim { open: false, team: 255, until: 0 }], outposts: []
         players: [], minds: [], goals: [], posts: [], ward: []

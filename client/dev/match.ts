@@ -3,7 +3,7 @@ import type { GameLink } from "../src/game/contract";
 import { View } from "../src/game/view";
 import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
 import {
-  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
 import { ALL_MECHANICS } from "../src/game/mechanics";
 import { FULL } from "../src/input/model";
@@ -53,6 +53,8 @@ export class FixtureMatch implements GameLink, MatchClock {
   readonly #tiles: number[][] = [];
   #events: Event[] = [];
   #claims: readonly number[] = [0, 0, NEUTRAL, 0, 0, 0, NEUTRAL, 0];
+  #weather = 0;
+  #coming: readonly [weather: number, tick: number] = [0, 0];
   readonly #players: number[][];
   readonly #timer: number;
 
@@ -87,6 +89,13 @@ export class FixtureMatch implements GameLink, MatchClock {
   finish(team: number): void { this.#winner = team; this.#publish(); }
   /** Opens land and gold as ways to win: needed, held, the team about to win and the tick at which it does, for each. */
   claim(words: readonly number[]): void { this.#claims = words; this.#publish(); }
+  /** Weather that decides battles: the one of now, and the one that follows in so many seconds. 0 seconds: nothing is known. */
+  turn(weather: number, next = 0, seconds = 0): void {
+    this.#weather = weather;
+    this.#coming = [next, seconds && this.#tick + seconds * TICKS_PER_SECOND];
+    this.raise(EventKind.weather, 0, 0, seconds ? next : weather, seconds * TICKS_PER_SECOND, NEUTRAL);
+    this.#publish();
+  }
   /** The player's stores shrink. */
   spend(good: GoodKey, amount: number): void { this.#players[ME]![3 + GOODS.findIndex((one) => one.key === good)]! -= amount; this.#publish(); }
   /** The player's realm falls. */
@@ -272,14 +281,14 @@ export class FixtureMatch implements GameLink, MatchClock {
       fog[(y * SIZE + x) >> 4]! |= seen << (((y * SIZE + x) & 15) * 2);
     }
     const words = [
-      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), 0, this.#winner, this.reckoning ? RECKONING_TICK : 0, ...this.#claims, ALL_MECHANICS,
+      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), this.#weather, this.#winner, this.reckoning ? RECKONING_TICK : 0, ...this.#claims, ALL_MECHANICS, ...this.#coming,
       ...this.#units.flatMap((u) => [u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, 0, share(u.hp) | (share(u.morale) << 8) | (share(u.stamina) << 16) | (u.level << 24)]),
       ...this.#buildings.flatMap((b) => [b.id, b.kind | (b.owner << 8) | (b.rotation << 16) | (b.flags << 24), b.x | (b.y << 16), share(b.hp) | (share(b.progress) << 8) | (b.workers << 16) | (share(b.fire) << 24), b.stock | (b.good << 16) | (share(b.work) << 24)]),
       ...this.#events.flatMap((e) => [this.#tick, e.kind | (e.player << 8) | (e.a << 16), e.x, e.y, e.b]),
       ...tiles.flat(), ...fog, ...this.#players.flat(),
     ];
     this.#events = [];
-    const sizes = [[ViewHeaderRecord.words, 25], [UnitRecord.words, 6], [BuildingRecord.words, 5], [EventRecord.words, 5], [TileRecord.words, 2], [PlayerRecord.words, this.#players[0]!.length]];
+    const sizes = [[ViewHeaderRecord.words, 27], [UnitRecord.words, 6], [BuildingRecord.words, 5], [EventRecord.words, 5], [TileRecord.words, 2], [PlayerRecord.words, this.#players[0]!.length]];
     if (sizes.some(([expected, used]) => expected !== used)) throw new Error("The fixture no longer matches the view records");
     const view = new View(Int32Array.from(words));
     for (const listener of this.#listeners) listener(view);

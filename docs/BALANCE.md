@@ -11,6 +11,7 @@ tables on any machine.
 | Does a higher difficulty win? | `balance.mjs ladder 2 45` | 6 minutes |
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
+| Does a rule that can be switched on favor somebody? | `balance.mjs duel 4 60 --with weather` | 12 minutes |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 | Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |
@@ -44,6 +45,21 @@ Rules of 2027-01-02, hard lords unless a row says otherwise. Cells read won, ope
 
 Before this round of work 43 of 60 were decided, the Merchant won 28 % and the Regent 75 %, and on maps that should have been
 even the first seat won 36 of 50.
+
+### With weather that decides battles
+
+The same duels in four worlds, without and with the mechanic `weather`:
+
+|  | decided | falcon | architect | merchant | scorpion | iron_regent | sand_queen |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| without | 79 of 120 | 44 % | 61 % | 39 % | 39 % | 69 % | 49 % |
+| with | 84 of 120 | 36 % | 64 % | 36 % | 45 % | 68 % | 51 % |
+
+Each temper plays 40 of these matches, so a difference below 10 points says nothing. Weather crowns nobody
+and keeps nobody from deciding a match. People have not played it against each other yet, which is why ranked matches go without.
+
+One of the four worlds, a desert, favors the first seat with and without weather (18 to 2 and 21 to 1). Another desert doesn't
+(7 to 10), so it is that one map and not the land.
 
 ### Difficulties
 

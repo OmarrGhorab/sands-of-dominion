@@ -11,6 +11,7 @@ const { units } = await json("data/units.json");
 const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
+const weather = await json("data/weather.json");
 const progression = await json("data/progression.json");
 const challenge = await json("data/challenge.json");
 const lordCastles = await json("data/castles.json");
@@ -74,6 +75,9 @@ const perTile = schema.units_per_tile;
 const unitMask = (list = []) => list.reduce((mask, key) => mask | (1n << BigInt(index(units, key, "unit"))), 0n);
 const bool = (v) => (v ? "true" : "false");
 const none = 255;
+const ticks = (days) => Math.round(days * balance.seconds_per_day) * tps;
+const spells = schema.weather.map((key) => weather.spells[key]);
+for (const { days } of spells) if (days[0] <= weather.warning_days) throw new Error("a spell of weather must outlast its warning");
 for (const p of [...personalities, ...raids.waves.map((army) => ({ army }))]) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
 
 const buildingRow = (b) => `        BuildingDef {
@@ -234,6 +238,14 @@ ${consts("i32", challenge.duties, "DUTY_")}
 
 // Balance
 ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
+
+// Weather
+pub const WEATHER_WARNING: i32 = ${ticks(weather.warning_days)}
+/// The shortest and the longest spell of each weather, in ticks.
+pub const WEATHER_SPELL: [[i32; 2]; ${spells.length}] = ${u32s(spells.map(({ days }) => u32s(days.map(ticks))))}
+/// Percent in each season.
+pub const WEATHER_CHANCE: [[i32; 4]; ${spells.length}] = ${u32s(spells.map(({ chance = [0, 0, 0, 0] }) => u32s(chance)))}
+${Object.entries(weather.effects).map(([k, v]) => `pub const ${upper(k)}: i32 = ${v}`).join("\n")}
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
@@ -338,6 +350,8 @@ export const CATEGORY_OFFICE: Readonly<Record<Category, "vizier" | "general">> =
 export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: raids.every_days, waves: raids.waves.length })} as const;
 export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
 export const BALANCE = ${JSON.stringify(balance)} as const;
+/** What weather does in matches where it decides battles. */
+export const WEATHER_EFFECTS = ${JSON.stringify({ warning_seconds: ticks(weather.warning_days) / tps, ...weather.effects })} as const;
 
 export type LandKey = ${lands.map((l) => `"${l.key}"`).join(" | ")};
 export type DutyKey = ${challenge.duties.map((d) => `"${d}"`).join(" | ")};

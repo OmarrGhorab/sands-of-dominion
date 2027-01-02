@@ -30,7 +30,8 @@ looks like people and not like tokens.
 ## Light
 
 One low, warm sun from the north-west, a cool sky as fill, and soft cloud shadows. Shadows are long enough to read a crowd.
-Weather changes the haze, not the palette. Values are in `client/src/renderer/atmosphere.ts`.
+Weather changes the haze, not the palette. Where weather decides battles, its light, haze and wind begin to turn half a minute
+before it comes, and in a sandstorm driving sand covers all land that nobody sees. Values are in `client/src/renderer/weather.ts`.
 
 ## Type
 

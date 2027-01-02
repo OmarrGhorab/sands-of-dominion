@@ -38,6 +38,8 @@ export class Fixture {
   readonly units: Soul[] = [];
   readonly buildings: House[] = [];
   weather = 0;
+  /** The mode word, the weather to come and the tick it comes at. */
+  sky: [options: number, next: number, at: number] = [0, 0, 0];
   season = 0;
   shots: Shot[] = [];
   private events: number[][] = [];
@@ -73,7 +75,7 @@ export class Fixture {
       ViewHeaderRecord.words + this.units.length * UnitRecord.words + this.buildings.length * BuildingRecord.words + shots.length * ProjectileRecord.words
       + this.events.length * EventRecord.words + tiles.length * TileRecord.words + fog + 2 * PlayerRecord.words,
     );
-    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0]);
+    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...this.sky]);
     let at: number = ViewHeaderRecord.words;
     const put = (...record: number[]) => { words.set(record, at); at += record.length; };
     for (const u of this.units) {

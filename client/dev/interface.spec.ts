@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
-import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
+import { BUILDINGS, GOODS, PERSONALITIES, UNITS, WEATHER_EFFECTS } from "../src/generated/data";
+import { Command, EventKind, NEUTRAL, Way, WEATHER } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
@@ -346,6 +346,34 @@ test("says who is about to win by land or by gold", async ({ page, open, text })
   const rivals = page.locator(".sod-results tbody tr:not(.is-me)");
   for (const rival of await rivals.all()) await expect(rival.locator("td").filter({ hasText: /^–$/ })).toHaveCount(5);
   await expect(page.locator(".sod-results .is-me")).toContainText("64");
+});
+
+test("warns of weather that decides battles, and explains it", async ({ page, open, text }) => {
+  await open("screen=hud&skirmish");
+  const turn = (...words: [weather: number, next?: number, seconds?: number]) => page.evaluate((all) => window.workbench.match.turn(...all), words);
+  const [clear, storm, drought] = (["clear", "sandstorm", "drought"] as const).map((key) => WEATHER.indexOf(key)) as [number, number, number];
+  const sky = page.locator(".sod-sky"), news = page.locator(".sod-toasts");
+  await expect(sky).toHaveCount(0);
+  await turn(clear, storm, 45);
+  const name = text.t("weather.sandstorm");
+  await expect(news).toContainText(text.t("weather.soon", { name, time: text.duration(45) }));
+  await expect(news).toContainText(text.t("event.weather.sandstorm.soon"));
+  await expect(sky).toContainText(name);
+  await expect(sky).not.toHaveClass(/is-here/);
+  await sky.hover();
+  await expect(page.getByRole("tooltip")).toContainText(text.t("weather.sandstorm.info", { percent: WEATHER_EFFECTS.storm_sight_percent }));
+  // Away from everything that explains itself under the pointer.
+  await page.mouse.move(640, 600);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  expect((await audit(page)).violations).toEqual([]);
+  await turn(storm);
+  await expect(news).toContainText(text.t("event.weather.sandstorm.now"));
+  await expect(sky).toHaveClass(/is-here/);
+  expect((await audit(page)).violations).toEqual([]);
+  await turn(drought, clear, 30);
+  await expect(sky).toContainText(text.t("weather.drought"));
+  await turn(clear);
+  await expect(sky).toHaveCount(0);
 });
 
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {

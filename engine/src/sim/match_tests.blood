@@ -25,7 +25,7 @@ priv fn World.ask_unit(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, 
     let words: [i32; 7] = [kind, a, b, c, d, 1, w.unit_id(unit)]
     w.command(p, words)
 }
-priv fn World.run(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+pub fn World.run(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
 priv fn at(tile: i32) -> i32 { tile * TILE + TILE / 2 }
 priv fn World.alive(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
 

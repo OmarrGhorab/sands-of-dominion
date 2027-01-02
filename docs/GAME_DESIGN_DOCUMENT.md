@@ -39,7 +39,7 @@ goods around it; what lies between the castles is what differs.
 
 - 21 goods, 56 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
 - Chains are short enough to see: wheat, windmill, bakery, granary. Iron, blacksmith, armory, barracks.
-- One day lasts 60 seconds at normal speed, a season eight days. Droughts and sandstorms change what is wise.
+- One day lasts 60 seconds at normal speed, a season eight days. The sky changes what is wise, see [Weather](#weather).
 - The market buys and sells everything. Each trade moves the price 4 percent and the price drifts back, so trading
   rescues a castle but does not replace a quarry.
 
@@ -55,6 +55,20 @@ and material resistance, can burn, and leaves a gap where it falls.
 off arrows, and only engines hurt stone quickly. A galloping horse is hard to hit, which is how riders arrive at all. What each
 kind is worth for its price is in [BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more.
 Morale ends most fights: beaten soldiers run home before they die, and commanders hold them together.
+
+## Weather
+
+A switch in the setup of a match, on by default outside of ranked play. Everybody hears a day ahead what comes and sees the sky
+turn, and the time left stands beside the map.
+
+| Weather | What it does | Who it helps |
+|---|---|---|
+| Sandstorm | Everybody sees two fifths as far | Whoever marches now. Towers can't shoot what they can't see |
+| Rain | Puts out fires, people included, and lets nothing new catch. Oil stays cold, wells and fields give more | Whoever is burning |
+| Drought | People drink twice as much, dry fields and wells give a quarter, food and water cost more, fire spreads | Whoever besieges a castle without a canal and full stores |
+
+Spring brings rain and some storms, summer drought and storms, autumn storms and rain, winter mostly rain. Clever lords march
+with a storm and store water before a drought.
 
 ## Lords
 

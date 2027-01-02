@@ -371,7 +371,54 @@ def alliance(w):
     return dict(turn=-8, pitch=24)
 
 
-ENTRIES = {made.__name__: made for made in (hourglass, campaign, online, maps, load, save, settings, credits, controls, restart, surrender, crown, trophy, eye, history, graphics, sound, accessibility, bag, heart, stamina, chat, alliance)}
+def rain(w):
+    """A heavy cloud and the drops under it."""
+    grey = rough("cloud", (0.36, 0.42, 0.5), (0.16, 0.2, 0.27), 2.4, 0.03)
+    for x, z, r in ((-0.44, 0.3, 0.25), (-0.16, 0.48, 0.34), (0.2, 0.42, 0.29), (0.47, 0.28, 0.23), (0, 0.24, 0.3), (-0.26, 0.22, 0.22), (0.26, 0.2, 0.22)):
+        ball((x, 0.1 * math.sin(x * 9), z), r, grey, 40)
+    water = fabric.plain("water", (0.05, 0.42, 0.85), 0.06)
+    drop = [(0, -0.13), (0.055, -0.115), (0.085, -0.07), (0.08, -0.02), (0.045, 0.07), (0.014, 0.16), (0, 0.2)]
+    for x, z in ((-0.4, -0.2), (-0.12, -0.36), (0.16, -0.18), (0.42, -0.36), (-0.3, -0.62), (0.06, -0.7)):
+        put([turned("drop", drop, water)], (x, -0.1, z), (0, 14, 0), 1.25)
+    return dict(turn=-10, pitch=8)
+
+
+def sandstorm(w):
+    """A column of whirling sand that widens towards the sky."""
+    sand = rough("sand", (0.86, 0.52, 0.2), (0.5, 0.26, 0.08), 9, 0.02)
+    path, thick = [], []
+    for t in np.linspace(0, 1, 220):
+        a = t * math.tau * 5.2
+        out = 0.05 + 0.62 * t ** 1.35
+        path.append((math.cos(a) * out + 0.16 * math.sin(t * 4.2), math.sin(a) * out, -0.75 + 1.4 * t))
+        thick.append(max(0.012, (0.045 + 0.075 * t) * min(1, (1 - t) * 9)))
+    finish(gear.sweep("whirl", path, thick, 14), sand, 0)
+    for k in range(14):
+        a = k * 2.4
+        ball((math.cos(a) * (0.24 + 0.02 * k), math.sin(a) * 0.3, -0.78 + 0.03 * (k % 4)), 0.045 + 0.012 * (k % 3), sand, 14)
+    return dict(turn=-10, pitch=14)
+
+
+def drought(w):
+    """The sun over ground that has come apart."""
+    gold = gilt(0.05)
+    ball((0, 0, 0.42), 0.34, gold, 48)
+    for k in range(12):
+        a = math.tau * k / 12
+        long = 0.72 if k % 2 == 0 else 0.6
+        side = (math.cos(a + math.pi / 2) * 0.075, math.sin(a + math.pi / 2) * 0.075)
+        foot = (math.cos(a) * 0.42, math.sin(a) * 0.42)
+        slab("ray", [(foot[0] - side[0], foot[1] - side[1] + 0.42), (foot[0] + side[0], foot[1] + side[1] + 0.42), (math.cos(a) * long, math.sin(a) * long + 0.42)], 0.07, gold, 0.012)
+    clay = rough("clay", (0.5, 0.27, 0.12), (0.3, 0.15, 0.06), 6, 0.03)
+    # Plates of mud with wide gaps between them, curled up a little on their own.
+    plates = [[(-0.95, -0.2), (-0.62, -0.46), (-0.38, -0.3), (-0.46, 0.02), (-0.8, 0.1)], [(-0.3, -0.34), (0.02, -0.5), (0.26, -0.32), (0.16, -0.02), (-0.34, -0.0)],
+              [(0.34, -0.36), (0.66, -0.44), (0.96, -0.16), (0.78, 0.1), (0.26, 0.02)], [(-0.74, 0.18), (-0.42, 0.1), (-0.1, 0.1), (-0.16, 0.42), (-0.52, 0.46)], [(-0.02, 0.1), (0.2, 0.08), (0.7, 0.2), (0.5, 0.46), (-0.08, 0.42)]]
+    for i, plate in enumerate(plates):
+        put([slab("plate", plate, 0.13, clay, 0.03)], (0, 0, -0.5 + 0.03 * (i % 2)), (-90 + 5 * (i % 3) - 5, 4 * (i % 3) - 4, 0))
+    return dict(turn=-8, pitch=18)
+
+
+ENTRIES = {made.__name__: made for made in (hourglass, campaign, online, maps, load, save, settings, credits, controls, restart, surrender, crown, trophy, eye, history, graphics, sound, accessibility, bag, heart, stamina, chat, alliance, rain, sandstorm, drought)}
 
 
 if __name__ == "__main__":

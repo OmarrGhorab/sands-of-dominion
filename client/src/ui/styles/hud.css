@@ -28,6 +28,10 @@
 .sod-day { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.7em; font-weight: 700; color: var(--sod-text); }
 .sod-day .sod-icon { inline-size: 1em; block-size: 1em; color: var(--sod-text-second); }
 .sod-day b { margin-inline-start: auto; color: var(--sod-action); }
+/* What the sky will do sits right under the day: dim while it is only on its way. */
+.sod-sky { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.7em; font-weight: 700; color: var(--sod-text); border-block-start: 1px solid var(--sod-line); }
+.sod-sky .sod-picture { inline-size: 1.8em; block-size: 1.8em; margin-block: -0.2em; }
+.sod-sky.is-here { color: var(--sod-low); background: var(--sod-background); border-inline-start: 0.25em solid var(--sod-low); padding-inline-start: 0.45em; }
 .sod-beacons { position: absolute; inset: 0; }
 .sod-beacon { --sod-mark: var(--sod-danger); --sod-icon-cut: var(--sod-mark); position: absolute; display: grid; place-items: center; inline-size: 2.8em; block-size: 2.8em; translate: -50% -50%; pointer-events: auto; color: #fff; background: var(--sod-mark); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 1em var(--sod-mark); }
 .sod-beacon[hidden] { display: none; }
