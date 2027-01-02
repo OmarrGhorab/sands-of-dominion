@@ -32,7 +32,7 @@ export function UnitArt({ kind }: { kind: number }): JSX.Element {
 
 export const ORDER_PICTURES = [
   "attackMove", "patrol", "guard", "hold", "stop", "retreat", ...(Object.keys(Formation) as (keyof typeof Formation)[]),
-  "openGate", "closeGate", "pourOil", "pauseWork", "resumeWork", "rally", "upgrade", "repair", "demolish",
+  "openGate", "closeGate", "pourOil", "pauseWork", "resumeWork", "rally", "upgrade", "repair", "demolish", "dig", "collapse", "light",
   "trade", "diplomacy", "research", "military",
 ] as const;
 

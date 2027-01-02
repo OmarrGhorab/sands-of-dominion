@@ -15,6 +15,7 @@ export const SYSTEM_ICONS = {
   fire: flame(24, 25, 1.6),
   warning: solid("M24 3L46 43H2Z") + cut("M24 17V29", 4.4) + holeDisc(24, 36, 2.6),
   alarm: solid("M24 5C33 9 33 20 37 33H11C15 20 15 9 24 5Z") + solid("M8 35H40V39H8Z") + disc(24, 42, 3.4) + softLine("M7 12C3 17 3 24 5 29M41 12C45 17 45 24 43 29", 3),
+  tunnel: solid("M3 44V24A21 21 0 0 1 45 24V44Z") + hole("M13 44V27A11 11 0 0 1 35 27V44Z"),
   info: disc(24, 24, 20) + holeDisc(24, 14, 3.2) + cut("M24 22V36", 5.4),
   coin: coin(24, 24, 19),
   saveFile: soft("M6 30H14V40H34V30H42V46H6Z") + line("M24 4V28", 5) + solid("M12 20H36L24 34Z"),

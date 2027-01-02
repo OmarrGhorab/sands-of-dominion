@@ -19,10 +19,10 @@ from things import block
 MODELS = Path(__file__).parents[2] / "client/public/models"
 TILE = 2.0
 # What is drawn across the land tile by tile, and has a model for the sides without a neighbour.
-RUNS = ("palisade", "sandstone_wall", "reinforced_wall", "trench", "barricade", "irrigation_canal", "aqueduct")
+RUNS = ("palisade", "sandstone_wall", "reinforced_wall", "trench", "barricade", "irrigation_canal", "aqueduct", "pitch_ditch")
 CORES = {"sandstone_wall": "stone", "reinforced_wall": "stone_dark"}
 # What lies so low that it has to be looked into. The trench is also drawn deeper than it is.
-FLAT = ("trench", "irrigation_canal")
+FLAT = ("trench", "irrigation_canal", "pitch_ditch", "spikes")
 
 
 def masonry(name, light, dark, row, rough=0.9):
@@ -44,7 +44,7 @@ def rough(name, light, dark, scale, deep, stretch=(1, 1, 1), shine=0.95):
     return m.done(m.blend(m.ramp(grain, 0.35, 0.65), dark, light), shine, 0.0, m.bump(grain, 0.9, deep))
 
 
-def dress(row):
+def dress(row, metal):
     """The models carry only the names of their materials. These are the ones of the world, in the light of a studio."""
     plank = fabric.wood
     made = {
@@ -54,7 +54,7 @@ def dress(row):
         "thatch": lambda n: rough(n, (0.5, 0.3, 0.09), (0.18, 0.095, 0.028), 9, 0.08, (1, 1, 0.15)), "wheat": lambda n: rough(n, (0.72, 0.42, 0.075), (0.4, 0.2, 0.03), 7, 0.02),
         "tile": lambda n: masonry(n, (0.025, 0.23, 0.28), (0.014, 0.13, 0.175), row * 0.7, 0.35), "foliage": lambda n: rough(n, (0.17, 0.27, 0.035), (0.04, 0.085, 0.012), 5, 0.15),
         "dirt": lambda n: rough(n, (0.27, 0.15, 0.065), (0.15, 0.08, 0.035), 3, 0.1), "water": lambda n: fabric.plain(n, (0.01, 0.2, 0.24), 0.08),
-        "metal": lambda n: fabric.steel(n, (0.3, 0.3, 0.32), 0.35, 0.3), "brass": lambda n: fabric.brass(n), "glow": lambda n: fabric.glow(n, (1, 0.35, 0.05), 3),
+        "metal": metal, "brass": lambda n: fabric.brass(n), "glow": lambda n: fabric.glow(n, (1, 0.35, 0.05), 3),
         "cloth": lambda n: rough(n, (0.62, 0.45, 0.26), (0.42, 0.28, 0.14), 3, 0.03), "team": lambda n: rough(n, (0.45, 0.02, 0.014), (0.26, 0.01, 0.008), 3, 0.03),
         "leather": lambda n: fabric.leather(n, (0.15, 0.07, 0.03)), "hide": lambda n: fabric.leather(n, (0.22, 0.115, 0.05)),
     }
@@ -134,6 +134,13 @@ def crop(wide, count=7000, seed=4):
 
 
 def build(name):
+    if name == "postern":
+        # Nobody would know it from a wall, were it not open and between two pieces of one.
+        for x, piece in ((-1, "sandstone_wall"), (0, name), (1, "sandstone_wall")):
+            stand(piece, (x, 0))
+            for side in (90, -90) + ((180,) if x < 0 else (0,) if x > 0 else ()):
+                stand(f"{piece}_edge", (x, 0), side)
+        return
     if name not in RUNS:
         stand(name)
         # The world plants these itself, tile by tile.
@@ -170,7 +177,9 @@ if __name__ == "__main__":
         for ob in solid:
             part(ob, rng)
             unwrap(ob)
-        dress(max(max(ob.dimensions) for ob in solid) / 20)
+        # In the world the same surface is the shine of pitch.
+        metal = (lambda n: fabric.plain(n, (0.006, 0.005, 0.004), 0.16)) if name == "pitch_ditch" else lambda n: fabric.steel(n, (0.3, 0.3, 0.32), 0.35, 0.3)
+        dress(max(max(ob.dimensions) for ob in solid) / 20, metal)
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         sun.data.energy, sun.data.color, sun.data.angle = 4, (1, 0.88, 0.7), 0.03
         sun.rotation_euler = (math.radians(50), 0, math.radians(-8))

@@ -313,7 +313,7 @@ export type PersonalityKey = ${personalities.map((p) => `"${p.key}"`).join(" | "
 export type DifficultyKey = ${difficulties.map((d) => `"${d.key}"`).join(" | ")};
 export type Category = ${categories.map((c) => `"${c}"`).join(" | ")};
 export type Role = ${roles.map((r) => `"${r}"`).join(" | ")};
-export type Mechanic = ${Object.keys(schema.mechanics).map((k) => `"${k}"`).join(" | ") || "never"};
+export type MechanicKey = ${Object.keys(schema.mechanics).map((k) => `"${k}"`).join(" | ") || "never"};
 export type Cost = Partial<Record<GoodKey, number>>;
 
 export interface GoodDef { key: GoodKey; store: string; price: number; food?: boolean }
@@ -323,7 +323,7 @@ export interface BuildingDef {
   makes?: GoodKey | GoodKey[]; uses?: Cost; batch?: number; seconds?: number; stores?: string; capacity?: number;
   housing?: number; happiness?: number; limit?: number; fertile?: boolean; shore?: boolean; trains?: UnitKey[];
   /** Only in matches with this mechanic. Then whom it trains only with one. */
-  needs?: Mechanic; trains_with?: Partial<Record<Mechanic, UnitKey[]>>;
+  needs?: MechanicKey; trains_with?: Partial<Record<MechanicKey, UnitKey[]>>;
 }
 export interface UnitDef {
   key: UnitKey; class: ${classes.map((c) => `"${c}"`).join(" | ")}; hp: number; armor: number; damage: number; damage_kind: string;

@@ -89,6 +89,12 @@ export class FixtureMatch implements GameLink, MatchClock {
   claim(words: readonly number[]): void { this.#claims = words; this.#publish(); }
   /** The player's stores shrink. */
   spend(good: GoodKey, amount: number): void { this.#players[ME]![3 + GOODS.findIndex((one) => one.key === good)]! -= amount; this.#publish(); }
+  /** Something that is not there from the start. Shares are in percent, as everywhere here. */
+  put(key: BuildingKey, x: number, y: number, more: Partial<Building> = {}): number {
+    const made = Object.assign(this.#place(buildingKind(key), more.owner ?? ME, x, y), more);
+    this.#publish();
+    return made.id;
+  }
   /** The player's realm falls. */
   fall(place: number): void {
     const me = this.#players[ME]!;
@@ -139,9 +145,10 @@ export class FixtureMatch implements GameLink, MatchClock {
         for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) if (await this.checkBuild(a, x1, y, 0) === Reject.ok) this.#place(a, ME, x1, y, 0, 0);
         return Reject.ok;
       }
-      case Command.demolish: if (own) this.#buildings.splice(this.#buildings.indexOf(own), 1); break;
+      case Command.demolish: case Command.collapse: if (own) this.#buildings.splice(this.#buildings.indexOf(own), 1); break;
       case Command.repair: if (own) own.hp = 100; break;
       case Command.toggleGate: if (own) own.flags ^= BuildingFlag.gateOpen; break;
+      case Command.light: if (own) own.fire = 100; break;
       case Command.upgrade: if (own) own.flags |= BuildingFlag.upgraded; break;
       case Command.setPaused: if (own) own.flags = b ? own.flags | BuildingFlag.paused : own.flags & ~BuildingFlag.paused; break;
       case Command.setProduct: if (own) own.good = b; break;

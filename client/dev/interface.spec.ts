@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
+import { BuildingFlag, Command, EventKind, NEUTRAL, UNITS_PER_TILE, Way } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
@@ -232,6 +232,36 @@ test("recruits, sets taxes and closes the gate", async ({ page, open, text }) =>
   const words = await sent(page);
   expect(words.map((one) => one[0])).toEqual([Command.recruit, Command.recruit, Command.setTax, Command.toggleGate]);
   expect(words[2]![1]).toBe(4);
+});
+
+test("digs under a wall and brings it down, sets pitch on fire and shuts a hidden gate", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const [wall, tunnel, gate] = await page.evaluate((open) => {
+    const { match } = window.workbench;
+    match.put("pitch_ditch", 40, 66);
+    // It leads 13 tiles to the east.
+    return [match.put("sandstone_wall", 52, 64, { owner: 1 }), match.put("tunnel", 39, 63, { stock: (128 + 13) | ((128 + 1) << 8), good: 1, work: 100 }), match.put("postern", 48, 64, { flags: open })];
+  }, BuildingFlag.gateOpen);
+  const engineer = await unitAt(page, UNITS.findIndex((def) => def.key === "engineer"));
+  await page.mouse.click(engineer.x, engineer.y);
+  await expect.poll(() => page.locator(".sod-command-row .sod-order").evaluateAll((all) => all.filter((one) => (one as HTMLImageElement).naturalWidth > 0).length)).toBe(15);
+  await button(page, text.t("action.dig")).click();
+  await expect(page.locator(".sod-banner")).toContainText(text.t("target.wall"));
+  const spot = await page.evaluate((units) => { window.workbench.stage.camera.moveTo(52.5 * units, 64.5 * units); return window.workbench.stage.place(52.5 * units, 64.5 * units); }, UNITS_PER_TILE);
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page.locator(".sod-banner")).toHaveCount(0);
+  expect((await sent(page)).at(-1)!.slice(0, 2)).toEqual([Command.dig, wall]);
+  await select(page, "tunnel");
+  await expect(page.locator(".sod-details")).toContainText(text.t("tunnel.ready"));
+  await button(page, text.t("tunnel.collapse")).click();
+  await select(page, "pitch_ditch");
+  await button(page, text.t("building.light")).click();
+  await expect(page.locator(".sod-details")).toContainText(text.t("building.burning"));
+  await expect(button(page, text.t("building.light"))).toHaveCount(0);
+  await select(page, "postern");
+  await button(page, text.t("building.closeGate")).click();
+  await expect(button(page, text.t("building.openGate"))).toBeVisible();
+  expect((await sent(page)).slice(1).map((words) => words.slice(0, 2))).toEqual([[Command.collapse, tunnel], [Command.light, expect.any(Number)], [Command.toggleGate, gate]]);
 });
 
 test("opens every section by key and trades", async ({ page, open, text }) => {

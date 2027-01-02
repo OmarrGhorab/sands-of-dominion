@@ -1,5 +1,5 @@
 import { Color } from "three/webgpu";
-import { BUILDINGS, type BuildingKey } from "../generated/data";
+import { BUILDINGS, type BuildingKey, type Role } from "../generated/data";
 import { BuildingFlag, BuildingRecord, Fog, NEUTRAL } from "../generated/interface";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
@@ -34,8 +34,10 @@ const RUBBLE_SECONDS = 60;
 const FULL = 255;
 const SMOKING = new Set<BuildingKey>(["bakery", "blacksmith", "armor_workshop", "weapon_workshop", "tavern", "siege_workshop"]);
 /** Buildings whose fire anchors are lamps and braziers, lit without anything burning down. Ovens and forges burn while they work. */
-const LIT = new Set<BuildingKey>(["shrine", "treasury", "military_academy", "barracks"]);
+const LIT = new Set<BuildingKey>(["shrine", "treasury", "military_academy", "barracks", "tunnel"]);
 const SPINNING = new Set<BuildingKey>(["windmill"]);
+/** Burned out or used up, they leave nothing to fall down. */
+const FLAT = new Set<Role>(["pitch", "spikes"]);
 
 const working = (site: Site): boolean => site.workers > 0 && !(site.flags & (BuildingFlag.paused | BuildingFlag.noInput));
 /** Where a point of the model is in the world. */
@@ -74,8 +76,10 @@ export class Buildings {
       const id = BuildingRecord.id(words, at);
       let site = this.sites.get(id);
       const hp = BuildingRecord.hp(words, at);
+      const kind = BuildingRecord.kind(words, at);
+      // What passed for a wall turns out to be a hidden gate.
+      if (site && site.kind !== kind) { this.occupy(site, false); site = undefined; }
       if (!site) {
-        const kind = BuildingRecord.kind(words, at);
         const rotation = BuildingRecord.rotation(words, at);
         const [w, h] = footprint(kind, rotation);
         const x = BuildingRecord.x(words, at);
@@ -108,7 +112,7 @@ export class Buildings {
       this.occupy(site, false);
       moved = true;
       // A site nobody watches just disappears from memory; one in sight comes down.
-      if (!first && view.fogAt(site.y * view.size + site.x) === Fog.visible) this.collapse(site);
+      if (!first && !FLAT.has(BUILDINGS[site.kind]!.role) && view.fogAt(site.y * view.size + site.x) === Fog.visible) this.collapse(site);
     }
     this.dirty ||= moved;
     return moved;

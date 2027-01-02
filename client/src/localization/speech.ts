@@ -127,6 +127,8 @@ export const SPEECH = {
   "narrator.drought": say("The rains have failed. Spare the water.", "انقطع المطر. اقتصدوا في الماء."),
   "narrator.claim": say("A rival is close to winning. Stop them!", "خصم على وشك الفوز. أوقفوه!"),
   "narrator.claimOurs": say("Victory is near. Hold what we have.", "النصر قريب. حافظوا على ما لدينا."),
+  "narrator.tunnelHeard": say("Listen! They are digging under our walls.", "اسمعوا! إنهم يحفرون تحت أسوارنا."),
+  "narrator.tunnelReady": say("The tunnel is ready. Give the word.", "النفق جاهز. ننتظر أمرك."),
   "narrator.victory": say("Victory! The sands are yours.", "النصر! الرمال لك."),
   "narrator.defeat": say("Your keep has fallen. The desert remembers those who rise again.", "سقط حصنك. الصحراء تتذكّر من ينهض من جديد."),
   "narrator.lost": say("The day is lost. But your keep still stands, and there will be another.", "ضاع هذا اليوم. لكن حصنك ما زال قائمًا، وسيأتي يوم آخر."),

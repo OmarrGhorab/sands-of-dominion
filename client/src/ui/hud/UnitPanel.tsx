@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { UNITS } from "../../generated/data";
 import { Command, Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
-import { FULL, isHolding, type UnitInfo } from "../../input/model";
+import { canDig, FULL, isHolding, type UnitInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
 import { Icon, IconButton, OrderArt, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
 import type { IconName } from "../icons";
@@ -11,7 +11,7 @@ import { Row } from "./Stores";
 import { useHud } from "./context";
 
 const FORMATIONS: readonly (keyof typeof Formation)[] = ["line", "column", "square", "wedge", "shieldWall", "loose", "defensive"];
-const ORDERS = ["attackMove", "patrol", "guard", "hold", "stop", "regroup", "retreat"] as const satisfies readonly Action[];
+const ORDERS = ["attackMove", "patrol", "guard", "dig", "hold", "stop", "regroup", "retreat"] as const satisfies readonly Action[];
 const average = (units: readonly UnitInfo[], of: (unit: UnitInfo) => number): number => units.reduce((sum, unit) => sum + of(unit), 0) / units.length;
 
 /** Selected units of one kind: click keeps only them, Shift-click removes them. */
@@ -67,7 +67,7 @@ export function UnitPanel(): JSX.Element | null {
       {own && model.may(Command.move) && (
         <div class="sod-commands">
           <div class="sod-command-row" role="group" aria-label={text.t("units.orders")}>
-            {ORDERS.map((action) => <IconButton key={action} icon={<OrderArt order={action === "regroup" ? "rally" : action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}
+            {ORDERS.filter((action) => action !== "dig" || canDig(model)).map((action) => <IconButton key={action} icon={<OrderArt order={action === "regroup" ? "rally" : action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}
               toggle={action !== "stop" && action !== "regroup" && action !== "retreat"} active={aimed === action || (action === "hold" && units.every(isHolding))} />)}
           </div>
           <div class="sod-command-row" role="group" aria-label={text.t("units.formation")}>

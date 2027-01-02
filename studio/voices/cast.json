@@ -28,5 +28,5 @@
     "triumph": "victorious and contemptuous"
   },
   "quiet": { "shadow.attack": "a tense whisper", "shadow.select": "whispering", "shadow.move": "whispering", "archer.attack": "a sharp, urgent command", "villager.select": "friendly", "villager.move": "friendly and willing" },
-  "alarms": ["narrator.underAttack", "narrator.wallBreached", "narrator.fire", "narrator.raid", "narrator.claim"]
+  "alarms": ["narrator.underAttack", "narrator.wallBreached", "narrator.fire", "narrator.raid", "narrator.claim", "narrator.tunnelHeard"]
 }

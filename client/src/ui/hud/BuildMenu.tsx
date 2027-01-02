@@ -17,8 +17,9 @@ export const categoriesOf = ({ office: { value: office } }: MatchModel): BuildCa
 };
 export const categoryIcon = (category: BuildCategory): IconName => `category.${category}`;
 
-/** The keep is placed by the map, so it is never offered. */
-const offered = (category: BuildCategory): number[] => BUILDINGS.flatMap((def, kind) => (def.category === category && def.role !== "keep" ? [kind] : []));
+/** The keep is placed by the map, and a tunnel is an order to engineers. */
+const offered = (category: BuildCategory, model: MatchModel): number[] =>
+  BUILDINGS.flatMap((def, kind) => (def.category === category && def.role !== "keep" && def.role !== "tunnel" && (!def.needs || model.plays(def.needs)) ? [kind] : []));
 
 export function BuildingFacts({ def }: { def: BuildingDef }): JSX.Element {
   const { localization: text } = useHud();
@@ -55,7 +56,7 @@ function Card({ kind, me, full }: { kind: number; me: PlayerInfo; full: boolean 
 export function Build({ me }: { me: PlayerInfo }): JSX.Element {
   const { model, buildCategory, localization: text } = useHud();
   const built = new Map<number, number>();
-  const kinds = offered(buildCategory.value);
+  const kinds = offered(buildCategory.value, model);
   for (const { kind } of model.buildings((_, owner) => owner === me.id)) built.set(kind, (built.get(kind) ?? 0) + 1);
   return (
     <Tabs label={text.t("build.label")} tabs={categoriesOf(model).map((category) => ({ id: category, label: text.t(`category.${category}`), icon: categoryIcon(category) }))} value={buildCategory.value} onChange={(category) => { buildCategory.value = category; }}>

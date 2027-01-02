@@ -125,6 +125,11 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
   });
+  it("warns of digging whoever hears it, and not whoever digs", () => {
+    expect(newsOf(event(EventKind.tunnelHeard, 1), 0, players)).toBe("narrator.tunnelHeard");
+    expect(newsOf(event(EventKind.tunnelHeard, 0), 0, players)).toBeUndefined();
+    expect(newsOf(event(EventKind.tunnelReady, 0), 0, players)).toBe("narrator.tunnelReady");
+  });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");
     expect(newsOf(event(EventKind.playerDefeated, 0, 1), 0, players)).toBe("scorpion.triumph");

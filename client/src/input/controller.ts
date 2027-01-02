@@ -5,12 +5,12 @@ import { Command, Formation } from "../generated/interface";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
 import { edgePush, exitOf, type Point } from "./edges";
-import { middlemost, type MatchModel } from "./model";
+import { canDig, middlemost, type MatchModel } from "./model";
 import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
 
 /** An order that waits for a click on the map. */
-export type Target = { order: "attackMove" | "patrol" | "guard" } | { order: "rally"; building: number };
+export type Target = { order: "attackMove" | "patrol" | "guard" | "dig" } | { order: "rally"; building: number };
 interface Pinch { distance: number; angle: number; x: number; y: number }
 export interface ScreenRect { left: number; top: number; right: number; bottom: number }
 
@@ -282,8 +282,9 @@ export class InputController {
     if (target.order === "rally") this.#give(pick, commands.setRally(target.building, pick.x, pick.y), "move");
     else if (target.order === "attackMove") this.#give(pick, commands.attackMove(units, pick.x, pick.y, this.formation.peek(), flags), "attack");
     else if (target.order === "patrol") this.#give(pick, commands.patrol(units, pick.x, pick.y, this.formation.peek(), flags), "move");
-    else if (pick.building !== undefined) this.#give(pick, commands.guard(units, pick.building, flags), "move");
-    else return; // Guarding needs a building: keep waiting for one.
+    else if (pick.building === undefined) return; // The others need a building: keep waiting for one.
+    else if (target.order === "dig") this.#give(pick, commands.dig(units, pick.building), "attack");
+    else this.#give(pick, commands.guard(units, pick.building, flags), "move");
     if (!queue) this.target.value = undefined;
   }
 
@@ -353,6 +354,7 @@ export class InputController {
       case "zoomIn": return renderer.camera.zoomBy(1.2);
       case "zoomOut": return renderer.camera.zoomBy(1 / 1.2);
       case "attackMove": case "patrol": case "guard": if (selected) this.aim({ order: action }); return;
+      case "dig": if (canDig(model)) this.aim({ order: action }); return;
       case "hold": case "stop": case "retreat": return this.command(action);
       case "regroup": return this.regroup();
       case "rotateBuilding": return placement.rotate();

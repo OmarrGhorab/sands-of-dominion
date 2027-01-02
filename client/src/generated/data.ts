@@ -8,7 +8,7 @@ export type PersonalityKey = "falcon" | "architect" | "merchant" | "scorpion" | 
 export type DifficultyKey = "beginner" | "easy" | "normal" | "hard" | "expert" | "legendary";
 export type Category = "castle" | "industry" | "farming" | "town" | "military" | "siege";
 export type Role = "wall" | "stairs" | "gate" | "tower" | "trench" | "oil" | "gather" | "store" | "workshop" | "trade" | "market" | "treasury" | "farm" | "canal" | "house" | "water" | "comfort" | "hospital" | "school" | "embassy" | "keep" | "barracks" | "stable" | "training" | "academy" | "siege_workshop" | "pitch" | "spikes" | "postern" | "tunnel";
-export type Mechanic = "tunnels";
+export type MechanicKey = "tunnels";
 export type Cost = Partial<Record<GoodKey, number>>;
 
 export interface GoodDef { key: GoodKey; store: string; price: number; food?: boolean }
@@ -18,7 +18,7 @@ export interface BuildingDef {
   makes?: GoodKey | GoodKey[]; uses?: Cost; batch?: number; seconds?: number; stores?: string; capacity?: number;
   housing?: number; happiness?: number; limit?: number; fertile?: boolean; shore?: boolean; trains?: UnitKey[];
   /** Only in matches with this mechanic. Then whom it trains only with one. */
-  needs?: Mechanic; trains_with?: Partial<Record<Mechanic, UnitKey[]>>;
+  needs?: MechanicKey; trains_with?: Partial<Record<MechanicKey, UnitKey[]>>;
 }
 export interface UnitDef {
   key: UnitKey; class: "civilian" | "infantry" | "ranged" | "cavalry" | "support" | "siege"; hp: number; armor: number; damage: number; damage_kind: string;

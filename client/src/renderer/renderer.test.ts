@@ -134,6 +134,14 @@ test("walls open towards everything that is not wall, tower or gate", () => {
   }
 });
 
+test("a ditch of pitch opens towards everything but pitch, and a hidden gate is part of the wall", () => {
+  const [wall, postern, pitch, trench] = ["sandstone_wall", "postern", "pitch_ditch", "trench"].map(kindOf) as [number, number, number, number];
+  const between = (kind: number, a: number, b: number): number => openSides(kind, 0, 0, (x, y) => (y ? undefined : x === 1 ? a : b));
+  expect(between(pitch, pitch, trench)).toBe(0b1110);
+  expect(between(wall, postern, wall)).toBe(0b1010);
+  expect(between(postern, wall, wall)).toBe(0b1010);
+});
+
 test("rotations and facings turn models the way the map is read", () => {
   const front = (yaw: number) => { const v = new Vector3(0, 0, 1).applyMatrix4(new Matrix4().makeRotationY(yaw)); return [Math.round(v.x) + 0, Math.round(v.z) + 0]; };
   expect([0, 1, 2, 3].map((r) => front(yawOfRotation(r)))).toEqual([[0, 1], [-1, 0], [0, -1], [1, 0]]);

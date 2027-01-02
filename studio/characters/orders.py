@@ -21,7 +21,7 @@ import gear
 import look
 import roster
 from cloth import finish
-from things import arc, arrow, book, cauldron, gateway, gauntlet, gilt, hammer, masonry, pickaxe, purse, put, rubble, saif, scroll, slab, standard, tower, trowel
+from things import adit, arc, arrow, book, cauldron, gateway, gauntlet, gilt, hammer, heap, masonry, pickaxe, purse, put, rubble, saif, scroll, slab, standard, torch, tower, trowel
 
 FIGURES = Path(__file__).parents[2] / "client/public/figures"
 
@@ -234,6 +234,26 @@ def demolish(w):
     return dict(turn=-16, pitch=14)
 
 
+def dig(w):
+    adit(w)
+    heap([(-0.74, 0.36, 0.34, 0.66), (0.74, 0.36, 0.34, 0.62), (0, 0.95, 0.74, 1.2), (-0.62, -0.26, 0.24, 0.2)])
+    put(pickaxe(w), (0.62, -0.3, 0.86), (0, 14, 0), 1.0)
+    return dict(turn=-16, pitch=16)
+
+
+def collapse(w):
+    put(tower(w), (0.06, 0.1, -0.1), (0, 19, 0), 1.02)
+    heap([(-0.3, 0.2, 0.52, 0.2), (0.4, 0.16, 0.56, 0.28), (0.02, -0.34, 0.5, 0.18)])
+    rubble([(0.62, -0.42, 0.95), (-0.52, -0.34, 0.85), (0.16, -0.62, 0.8), (0.86, -0.02, 0.8)])
+    arrow([(-0.66, -0.3, 1.42), (-0.66, -0.3, 0.92)], 0.27, (0.62, 0.44), gilt())
+    return dict(turn=-18, pitch=16)
+
+
+def set_alight(w):
+    put(torch(w), (0, 0, 0), (0, 14, 0))
+    return dict(turn=-12, pitch=10)
+
+
 def trade(w):
     purse(w)
     return dict(turn=-8, pitch=24)
@@ -259,7 +279,7 @@ def military(w):
 SCENES = {"attackMove": attack_move, "patrol": patrol, "guard": guard, "hold": hold, "stop": stop, "retreat": retreat,
           "line": line, "column": column, "square": square, "wedge": wedge, "shieldWall": shield_wall, "loose": loose, "defensive": defensive,
           "openGate": open_gate, "closeGate": close_gate, "pourOil": pour_oil, "pauseWork": pause_work, "resumeWork": resume_work, "rally": rally,
-          "upgrade": upgrade, "repair": repair, "demolish": demolish, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military}
+          "upgrade": upgrade, "repair": repair, "demolish": demolish, "dig": dig, "collapse": collapse, "light": set_alight, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military}
 
 
 def light(middle, reach):
