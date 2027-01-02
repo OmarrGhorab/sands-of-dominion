@@ -9,6 +9,7 @@ export default defineConfig({
   // Browsers without a GPU draw on the processor, and a few frames a second still have to pass.
   expect: { timeout: 20_000 },
   workers: 2,
-  use: { baseURL: `http://localhost:${port}`, viewport: { width: 1280, height: 720 }, trace: "retain-on-failure", launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } },
+  // Each test has its own storage, and would fetch the whole game to play without a network.
+  use: { serviceWorkers: "block", baseURL: `http://localhost:${port}`, viewport: { width: 1280, height: 720 }, trace: "retain-on-failure", launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } },
   webServer: { command: `npx vite preview --port ${port} --strictPort`, port, reuseExistingServer: !process.env.CI, stdout: "ignore" },
 });

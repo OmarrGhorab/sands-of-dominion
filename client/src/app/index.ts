@@ -9,6 +9,7 @@ import type { MatchInfo } from "../network/online/messages";
 import { Online } from "../network/online/online";
 import { createWorldRenderer, type World } from "../renderer";
 import { SaveStore, type SaveEntry } from "../saves/store";
+import { keepGame } from "../offline";
 import { LocalMatch } from "../simulation/local";
 import type { Recording, Start } from "../simulation/protocol";
 import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
@@ -220,7 +221,10 @@ export class App {
   #show(world: World, link: GameLink, options: Omit<HudOptions, "link" | "renderer" | keyof Services>): void {
     const stop = this.#draw(world, link);
     const hud = createHud(this.#interface, { ...this.#services, ...options, link, renderer: world });
+    // What this match itself needs comes first.
+    const loaded = setInterval(() => { if (!world.loading) { clearInterval(loaded); keepGame(); } }, 1000);
     this.#leave = () => {
+      clearInterval(loaded);
       stop();
       hud.dispose();
       link.close();
