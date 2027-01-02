@@ -4,6 +4,7 @@ import { Controller } from "../generated/interface";
 import { ORDER_PICTURES } from "./components/Art";
 import { placeNear } from "./components/overlay";
 import { rove } from "./components/roving";
+import { ICONS, PICTURES } from "./icons";
 import { configWords, defaultSetup, seedWords } from "./screens/skirmish";
 import { SettingsStore } from "./settings";
 
@@ -23,9 +24,19 @@ describe("settings", () => {
     expect(new SettingsStore(memory({ "sod.settings": "{oops" })).value.preset).toBe("explorer");
   });
 });
-describe("pictures of orders", () => {
-  it("are all there, and none is left over", () => {
-    expect(readdirSync(new URL("../../public/orders", import.meta.url)).sort()).toEqual(ORDER_PICTURES.map((name) => `${name}.webp`).sort());
+describe("pictures", () => {
+  const files = (folder: string): string[] => readdirSync(new URL(`../../public/${folder}`, import.meta.url)).map((file) => `${folder}/${file.replace(".webp", "")}`).sort();
+  const shown = [...new Set(Object.values(PICTURES))];
+  it("of orders are all there, and none is left over", () => {
+    expect(files("orders")).toEqual(ORDER_PICTURES.map((name) => `orders/${name}`).sort());
+  });
+  it("of buildings, goods and the menu are all there, and none is left over", () => {
+    for (const folder of ["buildings", "goods"]) expect(files(folder)).toEqual(shown.filter((path) => path.startsWith(`${folder}/`)).sort());
+    expect(files("menu")).toEqual([...shown.filter((path) => path.startsWith("menu/")), "menu/view"].sort());
+    for (const folder of ["orders", "units"]) expect(files(folder)).toEqual(expect.arrayContaining(shown.filter((path) => path.startsWith(`${folder}/`))));
+  });
+  it("never share a name with a sign", () => {
+    expect(Object.keys(PICTURES).filter((name) => name in ICONS)).toEqual([]);
   });
 });
 describe("world setup", () => {

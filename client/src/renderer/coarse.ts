@@ -2,9 +2,7 @@ import { BufferAttribute } from "three/webgpu";
 import { STRIDE, type Model } from "./model";
 import { materialId } from "./palette";
 
-/** From this zoom on, seen from higher up, buildings and plants are drawn with the coarse models. */
-export const COARSE_ZOOM = 0.45;
-/** Positions this close, in metres, become one. At `COARSE_ZOOM` that is two or three pixels, and fewer from higher up. */
+/** Positions this close, in metres, become one. At a zoom of 0.45 that is two or three pixels, and fewer from higher up. */
 const CELL = 0.3;
 /** Every second leaf goes, and the others grow by this much to cover for it. */
 const LEAF = 1.38;

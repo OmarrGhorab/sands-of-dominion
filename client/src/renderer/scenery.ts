@@ -1,6 +1,6 @@
 import { Feature, Terrain } from "../generated/interface";
 import { INSTANCE, instance, writeInstance, type Instance } from "./batch";
-import { coarse, COARSE_ZOOM } from "./coarse";
+import { coarse } from "./coarse";
 import { clamp, hash, TILE } from "./scale";
 import { Batches, type Stage } from "./stage";
 
@@ -39,7 +39,7 @@ export class Scenery {
 
   update(): void {
     // From high up pebbles and tufts are less than a pixel.
-    const far = this.stage.rig.currentZoom < COARSE_ZOOM;
+    const far = this.stage.rig.currentZoom < this.stage.settings.simpler;
     if (!this.stage.rig.moved && this.dirty.size === 0 && this.shown) return;
     for (const chunk of this.dirty) this.packed.delete(chunk);
     const metres = CHUNK * TILE;

@@ -1,4 +1,5 @@
-import type { Overlay, Quality } from "../src/game/contract";
+import type { Overlay } from "../src/game/contract";
+import type { Quality } from "../src/game/quality";
 import { BUILDINGS } from "../src/generated/data";
 import { createWorldRenderer, type World } from "../src/renderer";
 import { battle } from "./battle";

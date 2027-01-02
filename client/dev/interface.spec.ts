@@ -144,6 +144,33 @@ test("walks through the bag by keyboard", async ({ page, open, text }) => {
   await expect(tab("panel.military")).toHaveAttribute("aria-selected", "true");
 });
 
+test("shows the fortress behind the menu, and a picture on every button", async ({ page, open }) => {
+  await open("screen=main");
+  await expect(page.locator(".sod-main nav .sod-icon:not(.sod-picture)")).toHaveCount(0);
+  const pictures = page.locator(".sod-backdrop, .sod-main nav .sod-picture");
+  await expect.poll(() => pictures.evaluateAll((all) => all.length > 6 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+});
+
+test("reaches the last button of the menu on a phone on its side", async ({ page, open, text }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open("screen=main");
+  const last = button(page, text.t("main.credits"));
+  await expect(last).not.toBeInViewport();
+  await page.getByRole("navigation", { name: text.t("main.nav") }).hover({ position: { x: 40, y: 40 } });
+  await page.mouse.wheel(0, 2000);
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
+
+test("shows a picture for everything in the bag", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await page.keyboard.press("Tab");
+  const pictures = page.locator(".sod-bag .sod-picture");
+  for (const section of ["panel.build", "panel.goods", "panel.people", "panel.trade", "panel.research"] as const) {
+    await page.getByRole("tab", { name: text.t(section), exact: true }).click();
+    await expect.poll(() => pictures.evaluateAll((all) => all.length > 12 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  }
+});
+
 test("selects and commands soldiers with mouse and keyboard", async ({ page, open, text }) => {
   await open("screen=hud");
   const spot = await unitAt(page, 2);
@@ -255,6 +282,23 @@ test("recolors every screen at once", async ({ page, open, text }) => {
     seen.push(await color());
   }
   expect(new Set(seen).size).toBe(PALETTES.length);
+});
+
+test("a player sets every detail of the picture alone", async ({ page, open, text }) => {
+  await open("screen=settings");
+  await page.getByRole("tab", { name: text.t("settings.graphics") }).click();
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await page.getByRole("radio", { name: text.t("quality.ultra") }).click();
+  await page.getByRole("radio", { name: text.t("quality.custom") }).click();
+  // The own choice starts from the level that was set before.
+  const plants = page.getByRole("slider", { name: text.t("detail.plants") });
+  await expect(plants).toHaveAttribute("aria-valuenow", "1.3");
+  await plants.focus();
+  await page.keyboard.press("Home");
+  await page.getByRole("radiogroup", { name: text.t("detail.shadows") }).getByRole("radio", { name: text.t("quality.low") }).click();
+  await page.getByRole("switch", { name: text.t("detail.full") }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sod.settings")!).quality);
+  expect(saved).toEqual({ sharpness: 2, shadows: 1024, particles: 1.5, plants: 0, simpler: 0.45 });
 });
 
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
