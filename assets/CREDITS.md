@@ -23,7 +23,8 @@ license text of each font lies next to its files.
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
+Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`
+and the rulers on the field, by `royals.py`.
 
 ## Trailers
 

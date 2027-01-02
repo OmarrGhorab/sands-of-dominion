@@ -33,6 +33,8 @@
     {"key": "siege_tower", "class": "siege", "hp": 700, "armor": 5, "damage": 0, "damage_kind": "blunt", "cooldown": 5.0, "range": 1, "speed": 0.7, "vision": 10, "train": 26, "cost": {"gold": 150, "siege_parts": 3, "wood": 50}, "upkeep": 5, "docks": true, "radius": 1.1},
     {"key": "ballista", "class": "siege", "hp": 180, "armor": 2, "damage": 60, "damage_kind": "pierce", "cooldown": 4.5, "range": 16, "speed": 0.9, "vision": 13, "train": 16, "cost": {"gold": 90, "siege_parts": 2, "wood": 10}, "upkeep": 4, "projectile": "bolt", "min_range": 3, "radius": 0.8},
     {"key": "mobile_shield", "class": "siege", "hp": 420, "armor": 6, "damage": 0, "damage_kind": "blunt", "cooldown": 5.0, "range": 1, "speed": 1.1, "vision": 7, "train": 8, "cost": {"gold": 30, "siege_parts": 1}, "upkeep": 1, "cover": 3, "radius": 0.8},
-    {"key": "caravan", "class": "civilian", "hp": 120, "armor": 1, "damage": 0, "damage_kind": "blunt", "cooldown": 5.0, "range": 1, "speed": 1.3, "vision": 8, "train": 0, "cost": {}, "upkeep": 0, "radius": 0.9}
+    {"key": "caravan", "class": "civilian", "hp": 120, "armor": 1, "damage": 0, "damage_kind": "blunt", "cooldown": 5.0, "range": 1, "speed": 1.3, "vision": 8, "train": 0, "cost": {}, "upkeep": 0, "radius": 0.9},
+    { "key": "ruler", "class": "cavalry", "hp": 520, "armor": 8, "damage": 32, "damage_kind": "slash", "cooldown": 1.2, "range": 1, "speed": 2.9, "vision": 13, "train": 0, "cost": {}, "upkeep": 0, "charge": 1.8, "aura": 8, "limit": 1 },
+    { "key": "captive", "class": "civilian", "hp": 100, "armor": 0, "damage": 0, "damage_kind": "blunt", "cooldown": 5.0, "range": 1, "speed": 1.3, "vision": 3, "train": 0, "cost": {}, "upkeep": 0 }
   ]
 }

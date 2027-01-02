@@ -26,7 +26,7 @@ pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_ATTACK_UNIT | COMMAND_FOLLOW => {
             let t = w.find_unit(a)
             if t < 0 || !w.sees(player, w.tile_of(w.units[ix(t)].x, w.units[ix(t)].y)) { return REJECT_NO_SUCH_TARGET }
-            if kind == COMMAND_ATTACK_UNIT && !w.hostile(player, w.units[ix(t)].owner) { return REJECT_NO_SUCH_TARGET }
+            if kind == COMMAND_ATTACK_UNIT && (!w.hostile(player, w.units[ix(t)].owner) || w.units[ix(t)].kind == U_CAPTIVE) { return REJECT_NO_SUCH_TARGET }
             w.each(units, if kind == COMMAND_FOLLOW { ORDER_FOLLOW } else { ORDER_ATTACK_UNIT }, 0, 0, a, d)
         }
         COMMAND_ATTACK_BUILDING => {
@@ -86,6 +86,9 @@ pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_RESEARCH => w.start_research(player, a)
         COMMAND_SURRENDER => { w.defeat(player, false); REJECT_OK }
         COMMAND_AUTOPILOT => w.autopilot(player, a, b)
+        COMMAND_POWER => w.use_power(player, a)
+        COMMAND_SET_RANSOM => w.set_ransom(player, a, b)
+        COMMAND_PAY_RANSOM => w.pay_ransom(player, a)
         _ => REJECT_UNKNOWN_COMMAND
     }
 }
@@ -401,6 +404,11 @@ pub fn World.set_relation(mut w: World, a: i32, b: i32, relation: i32) {
     w.tell(bit(b), EVENTKIND_DIPLOMACY_CHANGED, b, a, 0, 0, relation)
     // Gates open and close for the other side now.
     for i in 0..w.fields.len().to_i32() { if w.fields[ix(i)].owner == a || w.fields[ix(i)].owner == b { w.fields[ix(i)].live = false } }
+    // No side keeps the other's ruler once the war is over.
+    if relation != RELATION_WAR {
+        if w.captor_of(a) == b { w.free_ruler(a, FREED_RELEASED) }
+        if w.captor_of(b) == a { w.free_ruler(b, FREED_RELEASED) }
+    }
     w.judge_victory()
 }
 
@@ -520,6 +528,7 @@ priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
             w.editing = false
             w.ghosts.clear()
             w.rebuild()
+            w.enthrone()
             for p in 0..MAX_PLAYERS { w.look(p) }
             REJECT_OK
         }

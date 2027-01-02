@@ -1,24 +1,25 @@
 namespace sod.sim
 
 /// Two people on flat ground, neither with a keep yet.
-priv fn field(seed: i32, rival: i32) -> World {
-    let config: [i32; 16] = [64, seed, 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT | MODE_SIEGE, CONTROLLER_HUMAN, 0, 0, 0, rival, 1, 4, 3]
-    let .Some(w) = move World.create(config) else { return field(seed, rival) }
+priv fn field(seed: i32, rival: i32) -> World { field_with(seed, rival, 0) }
+pub fn field_with(seed: i32, rival: i32, mode: i32) -> World {
+    let config: [i32; 16] = [64, seed, 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT | MODE_SIEGE | mode, CONTROLLER_HUMAN, 0, 0, 0, rival, 1, 4, 3]
+    let .Some(w) = move World.create(config) else { return field_with(seed, rival, mode) }
     for t in 0..w.terrain.len() { w.terrain[t] = 0; w.height[t] = 2; w.feature[t] = 0; w.amount[t] = 0 }
     w
 }
-priv fn World.put(mut w: World, op: i32, a: i32, x: i32, y: i32, c: i32) -> i32 {
+pub fn World.put(mut w: World, op: i32, a: i32, x: i32, y: i32, c: i32) -> i32 {
     let words: [i32; 6] = [COMMAND_EDIT, op, a, x | (y << 16), c, 0]
     w.command(0, words)
 }
 /// A keep behind a short wall with a gate, all of player 0.
-priv fn World.fort(mut w: World) {
+pub fn World.fort(mut w: World) {
     assert w.put(EDIT_BUILDING, B_KEEP, 10, 29, 0) == REJECT_OK
     for y in 26..38i32 { if y < 30 || y > 32 { assert w.put(EDIT_BUILDING, B_SANDSTONE_WALL, 22, y, 0) == REJECT_OK } }
     assert w.put(EDIT_BUILDING, B_GATEHOUSE | (1 << 16), 21, 30, 0) == REJECT_OK
 }
-priv fn World.go(mut w: World) { let words: [i32; 6] = [COMMAND_EDIT, EDIT_PLAY, 0, 0, 0, 0]; assert w.command(0, words) == REJECT_OK }
-priv fn World.pass(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+pub fn World.go(mut w: World) { let words: [i32; 6] = [COMMAND_EDIT, EDIT_PLAY, 0, 0, 0, 0]; assert w.command(0, words) == REJECT_OK }
+pub fn World.pass(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
 
 test "a siege begins with nothing, and an army stands until its last soldier falls" {
     let w = field(1, CONTROLLER_HUMAN)

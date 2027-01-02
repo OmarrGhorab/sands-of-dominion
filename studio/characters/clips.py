@@ -270,6 +270,7 @@ DOES = {
     "engineer": dict(attack="hammer", repair="hammer"), "medic": dict(work="tend"), "standard_bearer": dict(attack="thrust"),
     "scout": dict(attack="ride_thrust"), "lancer": dict(attack="ride_thrust"), "light_cavalry": dict(attack="ride_slash"), "heavy_cavalry": dict(attack="ride_slash"), "desert_rider": dict(attack="ride_slash"),
     "mounted_commander": dict(attack="ride_slash"), "mounted_archer": dict(shoot="ride_bow"), "caravan": {},
+    "ruler": dict(attack="ride_slash"), "captive": {},
 }
 # Whose right hand is empty but for what these clips need: a mattock, an arrow.
 EMPTY_HANDED = ("villager", "archer", "longbowman", "mounted_archer")
@@ -373,7 +374,7 @@ def supported(clip):
     return clip.copy(turns=np.array([p.turns for p in poses]))
 
 
-def standing(skeleton, hold_, name):
+def standing(skeleton, hold_, name, swing=0.15):
     """A few seconds of standing about, closed to a loop."""
     from roster import standing_as
     recording, at, way = standing_as(name)
@@ -389,7 +390,7 @@ def standing(skeleton, hold_, name):
                 best = (cost, a, b)
     loop = motion.closed(clip, best[1], best[2])
     loop = motion.look_ahead(whole(loop, 12), 0.5)
-    return motion.hold(planted(loop, 0, len(loop), **way), hold_, swing=0.15)
+    return motion.hold(planted(loop, 0, len(loop), **way), hold_, swing=swing)
 
 
 def pacing(skeleton, hold_, kind, swing=0.3):
@@ -451,17 +452,18 @@ def of(name, person, mount, saved):
     s = motion.Skeleton(person)
     mine = [b for b in s.names if b != "Root" and not b.startswith(FINGERS)] + ["held_r", "held_l"]
     look, name = name, name.removesuffix("_b")
-    does = DOES[name]
+    does = DOES.get(name) or DOES[name.split("_")[0]]
     if mount is None:
         march, stand = saved["march"], saved["stand"]
-        civil = name in ("villager", "medic", "engineer")
+        bound = name.startswith("captive")
+        civil = bound or name in ("villager", "medic", "engineer")
         bare = name == "villager"
         draw = lambda poses: skin(poses, s, mine)
         carried = supported if name == "crossbowman" else lambda clip: clip
-        made.add("idle", draw(as_poses(carried(standing(s, stand, look)))), rate=12)
-        walk = pacing(s, None if bare else march, "other" if civil else "soldier")
+        made.add("idle", draw(as_poses(carried(standing(s, stand, look, 0 if bound else 0.15)))), rate=12)
+        walk = pacing(s, None if bare else march, "other" if civil else "soldier", 0 if bound else 0.3)
         made.add("walk", draw(as_poses(carried(walk))), stride=walk.stride)
-        run = pacing(s, None if bare else march, "run", 0.45)
+        run = pacing(s, None if bare else march, "run", 0 if bound else 0.45)
         made.add("run", draw(as_poses(carried(run))), stride=run.stride)
         for key, which in does.items():
             if key == "attack" or which != does.get("attack"):
@@ -476,7 +478,7 @@ def of(name, person, mount, saved):
         m = motion.Skeleton(mount)
         seat, place = saved["seat"], saved["place"]
         beasts = [b for b in m.names]
-        camel = name in ("desert_rider", "caravan")
+        camel = name in ("desert_rider", "caravan", "ruler_sand_queen")
         both = lambda clip, poses: np.concatenate([beast_space(clip, poses, place, s, mine), np.stack([clip.matrices()[:, m.index[b]] for b in beasts], 1)], 1)
         for key, which, count in (("idle", "stand", 48), ("walk", "walk", 24), ("run", "pace" if camel else "trot", 18), ("charge", "rush" if camel else "gallop", 14)):
             clip = gait.gait(m, which, count)

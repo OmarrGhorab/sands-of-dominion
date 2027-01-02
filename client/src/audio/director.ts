@@ -17,8 +17,11 @@ const TOOLS: Partial<Record<string, Sound>> = { lumber_camp: "chop", stone_quarr
 /** The sound of an event, if it has one. Engines of war end without a cry: in that event the lowest byte of `a` is the kind. */
 export function soundOf({ kind, a }: GameEvent): Sound | undefined {
   if (kind === EventKind.unitDied && UNITS[a & 255]?.class === "siege") return undefined;
+  if (kind === EventKind.powerUsed) return POWER_SOUNDS[a];
   return kind === EventKind.impact ? IMPACTS[a] : EVENT_SOUNDS[kind];
 }
+/** A horn that calls everybody back, a horse before the charge, shields that close. In the order of `Power`. */
+const POWER_SOUNDS: readonly Sound[] = ["horn", "neigh", "shieldHit"];
 const CALM_AFTER = 18_000;
 const HEARING = 22;
 

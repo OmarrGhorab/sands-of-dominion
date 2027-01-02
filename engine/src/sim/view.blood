@@ -198,6 +198,13 @@ priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i
     for i in 0..13 { put(mut out, mut o, if open { more[i] } else if i == 7 { -1 } else { 0 }) }
     put(mut out, mut o, q.place)
     put(mut out, mut o, q.conquests)
+    // Everybody hears who holds whom. The price is between the two sides.
+    let r = w.ruler_of(p)
+    let party = open || (known && viewer == r.captor)
+    put(mut out, mut o, pack(r.state, r.captor, r.rescue, if party { r.demand } else { 0 }))
+    put(mut out, mut o, if party { r.unit } else { 0 })
+    put(mut out, mut o, if party { w.ransom(p) } else { 0 })
+    for power in 0..3i32 { put(mut out, mut o, if open { r.ready(power) } else { 0 }) }
 }
 
 /// Details of an own building. Returns 0 for anybody else's.
@@ -248,7 +255,7 @@ priv fn World.sane(w: World) -> bool {
         && n <= ix(MAX_UNITS) && w.motion.len() == n && w.orders.len() == n && w.vigor.len() == n && w.jobs.len() == n && w.later.len() == n
         && w.buildings.len() <= ix(MAX_BUILDINGS) && w.queues.len() == w.buildings.len() && w.remembered.len() == w.buildings.len() * p
         && w.players.len() == p && w.minds.len() == p && w.goods.len() == p * ix(GOODS) && w.income.len() == p * ix(GOODS) && w.flow.len() == p * ix(GOODS)
-        && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64
+        && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64 && (w.rulers.is_empty() || w.rulers.len() == p)
 }
 
 /// Hash of the state that decides the future.
@@ -270,6 +277,7 @@ pub fn World.checksum(w: World) -> u64 {
     for g in w.goods { h = mix(h, g.to_u64()) }
     for v in w.visible { h = mix(h, v.to_u64()) }
     for f in w.amount { h = mix(h, f.to_u64()) }
+    for r in w.rulers { h = mix(mix(mix(h, (r.unit.to_u64() << 32) | pack(r.state, r.captor, r.demand, r.rescue).to_u32().to_u64()), r.since.to_u64()), (r.rally ^ (r.charge << 10) ^ (r.stand << 20)).to_u32().to_u64()) }
     for c in w.claims { if c.open { h = mix(h, (c.until.to_u64() << 32) | c.team.to_u64()) } }
     h
 }

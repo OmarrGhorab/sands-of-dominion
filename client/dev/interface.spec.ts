@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
+import { Command, EventKind, NEUTRAL, Power, Way } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
@@ -348,6 +348,48 @@ test("says who is about to win by land or by gold", async ({ page, open, text })
   await expect(page.locator(".sod-results .is-me")).toContainText("64");
 });
 
+test("leads the ruler by key and by click, and waits until a power comes back", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await expect(page.locator(".sod-throne")).toHaveCount(0);
+  await page.evaluate(() => window.workbench.match.crown());
+  const rally = button(page, text.t("action.powerRally"));
+  await rally.click();
+  await expect.poll(() => sent(page)).toContainEqual([Command.power, Power.rally, 0, 0, 0, 0]);
+  await expect(rally).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("KeyK");
+  await expect.poll(() => sent(page)).toContainEqual([Command.power, Power.charge, 0, 0, 0, 0]);
+  await expect(button(page, text.t("action.powerStand"))).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("KeyY");
+  await expect(page.locator(".sod-selection")).toContainText(text.t("lord.player"));
+});
+
+test("buys back the own ruler, and sets the price of a prisoner", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await page.evaluate(() => { window.workbench.match.crown(); window.workbench.match.capture(0, 1, 420); window.workbench.match.rescue(0, 3); });
+  const lost = page.locator(".sod-start .sod-prisoner");
+  await expect(lost).toContainText(text.t("ransom.own", { name: text.lord(3) }));
+  await expect(lost.getByRole("progressbar")).toBeVisible();
+  await expect(page.locator(".sod-toast", { hasText: text.t("event.taken.own") })).toBeVisible();
+  await expect(button(page, text.t("action.powerStand"))).toHaveAttribute("aria-disabled", "true");
+  await page.evaluate(() => window.workbench.match.capture(2, 0, 300));
+  expect((await audit(page)).violations).toEqual([]);
+  await lost.getByRole("button", { name: text.t("ransom.pay", { value: 420 }) }).click();
+  await expect.poll(() => sent(page)).toContainEqual([Command.payRansom, 0, 0, 0, 0, 0]);
+  await expect(lost).toHaveCount(0);
+  await expect(page.locator(".sod-toast", { hasText: text.t("event.freed.own") })).toBeVisible();
+
+  const held = text.t("ransom.held", { name: text.lord(PERSONALITIES.indexOf("merchant")) });
+  await page.getByRole("button", { name: held }).click();
+  const prisoner = page.getByRole("dialog", { name: text.t("action.inventory") }).locator(".sod-prisoner", { hasText: held });
+  await prisoner.getByRole("radio", { name: text.percent(150) }).click();
+  await expect.poll(() => sent(page)).toContainEqual([Command.setRansom, 2, 150, 0, 0, 0]);
+  await expect(prisoner).toContainText(text.number(450));
+  expect((await audit(page)).violations).toEqual([]);
+  await prisoner.getByRole("button", { name: text.t("ransom.release") }).click();
+  await expect.poll(() => sent(page)).toContainEqual([Command.setRansom, 2, 0, 0, 0, 0]);
+  await expect(prisoner).toHaveCount(0);
+});
+
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
   await open("screen=hud&reckoning");
   const standing = page.locator(".sod-goal");
@@ -413,8 +455,12 @@ test("shares a castle with a friend, and each of the two has a task", async ({ p
   await page.evaluate(() => { const { model } = window.workbench.hud; model.select(model.ownArmy().map(({ id }) => id)); });
   await expect(theirs).toHaveText(text.t("office.theirs.general", { name: "Nura" }));
   await expect(page.locator(".sod-command-row")).toHaveCount(0);
+  await page.evaluate(() => window.workbench.match.crown());
+  await expect(page.locator(".sod-ruler")).toBeVisible();
+  await expect(page.locator(".sod-power")).toHaveCount(0);
   await page.mouse.click(620, 300, { button: "right" });
   await page.keyboard.press("KeyH");
+  await page.keyboard.press("KeyJ");
   await select(page, "barracks");
   await expect(theirs).toBeVisible();
   await expect(page.locator(".sod-selection .sod-card, .sod-command-grid button:not(:has([src*=military]))")).toHaveCount(0);

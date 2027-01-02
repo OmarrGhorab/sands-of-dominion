@@ -368,7 +368,7 @@ priv fn World.danger_near(w: World, slot: i32) -> bool {
         let o = w.cache.zone_head[ix(zy * zones + zx)]
         while o >= 0 {
             let v = w.units[ix(o)]
-            if v.live && v.owner != u.owner && v.kind != U_VILLAGER && v.kind != U_CARAVAN && length(v.x - u.x, v.y - u.y) < 6 * TILE && w.hostile(u.owner, v.owner) { return true }
+            if v.live && v.owner != u.owner && v.kind != U_VILLAGER && v.kind != U_CARAVAN && v.kind != U_CAPTIVE && length(v.x - u.x, v.y - u.y) < 6 * TILE && w.hostile(u.owner, v.owner) { return true }
             o = w.cache.zone_next[ix(o)]
         }
     } }

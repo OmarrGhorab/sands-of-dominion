@@ -402,6 +402,10 @@ def trunk_only(ob):
     for g in list(ob.vertex_groups):
         if g.name.startswith(("upperarm", "lowerarm", "hand", "thigh", "calf")):
             ob.vertex_groups.remove(g)
+    # Beside the armpit only the arm pulled. What is left alone there belongs to the chest.
+    alone = [v.index for v in ob.data.vertices if not any(g.weight for g in v.groups)]
+    if alone:
+        (ob.vertex_groups.get("spine_03") or ob.vertex_groups.new(name="spine_03")).add(alone, 1.0, "REPLACE")
     return ob
 
 

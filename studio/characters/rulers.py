@@ -26,6 +26,18 @@ from roster import EMPTY, GOLD, Wardrobe, base
 SIZE, LARGE = (480, 620), 1.5
 
 
+# Name and looks, for the portraits, the riders and the prisoners alike.
+WHO = {
+    "player": ("zahra", dict(male=0.0, age=0.48, face="fair", mood="calm", brow=8, skin=("young", 0.38), muscle=0.35, weight=0.38, height=0.55, african=0.12, hair=0, kohl=0.75)),
+    "falcon": ("rashid", dict(age=0.62, face="falcon", mood="stern", brow=5, skin=("middleage", 0.48), muscle=0.6, weight=0.36, height=0.62, hair=0.034, grey=0.03)),
+    "architect": ("idris", dict(age=0.9, face="long", mood="calm", brow=5, skin=("old", 0.35), muscle=0.35, weight=0.42, height=0.55, hair=0.1, grey=0.6, color=(0.33, 0.31, 0.28))),
+    "merchant": ("jalal", dict(age=0.64, face="round", mood="calm", brow=9, skin=("middleage", 0.38), muscle=0.45, weight=0.72, height=0.5, hair=0.014, grey=0.06)),
+    "scorpion": ("nahar", dict(age=0.52, face="lean", mood="squint", brow=5, skin=("young", 0.62), muscle=0.55, weight=0.34, height=0.58, african=0.25, hair=0, kohl=0.8)),
+    "iron_regent": ("aldric", dict(age=0.72, face="broad", mood="stern", brow=5, skin=("middleage", 0.06), muscle=0.8, weight=0.5, height=0.68, african=0.0, hair=0.045, grey=0.34, color=(0.06, 0.038, 0.022))),
+    "sand_queen": ("tamira", dict(male=0.0, age=0.5, face="fair", mood="calm", brow=8, skin=("young", 0.74), muscle=0.3, weight=0.36, height=0.6, african=0.4, hair=0, kohl=0.7)),
+}
+
+
 def dye(name, color, **how):
     return fabric.cloth(name, color, **{"dust": 0.12, **how})
 
@@ -146,68 +158,90 @@ def spectacles(frame, name, metal):
         rigid(finish(part, metal, 0), frame, "head")
 
 
-def player(w, r):
-    """Zahra al-Nadir, whom the player rules as."""
-    f = base("zahra", male=0.0, age=0.48, face="fair", mood="calm", brow=8, skin=("young", 0.38), muscle=0.35, weight=0.38, height=0.55, african=0.12, hair=0, kohl=0.75)
-    robe = f.wear(tunic(f, dye("robe", (0.17, 0.016, 0.014), trim=GOLD), hem=f.crotch, seed=2, trim=0.04))
-    under_scarf = coif(f, dye("under_scarf", (0.012, 0.02, 0.05)), name="under_scarf", layers=robe[:1], face=0.064, tall=1.42, out=0.006, over=0.012, low=f.neck - 0.05)
-    headcloth(f, dye("scarf", (0.022, 0.06, 0.2), trim=GOLD), r["gold"], layers=[robe[0], under_scarf[1]], seed=6, open_=54, sides=0.5, back=0.6, fillet=True)
+def zahra_head(f, r, layers):
+    """A blue scarf, and a circlet with a turquoise."""
+    under_scarf = coif(f, dye("under_scarf", (0.012, 0.02, 0.05)), name="under_scarf", layers=layers[:1], face=0.064, tall=1.42, out=0.006, over=0.012, low=f.neck - 0.05)
+    headcloth(f, dye("scarf", (0.022, 0.06, 0.2), trim=GOLD), r["gold"], layers=[*layers, under_scarf[1]], seed=6, open_=54, sides=0.5, back=0.6, fillet=True)
     _, front = circlet(f, r["gold"], f.top - 0.074, lambda a: 0.016 + 0.014 * math.exp(-(a / 0.17) ** 2), out=0.0275)
     for part in gem(front + [0, 0, 0.013], r["turquoise"], r["gold"], 0.95):
         rigid(part, f, "head")
+
+
+def player(w, r):
+    """Zahra al-Nadir, whom the player rules as."""
+    f = base(WHO["player"][0], **WHO["player"][1])
+    robe = f.wear(tunic(f, dye("robe", (0.17, 0.016, 0.014), trim=GOLD), hem=f.crotch, seed=2, trim=0.04))
+    zahra_head(f, r, robe[:1])
     return f, dict(wall=(0.2, 0.13, 0.055))
+
+
+def rashid_head(f, r, _):
+    """A turban with a ruby and a falcon's feather."""
+    wound = turban(f, dye("sash", (0.52, 0.43, 0.3)), wraps=10, fat=0.03, size=0.82, jewel=(r["ruby"], r["gold"]))
+    plume(f, next(np.mean([v.co for v in part.data.vertices], 0) for part in wound if part.data.materials[0] == r["ruby"]), (0.05, 0.028, 0.014), (0.42, 0.33, 0.22))
 
 
 def falcon(w, r):
     """Rashid al-Saqr, the Falcon."""
-    f = base("rashid", age=0.62, face="falcon", mood="stern", brow=5, skin=("middleage", 0.48), muscle=0.6, weight=0.36, height=0.62, hair=0.034, grey=0.03)
+    f = base(WHO["falcon"][0], **WHO["falcon"][1])
     robe = f.wear(tunic(f, dye("robe", (0.1, 0.016, 0.012), trim=GOLD), hem=f.crotch, seed=14, trim=0.045))
     mantle(f, dye("cloak", (0.34, 0.22, 0.11), trim=(0.3, 0.04, 0.03)), robe[:1], seed=5)
-    wound = turban(f, dye("sash", (0.52, 0.43, 0.3)), wraps=10, fat=0.03, size=0.82, jewel=(r["ruby"], r["gold"]))
-    plume(f, next(np.mean([v.co for v in part.data.vertices], 0) for part in wound if part.data.materials[0] == r["ruby"]), (0.05, 0.028, 0.014), (0.42, 0.33, 0.22))
+    rashid_head(f, r, robe[:1])
     return f, dict(wall=(0.25, 0.12, 0.045))
+
+
+def idris_head(f, r, _):
+    """A scholar's turban, and spectacles."""
+    turban(f, dye("sash", (0.66, 0.62, 0.53)), wraps=10, fat=0.03, size=0.84)
+    spectacles(f, "idris", r["gold"])
 
 
 def architect(w, r):
     """Master Idris, the builder."""
-    f = base("idris", age=0.9, face="long", mood="calm", brow=5, skin=("old", 0.35), muscle=0.35, weight=0.42, height=0.55, hair=0.1, grey=0.6, color=(0.33, 0.31, 0.28))
+    f = base(WHO["architect"][0], **WHO["architect"][1])
     robe = f.wear(tunic(f, dye("robe", (0.46, 0.4, 0.3), trim=(0.05, 0.14, 0.14)), hem=f.crotch, seed=33, trim=0.035))
     mantle(f, dye("cloak", (0.025, 0.1, 0.105), trim=GOLD), robe[:1], seed=9)
-    turban(f, dye("sash", (0.66, 0.62, 0.53)), wraps=10, fat=0.03, size=0.84)
-    spectacles(f, "idris", r["gold"])
+    idris_head(f, r, robe[:1])
     return f, dict(wall=(0.07, 0.115, 0.12))
+
+
+def jalal_head(f, r, layers):
+    """Gold silk, and pearls."""
+    turban(f, dye("sash", (0.5, 0.27, 0.05)), wraps=10, fat=0.031, size=0.8, jewel=(r["ruby"], r["gold"]))
+    strung(f, layers[:1], r["pearl"], 0.1, 0.0052, 41, (r["ruby"], r["gold"]))
 
 
 def merchant(w, r):
     """Jalal al-Tajir, who can afford it."""
-    f = base("jalal", age=0.64, face="round", mood="calm", brow=9, skin=("middleage", 0.38), muscle=0.45, weight=0.72, height=0.5, hair=0.014, grey=0.06)
+    f = base(WHO["merchant"][0], **WHO["merchant"][1])
     robe = f.wear(tunic(f, dye("robe", (0.13, 0.03, 0.17), trim=GOLD), hem=f.crotch, seed=12, trim=0.05))
     mantle(f, dye("cloak", (0.06, 0.016, 0.085), trim=GOLD), robe[:1], seed=7, open_=32)
-    turban(f, dye("sash", (0.5, 0.27, 0.05)), wraps=10, fat=0.031, size=0.8, jewel=(r["ruby"], r["gold"]))
-    strung(f, robe[:1], r["pearl"], 0.1, 0.0052, 41, (r["ruby"], r["gold"]))
+    jalal_head(f, r, robe[:1])
     return f, dict(wall=(0.14, 0.075, 0.15))
 
 
-def scorpion(w, r):
-    """Nahar, the Scorpion, whose face nobody has seen."""
-    f = base("nahar", age=0.52, face="lean", mood="squint", brow=5, skin=("young", 0.62), muscle=0.55, weight=0.34, height=0.58, african=0.25, hair=0, kohl=0.8)
-    robe = f.wear(tunic(f, dye("robe", (0.03, 0.026, 0.026), trim=(0.2, 0.12, 0.04)), hem=f.crotch, seed=38, trim=0.03))
+def nahar_head(f, r, layers):
+    """Black from the throat up, under a golden scorpion."""
     black = dye("black", (0.018, 0.017, 0.019))
     cloth = muffler(f, black)
-    headcloth(f, black, dye("cord", (0.006, 0.006, 0.007)), layers=[robe[0], cloth[1]], seed=8, open_=44, sides=0.5, back=0.6)
+    headcloth(f, black, dye("cord", (0.006, 0.006, 0.007)), layers=[*layers, cloth[1]], seed=8, open_=44, sides=0.5, back=0.6)
     c, _, ry, top = skull(f)
     at = np.array([0, c[1] - ry - 0.035, top - 0.05])
     shape = lambda points: [at + np.array([x, 0.0, z]) * 0.0015 for x, z in points]
     for points, radii in (([(0, 17), (7, 15), (10, 9), (6, 4), (0, 1), (0, -6), (0, -12)], (0.4, 1.1, 1.5, 1.8, 2.3, 3.4, 2.2)), ([(-2, -9), (-9, -10), (-11, -16), (-6, -20)], (1, 1.1, 1.9, 0.5)), ([(2, -9), (9, -10), (11, -16), (6, -20)], (1, 1.1, 1.9, 0.5))):
         rigid(finish(gear.sweep("sign", shape(points), [v * 0.0013 for v in radii], 10), r["gold"], 0), f, "head")
+
+
+def scorpion(w, r):
+    """Nahar, the Scorpion, whose face nobody has seen."""
+    f = base(WHO["scorpion"][0], **WHO["scorpion"][1])
+    robe = f.wear(tunic(f, dye("robe", (0.03, 0.026, 0.026), trim=(0.2, 0.12, 0.04)), hem=f.crotch, seed=38, trim=0.03))
+    nahar_head(f, r, robe[:1])
     return f, dict(wall=(0.13, 0.085, 0.06))
 
 
-def iron_regent(w, r):
-    """Aldric of Kaldmark, from the north."""
-    f = base("aldric", age=0.72, face="broad", mood="stern", brow=5, skin=("middleage", 0.06), muscle=0.8, weight=0.5, height=0.68, african=0.0, hair=0.045, grey=0.34, color=(0.06, 0.038, 0.022))
-    hauberk = f.wear(tunic(f, w.mail, hem=f.crotch, name="hauberk", flare=0.1, pleats=5, loose=0.5, trim=0))
-    coat = f.wear(tunic(f, dye("surcoat", (0.035, 0.05, 0.075), trim=GOLD), hem=f.crotch, sleeve=0.14, name="surcoat", seed=8, over=hauberk[:1], trim=0.04, neck=0.035))
+def aldric_head(f, w, r, coat):
+    """A helmet that is a crown."""
     hood = coif(f, w.mail, layers=coat[:1])
     helmet(f, w.steel, r["gold"], tall=0.0, nasal=True, spike=False)
     c, rx, ry, _ = skull(f)
@@ -215,22 +249,36 @@ def iron_regent(w, r):
     for k in range(8):
         a = k * math.pi / 4
         rigid(ball((math.sin(a) * (rx + 0.0255), c[1] - math.cos(a) * (ry + 0.0255), c[2] + 0.05), 0.005, r["pearl"] if k % 2 else r["ruby"], 14), f, "head")
+    return hood
+
+
+def iron_regent(w, r):
+    """Aldric of Kaldmark, from the north."""
+    f = base(WHO["iron_regent"][0], **WHO["iron_regent"][1])
+    hauberk = f.wear(tunic(f, w.mail, hem=f.crotch, name="hauberk", flare=0.1, pleats=5, loose=0.5, trim=0))
+    coat = f.wear(tunic(f, dye("surcoat", (0.035, 0.05, 0.075), trim=GOLD), hem=f.crotch, sleeve=0.14, name="surcoat", seed=8, over=hauberk[:1], trim=0.04, neck=0.035))
+    hood = aldric_head(f, w, r, coat)
     cloak = mantle(f, dye("cloak", (0.06, 0.068, 0.08), coarse=1.8), [coat[0], hood[1]])
     fur(f, [coat[0], hood[1], cloak[0]], (0.07, 0.055, 0.042))
     return f, dict(wall=(0.08, 0.095, 0.115))
 
 
-def sand_queen(w, r):
-    """Queen Tamira of the Sands."""
-    f = base("tamira", male=0.0, age=0.5, face="fair", mood="calm", brow=8, skin=("young", 0.74), muscle=0.3, weight=0.36, height=0.6, african=0.4, hair=0, kohl=0.7)
-    robe = f.wear(tunic(f, dye("robe", (0.3, 0.085, 0.02), trim=GOLD), hem=f.crotch, seed=21, trim=0.05, neck=0.012))
-    headcloth(f, dye("veil", (0.5, 0.2, 0.05), trim=GOLD), r["gold"], layers=robe[:1], seed=5, open_=62, sides=0.5, back=0.55, fillet=True)
+def tamira_head(f, r, layers):
+    """A veil under a crown with three peaks."""
+    headcloth(f, dye("veil", (0.5, 0.2, 0.05), trim=GOLD), r["gold"], layers=layers, seed=5, open_=62, sides=0.5, back=0.55, fillet=True)
     def peaks(a):
         return 0.013 + 0.045 * math.exp(-(a / 0.13) ** 2) + 0.022 * sum(math.exp(-((abs(a) - b) / 0.1) ** 2) for b in (0.42, 0.78))
     _, front = circlet(f, r["gold"], f.top - 0.074, peaks, out=0.0275)
     for part in gem(front + [0, 0, 0.018], r["turquoise"], r["gold"], 1.0):
         rigid(part, f, "head")
-    strung(f, robe[:1], r["gold"], 0.085, 0.0042, 47, (r["turquoise"], r["gold"]))
+    strung(f, layers[:1], r["gold"], 0.085, 0.0042, 47, (r["turquoise"], r["gold"]))
+
+
+def sand_queen(w, r):
+    """Queen Tamira of the Sands."""
+    f = base(WHO["sand_queen"][0], **WHO["sand_queen"][1])
+    robe = f.wear(tunic(f, dye("robe", (0.3, 0.085, 0.02), trim=GOLD), hem=f.crotch, seed=21, trim=0.05, neck=0.012))
+    tamira_head(f, r, robe[:1])
     return f, dict(wall=(0.3, 0.15, 0.06))
 
 

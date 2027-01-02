@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
-import { Controller, EventKind, NEUTRAL, ProjectileKind } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL, Power, ProjectileKind } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
@@ -146,6 +146,7 @@ describe("the sound of an event", () => {
     expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "archer")))).toBe("cry");
     expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "catapult")))).toBeUndefined();
   });
+  it("has a sound of its own for every power of a ruler", () => expect(new Set(Object.values(Power).map((power) => soundOf(event(EventKind.powerUsed, power)))).size).toBe(Object.values(Power).length));
 });
 
 describe("recordings", () => {

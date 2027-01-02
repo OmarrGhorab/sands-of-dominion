@@ -11,6 +11,7 @@ tables on any machine.
 | Does a higher difficulty win? | `balance.mjs ladder 2 45` | 6 minutes |
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
+| Do rulers on the field change who wins? | `balance.mjs duel 2 60 --mechanics rulers` | 8 minutes |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 | Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |
@@ -44,6 +45,18 @@ Rules of 2027-01-02, hard lords unless a row says otherwise. Cells read won, ope
 
 Before this round of work 43 of 60 were decided, the Merchant won 28 % and the Regent 75 %, and on maps that should have been
 even the first seat won 36 of 50.
+
+### Duels with rulers on the field
+
+The same duels with the option switched on, measured on a cloud container with 4 cores.
+
+| falcon | architect | merchant | scorpion | iron_regent | sand_queen |
+| --- | --- | --- | --- | --- | --- |
+| 50 % | 63 % | 40 % | 40 % | 63 % | 45 % |
+
+60 matches, 34 decided, half of those by day 30. First seat won 21, last seat 13. Every temper stays within its share, and
+the difference between the seats is within chance. What is decided falls earlier, and nine matches more stay open. In a first version the Falcon, who rides
+in front, won only 28 %: now a lord turns the horse when there are more enemies than friends around them, and comes home from captivity to a quiet gate.
 
 ### Difficulties
 

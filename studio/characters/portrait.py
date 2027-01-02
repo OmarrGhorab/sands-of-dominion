@@ -12,6 +12,7 @@ import animal
 import look
 import riders
 import roster
+import royals
 import tack
 from cloth import under
 
@@ -25,7 +26,7 @@ args = options.parse_args()
 for name in args.names:
     start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    mounted, grips = name in [*riders.RIDERS, *riders.ALONE], {}
+    mounted, grips = name in [*riders.RIDERS, *royals.RIDING, *riders.ALONE], {}
     if name in riders.ALONE:
         steed = riders.ALONE[name]
         rig, parts, flesh = getattr(animal, steed.kind)(steed.color, seed=steed.seed, blaze=steed.blaze)

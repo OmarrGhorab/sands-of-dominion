@@ -183,7 +183,8 @@ ALONE = {"horse": Steed("bay", seed=7), "camel": Steed("dun", "camel", seed=8), 
 def build(name):
     """Returns (frame, skeleton, grips, mount, place): `place` puts the rider's rig on the mount at rest."""
     w = Wardrobe()
-    frame, directions, ups, fists = globals()[name](w)
+    import royals
+    frame, directions, ups, fists = royals.ride(w, royals.RIDING[name]) if name in royals.RIDING else globals()[name](w)
     groom(frame.body)
     skeleton, mount, steed, place = motion.Skeleton(frame.rig), frame.mount, frame.steed, frame.place
     pose.strike(frame.rig, directions, ups=ups, fists=fists)

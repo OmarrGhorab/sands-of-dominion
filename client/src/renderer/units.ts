@@ -20,6 +20,8 @@ const load = (good: number): Load => LOADS[GOODS[good]?.key ?? "wheat"] ?? (GOOD
 export class Units {
   /** How many were drawn in the last frame. */
   drawn = 0;
+  /** What the figure of a ruler is called after: nothing for a person, and the name of a computer lord. */
+  lordOf: (owner: number) => string | undefined = () => undefined;
   private readonly near: Batches;
   private readonly far: Batches;
   private readonly loads: Batches;
@@ -59,7 +61,8 @@ export class Units {
       made.roll = 0;
       made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
       made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
-      if (this.figures.push(def.key, track, seconds, made)) {
+      const lord = def.key === "ruler" || def.key === "captive" ? this.lordOf(track.owner) : undefined;
+      if (this.figures.push(lord ? `${def.key}_${lord}` : def.key, track, seconds, made)) {
         if (track.carrying && !far && def.class === "civilian") this.carry(track);
         continue;
       }

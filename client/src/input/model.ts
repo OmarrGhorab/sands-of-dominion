@@ -29,6 +29,12 @@ export interface PlayerInfo {
   place: number;
   /** Realms this player brought down. */
   conquests: number;
+  /** Where the ruler is (`RulerState`), who holds them, and for how many seconds friends have held the ground around them. */
+  rulerState: number; captor: number; rescue: number;
+  /** The ruler's unit, the gold asked for a captured one, and how many percent of their worth that is. All 0 for those it is no business of. */
+  ruler: number; ransom: number; ransomPercent: number;
+  /** The tick at which each `Power` can be used again. */
+  powerReady: readonly number[];
 }
 export interface UnitInfo { id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number }
 export interface BuildingInfo {
@@ -49,6 +55,7 @@ function readPlayer(words: Int32Array, at: number): PlayerInfo {
     health: r.health(words, at), security: r.security(words, at), productivity: r.productivity(words, at), technologies: r.technologies(words, at),
     researching: r.researching(words, at), researchProgress: r.researchProgress(words, at), kills: r.kills(words, at), losses: r.losses(words, at), buildingsLost: r.buildingsLost(words, at),
     place: r.place(words, at), conquests: r.conquests(words, at),
+    rulerState: r.rulerState(words, at), captor: r.rulerCaptor(words, at), rescue: r.rulerRescue(words, at), ruler: r.ruler(words, at), ransom: r.ransom(words, at), ransomPercent: r.ransomPercent(words, at), powerReady: [...r.powerReady(words, at)],
   };
 }
 function readUnit(words: Int32Array, at: number): UnitInfo {
@@ -187,7 +194,8 @@ export class MatchModel {
     for (const at of records(view.buildings)) if (keep(BuildingRecord.kind(view.words, at), BuildingRecord.owner(view.words, at))) found.push(readBuilding(view.words, at));
     return found;
   }
-  ownArmy(): UnitInfo[] { return this.units((kind, owner) => owner === this.viewer && UNITS[kind]!.class !== "civilian"); }
+  /** Without the ruler, who goes where they are told to go in person. */
+  ownArmy(): UnitInfo[] { return this.units((kind, owner) => owner === this.viewer && UNITS[kind]!.class !== "civilian" && UNITS[kind]!.key !== "ruler"); }
 
   /** How the viewer stands towards an owner. Unowned things count as peaceful: they are taken by standing near them, not by attack. */
   relationTo(owner: number): "own" | "friend" | "enemy" | "neutral" {

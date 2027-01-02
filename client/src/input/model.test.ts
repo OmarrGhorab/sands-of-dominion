@@ -31,7 +31,7 @@ function modelOf(scene: Scene): { model: MatchModel; show: (next: Scene) => void
 
 describe("smart orders", () => {
   const { model } = modelOf({
-    units: [[1, "archer", 0], [2, "engineer", 0], [3, "archer", 1], [4, "archer", 2], [5, "archer", 3]],
+    units: [[1, "archer", 0], [2, "engineer", 0], [3, "archer", 1], [4, "archer", 2], [5, "archer", 3], [6, "ruler", 0], [7, "captive", 1], [8, "captive", 0]],
     buildings: [[10, "sandstone_wall", 0, 50], [11, "keep", 1], [12, "barracks", 0], [13, "house", NEUTRAL]],
   });
   const ground = { x: 100, y: 200 };
@@ -48,6 +48,11 @@ describe("smart orders", () => {
     expect(order([2], { building: 10 })?.words[0]).toBe(Command.repair);
     expect(order([1, 2], { building: 10 })?.words.slice(0, 5)).toEqual([Command.move, 100, 200, 0, ON_WALLS]);
   });
+  it("walks to a prisoner, whom nobody strikes", () => {
+    expect(order([1], { unit: 7 })?.words[0]).toBe(Command.move);
+    expect(order([1], { unit: 8 })?.words[0]).toBe(Command.follow);
+  });
+  it("leaves the ruler out of the army, who is sent in person", () => expect(model.ownArmy().map(({ id }) => id)).toEqual([1, 2]));
   it("queues with Shift", () => expect(order([1], {}, true)?.words[4]).toBe(QUEUE));
   it("sets the gathering point of a selected barracks", () => {
     model.select([], 12);

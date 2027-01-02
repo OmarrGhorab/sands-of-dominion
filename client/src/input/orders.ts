@@ -44,6 +44,9 @@ export const commands = {
   diplomacy: (player: number, action: Diplomacy, gold = 0) => words(Command.diplomacy, player, action, gold),
   research: (technology: number) => words(Command.research, technology),
   surrender: () => words(Command.surrender),
+  power: (power: number) => words(Command.power, power),
+  setRansom: (prisoner: number, percent: number) => words(Command.setRansom, prisoner, percent),
+  payRansom: (prisoner: number) => words(Command.payRansom, prisoner),
 };
 
 export interface SmartOrder { words: number[]; mark: "move" | "attack" }
@@ -61,8 +64,8 @@ export function smartOrder(model: MatchModel, pick: Pick, formation: number, que
   const targetUnit = pick.unit === undefined ? undefined : model.unit(pick.unit);
   if (targetUnit && !units.has(targetUnit.id)) {
     const relation = model.relationTo(targetUnit.owner);
-    if (relation === "enemy") return { words: commands.attackUnit(ids, targetUnit.id, flags), mark: "attack" };
-    if (relation !== "neutral") return { words: commands.follow(ids, targetUnit.id, flags), mark: "move" };
+    if (relation === "enemy" && UNITS[targetUnit.kind]!.key !== "captive") return { words: commands.attackUnit(ids, targetUnit.id, flags), mark: "attack" };
+    if (relation === "own" || relation === "friend") return { words: commands.follow(ids, targetUnit.id, flags), mark: "move" };
   }
   const target = pick.building === undefined ? undefined : model.building(pick.building);
   if (target) {

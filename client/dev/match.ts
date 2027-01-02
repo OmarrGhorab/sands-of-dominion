@@ -1,9 +1,9 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../src/game/contract";
 import { View } from "../src/game/view";
-import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
+import { BUILDINGS, GOODS, RULERS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
 import {
-  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, Freed, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, RulerState, Season, Terrain, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
 import { ALL_MECHANICS } from "../src/game/mechanics";
 import { FULL } from "../src/input/model";
@@ -16,6 +16,9 @@ import type { MatchClock } from "../src/ui/hud";
 const SIZE = 96;
 const ME = 0;
 const RECKONING_TICK = 14 * 1200;
+/** The last words of a player: state, unit, ransom and powers of the ruler. Before them stand the place and the conquests. */
+const RULER = PlayerRecord.words - 6;
+const PLACE = RULER - 2;
 const good = (key: GoodKey): number => GOODS.findIndex((def) => def.key === key);
 const goods = (values: Partial<Record<GoodKey, number>>): number[] => GOODS.map(({ key }) => values[key] ?? 0);
 const buildingKind = (key: BuildingKey): number => BUILDINGS.findIndex((def) => def.key === key);
@@ -33,11 +36,12 @@ function playerWords(p: { id: number; team: number; controller: number; alive?: 
     p.id | (p.team << 8) | (p.controller << 16) | ((p.alive ?? true ? 1 : 0) << 24), (p.personality ?? 0) | ((p.relation ?? 0) << 8) | ((p.offer ?? 0) << 16) | (1 << 24), p.score,
     ...(p.goods ?? goods({})), ...goods({ gold: 12, wood: 6, stone: 9, iron: -1, water: 3, wheat: 8, flour: 2, bread: 6, meat: -2, fruit: 1, cheese: -1 }), ...GOODS.map(({ price }) => price),
     1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0, p.place ?? 0, p.conquests ?? 0,
+    RulerState.none | (NEUTRAL << 8), 0, 0, 0, 0, 0,
   ];
 }
 
 /** What the engine tells about a realm that is neither one's own nor an ally's: who it is, its score, and where it finished. */
-const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= words.length - 2 ? word : 0));
+const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || (i >= PLACE && i <= RULER) ? word : 0));
 
 export class FixtureMatch implements GameLink, MatchClock {
   readonly speed = signal(1);
@@ -66,7 +70,7 @@ export class FixtureMatch implements GameLink, MatchClock {
     ];
     if (reckoning) {
       for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
-      Object.assign(this.#players[3]!, { [PlayerRecord.words - 2]: 10 });
+      Object.assign(this.#players[3]!, { [PLACE]: 10 });
     }
     if (viewer === ME) this.#players = this.#players.map((words, id) => (id === ME ? words : veiled(words)));
     this.#layGround();
@@ -93,7 +97,24 @@ export class FixtureMatch implements GameLink, MatchClock {
   fall(place: number): void {
     const me = this.#players[ME]!;
     me[0]! &= 0xffffff;
-    me[PlayerRecord.words - 2] = place;
+    me[PLACE] = place;
+    this.#publish();
+  }
+  /** The player's ruler rides out. */
+  crown(): void {
+    this.#ride(ME, "ruler", 45, 64);
+    this.#publish();
+  }
+  /** `captor` takes the ruler of `player` and asks for `ransom`. */
+  capture(player: number, captor: number, ransom: number): void {
+    this.#ride(player, "captive", player === ME ? 62 : 46, 66);
+    this.#players[player]!.splice(RULER, 3, RulerState.captive | (captor << 8) | (100 << 24), this.#players[player]![RULER + 1]!, ransom);
+    this.raise(EventKind.rulerCaptured, 50, 66, captor, ransom, player);
+    this.#publish();
+  }
+  /** For how many seconds the friends of a prisoner have held the ground. */
+  rescue(player: number, seconds: number): void {
+    this.#players[player]![RULER] = (this.#players[player]![RULER]! & ~0xff0000) | (seconds << 16);
     this.#publish();
   }
 
@@ -157,6 +178,20 @@ export class FixtureMatch implements GameLink, MatchClock {
       case Command.research: me[94] = a; me[95] = 0; this.#pay(TECHNOLOGIES[a]!.cost); break;
       case Command.diplomacy: this.#negotiate(a, b); break;
       case Command.surrender: this.finish(1); break;
+      case Command.power:
+        if (me[RULER + 3 + a]! > this.#tick) return Reject.notReady;
+        me[RULER + 3 + a] = this.#tick + RULERS.powers[a]!.cooldown * 20;
+        this.raise(EventKind.powerUsed, 45, 64, a, me[RULER + 1]);
+        break;
+      case Command.setRansom: case Command.payRansom: {
+        const prisoner = this.#players[a]!;
+        const percent = (prisoner[RULER]! >>> 24) || 100;
+        if (command === Command.setRansom && b) { prisoner[RULER + 2] = Math.round((prisoner[RULER + 2]! / percent) * b); prisoner[RULER] = (prisoner[RULER]! & 0xffffff) | (b << 24); break; }
+        if (command === Command.payRansom) me[3]! -= prisoner[RULER + 2]!;
+        this.raise(EventKind.rulerFreed, 50, 66, command === Command.payRansom ? Freed.ransom : Freed.released, (prisoner[RULER]! >> 8) & 255, a);
+        this.#ride(a, "ruler", 45, 64);
+        break;
+      }
     }
     return Reject.ok;
   }
@@ -183,6 +218,14 @@ export class FixtureMatch implements GameLink, MatchClock {
   }
   #enlist(key: UnitKey, owner: number, x: number, y: number, count: number): void {
     for (let i = 0; i < count; i++) this.#units.push({ id: 10_000 + this.#next++, kind: unitKind(key), owner, x: Math.round((x + (i % 6) * 0.9) * UNITS_PER_TILE), y: Math.round((y + Math.floor(i / 6) * 0.9) * UNITS_PER_TILE), hp: 100 - ((i * 17) % 45), morale: 80 - ((i * 7) % 20), stamina: 90 - ((i * 5) % 30), level: i % 5 ? 0 : 1, anim: Anim.idle, flags: 0 });
+  }
+
+  #ride(player: number, as: "ruler" | "captive", x: number, y: number): void {
+    const words = this.#players[player]!;
+    const old = this.#units.findIndex((unit) => unit.id === words[RULER + 1]);
+    if (old >= 0) this.#units.splice(old, 1);
+    this.#enlist(as, player, x, y, 1);
+    words.splice(RULER, 3, RulerState.free | (NEUTRAL << 8), this.#units.at(-1)!.id, 0);
   }
 
   #layGround(): void {

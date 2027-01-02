@@ -37,6 +37,8 @@ type Window = "none" | "rules" | "leave";
 const BRUSHES = [1, 3, 5, 9, 15] as const;
 const COUNTS = [1, 5, 10, 25] as const;
 const PREVIEW_PIXELS = 160;
+/** Rulers ride out of their own keep when a match allows it, and nobody starts as a prisoner. */
+const NOT_PLACED: ReadonlySet<string> = new Set(["ruler", "captive"]);
 const FEATURES: readonly [keyof typeof Feature, IconName][] = [["palm", "good.fruit"], ["tree", "good.wood"], ["stone", "good.stone"], ["iron", "good.iron"], ["game", "good.meat"], ["bush", "category.farming"], ["ruin", "building.watchtower"], ["none", "cross"]];
 
 interface State extends EditorOptions {
@@ -82,7 +84,7 @@ function Palette({ state }: { state: State }): JSX.Element {
     );
     case "units": return (
       <ScrollArea horizontal class="sod-cards">
-        {UNITS.map((def, unit) => <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><UnitArt kind={unit} /></Card>)}
+        {UNITS.map((def, unit) => !NOT_PLACED.has(def.key) && <Card key={def.key} active={tool.value?.kind === "units" && tool.value.unit === unit} label={text.unit(unit)} onClick={() => use({ kind: "units", unit, count })}><UnitArt kind={unit} /></Card>)}
       </ScrollArea>
     );
   }

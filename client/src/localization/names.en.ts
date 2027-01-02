@@ -102,6 +102,8 @@ export const names: Names = {
     ballista: ["Ballista", "A huge bolt that punches through ranks."],
     mobile_shield: ["Mobile shield", "Rolling cover for soldiers behind it."],
     caravan: ["Caravan", "Carries trade goods between settlements."],
+    ruler: ["Ruler", "Steadies everyone nearby. Falls into enemy hands when beaten alone."],
+    captive: ["Captured ruler", "Waits for the ransom, or for friends who are stronger than the guards."],
   },
   good: {
     gold: "Gold", wood: "Wood", stone: "Stone", iron: "Iron", water: "Water", wheat: "Wheat", flour: "Flour", bread: "Bread", meat: "Meat", fruit: "Fruit", fish: "Fish",

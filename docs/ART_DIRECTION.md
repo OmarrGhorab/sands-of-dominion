@@ -72,6 +72,9 @@ soldier recognizable next to a wall without making doors look wrong.
 - Panels use `client/public/units`: head and shoulders from the same portrait, in the light of the studio.
 - The rulers (`rulers.py`) are made the same way. Each has one color for the wall behind and one thing on the head that is told
   apart at the size of a thumbnail: blue headcloth, feather, spectacles, yellow turban, black veil, crowned helmet, crown, rust veil.
+- On the field (`royals.py`) they wear what they wear in the portrait. Each rides a horse of another coat, with a cloak and a
+  saddlecloth in the colour of their side, and a small gold crown above the head finds them in a crowd. A prisoner goes on foot with
+  bound hands and a sash in that colour.
 
 ## Pictures of things
 
@@ -115,6 +118,7 @@ flowchart LR
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
     face --> rulers[rulers.py: portraits of the rulers]
+    rulers --> royals[royals.py: rulers on horseback and as prisoners] --> bake
     bake --> orders[orders.py, goods.py, entries.py, medals.py, things.py: pictures of orders, goods, menus and ranks]
     photos[buildings.py, menu.py: pictures of buildings and the view behind the menu]
   end

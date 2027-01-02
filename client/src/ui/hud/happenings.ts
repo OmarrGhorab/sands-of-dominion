@@ -22,6 +22,8 @@ const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.villageCaptured]: { icon: "command.rally", tone: "good", alarm: false, title: "event.village" },
   [EventKind.raid]: { icon: "warning", tone: "warning", alarm: true, title: "event.raid.info" },
   [EventKind.caravanArrived]: { icon: "coin", tone: "good", alarm: false, title: "event.caravan" },
+  [EventKind.rulerCaptured]: { icon: "lock", tone: "danger", alarm: true, title: "event.taken.own" },
+  [EventKind.rulerWounded]: { icon: "warning", tone: "warning", alarm: false, title: "event.wounded" },
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
 };
 

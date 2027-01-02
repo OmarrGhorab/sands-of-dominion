@@ -120,6 +120,31 @@ until one is left. `ViewHeader.reckoning` is the tick of the next one, 0 in othe
 the event `reckoning`, whose `b` counts the ticks left. All `diplomacy` is refused, and half the gold of a fallen realm goes
 to whoever brought it down. See [the decision](decisions/0060-the-reckoning.md).
 
+### Rulers
+
+With mode 32 every realm and every army has a unit `ruler`, and `World.rulers` says how each of them fares. Otherwise the list is empty and nothing
+of this happens. `rulers.blood` has all of it, `data/rulers.json` the numbers.
+
+```mermaid
+stateDiagram-v2
+  [*] --> free: the match begins
+  free --> away: beaten among friends
+  free --> captive: beaten among enemies
+  captive --> free: freed by force, or the captor fell
+  captive --> away: ransom paid, or let go
+  away --> free: back at the keep
+```
+
+- A ruler is never killed: `World.unhorse` decides between wounded and taken. The prisoner is a unit of its own, `captive`. It belongs to
+  its old realm, obeys nobody, can't be hit, and walks to the captor's keep.
+- `Player.ruler_state`, `ruler_captor` and `ruler_rescue` (seconds the ground around the prisoner has been held) are public.
+  `power_ready`, the ticks at which the powers can be used again, is for those who share vision. `ruler` (the unit's id), `ransom`
+  and `ransom_percent` are for them and the captor.
+- Events, with the realm of the ruler in `player`: `ruler_captured` (`a` captor, `b` ransom) and `ruler_freed` (`a` is `Freed`, `b` the captor) for
+  everybody, `ruler_wounded` and `power_used` (`a` is `Power`, `b` the unit) for whoever sees the place, `ruler_returned` for the own realm.
+
+See [the decision](decisions/0085-rulers-ride-out.md).
+
 ### Places
 
 Every match ranks its sides. `Player.place` is 0 while a side stands. When its last member falls it becomes the number of
@@ -151,6 +176,9 @@ and has `b` = 1 if the reckoning took the realm.
 | `diplomacy` | player | `Diplomacy` action | gold for tribute | |
 | `research` | technology | | | |
 | `surrender` | | | | |
+| `power` | `Power` | | | |
+| `set_ransom` | prisoner (player) | percent of the worth, 0 lets go | | |
+| `pay_ransom` | prisoner (player) | | | |
 | `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
 | `edit` | operation | see below | | |
 

@@ -4,9 +4,10 @@ import { Command, Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
 import { FULL, isHolding, type UnitInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
-import { Icon, IconButton, OrderArt, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
+import { Icon, IconButton, OrderArt, Portrait, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
 import type { IconName } from "../icons";
 import { Theirs } from "./Offices";
+import { faceOf } from "./Ruler";
 import { Row } from "./Stores";
 import { useHud } from "./context";
 
@@ -33,13 +34,15 @@ function UnitCard({ kind, units }: { kind: number; units: readonly UnitInfo[] })
 }
 
 function UnitDetails({ unit }: { unit: UnitInfo }): JSX.Element {
-  const { localization: text } = useHud();
+  const { model, localization: text, nameOf } = useHud();
   const def = UNITS[unit.kind]!;
+  // A ruler goes by name and face.
+  const person = def.key === "ruler" || def.key === "captive" ? model.players().find(({ id }) => id === unit.owner) : undefined;
   const meters: [MessageKey, IconName, number][] = [["unit.health", "heart", unit.hp], ["unit.morale", "morale", unit.morale], ["unit.stamina", "stamina", unit.stamina]];
   return (
     <div class="sod-details is-unit">
-      <span class="sod-details-icon"><UnitArt kind={unit.kind} /></span>
-      <div class="sod-details-head"><h3>{text.unit(unit.kind)}</h3><p class="sod-second">{text.t("unit.level", { level: unit.level + 1 })}</p></div>
+      <span class="sod-details-icon">{person ? <Portrait ruler={faceOf(person)} /> : <UnitArt kind={unit.kind} />}</span>
+      <div class="sod-details-head"><h3>{person ? nameOf(person) : text.unit(unit.kind)}</h3><p class="sod-second">{text.t("unit.level", { level: unit.level + 1 })}</p></div>
       <div class="sod-meters">
         {meters.map(([label, icon, value]) => <div key={label} class="sod-meter"><Icon name={icon} /><span>{text.t(label)}</span><b class="sod-number">{text.number(Math.round((value / FULL) * 100))}</b><ProgressBar thin label={text.t(label)} value={value} max={FULL} tone={toneOf(value / FULL)} /></div>)}
       </div>
@@ -56,7 +59,7 @@ export function UnitPanel(): JSX.Element | null {
   void model.frame.value;
   const units = model.selectedUnits();
   if (!units.length) return null;
-  const own = units.every((unit) => unit.owner === model.viewer);
+  const own = units.every((unit) => unit.owner === model.viewer && UNITS[unit.kind]!.key !== "captive");
   const kinds = Map.groupBy(units, (unit) => unit.kind);
   const { bindings } = settings.signal.value;
   const aimed = input.target.value?.order;

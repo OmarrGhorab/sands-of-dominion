@@ -46,7 +46,7 @@ pub fn World.give(mut w: World, slot: i32, kind: i32, x: i32, y: i32, top: bool,
 }
 
 /// The current order is finished: take the next one, or stand here.
-priv fn World.order_done(mut w: World, slot: i32) {
+pub fn World.order_done(mut w: World, slot: i32) {
     let s = ix(slot)
     let u = w.units[s]
     if w.later[s].len() > 0 {
@@ -165,9 +165,9 @@ priv fn World.look_about(mut w: World, slot: i32) {
 }
 
 /// May soldiers of `player` shoot at this unit? It must be an enemy in sight.
-priv fn World.may_target(w: World, player: i32, slot: i32) -> bool {
+pub fn World.may_target(w: World, player: i32, slot: i32) -> bool {
     let v = w.units[ix(slot)]
-    v.live && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
+    v.live && v.kind != U_CAPTIVE && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
 }
 
 /// An infiltrator is invisible until it strikes or somebody comes within three tiles.
@@ -321,7 +321,7 @@ priv fn World.engage_building(mut w: World, slot: i32, wall: i32) {
 }
 
 // ── Blows ──────────────────────────────────────────────────────────────────────────────────────
-priv fn World.damage_of(w: World, slot: i32) -> i32 {
+pub fn World.damage_of(w: World, slot: i32) -> i32 {
     let u = w.units[ix(slot)]
     let def = UNIT[ix(u.kind)]
     let v = w.vigor[ix(slot)]
@@ -330,6 +330,8 @@ priv fn World.damage_of(w: World, slot: i32) -> i32 {
     if u.owner < MAX_PLAYERS && !(def.class is .Siege) && w.players[ix(u.owner)].drilled { percent += 5 }
     if v.stamina < 20 { percent -= 20 }
     if v.morale > 85 { percent += 5 } else if v.morale < 40 { percent -= 10 }
+    if w.near_ruler(slot, RULER_PRESENCE * TILE) { percent += RULER_PRESENCE_DAMAGE }
+    if w.stirred(slot, POWER_CHARGE) { percent += RULER_CHARGE_DAMAGE }
     max(1, def.damage * percent / 100)
 }
 
@@ -399,7 +401,8 @@ pub fn structure_damage(damage: i32, kind: DamageKind, building: i32) -> i32 {
 pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by: i32, attacker: i32, missile: bool) {
     let f = ix(foe)
     let v = w.units[f]
-    if !v.live { return }
+    // A prisoner is worth more alive.
+    if !v.live || v.kind == U_CAPTIVE { return }
     let def = UNIT[ix(v.kind)]
     let armor = def.armor + (if def.class is .Civilian { 0 } else { w.technology(v.owner, E_ARMOR) })
     let formation = w.orders[f].formation
@@ -413,6 +416,7 @@ pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by
         // A horse at a gallop is hard to hit. Without this no rider lives to reach the archers.
         if def.class is .Cavalry && w.motion[f].run > 2 * TILE { n = n * 50 / 100 }
     }
+    if w.stirred(foe, POWER_STAND) { n = n * (100 - RULER_STAND_SHELTER) / 100 }
     if formation == FORMATION_DEFENSIVE { armor += 2 }
     if kind == DamageKind.Pierce { armor = armor * 3 / 4 }
     n = max(max(1, damage / 10), n - armor)
@@ -421,7 +425,7 @@ pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by
     w.vigor[f].hit_at = w.tick
     w.vigor[f].morale = max(0, w.vigor[f].morale - n * 35 / def.hp - 1)
     if was_quiet { w.alarm(v.owner, v.x, v.y) }
-    if w.units[f].hp <= 0 { w.fall(foe, by, attacker); return }
+    if w.units[f].hp <= 0 { if v.kind == U_RULER { w.unhorse(foe, by) } else { w.fall(foe, by, attacker) }; return }
     // Strike back at whoever hit, unless there is something better to do.
     if attacker >= 0 && w.orders[f].foe == 0 && (w.orders[f].kind == ORDER_IDLE || w.orders[f].kind == ORDER_ATTACK_MOVE || w.orders[f].kind == ORDER_GUARD) && !(def.class is .Civilian) && w.may_target(v.owner, attacker) {
         w.orders[f].foe = w.unit_id(attacker)
@@ -479,7 +483,7 @@ priv fn World.hearten(mut w: World, slot: i32) {
     }
     if def.class is .Siege | .Civilian { return }
     let m = w.vigor[s].morale
-    if !v.broken && m < MORALE_BREAK && !u.top && def.aura == 0 { w.vigor[s].broken = true; w.orders[s].foe = 0; w.orders[s].wall = 0; w.later[s].clear(); w.run_home(slot) }
+    if !v.broken && m < MORALE_BREAK && !u.top && def.aura == 0 && !w.stirred(slot, POWER_STAND) { w.vigor[s].broken = true; w.orders[s].foe = 0; w.orders[s].wall = 0; w.later[s].clear(); w.run_home(slot) }
     else if v.broken && m >= 50 { w.vigor[s].broken = false; w.order_done(slot) }
 }
 
@@ -692,7 +696,7 @@ pub fn World.pour_oil(mut w: World, player: i32, slot: i32) -> i32 {
     for ty in max(0, b.y - 4)..min(w.size, b.y + b.deep() + 4) { for tx in max(0, b.x - 4)..min(w.size, b.x + b.wide() + 4) {
         let n: i32 = 0
         let o = w.cache.tile_head[ix(w.tile(tx, ty))]
-        while o >= 0 { if w.units[ix(o)].live && w.hostile(player, w.units[ix(o)].owner) { n += 1 }; o = w.cache.tile_next[ix(o)] }
+        while o >= 0 { if w.units[ix(o)].live && w.units[ix(o)].kind != U_CAPTIVE && w.hostile(player, w.units[ix(o)].owner) { n += 1 }; o = w.cache.tile_next[ix(o)] }
         if n > best { best = n; bx = tx * TILE + 512; by = ty * TILE + 512 }
     } }
     if best == 0 { return REJECT_NO_SUCH_TARGET }

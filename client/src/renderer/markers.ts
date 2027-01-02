@@ -2,8 +2,8 @@ import { Color, MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import {
   abs, atan, attribute, cross, float, Fn, fract, length, max, min, mix, normalize, positionGeometry, select, sin, smoothstep, varying, vec2, vec3, vec4,
 } from "three/tsl";
-import { BUILDINGS, UNITS } from "../generated/data";
-import { UnitFlag } from "../generated/interface";
+import { BUILDINGS, RULERS, UNITS } from "../generated/data";
+import { Power, UnitFlag } from "../generated/interface";
 import type { Placement } from "../game/contract";
 import type { Buildings, Site } from "./buildings";
 import { instance } from "./batch";
@@ -18,10 +18,15 @@ type F = Node<"float">;
 type V4 = Node<"vec4">;
 
 /** Shapes, so that meaning never rests on color alone. */
-const Mark = { ring: 0, dashed: 1, double: 2, corners: 3, move: 4, attack: 5, allowed: 6, blocked: 7, rally: 8 } as const;
+const Mark = { ring: 0, dashed: 1, double: 2, corners: 3, move: 4, attack: 5, allowed: 6, blocked: 7, rally: 8, spot: 9 } as const;
 const MORALE_BROKEN = 20 * 2.55;
 const ORDER_SECONDS = 0.9;
 const BAR_SECONDS = 4;
+/** The circle of lights that shows how far a ruler reaches, and how long it takes to open. */
+const LIGHTS = 84;
+/** Half the width of the crown over a ruler, in pixels. */
+const CROWN = 9;
+const OPEN_SECONDS = 0.7;
 
 interface Order { x: number; z: number; kind: "move" | "attack"; age: number }
 
@@ -33,6 +38,8 @@ export class Markers {
   /** Whether a player is on the viewer's side. */
   friendly: (owner: number) => boolean = (owner) => owner === this.viewer;
   private placement: Placement | undefined;
+  /** Powers at work, by the unit of the ruler. */
+  private readonly powers = new Map<number, { power: number; age: number }>();
   private rally: { x: number; z: number } | undefined;
   private readonly marks: Quads;
   private readonly bars: Quads;
@@ -59,6 +66,11 @@ export class Markers {
     this.orders.push({ x: x * METRES_PER_UNIT, z: y * METRES_PER_UNIT, kind, age: 0 });
   }
 
+  /** A ruler uses a power: lights run out from them as far as it reaches, and stay while it works. */
+  power(unit: number, power: number): void {
+    this.powers.set(unit, { power, age: 0 });
+  }
+
   update(seconds: number, units: readonly Track[], buildings: Buildings, projectiles: Projectiles): void {
     const { rig, ground, settings } = this.stage;
     const palette = settings.colorblind ? SAFE : PLAIN;
@@ -66,6 +78,25 @@ export class Markers {
     const mark = (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number, phase = 0) => this.marks.push(x, y + 0.08, z, yaw, w, h, shape, phase, color.r, color.g, color.b, alpha);
     const bar = (x: number, y: number, z: number, wide: number, share: number, color: Color, broken: boolean, kind: number) => this.bars.push(x, y, z, wide * rig.metresPerPixel, share, broken ? 1 : 0, kind, rig.metresPerPixel, color.r, color.g, color.b, 1);
 
+    for (const [unit, one] of this.powers) if ((one.age += seconds) > RULERS.powers[one.power]!.lasts) this.powers.delete(unit);
+    const reach = RULERS.reach * TILE;
+    const stirring = units.flatMap((track) => {
+      const power = this.powers.get(track.id);
+      if (!power || track.gone >= 0) return [];
+      const { lasts } = RULERS.powers[power.power]!;
+      return [{ track, radius: reach * Math.min(1, power.age / OPEN_SECONDS), color: POWERS[power.power]!, alpha: Math.min(1, (lasts - power.age) * 2) }];
+    });
+    const lights = (track: Track, radius: number, color: Color, alpha: number): void => {
+      const size = Math.max(0.42, rig.metresPerPixel * 4);
+      const turn = this.stage.air.time.value * 0.15;
+      for (let i = 0; i < LIGHTS; i++) {
+        const way = turn + (i / LIGHTS) * Math.PI * 2;
+        const [x, z] = [track.x + Math.cos(way) * radius, track.z + Math.sin(way) * radius];
+        mark(Mark.spot, x, ground.topAt(x, z), z, size, size, 0, color, alpha);
+      }
+    };
+
+    for (const { track, radius, color, alpha } of stirring) lights(track, radius, color, alpha);
     for (const track of units) {
       const chosen = this.selected.has(track.id);
       const mine = track.owner === this.viewer;
@@ -75,6 +106,16 @@ export class Markers {
       const color = mine ? palette.own : friend ? palette.ally : palette.enemy;
       const grow = Math.max(1, rig.metresPerPixel * 9 / radius);
       if (chosen && track.gone < 0) mark(mine ? Mark.ring : friend ? Mark.double : Mark.dashed, track.x, track.y, track.z, radius * grow, radius * grow, 0, color, 1);
+      if (def.key === "ruler" && track.gone < 0) {
+        // In a crowd of sixty everybody must see who wears the crown.
+        bar(track.x, track.y + 3.6, track.z, CROWN, 1, mine ? palette.work : color, false, 2);
+        if (!chosen) mark(Mark.double, track.x, track.y, track.z, radius * grow, radius * grow, 0, color, 0.75);
+        if (chosen && friend && !this.powers.has(track.id)) lights(track, reach, color, 0.4);
+      }
+      if (def.key === "captive" && !chosen && track.gone < 0) mark(Mark.dashed, track.x, track.y, track.z, radius * grow, radius * grow, 0, color, 0.9);
+      // Everybody whom a power carries along stands in its light.
+      const by = def.class === "civilian" || track.gone >= 0 ? undefined : stirring.find((one) => one.track.owner === track.owner && Math.hypot(one.track.x - track.x, one.track.z - track.z) < one.radius);
+      if (by) mark(Mark.ring, track.x, track.y, track.z, radius * grow, radius * grow, 0, by.color, by.alpha * 0.9);
       const broken = (track.flags & UnitFlag.broken) !== 0 || track.morale < MORALE_BROKEN;
       const hurt = track.hp < 255 && (track.hurt < BAR_SECONDS || chosen);
       if (track.gone < 0 && (chosen || hurt || broken)) {
@@ -181,7 +222,7 @@ export class Markers {
       const beat = fract(time.mul(0.6));
       const rally = band(beat as unknown as F, 0.05, d as unknown as F).mul(beat.oneMinus()).add(smoothstep(0.3, 0.22, d));
       const pick = (id: number, yes: unknown, no: unknown) => select(abs(shape.sub(id)).lessThan(0.5), yes as F, no as F) as unknown;
-      const alpha = pick(Mark.ring, ring, pick(Mark.dashed, dashes, pick(Mark.double, twin, pick(Mark.corners, corners, pick(Mark.move, chevrons, pick(Mark.attack, strike, pick(Mark.allowed, allowed, pick(Mark.blocked, blocked, rally)))))))) as F;
+      const alpha = pick(Mark.ring, ring, pick(Mark.dashed, dashes, pick(Mark.double, twin, pick(Mark.corners, corners, pick(Mark.move, chevrons, pick(Mark.attack, strike, pick(Mark.allowed, allowed, pick(Mark.blocked, blocked, pick(Mark.rally, rally, smoothstep(1, 0.5, d)))))))))) as F;
       return min(alpha, 1).mul(color.a);
     })();
     return material;
@@ -214,8 +255,13 @@ export class Markers {
     const wave = sin(at.x.mul(0.7).add(this.stage.air.time.mul(6)));
     const cloth = at.x.greaterThan(-4).and(at.x.lessThan(6)).and(at.y.greaterThan(wave.add(3))).and(at.y.lessThan(wave.add(9.5)));
     const flag = info.z.greaterThan(0.5).and(pole.or(cloth));
-    material.colorNode = select(inBar, select(inside, fill, vec3(0.015, 0.01, 0.008)), select(cloth, vec3(0.95, 0.92, 0.85), vec3(0.02, 0.015, 0.01))) as unknown as Node<"vec3">;
-    material.opacityNode = select(inBar, float(0.92), select(flag, float(1), float(0)));
+    // Three points on a band, over a ruler. It stands where the flag would.
+    const points = abs(fract(at.x.div(CROWN - 1).add(0.5)).sub(0.5)).mul(-14).add(7.5);
+    const crown = (grown: number) => abs(at.x).lessThan(grown + CROWN - 1).and(at.y.greaterThan(-3 - grown)).and(at.y.lessThan(points.add(grown * 1.6)));
+    const crowned = info.w.greaterThan(1.5);
+    const dark = vec3(0.015, 0.01, 0.008);
+    material.colorNode = select(crowned, select(crown(0), color.rgb.mul(select(at.y.lessThan(-0.5), float(0.7), float(1))), dark), select(inBar, select(inside, fill, dark), select(cloth, vec3(0.95, 0.92, 0.85), vec3(0.02, 0.015, 0.01)))) as unknown as Node<"vec3">;
+    material.opacityNode = select(crowned, select(crown(1.5), float(1), float(0)), select(inBar, float(0.92), select(flag, float(1), float(0))));
     return material;
   }
 
@@ -236,5 +282,7 @@ export class Markers {
 const colors = <K extends string>(set: Record<K, string>): Record<K, Color> => Object.fromEntries(Object.entries<string>(set).map(([key, value]) => [key, new Color(value)])) as Record<K, Color>;
 const PLAIN = colors({ own: "#F4E3B0", ally: "#7FC8D8", enemy: "#E2422F", good: "#7FBF4A", fair: "#E8B23A", poor: "#D9482F", work: "#E8C46A", allowed: "#8FD060", blocked: "#E04330" });
 const SAFE: typeof PLAIN = colors({ own: "#FFFFFF", ally: "#7CC7F2", enemy: "#D55E00", good: "#4AA3E0", fair: "#F0E442", poor: "#D55E00", work: "#E6E6E6", allowed: "#8CD2FF", blocked: "#D55E00" });
+
+const POWERS: Record<number, Color> = { [Power.rally]: new Color("#8CF07A"), [Power.charge]: new Color("#FF6A2B"), [Power.stand]: new Color("#6FC8FF") };
 
 const health = (share: number, palette: typeof PLAIN): Color => (share > 0.6 ? palette.good : share > 0.3 ? palette.fair : palette.poor);

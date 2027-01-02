@@ -143,6 +143,8 @@ pub struct World {
     /// Word 3 of the building record as each player last saw it.
     pub remembered: Vec<i32>
     pub shots: Vec<Shot>, pub ghosts: Vec<Ghost>, pub fields: Vec<Field>
+    /// One for each player if they ride out, else none.
+    pub rulers: Vec<Ruler> = []
     pub cache: Cache
 }
 

@@ -357,6 +357,16 @@ export class InputController {
       case "regroup": return this.regroup();
       case "rotateBuilding": return placement.rotate();
       case "selectArmy": { const army = model.ownArmy(); if (army.length) { model.select(army.map((unit) => unit.id)); this.o.ordered("select"); } return; }
+      // Once takes the ruler in hand, and again goes to where they are.
+      case "selectRuler": {
+        const ruler = model.unit(model.me()?.ruler ?? 0);
+        if (!ruler) return;
+        const { units } = model.selection.peek();
+        if (units.size === 1 && units.has(ruler.id)) return this.focusSelection();
+        model.select([ruler.id]);
+        this.o.ordered("select");
+        return;
+      }
       case "cycleSelection": {
         const units = model.selectedUnits();
         const unit = units[this.#cycle++ % units.length];
