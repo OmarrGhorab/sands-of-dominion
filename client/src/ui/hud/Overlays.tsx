@@ -8,7 +8,7 @@ import type { PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
-import { SPEECH, SPOKEN, type SpeechId } from "../../localization/speech";
+import { SPEECH, type SpeechId } from "../../localization/speech";
 import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, Panel, Portrait, ScrollArea, Segmented, TextField, Toast } from "../components";
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
@@ -87,8 +87,8 @@ export function Hints(): JSX.Element | null {
 }
 
 /**
- * What a ruler or a soldier says. Rulers are always shown, because their face tells who speaks. Soldiers only where the
- * voices are not in the player's language, or captions are on. What the narrator tells already stands on the screen.
+ * What a ruler or a soldier says. Rulers are always shown, because their face tells who speaks. Soldiers only
+ * when captions are on. What the narrator tells already stands on the screen.
  */
 export function Speech(): JSX.Element | null {
   const { audio, settings, localization: text } = useHud();
@@ -97,7 +97,7 @@ export function Speech(): JSX.Element | null {
   const line = SPEECH[id as SpeechId][text.language.value];
   const ruler = rulerOf(id);
   if (ruler) return <Panel class="sod-speaker"><Portrait ruler={ruler} /><div><strong>{text.lord(PERSONALITIES.indexOf(ruler))}</strong><p role="status">{line}</p></div></Panel>;
-  if (!settings.signal.value.subtitles && text.language.value === SPOKEN) return null;
+  if (!settings.signal.value.subtitles) return null;
   return <div class="sod-subtitles"><p>{line}</p></div>;
 }
 

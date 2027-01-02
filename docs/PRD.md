@@ -28,7 +28,6 @@ to play alone, and no network after the first match.
 
 - No purchases, advertising or tracking.
 - No clans, tournaments or native apps in version 1.
-- No Arabic voices: speech is English, with Arabic captions.
 
 ## How we will know it works
 

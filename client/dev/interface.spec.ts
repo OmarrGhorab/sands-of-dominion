@@ -734,17 +734,16 @@ test("loads every sound and plays music for every mood", async ({ page, open }, 
   for (const peak of Object.values(report.moods)) { expect(peak).toBeGreaterThan(0.01); expect(peak).toBeLessThan(1.05); }
 });
 
-test("soldiers answer, rulers speak in person, and only strangers to the language read along", async ({ page, open, text }) => {
+test("soldiers answer and rulers speak in person, in the language of the player", async ({ page, open, text }) => {
   const asked: string[] = [];
-  page.on("request", (request) => { const file = /\/voices\/(.+)\.mp3/.exec(request.url())?.[1]; if (file) asked.push(decodeURIComponent(file)); });
+  page.on("request", (request) => { const [, language, file] = /\/voices\/(\w+)\/(.+)\.mp3/.exec(request.url()) ?? []; if (file) { expect(language).toBe(text.language.value); asked.push(decodeURIComponent(file)); } });
   await open("screen=hud");
   const archer = UNITS.findIndex((def) => def.key === "archer");
   const at = await unitAt(page, archer);
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => asked.some((id) => id.startsWith("archer.select."))).toBe(true);
-  const caption = page.locator(".sod-subtitles p");
-  if (text.language.value === "ar") await expect(caption).toHaveText(/[\u0600-\u06ff]/);
-  else await expect(caption).toHaveCount(0);
+  // Who wants to read along turns the captions on.
+  await expect(page.locator(".sod-subtitles p")).toHaveCount(0);
   await page.evaluate((kind) => window.workbench.match.raise(kind, 0, 0, 2), EventKind.diplomacyOffer);
   const speaker = page.locator(".sod-speaker");
   await expect(speaker).toContainText(text.lord(PERSONALITIES.indexOf("merchant")));

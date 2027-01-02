@@ -4,7 +4,7 @@ import { SPEECH, type SpeechId } from "../localization/speech";
 
 /** An order as a soldier hears it. */
 export type Manner = "select" | "move" | "attack";
-/** Anything with a file in `public/voices`: a line of SPEECH, a hint, or the briefing of a mission. */
+/** Anything with a file in `public/voices` in each language: a line of SPEECH, a hint, or the briefing of a mission. */
 export type Spoken = SpeechId | `hint.${string}` | `briefing.${string}`;
 /** What may interrupt what: a soldier's answer gives way to a ruler, the news and a story, which wait for each other. */
 export type Kind = "answer" | "news" | "story";

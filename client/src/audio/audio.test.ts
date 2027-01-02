@@ -5,6 +5,8 @@ import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
 import { Controller, EventKind, NEUTRAL, ProjectileKind, WEATHER } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
+import type { Language } from "../localization";
+import { ar } from "../localization/ar";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
 import { HINTS } from "../ui/hud/hints";
@@ -125,11 +127,19 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
   });
-  it("speaks of a drought when it is here", () => {
-    const drought = WEATHER.indexOf("drought");
-    expect(newsOf(event(EventKind.weather, NEUTRAL, drought), 0, players)).toBe("narrator.drought");
-    expect(newsOf({ ...event(EventKind.weather, NEUTRAL, drought), b: 1200 }, 0, players)).toBeUndefined();
-    expect(newsOf(event(EventKind.weather, NEUTRAL, WEATHER.indexOf("clear")), 0, players)).toBeUndefined();
+  it("tells everybody when night falls and ends", () => {
+    expect(newsOf(event(EventKind.nightfall, NEUTRAL), 0, players)).toBe("narrator.nightfall");
+    expect(newsOf(event(EventKind.daybreak, NEUTRAL), 0, players)).toBe("narrator.daybreak");
+  });
+  it("announces the weather, and says when it is here", () => {
+    const says = (weather: (typeof WEATHER)[number], ticks: number) => newsOf({ ...event(EventKind.weather, NEUTRAL, WEATHER.indexOf(weather)), b: ticks }, 0, players);
+    expect(says("sandstorm", 1200)).toBe("narrator.stormComing");
+    expect(says("sandstorm", 0)).toBe("narrator.storm");
+    expect(says("rain", 1200)).toBe("narrator.rainComing");
+    expect(says("rain", 0)).toBeUndefined();
+    expect(says("drought", 1200)).toBe("narrator.droughtComing");
+    expect(says("drought", 0)).toBe("narrator.drought");
+    expect(says("clear", 0)).toBeUndefined();
   });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");
@@ -156,19 +166,19 @@ describe("the sound of an event", () => {
 
 describe("recordings", () => {
   const folder = (name: string): string => fileURLToPath(new URL(`../../public/${name}/`, import.meta.url));
-  const recorded = JSON.parse(readFileSync(new URL("../../../studio/voices/recorded.json", import.meta.url), "utf8")) as Record<string, string>;
-  const script: Record<string, string> = {
-    ...Object.fromEntries(Object.entries(SPEECH).map(([id, { en: text }]) => [id, text])),
-    ...Object.fromEntries(HINTS.map(({ key }) => [key, en[key]])),
-    ...Object.fromEntries(MISSIONS.map(({ id, briefing }) => [`briefing.${id}`, briefing.en.replaceAll("\n", " ")])),
-  };
-  it("has every line as it is written now. If this fails, record it anew with studio/voices/record.py", () => {
-    expect(recorded).toEqual(script);
-    expect(readdirSync(folder("voices")).sort()).toEqual(Object.keys(script).map((id) => `${id}.mp3`).sort());
+  const recorded = JSON.parse(readFileSync(new URL("../../../studio/voices/recorded.json", import.meta.url), "utf8")) as Record<Language, Record<string, string>>;
+  const script = (language: Language): Record<string, string> => ({
+    ...Object.fromEntries(Object.entries(SPEECH).map(([id, line]) => [id, line[language]])),
+    ...Object.fromEntries(HINTS.map(({ key }) => [key, String({ en, ar }[language][key])])),
+    ...Object.fromEntries(MISSIONS.map(({ id, briefing }) => [`briefing.${id}`, briefing[language].replaceAll("\n", " ")])),
+  });
+  it.each(["en", "ar"] as const)("has every line in %s as it is written now. If this fails, record it anew with studio/voices/record.py", (language) => {
+    expect(recorded[language]).toEqual(script(language));
+    expect(readdirSync(folder(`voices/${language}`)).sort()).toEqual(Object.keys(script(language)).map((id) => `${id}.mp3`).sort());
   });
   it("has every take of every sound and every piece of music", () => {
     expect(readdirSync(folder("sounds")).map((file) => `/sounds/${file}`).sort()).toEqual((Object.keys(TAKES) as Recorded[]).flatMap(files).sort());
     expect(readdirSync(folder("music")).sort()).toEqual(Object.values(PROGRAMS).flatMap(({ tracks }) => tracks.map((track) => `${track}.mp3`)).sort());
   });
-  it("captions every line in Arabic letters", () => expect(Object.values(SPEECH).filter(({ ar }) => !/[\u0600-\u06ff]/.test(ar) || /[a-z]/i.test(ar))).toEqual([]));
+  it("writes every Arabic line in Arabic letters", () => expect(Object.values(SPEECH).filter(({ ar }) => !/[\u0600-\u06ff]/.test(ar) || /[a-z]/i.test(ar))).toEqual([]));
 });

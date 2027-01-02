@@ -1,4 +1,4 @@
-import { weatherKey } from "../game/weather";
+import { weatherKey, type WeatherKey } from "../game/weather";
 import { PERSONALITIES } from "../generated/data";
 import { Controller, EventKind, NEUTRAL } from "../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../input/model";
@@ -13,7 +13,10 @@ const NEWS: Partial<Record<number, SpeechId>> = {
   [EventKind.caravanArrived]: "narrator.caravan", [EventKind.villageCaptured]: "narrator.village", [EventKind.researchDone]: "narrator.research", [EventKind.diplomacyOffer]: "narrator.offer",
 };
 /** And what everybody hears. */
-const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought" };
+const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought", [EventKind.nightfall]: "narrator.nightfall", [EventKind.daybreak]: "narrator.daybreak" };
+/** Weather is announced a day ahead, and some of it again when it is here. */
+const COMING: Partial<Record<WeatherKey, SpeechId>> = { sandstorm: "narrator.stormComing", rain: "narrator.rainComing", drought: "narrator.droughtComing" };
+const HERE: Partial<Record<WeatherKey, SpeechId>> = { sandstorm: "narrator.storm", drought: "narrator.drought" };
 const GREETING_MS = 4500;
 
 /** The line of a computer ruler. Nomads and people at other screens have none. */
@@ -29,7 +32,8 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   if (event.kind === EventKind.playerDefeated) return event.player === viewer ? lineOf(ruler(event.a), "triumph") : lineOf(ruler(event.player), "fall");
   // A claim nobody holds any more is no longer worth a word.
   if (event.kind === EventKind.claim) return event.player === NEUTRAL ? undefined : ruler(event.player)?.team === ruler(viewer)?.team ? "narrator.claimOurs" : "narrator.claim";
-  if (event.kind === EventKind.weather) return event.b === 0 && weatherKey(event.a) === "drought" ? "narrator.drought" : undefined;
+  // `b` counts the ticks until it comes.
+  if (event.kind === EventKind.weather) return (event.b > 0 ? COMING : HERE)[weatherKey(event.a)];
   if (TIDINGS[event.kind]) return TIDINGS[event.kind];
   if (event.player !== viewer) return undefined;
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];
