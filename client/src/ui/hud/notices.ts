@@ -56,7 +56,8 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.villageCaptured]: { tone: "good", title: "event.village", detail: "event.jump", icon: "objectives", urgent: true, sound: "notify" },
   [EventKind.researchDone]: { tone: "good", title: "event.research", icon: (e) => technologyIcon(e.a), params: (e, text) => ({ name: text.technology(e.a) }), sound: "notify" },
   [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "horn", params: (e) => ({ n: e.a, limit: e.b }) },
-  [EventKind.diplomacyOffer]: { tone: "info", title: (e) => (e.b === Diplomacy.begMercy ? "event.plea" : "event.offer"), detail: "event.offer.info", icon: "diplomacy", sound: "notify", params: (e, _, name) => ({ name: name(e.a) }) },
+  // A plea for mercy has a card of its own.
+  [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify", skip: (e) => e.b === Diplomacy.begMercy },
   [EventKind.betrayal]: { tone: "warning", title: "event.betrayal", icon: "warning", everyone: true, sound: "warning", params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }) },
   // The ruler says it aloud. Only the end of a treaty also matters to somebody who was not listening.
   [EventKind.saying]: { tone: "warning", title: "event.notice", icon: "hourglass", sound: "warning", params: (e, _, name) => ({ name: name(e.a) }), skip: (e) => e.b !== Saying.warn },
