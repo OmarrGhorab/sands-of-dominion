@@ -71,9 +71,8 @@ let time = -warm;
 const steer = (): void => {
   const { x, z, zoom, turn = 0, tilt = 38 } = shot.camera(Math.max(0, time));
   const rig = inside.camera as unknown as Steered;
-  // The shots were framed when the camera looked across the corners of the map.
-  Object.assign(rig.goal, { x, z, zoom, turn: turn + 0.5, tilt });
-  Object.assign(rig.at, { x, z, zoom, turn: turn + 0.5, tilt });
+  Object.assign(rig.goal, { x, z, zoom, turn, tilt });
+  Object.assign(rig.at, { x, z, zoom, turn, tilt });
   rig.place();
 };
 

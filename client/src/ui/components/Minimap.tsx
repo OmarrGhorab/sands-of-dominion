@@ -16,10 +16,8 @@ const GROUND: Record<number, Rgb> = {
   [Terrain.cliff]: [98, 82, 66], [Terrain.shallow]: [78, 158, 172], [Terrain.water]: [52, 132, 152], [Terrain.deep]: [34, 98, 122], [Terrain.road]: [176, 148, 108],
 };
 const TREES: Rgb = [72, 112, 58];
-/** Land nobody of ours has seen: an old chart that knows rivers and hills, and nothing that stands on them. */
-const CHART: Rgb = [72, 64, 50];
-const CHART_WATER: Rgb = [40, 68, 76];
-const isWater = (terrain: number): boolean => terrain >= Terrain.shallow && terrain <= Terrain.deep;
+/** How dark the shade lies over land out of sight, as in the world: the land is no secret, what moves on it is. */
+const SHADE: Record<number, number> = { [Fog.hidden]: 130, [Fog.explored]: 75 };
 
 /** A new canvas is 300 by 150, so one side alone does not tell whether it has its size already. */
 function square(canvas: HTMLCanvasElement, side: number): void {
@@ -43,13 +41,8 @@ function relief({ height, size }: MatchModel, tile: number): number {
 
 /** Draws the whole map into `context` at `pixels` wide. Shared by the HUD, the editor and save previews. */
 export class MinimapPainter {
-  readonly #chart = document.createElement("canvas");
   readonly #ground = document.createElement("canvas");
-  /** Opaque where the land is known. */
-  readonly #known = document.createElement("canvas");
-  /** Shade over what is known but not in sight. */
   readonly #shade = document.createElement("canvas");
-  readonly #land = document.createElement("canvas");
   #version = -1;
 
   constructor(private readonly model: MatchModel, private readonly colorOf: (seat: number) => string, private readonly photo: () => AerialPhoto | undefined) {}
@@ -59,32 +52,22 @@ export class MinimapPainter {
     const { view, size } = model;
     if (!view) return;
     if (this.#version !== model.mapVersion) { this.#paintGround(); this.#version = model.mapVersion; }
-    paintTiles(size, this.#known, (i) => [0, 0, 0, view.fogAt(i) === Fog.hidden ? 0 : 255]);
-    paintTiles(size, this.#shade, (i) => [14, 12, 9, view.fogAt(i) === Fog.explored ? 120 : 0]);
+    paintTiles(size, this.#shade, (i) => [14, 12, 9, SHADE[view.fogAt(i)] ?? 0]);
 
-    square(this.#land, pixels);
-    const land = this.#land.getContext("2d")!;
     const photo = this.photo();
-    land.globalCompositeOperation = "source-over";
-    land.imageSmoothingQuality = "high";
-    land.drawImage(photo?.image ?? this.#ground, 0, 0, pixels, pixels);
-    this.#buildings(land, pixels / size, photo !== undefined);
-    // Scaled up from tiles, so the border of the known is soft.
-    land.globalCompositeOperation = "destination-in";
-    land.drawImage(this.#known, 0, 0, pixels, pixels);
-
     context.imageSmoothingEnabled = true;
-    context.drawImage(this.#chart, 0, 0, pixels, pixels);
-    context.drawImage(this.#land, 0, 0);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(photo?.image ?? this.#ground, 0, 0, pixels, pixels);
+    // Scaled up from tiles, so its border is soft.
     context.drawImage(this.#shade, 0, 0, pixels, pixels);
+    this.#buildings(context, pixels / size, photo !== undefined);
     this.#units(context, pixels / size / UNITS_PER_TILE, pixels / 240);
   }
 
-  /** The chart, and the ground for as long as there is no photo of it. */
+  /** The ground for as long as there is no photo of it. */
   #paintGround(): void {
     const { model } = this;
     const lit = ([r, g, b]: Rgb, tile: number): [number, number, number] => { const light = relief(model, tile); return [r * light, g * light, b * light]; };
-    paintTiles(model.size, this.#chart, (i) => lit(isWater(model.terrain[i]!) ? CHART_WATER : CHART, i));
     paintTiles(model.size, this.#ground, (i) => lit(model.feature[i] === Feature.palm || model.feature[i] === Feature.tree ? TREES : GROUND[model.terrain[i]!] ?? GROUND[Terrain.sand]!, i));
   }
 

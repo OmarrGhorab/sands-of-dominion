@@ -54,7 +54,7 @@ export interface WorldRenderer {
   dispose(): void;
 }
 
-/** North is up and nothing is hidden: whoever shows it covers what the player has not seen. */
+/** North is up. It holds the land and the buildings that the player knows, and nobody who moves. */
 export interface AerialPhoto {
   /** Square. The same canvas every time. */
   readonly image: HTMLCanvasElement;
@@ -63,13 +63,18 @@ export interface AerialPhoto {
 }
 
 /** How steeply the camera may look down, in degrees above the horizon. */
-export const TILT = { flat: 28, usual: 55, steep: 75 } as const;
+export const TILT = { flat: 28, usual: 30, steep: 65 } as const;
+
+/** How close the camera is: at 1, 58 metres fit into the height of the screen. */
+export const ZOOM = { near: 4, usual: 1.1, far: 0.8, whole: 0.22 } as const;
 
 export interface CameraRig {
   /** Ground point at the center of the screen, in simulation units. */
   readonly x: number;
   readonly y: number;
   readonly zoom: number;
+  /** The smallest zoom. A player stays close to the land; who watches or edits may see all of it. */
+  farthest: number;
   /** Quarter turns, with a part of one while the player turns it by hand. */
   readonly rotation: number;
   /** Degrees above the horizon, kept within `TILT`. */
@@ -82,8 +87,8 @@ export interface CameraRig {
   /** On to the next quarter that way, which a turn by hand may have left. */
   rotateBy(quarterTurns: number): void;
   turnBy(quarterTurns: number): void;
-  /** Back to north at the top. */
-  faceNorth(): void;
+  /** Back to the side that every match starts from. */
+  straighten(): void;
 }
 
 export interface RenderStats {

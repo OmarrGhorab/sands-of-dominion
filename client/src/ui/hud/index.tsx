@@ -2,6 +2,7 @@ import { computed, effect, signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
+import { ZOOM } from "../../game/contract";
 import type { Manner } from "../../audio/speech";
 import { ABI_VERSION, Controller } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
@@ -210,14 +211,15 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     }),
     effect(() => {
       void model.frame.value;
+      renderer.camera.farthest = model.spectating ? ZOOM.whole : ZOOM.far;
       placement.recheck();
       savedDay ||= model.day;
       if (settings.value.autosave && saves && model.day >= savedDay + AUTOSAVE_DAYS && !model.spectating) { savedDay = model.day; void saveGame(text.t("saves.autoName", { day: model.day }), undefined, "auto"); }
     }),
     effect(() => {
-      const { quality, reducedMotion, colorblind, viewAngle, freeCamera } = settings.signal.value;
-      renderer.camera.tilt = viewAngle;
-      if (!freeCamera) renderer.camera.faceNorth();
+      const { quality, reducedMotion, colorblind, cameraAngle, freeCamera } = settings.signal.value;
+      renderer.camera.tilt = cameraAngle;
+      if (!freeCamera) renderer.camera.straighten();
       renderer.setQuality(quality);
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);

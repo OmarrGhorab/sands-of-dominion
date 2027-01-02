@@ -5,9 +5,8 @@
 **Decision.** The small map shows the world as the renderer draws it. `client/src/renderer/aerial.ts` photographs the whole map
 straight from above with the scene that is already loaded, at 512×512, and `Minimap.tsx` lays over it what a player may know:
 
-- Land that nobody has explored is a dark chart with only relief and rivers, which the start of a match gives away anyway.
-  Nothing that stands there is drawn.
-- Explored land out of sight is the photo under a shade. Both borders are soft.
+- Land out of sight is the photo under a shade, a darker one where nobody has been yet, as in the world
+  ([0072](0072-close-to-the-land.md)). Both borders are soft.
 - Buildings keep the color of their owner over the real roofs, and units are outlined signs, so nobody depends on the picture.
 
 A photo is taken when buildings or ground have changed, at the earliest 8 seconds after the last one and later on slow
@@ -29,5 +28,5 @@ no second set of art and follows every new wall.
 scene from above in every frame: a second full picture for 200 pixels of map. A mark for every blow: a battle of 200 soldiers
 would cover the map.
 
-**Consequences.** The photo knows more than the player, so only the map may show it, under its mask. A new kind of building or
+**Consequences.** The photo holds only what the view tells the player, so it needs no mask. A new kind of building or
 ground appears on the map without further work. A new ruler is a function in `rulers.py`.

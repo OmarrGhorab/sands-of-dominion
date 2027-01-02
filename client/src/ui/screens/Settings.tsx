@@ -35,7 +35,7 @@ function Graphics(): JSX.Element {
 
 function Controls(): JSX.Element {
   const { settings, localization: text } = useServices();
-  const { bindings, preset, edgeScroll, cameraSpeed, viewAngle, freeCamera } = settings.signal.value;
+  const { bindings, preset, edgeScroll, cameraSpeed, cameraAngle, freeCamera } = settings.signal.value;
   const [waiting, setWaiting] = useState<Action>();
   const [displaced, setDisplaced] = useState<Action>();
   // Before the next frame, or a quick key press would be lost.
@@ -62,7 +62,7 @@ function Controls(): JSX.Element {
       <div class="sod-columns">
         <Segmented label={text.t("settings.preset")} value={preset} options={(["explorer", "commander"] as const).map((value) => ({ value, label: text.t(`settings.preset.${value}`) }))} onChange={(next: BindingPreset) => settings.update({ preset: next, bindings: defaultBindings(next) })} />
         <Slider label={text.t("settings.cameraSpeed")} value={cameraSpeed} min={0.5} max={2} step={0.1} format={(value) => text.percent(Math.round(value * 100))} onChange={(value) => settings.update({ cameraSpeed: value })} />
-        <Slider label={text.t("settings.viewAngle")} value={viewAngle} min={TILT.flat} max={TILT.steep} step={1} format={(value) => `${text.number(value)}°`} onChange={(value) => settings.update({ viewAngle: value })} />
+        <Slider label={text.t("settings.cameraAngle")} value={cameraAngle} min={TILT.flat} max={TILT.steep} step={1} format={(value) => `${text.number(value)}°`} onChange={(value) => settings.update({ cameraAngle: value })} />
       </div>
       <p class="sod-second">{text.t(`settings.preset.${preset}.info`)}</p>
       <Toggle label={text.t("settings.edgeScroll")} info={text.t("settings.edgeScroll.info")} checked={edgeScroll} onChange={(value) => settings.update({ edgeScroll: value })} />

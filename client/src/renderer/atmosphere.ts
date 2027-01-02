@@ -72,12 +72,18 @@ export class Atmosphere {
     return texture(this.detail, uv).depth(layer as Node<"int">) as unknown as Node<"vec4">;
   }
 
-  /** 0 hidden, 0.5 explored, 1 in sight. */
+  /** Metres past the border of the map, negative on it. */
+  past(): Node<"float"> {
+    const { x, z } = positionWorld;
+    return max(max(x.negate(), x.sub(this.mapMetres)), max(z.negate(), z.sub(this.mapMetres))) as unknown as Node<"float">;
+  }
+
+  /** 0 hidden, 0.5 explored, 1 in sight. Nobody sees past the border. */
   sight(): Node<"float"> {
     const at = positionWorld.xz.div(this.mapMetres);
     const ragged = this.layer(positionWorld.xz.mul(0.04), Layer.cloud).rg.sub(0.5).mul(2.2 / this.size);
     const fog = texture(this.fogMap, at.add(ragged));
-    return mix(fog.g, fog.r, this.fogBlend) as unknown as Node<"float">;
+    return mix(fog.g, fog.r, this.fogBlend).mul(smoothstep(3, 0, this.past())) as unknown as Node<"float">;
   }
 
   /** The last step of every lit material. */
@@ -100,15 +106,14 @@ export class Atmosphere {
     return mix(sand, sky, smoothstep(blur.negate(), blur, way.y)).add(vec3(1, 0.84, 0.6).mul(glare)) as unknown as Node<"vec3">;
   }
 
-  /** Fog of war: explored land turns to faded ink, unknown land to dark parchment. */
+  /** Fog of war. The land itself is no secret, only what moves and stands on it: out of sight it fades, unexplored a little more. */
   veil(color: Node<"vec3">): Node<"vec3"> {
     const sight = this.sight();
     const ink = dot(color, vec3(0.3, 0.55, 0.15));
-    const memory = mix(vec3(ink), color, 0.35).mul(vec3(0.5, 0.45, 0.4));
-    const seen = mix(memory, color, smoothstep(0.55, 0.95, sight));
-    const mottle = this.layer(positionWorld.xz.mul(0.012), Layer.cloud).g;
-    const unknown = vec3(0.021, 0.016, 0.011).mul(mottle.add(0.5));
-    return mix(unknown, seen, smoothstep(0.06, 0.44, sight)) as unknown as Node<"vec3">;
+    const memory = mix(vec3(ink), color, 0.8).mul(vec3(0.76, 0.75, 0.7));
+    const unknown = mix(vec3(ink), color, 0.7).mul(vec3(0.57, 0.57, 0.53));
+    const known = mix(unknown, memory, smoothstep(0.06, 0.44, sight));
+    return mix(known, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
   }
 
   dispose(): void {

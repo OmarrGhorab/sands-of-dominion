@@ -67,20 +67,21 @@ async function middleDrag(page: Page): Promise<void> {
 test("keys, the edges of the screen and the middle button move the camera, and nothing turns it", async ({ page }) => {
   const errors = await open(page, "/?play&sharpness=0.1");
   await ready(page);
+  /** How far the camera went to the right and down the screen, in tiles. It looks across the corners of the tiles. */
+  const went = (from: { x: number; y: number }, to: { x: number; y: number }) => { const [x, y] = [(to.x - from.x) / TILE, (to.y - from.y) / TILE]; return { right: (x - y) * Math.SQRT1_2, down: (x + y) * Math.SQRT1_2 }; };
   const before = await camera(page);
   await page.keyboard.down("KeyD");
-  await expect.poll(async () => (await camera(page)).x - before.x).toBeGreaterThan(2 * TILE);
+  await expect.poll(async () => went(before, await camera(page)).right).toBeGreaterThan(2);
   await page.keyboard.up("KeyD");
 
-  // The edges of the screen are the ways on the map: nothing but east, west, north and south.
-  for (const [x, y, east, south] of [[1279, 400, 1, 0], [0, 400, -1, 0], [640, 0, 0, -1], [640, 719, 0, 1]] as const) {
+  for (const [x, y, right, down] of [[0, 400, -1, 0], [1279, 400, 1, 0], [640, 719, 0, 1], [640, 0, 0, -1]] as const) {
     await page.mouse.move(640, 300);
     const from = await atRest(page);
     await page.mouse.move(x, y);
-    await expect.poll(async () => { const now = await camera(page); return (now.x - from.x) * east + (now.y - from.y) * south; }).toBeGreaterThan(2 * TILE);
+    await expect.poll(async () => { const way = went(from, await camera(page)); return way.right * right + way.down * down; }).toBeGreaterThan(2);
     await page.mouse.move(640, 300);
-    const to = await atRest(page);
-    expect(Math.abs((to.x - from.x) * south) + Math.abs((to.y - from.y) * east)).toBeLessThan(TILE / 10);
+    const way = went(from, await atRest(page));
+    expect(Math.abs(way.right * down) + Math.abs(way.down * right)).toBeLessThan(0.1);
   }
 
   // The middle button takes the land along.
@@ -88,8 +89,8 @@ test("keys, the edges of the screen and the middle button move the camera, and n
   await middleDrag(page);
   await page.keyboard.press("KeyE");
   const moved = await atRest(page);
-  expect(moved.x).toBeLessThan(level.x - TILE);
-  expect(moved.y).toBeLessThan(level.y - TILE);
+  expect(went(level, moved).right).toBeLessThan(-1);
+  expect(went(level, moved).down).toBeLessThan(-1);
   expect(moved).toMatchObject({ rotation: 0, tilt: level.tilt });
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { effect, signal, type Signal } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { EditSession, type Tool } from "../../editor/session";
-import type { GameLink, WorldRenderer } from "../../game/contract";
+import { ZOOM, type GameLink, type WorldRenderer } from "../../game/contract";
 import type { MapRules } from "../../game/edit";
 import { BUILDINGS, UNITS } from "../../generated/data";
 import { Controller, Feature, NEUTRAL, Reject, Terrain, UNITS_PER_TILE } from "../../generated/interface";
@@ -161,6 +161,7 @@ export function createEditor(root: HTMLElement, options: EditorOptions): { model
   const session = new EditSession(link, () => model);
   const orders = new Orders(session, () => audio.play("denied"));
   const placement = new PlacementController(session, renderer, orders);
+  renderer.camera.farthest = ZOOM.whole;
   const tool = signal<Tool | undefined>(undefined);
   const brush = signal(3);
   const window: Signal<Window> = signal("none");

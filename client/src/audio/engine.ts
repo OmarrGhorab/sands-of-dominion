@@ -68,8 +68,8 @@ export class AudioEngine {
   playAt(name: Sound, x: number, y: number): void {
     const dx = x - this.listener.x;
     const dy = y - this.listener.y;
-    // Screen right is east on the map at rotation 0 and turns with the camera.
-    const turn = (this.listener.rotation * Math.PI) / 2;
+    // Screen right is south-east on the map at rotation 0 and turns with the camera.
+    const turn = (this.listener.rotation * Math.PI) / 2 + Math.PI / 4;
     const { loudness, pan } = hear(Math.hypot(dx, dy), dx * Math.cos(turn) - dy * Math.sin(turn), this.listener.zoom);
     if (loudness > 0.02) this.#emit(name, loudness, pan);
   }

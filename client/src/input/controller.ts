@@ -203,7 +203,7 @@ export class InputController {
     this.#pointers.delete(event.pointerId);
     clearTimeout(this.#longPress);
     if (this.#panning === event.pointerId) { this.#panning = undefined; return; }
-    if (this.#turning === event.pointerId) { this.#turning = undefined; this.o.settings.update({ viewAngle: Math.round(this.o.renderer.camera.tilt) }); return; }
+    if (this.#turning === event.pointerId) { this.#turning = undefined; this.o.settings.update({ cameraAngle: Math.round(this.o.renderer.camera.tilt) }); return; }
     if (this.#pinch) { if (this.#pointers.size === 0) this.#pinch = undefined; return; }
     const press = this.#press;
     if (!press || press.id !== event.pointerId) return;
