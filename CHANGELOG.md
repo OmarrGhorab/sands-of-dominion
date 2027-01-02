@@ -11,6 +11,11 @@ Newest first. The number links to the pull request.
 - The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
   in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
 - So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
+- Buildings, goods, technologies and the tabs of the inventory show pictures in 3D as well, in lists, prices and notices: each
+  building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
+- Behind the main menu stands a fortress at sunset with a caravan before its gate, rendered from the game's own models, and its
+  buttons show pictures in 3D: an hourglass, a map, a globe, a chest, gears.
+- Fixed: on a low screen, such as a phone on its side, the last buttons of the main menu could not be reached.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals
@@ -28,6 +33,7 @@ Newest first. The number links to the pull request.
 - Ways across the map are found about twice as fast.
 - Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
+- Two more picture levels: Ultra, and Custom with sharpness, shadows, smoke, plants and full models set one by one.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

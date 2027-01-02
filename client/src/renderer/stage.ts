@@ -1,4 +1,5 @@
 import type { MeshStandardNodeMaterial, Scene } from "three/webgpu";
+import type { Detail } from "../game/quality";
 import type { Atmosphere } from "./atmosphere";
 import { Batch } from "./batch";
 import type { Flames } from "./flames";
@@ -22,12 +23,7 @@ export interface Stage {
   readonly settings: Settings;
 }
 
-export interface Settings {
-  pixelRatio: number;
-  shadowSize: number;
-  /** Shares of the full amount. */
-  particles: number;
-  plants: number;
+export interface Settings extends Detail {
   reducedMotion: boolean;
   colorblind: boolean;
 }

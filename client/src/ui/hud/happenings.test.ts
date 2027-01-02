@@ -35,7 +35,7 @@ test("a battle is one mark, and two battles are two", () => {
   for (let i = 0; i < 20; i++) { unit(20 + (i % 5), 20, 0); unit(20 + (i % 5), 24, 2); unit(60, 20 + (i % 5), 2, Anim.attack, "swordsman"); }
   pass(0);
   expect(marks()).toHaveLength(2);
-  expect(marks().every(({ alarm, tone, icon }) => alarm && tone === "danger" && icon === "army")).toBe(true);
+  expect(marks().every(({ alarm, tone, icon }) => alarm && tone === "danger" && icon === "command.attack")).toBe(true);
   expect(marks()[0]!.y / UNITS_PER_TILE).toBeGreaterThan(20);
   expect(marks()[0]!.y / UNITS_PER_TILE).toBeLessThan(24);
 });
@@ -65,11 +65,11 @@ test("only what concerns the viewer raises the alarm", () => {
   unit(20, 20, 3);
   buildings.push({ kind: buildingKind("house"), owner: 2, fire: 200, x: 50, y: 50, rotation: 0 }, { kind: buildingKind("house"), owner: 0, fire: 200, x: 80, y: 80, rotation: 0 });
   pass(0);
-  expect(marks().map(({ icon, alarm }) => [icon, alarm])).toEqual([["army", false], ["fire", false], ["fire", true]]);
+  expect(marks().map(({ icon, alarm }) => [icon, alarm])).toEqual([["command.attack", false], ["fire", false], ["fire", true]]);
   // A neutral skirmish that the viewer's own soldiers join.
   unit(21, 20, 0);
   pass(0);
-  expect(marks()[0]).toMatchObject({ icon: "army", alarm: true, tone: "danger" });
+  expect(marks()[0]).toMatchObject({ icon: "command.attack", alarm: true, tone: "danger" });
   const watched = world();
   Object.assign(watched.model, { spectating: true });
   watched.unit(20, 20, 2);

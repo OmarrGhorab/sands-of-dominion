@@ -278,7 +278,7 @@ def light(middle, reach):
         scene.collection.objects.link(lamp)
 
 
-def picture(path, size, samples, turn, pitch, margin=0.03):
+def picture(path, size, samples, turn, pitch, margin=0.03, exposure=0.35):
     """Draws what is there, as large as it fits, on nothing."""
     scene = bpy.context.scene
     shown = np.vstack([[tuple(ob.matrix_world @ v.co) for v in ob.data.vertices] for ob in look.shown()])
@@ -298,7 +298,7 @@ def picture(path, size, samples, turn, pitch, margin=0.03):
     camera.data.clip_end = 100
     camera.location = Vector(right * middle[0] + up * middle[1] + back * (30 + (shown @ back).max()))
     camera.rotation_euler = Matrix(np.stack([right, up, back], 1).tolist()).to_euler()
-    scene.view_settings.exposure = 0.35
+    scene.view_settings.exposure = exposure
     scene.render.engine = "CYCLES"
     scene.cycles.samples, scene.cycles.use_denoising = samples, True
     scene.render.resolution_x = scene.render.resolution_y = size * 2

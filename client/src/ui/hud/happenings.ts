@@ -13,14 +13,15 @@ const LINGER_MS = 5000;
 /** How long the rest is worth showing. */
 const EVENT_MS = 9000;
 
-const FIGHT: Look = { icon: "army", tone: "danger", alarm: true, title: "event.battle" };
+// A mark on the map is too small for a picture, so these are all signs.
+const FIGHT: Look = { icon: "command.attack", tone: "danger", alarm: true, title: "event.battle" };
 const FIRE: Look = { icon: "fire", tone: "danger", alarm: true, title: "event.fire" };
 const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.wallBreached]: { icon: "alarm", tone: "danger", alarm: true, title: "event.wallBreached" },
   [EventKind.buildingDestroyed]: { icon: "skull", tone: "danger", alarm: false, title: "event.buildingLost" },
-  [EventKind.villageCaptured]: { icon: "objectives", tone: "good", alarm: false, title: "event.village" },
+  [EventKind.villageCaptured]: { icon: "command.rally", tone: "good", alarm: false, title: "event.village" },
   [EventKind.raid]: { icon: "warning", tone: "warning", alarm: true, title: "event.raid.info" },
-  [EventKind.caravanArrived]: { icon: "unit.caravan", tone: "good", alarm: false, title: "event.caravan" },
+  [EventKind.caravanArrived]: { icon: "coin", tone: "good", alarm: false, title: "event.caravan" },
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
 };
 

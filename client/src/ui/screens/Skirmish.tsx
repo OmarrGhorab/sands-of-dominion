@@ -53,7 +53,7 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
     change({ size: Math.max(setup.size, roomFor(opponents.length + 2)), opponents: [...opponents, { personality: next, difficulty: opponents.at(-1)?.difficulty ?? 2, team: opponents.length + 1 }] });
   };
   return (
-    <Dialog size="large" icon={editor ? "graphics" : "skirmish"} title={text.t(editor ? "maps.new" : "skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon={editor ? "next" : "army"} disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t(editor ? "maps.open" : "skirmish.start")}</Button></>}>
+    <Dialog size="large" icon={editor ? "menu.maps" : "menu.skirmish"} title={text.t(editor ? "maps.new" : "skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon={editor ? "next" : "army"} disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t(editor ? "maps.open" : "skirmish.start")}</Button></>}>
       <div class="sod-setup is-skirmish">
         <section>
           <h3>{text.t("skirmish.map")}</h3>
