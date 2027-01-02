@@ -48,7 +48,9 @@ pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32])
         let flags = (if u.torch { UNIT_FLAG_TORCH } else { 0 }) | (if u.top { UNIT_FLAG_ON_WALL } else { 0 }) | (if u.burning > 0 { UNIT_FLAG_BURNING } else { 0 }) | (if UNIT[ix(u.kind)].stealth { UNIT_FLAG_STEALTH } else { 0 })
             | (if v.broken { UNIT_FLAG_BROKEN } else { 0 }) | (if w.orders[ix(s)].kind == ORDER_HOLD { UNIT_FLAG_HOLDING } else { 0 }) | (if w.motion[ix(s)].run > 4 * TILE && UNIT[ix(u.kind)].charge > 100 && w.orders[ix(s)].foe != 0 { UNIT_FLAG_CHARGING } else { 0 })
         put(mut out, mut o, w.unit_id(s))
-        put(mut out, mut o, pack(u.kind, u.owner, u.anim, flags))
+        // The employer's side knows its spy in any clothes. Everybody else sees a villager.
+        let ours = j.state == JOB_SPY && (spectator || bit(j.tile / MAX_PLAYERS) & allies != 0)
+        put(mut out, mut o, pack(u.kind, if ours { j.tile / MAX_PLAYERS } else { u.owner }, u.anim, if ours { flags | UNIT_FLAG_STEALTH } else { flags }))
         put(mut out, mut o, u.x)
         put(mut out, mut o, u.y)
         put(mut out, mut o, (min(65535, w.unit_z(s)) & 0xffff) | (u.facing << 16) | ((if j.amount > 0 { j.good } else { 0 }) << 24))
@@ -62,7 +64,7 @@ pub fn World.write_view(mut w: World, who: i32, all_tiles: bool, mut out: [i32])
         let now = own || w.rect_seen(allies, b)
         if !now && b.seen & allies == 0 { continue }
         buildings += 1
-        let gate = b.role() is .Gate && !b.shut && b.open_until > w.tick
+        let gate = b.role() is .Gate && ((!b.shut && b.open_until > w.tick) || b.betrayed_to != 0)
         let working = BUILDING[ix(b.kind)].workers > 0 && b.done
         let flags = (if gate { BUILDING_FLAG_GATE_OPEN } else { 0 }) | (if b.level > 0 { BUILDING_FLAG_UPGRADED } else { 0 })
             | (if own { (if b.paused { BUILDING_FLAG_PAUSED } else { 0 }) | (if working && b.assigned == 0 { BUILDING_FLAG_NO_WORKERS } else { 0 }) | (if b.no_input { BUILDING_FLAG_NO_INPUT } else { 0 }) | (if b.store_full { BUILDING_FLAG_STORAGE_FULL } else { 0 }) | (if b.no_resource { BUILDING_FLAG_NO_RESOURCE } else { 0 }) } else { 0 })
@@ -203,6 +205,15 @@ priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i
     for i in 0..13 { put(mut out, mut o, if open { more[i] } else if i == 7 { -1 } else { 0 }) }
     put(mut out, mut o, q.place)
     put(mut out, mut o, q.conquests)
+    // What the viewer has going on against this player, and whom of theirs the viewer holds.
+    let mine = w.plot_of(viewer, p)
+    let theirs = w.plot_of(p, viewer)
+    let told = w.report_of(viewer, p)
+    put(mut out, mut o, pack(mine.task, mine.state, if theirs.held { theirs.task + 1 } else { 0 }, if p == viewer && w.plays(MODE_SPIES) && w.spies.watch[ix(p)] { 1 } else { 0 }))
+    put(mut out, mut o, if mine.state == SPYSTATE_READY || mine.state == SPYSTATE_OPEN { mine.until } else if mine.state == SPYSTATE_SIGNED { w.next_dark() } else { 0 })
+    put(mut out, mut o, if theirs.held { theirs.escape } else { 0 })
+    let report: [i32; 7] = [told.tick, told.army, told.gold, told.food, told.people, told.mood, told.prey]
+    for v in report { put(mut out, mut o, v) }
 }
 
 /// Details of an own building. Returns 0 for anybody else's.
@@ -254,6 +265,7 @@ priv fn World.sane(w: World) -> bool {
         && w.buildings.len() <= ix(MAX_BUILDINGS) && w.queues.len() == w.buildings.len() && w.remembered.len() == w.buildings.len() * p
         && w.players.len() == p && w.minds.len() == p && w.goods.len() == p * ix(GOODS) && w.income.len() == p * ix(GOODS) && w.flow.len() == p * ix(GOODS)
         && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64
+        && w.spies.sane(w.plays(MODE_SPIES))
 }
 
 /// Hash of the state that decides the future.
@@ -277,6 +289,8 @@ pub fn World.checksum(w: World) -> u64 {
     for f in w.amount { h = mix(h, f.to_u64()) }
     for c in w.claims { if c.open { h = mix(h, (c.until.to_u64() << 32) | c.team.to_u64()) } }
     if w.plays(MODE_WEATHER) { h = mix(h, (w.weather_until.to_u64() << 32) | w.weather_next.to_u64()) }
+    for p in w.spies.plots { if p.state != SPYSTATE_NONE { h = mix(h, (p.until.to_u64() << 32) | pack(p.task, p.state, p.lie, if p.held { 1 } else { 0 }).to_u32().to_u64()) } }
+    for r in w.spies.reports { if r.tick > 0 { h = mix(h, (r.tick.to_u64() << 32) | r.army.to_u64()) } }
     h
 }
 

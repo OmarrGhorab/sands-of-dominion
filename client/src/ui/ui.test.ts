@@ -1,8 +1,8 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ALL_MECHANICS } from "../game/mechanics";
 import { Controller } from "../generated/interface";
 import { TIERS } from "../generated/progression";
-import { ALL_MECHANICS } from "../game/mechanics";
 import { ORDER_PICTURES } from "./components/Art";
 import { placeNear } from "./components/overlay";
 import { rove } from "./components/roving";

@@ -1,9 +1,9 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../src/game/contract";
 import { View } from "../src/game/view";
-import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
+import { BUILDINGS, GOODS, SPIES, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
 import {
-  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, SpyAction, SpyNews, SpyState, SpyTask, Terrain, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
 import { ALL_MECHANICS } from "../src/game/mechanics";
 import { FULL } from "../src/input/model";
@@ -15,6 +15,7 @@ import type { MatchClock } from "../src/ui/hud";
  */
 const SIZE = 96;
 const ME = 0;
+const START_TICK = 13 * 1200 + 300;
 const RECKONING_TICK = 14 * 1200;
 const good = (key: GoodKey): number => GOODS.findIndex((def) => def.key === key);
 const goods = (values: Partial<Record<GoodKey, number>>): number[] => GOODS.map(({ key }) => values[key] ?? 0);
@@ -24,26 +25,33 @@ const unitKind = (key: UnitKey): number => UNITS.findIndex((def) => def.key === 
 /** The fixture counts in percent, the records in shares of a byte. */
 const share = (percent: number): number => Math.round((percent / 100) * FULL);
 
+/** What stands at the end of a player's record: the viewer's spy there, the spy the viewer holds, and the last report. */
+const spying = ({ task = 0, state = 0, until = 0, captive = 0, escape = 0, report = [0, 0, 0, 0, 0, 0, 0] }: { task?: SpyTask; state?: SpyState; until?: number; captive?: number; escape?: number; report?: readonly number[] }): number[] => [task | (state << 8) | (captive << 16), until, escape, ...report];
+const NO_SPIES = spying({});
+const SPYING_AT = PlayerRecord.words - NO_SPIES.length;
+const PLACE_AT = SPYING_AT - 2;
+
 interface Unit { id: number; kind: number; owner: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number; anim: number; flags: number; goal?: { x: number; y: number } | undefined }
 interface Building { id: number; kind: number; owner: number; x: number; y: number; rotation: number; hp: number; progress: number; workers: number; flags: number; fire: number; stock: number; good: number; work: number; queue: number[]; queueProgress: number; rally: [number, number] }
 interface Event { kind: number; player: number; a: number; b: number; x: number; y: number }
 
-function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number; place?: number; conquests?: number }): number[] {
+function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number; place?: number; conquests?: number; spying?: readonly number[] }): number[] {
   return [
     p.id | (p.team << 8) | (p.controller << 16) | ((p.alive ?? true ? 1 : 0) << 24), (p.personality ?? 0) | ((p.relation ?? 0) << 8) | ((p.offer ?? 0) << 16) | (1 << 24), p.score,
     ...(p.goods ?? goods({})), ...goods({ gold: 12, wood: 6, stone: 9, iron: -1, water: 3, wheat: 8, flour: 2, bread: 6, meat: -2, fruit: 1, cheese: -1 }), ...GOODS.map(({ price }) => price),
     1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0, p.place ?? 0, p.conquests ?? 0,
+    ...(p.spying ?? NO_SPIES),
   ];
 }
 
 /** What the engine tells about a realm that is neither one's own nor an ally's: who it is, its score, and where it finished. */
-const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= words.length - 2 ? word : 0));
+const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= PLACE_AT ? word : 0));
 
 export class FixtureMatch implements GameLink, MatchClock {
   readonly speed = signal(1);
   readonly paused = signal(false);
   readonly sent: number[][] = [];
-  #tick = 13 * 1200 + 300;
+  #tick = START_TICK;
   #winner = 255;
   #next = 1;
   #fresh = true;
@@ -63,13 +71,13 @@ export class FixtureMatch implements GameLink, MatchClock {
   constructor(private readonly viewer: number = ME, private readonly reckoning = false) {
     this.#players = [
       playerWords({ id: 0, team: 0, controller: Controller.human, score: 4820, population: 148, army: 50, happiness: 72, kills: 64, losses: 21, goods: goods({ gold: 2450, wood: 820, stone: 1310, iron: 8, water: 410, wheat: 120, flour: 34, bread: 310, meat: 90, fruit: 140, fish: 0, cheese: 100, swords: 14, spears: 32, bows: 25, crossbows: 4, shields: 12, leather_armor: 6, metal_armor: 9, horses: 5 }) }),
-      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48 }),
-      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14 }),
+      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48, spying: spying({ task: SpyTask.gate, state: SpyState.ready, until: START_TICK + 6000, report: [START_TICK - 2200, 64, 830, 210, 158, 47, ME] }) }),
+      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14, spying: spying({ captive: SpyTask.well + 1, escape: START_TICK + 2600 }) }),
       playerWords({ id: 3, team: 3, controller: Controller.computer, personality: 5, relation: Relation.ceasefire, alive: false, score: 1220, kills: 12, losses: 33 }),
     ];
     if (reckoning) {
       for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
-      Object.assign(this.#players[3]!, { [PlayerRecord.words - 2]: 10 });
+      Object.assign(this.#players[3]!, { [PLACE_AT]: 10 });
     }
     if (viewer === ME) this.#players = this.#players.map((words, id) => (id === ME ? words : veiled(words)));
     this.#layGround();
@@ -105,7 +113,7 @@ export class FixtureMatch implements GameLink, MatchClock {
   fall(place: number): void {
     const me = this.#players[ME]!;
     me[0]! &= 0xffffff;
-    me[PlayerRecord.words - 2] = place;
+    me[PLACE_AT] = place;
     this.#publish();
   }
 
@@ -170,6 +178,7 @@ export class FixtureMatch implements GameLink, MatchClock {
       case Command.research: me[94] = a; me[95] = 0; this.#pay(TECHNOLOGIES[a]!.cost); break;
       case Command.diplomacy: this.#negotiate(a, b); break;
       case Command.surrender: this.finish(1); break;
+      case Command.spy: this.#intrigue(a, b, c); break;
     }
     return Reject.ok;
   }
@@ -180,6 +189,18 @@ export class FixtureMatch implements GameLink, MatchClock {
     const relation = action === Diplomacy.declareWar ? Relation.war : action === Diplomacy.accept ? offered : (player[1]! >> 8) & 255;
     if (action !== Diplomacy.sendTribute) player[1] = (player[1]! & 0xff0000ff) | (relation << 8);
     this.raise(EventKind.diplomacyChanged, 48, 48, other);
+  }
+  #intrigue(action: number, a: number, b: number): void {
+    const there = this.#players[a];
+    const be = (state: SpyState, task = there![SPYING_AT]! & 255): void => { there![SPYING_AT] = (there![SPYING_AT]! & 0xffff0000) | task | (state << 8); };
+    switch (action) {
+      case SpyAction.send: this.spend("gold", SPIES.price[b]!); be(SpyState.road, b); break;
+      case SpyAction.sign: be(b ? SpyState.signed : SpyState.ready); there![SPYING_AT + 1] = this.#tick + 1800; break;
+      case SpyAction.recall: be(SpyState.back); break;
+      case SpyAction.judge: there![SPYING_AT]! &= 0xff00ffff; break;
+      case SpyAction.seize: this.raise(EventKind.spy, 20, 50, NEUTRAL << 8, SpyNews.innocent); break;
+      case SpyAction.watch: this.#players[ME]![SPYING_AT]! ^= 1 << 24; break;
+    }
   }
   #stock(): number[] { return this.#players[ME]!.slice(3, 24); }
   #affordable(cost: Partial<Record<GoodKey, number>>): boolean { return Object.entries(cost).every(([key, amount]) => this.#stock()[good(key as GoodKey)]! >= amount); }
@@ -231,7 +252,7 @@ export class FixtureMatch implements GameLink, MatchClock {
     put("stone_quarry", 14, 20); put("iron_mine", 9, 8).flags = BuildingFlag.noWorkers;
     put("lumber_camp", 50, 66).fire = 40;
     this.#place(buildingKind("great_tower"), ME, 24, 40, 0, 35);
-    put("keep", 84, 84, 1); put("keep", 84, 8, 2);
+    put("keep", 84, 84, 1); put("gatehouse", 72, 72, 1); put("tavern", 30, 69); put("keep", 84, 8, 2);
     put("house", 30, 84, NEUTRAL); put("market", 24, 86, NEUTRAL);
     this.#enlist("spearman", ME, 42, 60, 12); this.#enlist("archer", ME, 50, 60, 9); this.#enlist("light_cavalry", ME, 34, 60, 5); this.#enlist("commander", ME, 46, 62, 1); this.#enlist("engineer", ME, 47, 66, 2); this.#enlist("villager", ME, 20, 50, 8);
     this.#enlist("swordsman", 1, 66, 74, 12); this.#enlist("battering_ram", 1, 70, 78, 2); this.#enlist("caravan", 2, 62, 24, 1);

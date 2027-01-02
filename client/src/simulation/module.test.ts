@@ -1,8 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { MISSIONS } from "../campaign/missions";
+import type { GameLink } from "../game/contract";
 import { records, View } from "../game/view";
-import { CastleBuildingRecord, CastleHeaderRecord, CastleUnitRecord, Command, Controller, PlayerRecord, Reject, UnitRecord } from "../generated/interface";
+import { BUILDINGS } from "../generated/data";
+import { CastleBuildingRecord, CastleHeaderRecord, CastleUnitRecord, Command, Controller, Mechanic, PlayerRecord, Reject, SpyState, SpyTask, UnitRecord } from "../generated/interface";
+import { isStealthy, MatchModel } from "../input/model";
+import { commands } from "../input/orders";
 import { configWords, tutorialSetup } from "../ui/screens/skirmish";
 import { Simulation } from "./module";
 
@@ -53,6 +57,32 @@ test("reads one player's castle and soldiers", async () => {
   const units = CastleHeaderRecord.units(castle, 0);
   expect([CastleHeaderRecord.player(castle, 0), CastleHeaderRecord.size(castle, 0), CastleHeaderRecord.hasKeep(castle, 0), buildings, units]).toEqual([1, 96, 1, 1, 10]);
   expect(castle).toHaveLength(CastleHeaderRecord.words + buildings * CastleBuildingRecord.words + units * CastleUnitRecord.words);
+});
+
+test("the interface reads what a ruler knows about spies", async () => {
+  const config = [...CONFIG];
+  [config[5], config[7]] = [400, Mechanic.spies];
+  const simulation = await Simulation.create(wasm, config);
+  let show: (view: View) => void = () => undefined;
+  const model = new MatchModel({ onView: (listener: typeof show) => { show = listener; return () => undefined; } } as unknown as GameLink);
+  const look = (ticks: number): void => { simulation.step(ticks); show(new View(simulation.view(0, false))); };
+  look(1);
+  const tavern = BUILDINGS.findIndex(({ key }) => key === "tavern"), keep = model.buildings((kind, owner) => owner === 0 && BUILDINGS[kind]!.key === "keep")[0]!;
+  const steps = Array.from({ length: 30 }, (_, i) => i - 15);
+  expect(steps.some((x) => steps.some((y) => simulation.command(0, commands.build(tavern, keep.x + x, keep.y + y, 0)) === Reject.ok))).toBe(true);
+  expect(simulation.command(0, commands.sendSpy(1, SpyTask.plans))).toBe(Reject.needsBuilding);
+  for (let i = 0; i < 40 && simulation.command(0, commands.sendSpy(1, SpyTask.plans)) !== Reject.ok; i++) look(60);
+  look(20);
+  const rival = () => model.players().find(({ id }) => id === 1)!;
+  expect(model.plays("spies")).toBe(true);
+  expect(rival().plot).toMatchObject({ task: SpyTask.plans, state: SpyState.road });
+  expect(rival().report).toBeUndefined();
+  expect(model.units((_, owner) => owner === 0).filter(isStealthy)).toHaveLength(1);
+  expect(simulation.command(0, commands.setWatch(true))).toBe(Reject.ok);
+  expect(simulation.command(0, commands.recallSpy(1))).toBe(Reject.ok);
+  look(20);
+  expect(model.me()!.watch).toBe(true);
+  expect(rival().plot.state).toBe(SpyState.back);
 });
 
 test("the setups the menu makes are accepted", async () => {

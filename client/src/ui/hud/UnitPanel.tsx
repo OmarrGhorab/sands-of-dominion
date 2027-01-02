@@ -2,9 +2,10 @@ import type { JSX } from "preact";
 import { UNITS } from "../../generated/data";
 import { Command, Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
-import { FULL, hasTorch, isHolding, type UnitInfo } from "../../input/model";
+import { FULL, hasTorch, isHolding, isStealthy, type UnitInfo } from "../../input/model";
+import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Icon, IconButton, OrderArt, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
+import { Button, Icon, IconButton, OrderArt, ProgressBar, ScrollArea, toneOf, Tooltip, UnitArt } from "../components";
 import type { IconName } from "../icons";
 import { Theirs } from "./Offices";
 import { Row } from "./Stores";
@@ -51,20 +52,34 @@ function UnitDetails({ unit }: { unit: UnitInfo }): JSX.Element {
   );
 }
 
+/** A villager takes no orders, but may be somebody else in disguise. */
+function Villager({ unit }: { unit: UnitInfo }): JSX.Element {
+  const { orders, panel, localization: text } = useHud();
+  return (
+    <div class="sod-commands">
+      {isStealthy(unit)
+        ? <><p class="sod-relation"><Icon name="spies" />{text.t("spies.yours")}</p><Button size="small" onClick={() => { panel.value = "spies"; }}>{text.t("spies.open.panel")}</Button></>
+        : <Button size="small" icon="spies" hint={text.t("spies.seize.info")} onClick={() => void orders.send(commands.seize(unit.id))}>{text.t("spies.seize")}</Button>}
+    </div>
+  );
+}
+
 export function UnitPanel(): JSX.Element | null {
   const { model, input, settings, localization: text } = useHud();
   void model.frame.value;
   const units = model.selectedUnits();
   if (!units.length) return null;
   const own = units.every((unit) => unit.owner === model.viewer);
+  const orderly = units.some((unit) => UNITS[unit.kind]!.class !== "civilian");
   const kinds = Map.groupBy(units, (unit) => unit.kind);
   const { bindings } = settings.signal.value;
   const aimed = input.target.value?.order;
   return (
     <div class="sod-selection">
       {units.length === 1 ? <UnitDetails unit={units[0]!} /> : <ScrollArea horizontal class="sod-unit-cards">{[...kinds].sort(([a], [b]) => a - b).map(([kind, list]) => <UnitCard key={kind} kind={kind} units={list} />)}</ScrollArea>}
-      {own && <Theirs command={Command.move} />}
-      {own && model.may(Command.move) && (
+      {own && !orderly && model.plays("spies") && units.length === 1 && (model.may(Command.spy) ? <Villager unit={units[0]!} /> : <Theirs command={Command.spy} />)}
+      {own && orderly && <Theirs command={Command.move} />}
+      {own && orderly && model.may(Command.move) && (
         <div class="sod-commands">
           <div class="sod-command-row" role="group" aria-label={text.t("units.orders")}>
             {ORDERS.filter((action) => action !== "torches" || model.nightTurn !== undefined).map((action) => <IconButton key={action} icon={<OrderArt order={action === "regroup" ? "rally" : action} />} label={text.t(`action.${action}`)} info={text.t(`order.${action}.info`)} keys={chordLabel(bindings[action][0])} showKeys onClick={() => input.run(action)}

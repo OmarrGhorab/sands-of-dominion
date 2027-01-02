@@ -13,6 +13,8 @@ pub const JOB_BUILD: i32 = 8
 pub const JOB_REST: i32 = 9
 pub const JOB_FLEE: i32 = 10
 pub const JOB_WAIT: i32 = 11
+/// Somebody's spy. `place` is -1, so that nobody gives them honest work, and `tile` is the plot they serve.
+pub const JOB_SPY: i32 = 12
 
 /// Load of one trip before better carts.
 priv const LOAD: i32 = 10
@@ -88,7 +90,7 @@ priv fn World.borrow_hand(w: World, player: i32) -> i32 {
         for s in 0..w.units.len().to_i32() {
             let u = w.units[ix(s)]
             let j = w.jobs[ix(s)]
-            if !u.live || u.owner != player || u.kind != U_VILLAGER || j.amount > 0 || j.state == JOB_BUILD || j.state == JOB_FLEE || j.place == 0 { continue }
+            if !u.live || u.owner != player || u.kind != U_VILLAGER || j.amount > 0 || j.state == JOB_BUILD || j.state == JOB_FLEE || j.place <= 0 { continue }
             let d = b.distance(u.x, u.y)
             if d < best_d { best_d = d; best = s }
         }
@@ -102,6 +104,7 @@ pub fn World.live_day(mut w: World, slot: i32, dt: i32) {
     let s = ix(slot)
     let u = w.units[s]
     let j = w.jobs[s]
+    if j.state == JOB_SPY { w.lurk(slot, dt); return }
     if (w.tick / dt + slot) % 4 == 0 && j.state != JOB_FLEE && w.danger_near(slot) {
         let keep = w.find_building(w.players[ix(u.owner)].keep)
         if j.state == JOB_WORK || j.state == JOB_WAIT { w.set_job(slot, JOB_FLEE, 6 * SECOND) } else { w.jobs[s].state = JOB_FLEE; w.jobs[s].timer = 6 * SECOND }

@@ -1,0 +1,331 @@
+namespace sod.sim
+
+/// The arena with spies, a staffed tavern for each side and gold to pay for them.
+priv fn den(seed: u64) -> World {
+    let w = arena(seed)
+    w.options = w.options | MODE_SPIES
+    w.spies = Intrigue.new()
+    for p in 0..2i32 {
+        let _ = w.raise(B_TAVERN, p, if p == 0 { 12 } else { 48 }, if p == 0 { 4 } else { 56 }, 0, true)
+        for _ in 0..3 { let _ = w.spawn(U_VILLAGER, p, at(if p == 0 { 13 } else { 47 }), at(if p == 0 { 9 } else { 53 })) }
+    }
+    w.run(15)
+    w
+}
+
+/// A ring of walls around the keep of player 1 with one gatehouse to the west, which player 0 has seen.
+priv fn World.enclose(mut w: World) -> i32 {
+    let gate = w.raise(B_GATEHOUSE, 1, 44, 55, 0, true)
+    for y in 46..64i32 { if w.building_at(w.tile(45, y)) < 0 { let _ = w.raise(B_SANDSTONE_WALL, 1, 45, y, 0, true) } }
+    for x in 46..64i32 { if w.building_at(w.tile(x, 46)) < 0 { let _ = w.raise(B_SANDSTONE_WALL, 1, x, 46, 0, true) } }
+    w.buildings[ix(gate)].seen |= 1
+    gate
+}
+
+priv fn World.spy_order(mut w: World, p: i32, action: i32, a: i32, b: i32) -> i32 { w.ask(p, COMMAND_SPY, action, a, b, 0) }
+priv fn World.plot(w: World) -> Plot { w.plot_of(0, 1) }
+/// Runs until the plot of player 0 against player 1 is in this state. False after `limit` seconds.
+priv fn World.until(mut w: World, state: i32, limit: i32) -> bool { for _ in 0..limit { if w.plot().state == state { return true }; w.run(1) }; false }
+priv fn World.news(w: World, p: i32, news: i32) -> i32 { let n: i32 = 0; for h in w.cache.happenings { if h.kind == EVENTKIND_SPY && h.audience == bit(p) && h.b == news { n += 1 } }; n }
+
+test "a match without spies knows none" {
+    let w = arena(60)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_NOT_AVAILABLE
+    assert w.spies.plots.is_empty()
+}
+
+test "hiring gives its reasons" {
+    let w = den(61)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_NO_SUCH_TARGET
+    assert w.spy_order(0, SPYACTION_SEND, 0, SPYTASK_PLANS) == REJECT_NO_SUCH_TARGET
+    assert w.spy_order(0, SPYACTION_SEND, 1, 7) == REJECT_NOT_AVAILABLE
+    let gold = w.stock(0, GOLD)
+    w.goods[ix(GOLD)] = 10
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_TOO_EXPENSIVE
+    w.goods[ix(GOLD)] = gold
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+    assert w.stock(0, GOLD) == gold - SPY_PRICE[ix(SPYTASK_PLANS)]
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_WELL) == REJECT_ALREADY_DONE
+    assert w.spy_order(0, SPYACTION_SIGN, 1, 1) == REJECT_NOT_AVAILABLE
+    w.set_relation(0, 1, RELATION_ALLIED)
+    w.run(1)
+    assert w.plot().state == SPYSTATE_NONE
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_NOT_AVAILABLE
+    for s in 0..w.buildings.len().to_i32() { if w.buildings[ix(s)].live && w.buildings[ix(s)].kind == B_TAVERN { w.remove_building(s) } }
+    w.set_relation(0, 1, RELATION_WAR)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_NEEDS_BUILDING
+}
+
+/// By their places in data/technologies.json.
+priv const MASONRY: i32 = 2
+priv const IRRIGATION: i32 = 3
+
+test "a thief of plans brings a report, the castle and a drawing" {
+    let w = den(62)
+    let gate = w.enclose()
+    w.players[1].technologies = (1 << MASONRY) | (1 << IRRIGATION)
+    let house = w.raise(B_HOUSE, 1, 50, 50, 0, true)
+    w.goods[ix(GOODS + GOLD)] = 777
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+    assert w.until(SPYSTATE_INSIDE, 120)
+    let s = w.find_unit(w.plot().spy)
+    assert w.units[ix(s)].owner == 1 && w.buildings[ix(gate)].betrayed_to == 0
+    assert w.until(SPYSTATE_NONE, 200)
+    let r = w.report_of(0, 1)
+    assert r.tick > 0 && r.gold >= 777 && r.people > 0
+    assert w.buildings[ix(house)].seen & 1 == 1
+    // Irrigation needs crop rotation first, which player 0 doesn't have.
+    assert w.players[0].technologies == 1 << MASONRY
+    assert w.news(0, SPYNEWS_HOME) == 1 && w.news(1, SPYNEWS_POISONED) == 0
+}
+
+test "a bought gate opens on the sign, in the dark, for a while" {
+    let w = den(63)
+    let gate = w.enclose()
+    w.buildings[ix(gate)].shut = false
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_OK
+    assert w.until(SPYSTATE_READY, 120) && w.news(0, SPYNEWS_READY) == 1
+    // No sign, no open gate, however dark it is.
+    w.run(60)
+    assert w.plot().state == SPYSTATE_READY && w.buildings[ix(gate)].betrayed_to == 0
+    while w.is_dark() { w.run(1) }
+    let man = w.spawn(U_SPEARMAN, 0, at(36), at(56))
+    assert w.spy_order(0, SPYACTION_SIGN, 1, 1) == REJECT_OK
+    w.run(2)
+    let dark = w.next_dark()
+    assert w.plot().state == SPYSTATE_SIGNED && !w.is_dark() && dark > w.tick && dark - w.tick < DAY
+    assert w.until(SPYSTATE_OPEN, 60) && w.is_dark() && w.tick >= dark
+    assert w.buildings[ix(gate)].betrayed_to == 1 && w.news(1, SPYNEWS_BETRAYED) == 1 && w.news(0, SPYNEWS_OPENED) == 1
+    // Shutting it does not help while the traitor holds it.
+    assert w.ask(1, COMMAND_TOGGLE_GATE, w.building_id(gate), 0, 0, 0) == REJECT_OK
+    assert w.ask_unit(0, COMMAND_MOVE, at(48), at(56), -1, 0, man) == REJECT_OK
+    w.run(25)
+    assert w.units[ix(man)].live && w.units[ix(man)].x > 46 * TILE
+    assert w.until(SPYSTATE_BACK, 60)
+    assert w.buildings[ix(gate)].betrayed_to == 0 && w.ground_cost(w.tile(45, 56), 0, MODE_FOOT) >= BREAK
+}
+
+test "where there are nights, a bought gate waits for one" {
+    let w = den(63)
+    w.options = w.options | MODE_NIGHTS
+    let gate = w.enclose()
+    // Before the first night, at dusk, at midnight, at dawn and between two nights.
+    let dusk = (NIGHT_FIRST_DAY - 1) * DAY
+    for (tick, wait) in [(100i32, dusk - 100 + 151), (dusk + 20, 131), (dusk + DAY, 0), (dusk + NIGHT_DAYS * DAY - 20, (NIGHT_EVERY_DAYS - NIGHT_DAYS) * DAY + 171), (dusk + 3 * DAY, 3 * DAY + 151)] {
+        w.tick = tick
+        assert w.next_dark() == tick + wait && w.is_dark() == (wait == 0) && w.dark() == (wait == 0)
+    }
+    w.tick = dusk - 90 * SECOND
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_OK
+    assert w.until(SPYSTATE_READY, 80) && w.spy_order(0, SPYACTION_SIGN, 1, 1) == REJECT_OK
+    assert w.until(SPYSTATE_OPEN, 120) && w.dark() && w.tick - dusk < 9 * SECOND && w.buildings[ix(gate)].betrayed_to == 1
+}
+
+test "poison spoils the water and makes people sick" {
+    let w = den(64)
+    let _ = w.raise(B_WELL, 1, 50, 50, 0, true)
+    w.goods[ix(GOODS + WATER)] = 200
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_WELL) == REJECT_OK
+    assert w.until(SPYSTATE_BACK, 160)
+    assert w.stock(1, WATER) < 100 && w.players[1].sick > 0
+    assert w.news(1, SPYNEWS_POISONED) == 1 && w.news(0, SPYNEWS_SPOILED) == 1
+}
+
+/// A spy for a gate who waits there, and whom player 1 then seizes.
+priv fn caught(seed: u64) -> World {
+    let w = den(seed)
+    let _ = w.enclose()
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_OK
+    assert w.until(SPYSTATE_READY, 120)
+    let gold = w.stock(1, GOLD)
+    assert w.spy_order(1, SPYACTION_SEIZE, w.plot().spy, 0) == REJECT_OK
+    assert w.plot().held && w.news(1, SPYNEWS_CAUGHT) == 1 && w.stock(1, GOLD) == gold + SPY_PRICE[ix(SPYTASK_GATE)] / 2
+    w
+}
+
+test "a hanged spy scares off the others" {
+    let w = caught(65)
+    // The employer knows nothing yet.
+    assert w.plot().state == SPYSTATE_READY && w.news(0, SPYNEWS_LOST) == 0
+    assert w.spy_order(1, SPYACTION_JUDGE, 0, FATE_HANG) == REJECT_OK
+    assert w.plot().state == SPYSTATE_NONE && w.news(0, SPYNEWS_LOST) == 1
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_NOBODY_DARES
+    w.run(SPY_FEAR_DAYS * SECONDS_PER_DAY)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+}
+
+test "a spy who was turned calls to a gate that stays shut and brings a lie" {
+    let w = caught(66)
+    for i in 0..9i32 { let _ = w.spawn(U_SPEARMAN, 1, at(50 + i % 3), at(51 + i / 3)) }
+    assert w.spy_order(1, SPYACTION_JUDGE, 0, FATE_SAY_WEAK) == REJECT_OK
+    assert w.spy_order(0, SPYACTION_SIGN, 1, 1) == REJECT_OK
+    assert w.until(SPYSTATE_OPEN, 120)
+    let gate = w.find_building(w.plot().place)
+    assert w.news(0, SPYNEWS_OPENED) == 1 && w.news(1, SPYNEWS_BETRAYED) == 0 && w.buildings[ix(gate)].betrayed_to == 0
+    assert w.until(SPYSTATE_NONE, 300)
+    assert w.players[1].army == 9 && w.report_of(0, 1).army == 3
+}
+
+test "a spy nobody judges breaks out" {
+    let w = caught(67)
+    w.run(SPY_CAPTIVE_DAYS * SECONDS_PER_DAY + 2)
+    assert !w.plot().held && w.plot().state == SPYSTATE_BACK && w.news(1, SPYNEWS_ESCAPED) == 1
+    assert w.until(SPYSTATE_NONE, 200) && w.report_of(0, 1).tick > 0
+}
+
+test "soldiers notice a spy, and the night watch sooner" {
+    let found: [i32; 2] = [0, 0]
+    for watch in 0..2i32 { for seed in 0..8u64 {
+        let w = den(70 + seed)
+        for i in 0..8i32 { let _ = w.spawn(U_SPEARMAN, 1, at(52 + i), at(61)) }
+        for i in 0..8i32 { let _ = w.spawn(U_SPEARMAN, 1, at(52), at(52 + i)) }
+        if watch == 1 { assert w.spy_order(1, SPYACTION_WATCH, 1, 0) == REJECT_OK }
+        assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+        w.run(120)
+        found[ix(watch)] += w.news(1, SPYNEWS_CAUGHT)
+    } }
+    assert found[1] > found[0] && found[0] > 0 && found[0] < 8
+}
+
+test "the watch costs gold and arrests of the innocent cost love" {
+    let w = den(80)
+    w.players[1].tax = 0
+    w.goods[ix(GOODS + GOLD)] = 100
+    assert w.spy_order(1, SPYACTION_WATCH, 1, 0) == REJECT_OK
+    w.run(SECONDS_PER_DAY)
+    assert (w.stock(1, GOLD) - 100 + SPY_WATCH_GOLD_PER_DAY).abs() <= 1
+    let one: i32 = -1
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == 1 { one = s } }
+    assert w.spy_order(0, SPYACTION_SEIZE, w.unit_id(one), 0) == REJECT_NO_SUCH_TARGET
+    assert w.spy_order(1, SPYACTION_SEIZE, w.unit_id(one), 0) == REJECT_OK
+    assert w.news(1, SPYNEWS_INNOCENT) == 1 && w.players[1].casualties == 3
+    assert w.spy_order(1, SPYACTION_SEIZE, w.unit_id(one), 0) == REJECT_GUARDS_BUSY
+    w.goods[ix(GOODS + GOLD)] = 0
+    w.run(2)
+    assert !w.spies.watch[1]
+}
+
+test "closed gates keep a spy out until patience ends, and half the money comes back" {
+    let w = den(81)
+    let gate = w.enclose()
+    w.buildings[ix(gate)].shut = true
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+    let gold = w.stock(0, GOLD)
+    w.players[0].tax = 0
+    w.run(SPY_PATIENCE_SECONDS + 200)
+    assert w.plot().state == SPYSTATE_NONE && w.news(0, SPYNEWS_SHUT_OUT) == 1 && w.report_of(0, 1).tick == 0
+    assert w.stock(0, GOLD) == gold + SPY_PRICE[ix(SPYTASK_PLANS)] / 2
+}
+
+test "who has been struck once looks twice" {
+    let found: [i32; 2] = [0, 0]
+    for wary in 0..2i32 { for seed in 0..24u64 {
+        let w = den(200 + seed)
+        w.run(1)
+        if wary == 1 { w.spies.alert[1] = w.tick }
+        assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_WELL) == REJECT_OK
+        w.run(90)
+        found[ix(wary)] += w.news(1, SPYNEWS_CAUGHT)
+    } }
+    assert found[0] > 0 && found[1] > found[0] && found[1] < 20
+}
+
+test "nobody gives a spy work or strikes at them, and only the employer's side can tell" {
+    let w = den(82)
+    let _ = w.raise(B_LUMBER_CAMP, 1, 50, 46, 0, true)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+    assert w.until(SPYSTATE_INSIDE, 120)
+    let id = w.plot().spy
+    let s = w.find_unit(id)
+    assert w.jobs[ix(s)].state == JOB_SPY && w.jobs[ix(s)].place == -1
+    let archer = w.spawn(U_ARCHER, 0, w.units[ix(s)].x - 2 * TILE, w.units[ix(s)].y)
+    w.index_units()
+    assert !w.may_target(0, s) && w.orders[ix(archer)].foe == 0
+    for viewer in 0..2i32 {
+        let out = Vec.filled<i32>(w.view_bound(), 0)
+        let _ = w.write_view(viewer, true, mut out)
+        let shown: i32 = 0
+        for i in 0..ix(out[VIEWHEADER_UNITS]) { let at = VIEWHEADER_WORDS + i * UNIT_WORDS; if out[at] == id { shown = out[at + 1] } }
+        assert (shown >> 8) & 255 == viewer
+        assert ((shown >> 24) & UNIT_FLAG_STEALTH != 0) == (viewer == 0)
+    }
+}
+
+test "a match with a spy on the way goes on alike after loading" {
+    let w = den(83)
+    let _ = w.enclose()
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_OK
+    w.run(40)
+    let n = w.prepare_save()
+    let bytes = Vec.filled<u8>(n, 0)
+    let _ = w.read_save(mut bytes)
+    let .Some(again) = move World.load(bytes) else { assert false; return }
+    for _ in 0..2 { w.run(60); again.run(60) }
+    assert w.checksum() == again.checksum() && w.plot().state == again.plot().state
+}
+
+test "when an employer falls, the spy stays as an honest villager" {
+    let w = den(84)
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_PLANS) == REJECT_OK
+    assert w.until(SPYSTATE_INSIDE, 120)
+    let s = w.find_unit(w.plot().spy)
+    w.defeat(0, false)
+    w.run(1)
+    assert w.units[ix(s)].live && w.units[ix(s)].owner == 1 && w.jobs[ix(s)].state != JOB_SPY && w.plot().state == SPYSTATE_NONE
+}
+
+test "any numbers in a spy command are answered" (seed: u64) {
+    let w = den(85)
+    let _ = w.enclose()
+    let rng = Rng.new(seed)
+    for _ in 0..300 {
+        let a = if rng.below(4) == 0 { rng.next().to_i32() } else { rng.below(12) - 1 }
+        let b = if rng.below(4) == 0 { rng.next().to_i32() } else { rng.below(5) - 1 }
+        let _ = w.spy_order(rng.below(3), rng.below(8) - 1, a, b)
+        w.step()
+    }
+    assert w.spies.sane(true)
+}
+
+/// Hands a realm to a computer player who thinks every two seconds.
+priv fn World.crown_lord(mut w: World, p: i32, temper: i32) {
+    w.players[ix(p)].controller = CONTROLLER_COMPUTER
+    w.players[ix(p)].personality = temper
+    w.players[ix(p)].difficulty = 3
+}
+
+test "a lord waits before a bought gate for the dark and goes in through it" {
+    let w = den(86)
+    let gate = w.enclose()
+    assert w.spy_order(0, SPYACTION_SEND, 1, SPYTASK_GATE) == REJECT_OK
+    assert w.until(SPYSTATE_READY, 120)
+    for i in 0..18i32 { let _ = w.spawn(U_SWORDSMAN, 0, at(6 + i % 6), at(14 + i / 6)) }
+    w.tick += 12 * DAY
+    w.spies.plots[1].until += 12 * DAY
+    w.crown_lord(0, 0)
+    let _ = w.spawn(U_SPEARMAN, 1, at(50), at(50))
+    assert w.until(SPYSTATE_SIGNED, 90) && w.until(SPYSTATE_OPEN, 60)
+    for u in w.units { if u.live && u.owner == 0 && u.kind == U_SWORDSMAN { assert u.x < 46 * TILE } }
+    w.run(SPY_GATE_SECONDS)
+    let inside: i32 = 0
+    for u in w.units { if u.live && u.owner == 0 && u.kind == U_SWORDSMAN && u.x > 46 * TILE && u.y > 47 * TILE { inside += 1 } }
+    assert inside >= 12 && w.buildings[ix(gate)].hp == w.buildings[ix(gate)].max_hp
+}
+
+test "a lord questions a captive and believes a fresh report" {
+    for temper in [3i32, 4] {
+        let w = caught(87)
+        w.crown_lord(1, temper)
+        w.run(90)
+        assert !w.plot().held
+        // The Scorpion lies, the Iron Regent hangs.
+        assert (w.news(0, SPYNEWS_LOST) == 1) == (temper == 4)
+    }
+    let w = den(88)
+    w.players[1].army = 10
+    assert w.believed_army(0, 1) == 10
+    w.spies.reports[1] = Report { tick: w.tick, army: 40, gold: 0, food: 0, people: 0, mood: 0, prey: NEUTRAL }
+    assert w.believed_army(0, 1) == 40
+    w.tick += SPY_REPORT_DAYS * DAY
+    assert w.believed_army(0, 1) == 10
+}

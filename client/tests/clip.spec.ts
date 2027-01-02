@@ -6,6 +6,8 @@ import { commands } from "../src/input/orders";
 
 /** After a match its best moment becomes a video. Filmed small and with few pictures, because the processor has to draw them. */
 const SMALL = "sharpness=0.1&clip=144x1";
+// Half a minute of film takes as long to draw here. A busy machine of the checks has needed three times that.
+test.describe.configure({ timeout: 300_000 });
 
 async function lose(page: Page, language: "en" | "ar"): Promise<string[]> {
   const errors: string[] = [];
@@ -31,7 +33,7 @@ test("the best moment of a match becomes an upright video with sound", async ({ 
   await card.getByRole("button", { name: "Make the video" }).click();
   await expect(card.getByRole("progressbar")).toBeVisible();
   const save = card.getByRole("button", { name: "Save video" });
-  await expect(save).toBeVisible({ timeout: 90_000 });
+  await expect(save).toBeVisible({ timeout: 240_000 });
 
   const video = card.locator("video");
   expect(await video.evaluate(async (one: HTMLVideoElement) => {

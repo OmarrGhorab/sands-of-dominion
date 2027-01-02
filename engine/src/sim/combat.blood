@@ -164,10 +164,10 @@ priv fn World.look_about(mut w: World, slot: i32) {
     }
 }
 
-/// May soldiers of `player` shoot at this unit? It must be an enemy in sight.
-priv fn World.may_target(w: World, player: i32, slot: i32) -> bool {
+/// May soldiers of `player` shoot at this unit? It must be an enemy in sight. Spies keep out of every fight.
+fn World.may_target(w: World, player: i32, slot: i32) -> bool {
     let v = w.units[ix(slot)]
-    v.live && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
+    v.live && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player) && w.jobs[ix(slot)].state != JOB_SPY
 }
 
 /// An infiltrator is invisible until it strikes or somebody comes within three tiles.

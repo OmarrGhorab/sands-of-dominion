@@ -13,6 +13,7 @@ tables on any machine.
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | Does a rule that can be switched on favor somebody? | `balance.mjs duel 4 60 --with weather` | 12 minutes |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
+| What do spies change? | `balance.mjs duel 2 60 --with spies` | 6 minutes |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 | Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |
 
@@ -62,6 +63,27 @@ matches end within sixty days. People have not played it against each other yet,
 
 One of the four worlds, a desert, favors the first seat with and without weather (18 to 2 and 21 to 1). Another desert doesn't
 (7 to 10), so it is that one map and not the land.
+
+### With spies
+
+`balance.mjs duel 2 60 --with spies`: the same duels, and the lords may hire spies.
+
+|  | falcon | architect | merchant | scorpion | iron_regent | sand_queen | all | won |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| falcon |  | 2-0-2 | 2-0-2 | 2-0-2 | 0-2-2 | 2-0-2 | 8-2-10 | 45 % |
+| architect | 2-0-2 |  | 1-3-0 | 2-2-0 | 0-4-0 | 1-3-0 | 6-12-2 | 60 % |
+| merchant | 2-0-2 | 0-3-1 |  | 1-0-3 | 0-2-2 | 0-1-3 | 3-6-11 | 30 % |
+| scorpion | 2-0-2 | 0-2-2 | 3-0-1 |  | 0-2-2 | 1-0-3 | 6-4-10 | 40 % |
+| iron_regent | 2-2-0 | 0-4-0 | 2-2-0 | 2-2-0 |  | 3-0-1 | 9-10-1 | 70 % |
+| sand_queen | 2-0-2 | 0-3-1 | 3-1-0 | 3-0-1 | 1-0-3 |  | 9-4-7 | 55 % |
+
+60 matches, 41 decided, half of those by day 29. First seat won 22, last seat 19.
+
+Half of the decided matches are over about six days earlier than without spies. The Merchant and the Regent miss our aim by a
+little here, but two maps are a small sample: over four maps (`duel 4 60 merchant`) the Merchant wins 39 % with spies and 39 %
+without. He has few soldiers, so an open gate costs him more than anybody else, and the first version of the rules left him with
+23 %. Two rules mended that: a lord who is behind hires soldiers before spies, and a rich one pays for a night watch. Ranked
+matches have no spies.
 
 ### Difficulties
 

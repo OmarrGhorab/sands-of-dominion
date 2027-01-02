@@ -1,6 +1,6 @@
 import { records, type View } from "../game/view.ts";
 import { BUILDINGS, UNITS } from "../generated/data.ts";
-import { BuildingRecord, EventKind, EventRecord, NEUTRAL, PlayerRecord, UNITS_PER_TILE, UnitRecord, ViewHeaderRecord } from "../generated/interface.ts";
+import { BuildingRecord, EventKind, EventRecord, NEUTRAL, PlayerRecord, SpyNews, UNITS_PER_TILE, UnitRecord, ViewHeaderRecord } from "../generated/interface.ts";
 
 /**
  * What a moment is about, which decides its title:
@@ -98,6 +98,7 @@ export class Scout {
         if (hostile(owner)) fallen.push({ ...deed, weight: soldier ? 1 : 0.3, kill: soldier ? 1 : 0 });
         else if (owner === this.player) found.push({ ...deed, weight: soldier ? 0.25 : 0, loss: 1, foe: NEUTRAL });
       } else if (kind === EventKind.buildingDestroyed && hostile(owner)) found.push({ ...deed, weight: ROLES[BUILDINGS[a]?.role ?? ""] ?? OTHER_BUILDING, kind: ROLES[BUILDINGS[a]?.role ?? ""] ? "breach" : "fight" });
+      else if (kind === EventKind.spy && owner === this.player && EventRecord.b(words, at) === SpyNews.opened) found.push({ ...deed, weight: ROLES.gate!, kind: "breach", foe: a >> 8 });
       else if (kind === EventKind.playerDefeated && a === this.player && conquests > 0) found.push({ ...deed, weight: CONQUEST, kind: "conquest" });
       else if (kind === EventKind.playerDefeated && owner === this.player) found.push({ ...deed, weight: FALL, kind: "fall", foe: a });
     }

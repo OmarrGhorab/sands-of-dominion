@@ -13,6 +13,7 @@ import { Build } from "./BuildMenu";
 import { Recruits } from "./BuildingPanel";
 import { Goods, People, Trade } from "./Economy";
 import { Reserved } from "./Offices";
+import { Spies } from "./Spies";
 import { Row, Speed, Stores, Watching } from "./Stores";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
 
@@ -168,9 +169,9 @@ function Goals(): JSX.Element {
 
 const SECTIONS: readonly { id: PanelName; label: MessageKey; icon: IconName }[] = [
   { id: "build", label: "panel.build", icon: "building.keep" }, { id: "military", label: "panel.military", icon: "army" }, { id: "economy", label: "panel.goods", icon: "storage" }, { id: "people", label: "panel.people", icon: "population" },
-  { id: "trade", label: "panel.trade", icon: "trade" }, { id: "diplomacy", label: "panel.diplomacy", icon: "diplomacy" }, { id: "research", label: "panel.research", icon: "research" }, { id: "objectives", label: "panel.objectives", icon: "objectives" },
+  { id: "trade", label: "panel.trade", icon: "trade" }, { id: "diplomacy", label: "panel.diplomacy", icon: "diplomacy" }, { id: "spies", label: "panel.spies", icon: "spies" }, { id: "research", label: "panel.research", icon: "research" }, { id: "objectives", label: "panel.objectives", icon: "objectives" },
 ];
-const CONTENT: Record<PanelName, (props: { me: PlayerInfo }) => JSX.Element> = { build: Build, military: Army, economy: Goods, people: People, trade: Trade, diplomacy: Neighbours, research: Research, objectives: Goals };
+const CONTENT: Record<PanelName, (props: { me: PlayerInfo }) => JSX.Element> = { build: Build, military: Army, economy: Goods, people: People, trade: Trade, diplomacy: Neighbours, spies: Spies, research: Research, objectives: Goals };
 const TAX_WORDS = ["lord.tax.0", "lord.tax.1", "lord.tax.2", "lord.tax.3", "lord.tax.4"] as const;
 
 /**
@@ -185,7 +186,7 @@ export function Bag(): JSX.Element | null {
   useEffect(() => { if (open) box.current?.focus({ preventScroll: true }); }, [open === undefined]);
   if (!open || !me) return null;
   const Content = CONTENT[open];
-  const tabs = SECTIONS.filter(({ id }) => !model.spectating || (id !== "build" && id !== "trade")).map(({ id, label, icon }) => (id === "diplomacy" && model.reckoning !== undefined ? { id, label: text.t("panel.standings"), icon: "trophy" as const } : { id, label: text.t(label), icon }));
+  const tabs = SECTIONS.filter(({ id }) => (id !== "spies" || model.plays("spies")) && (!model.spectating || (id !== "build" && id !== "trade" && id !== "spies"))).map(({ id, label, icon }) => (id === "diplomacy" && model.reckoning !== undefined ? { id, label: text.t("panel.standings"), icon: "trophy" as const } : { id, label: text.t(label), icon }));
   return (
     <div ref={box} class="sod-bag" role="dialog" aria-label={text.t("action.inventory")} tabIndex={-1} onKeyDown={(event) => {
       // The bag itself has the focus after it opens, so that its key also closes it. The arrows lead inside.

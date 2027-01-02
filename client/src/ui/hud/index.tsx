@@ -23,6 +23,7 @@ import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from ".
 import { connectCalls } from "./calls";
 import { Happenings, onScreen } from "./happenings";
 import { Notices } from "./notices";
+import { openSpyMatters } from "./Spies";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Speech, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
 import { Rulers } from "./Offices";
@@ -83,8 +84,9 @@ function Beacons(): JSX.Element {
 function BagButton(): JSX.Element {
   const { model, settings, toggleBag, localization: text } = useHud();
   void model.frame.value;
-  const offers = model.players().filter((player) => player.id !== model.viewer && player.alive && player.offer > 0).length;
-  return <IconButton size="large" icon="bag" label={text.t("action.inventory")} keys={chordLabel(settings.signal.value.bindings.inventory[0])} showKeys badge={model.spectating ? undefined : offers} onClick={toggleBag} />;
+  const players = model.players();
+  const offers = players.filter((player) => player.id !== model.viewer && player.alive && player.offer > 0).length;
+  return <IconButton size="large" icon="bag" label={text.t("action.inventory")} keys={chordLabel(settings.signal.value.bindings.inventory[0])} showKeys badge={model.spectating ? undefined : offers + openSpyMatters(players)} onClick={toggleBag} />;
 }
 
 function HudRoot({ hud }: { hud: Hud }): JSX.Element {

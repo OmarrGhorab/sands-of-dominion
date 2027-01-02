@@ -78,6 +78,30 @@ turn, and the time left stands beside the map.
 Spring brings rain and some storms, summer drought and storms, autumn storms and rain, winter mostly rain. Clever lords march
 with a storm and store water before a drought.
 
+## Spies and betrayal
+
+An option for skirmishes and rooms. A tavern is where one meets people who can be bought. A spy walks to another castle, puts on
+the clothes of a villager and does one of three things:
+
+| Task | Gold | What it is good for |
+|---|---|---|
+| Open a gate | 180 | The spy waits at a gate until you give the sign, then opens it after dark for 40 seconds. Have an army near |
+| Poison the water | 110 | 60 % of the water is lost and people fall sick for a minute |
+| Steal the plans | 120 | Army, stores, mood and whom that ruler means to attack next, and sometimes a technology |
+
+The other side is as much of a game. People talk about strangers, and a mark on the map shows about where. A villager who stands
+around where others work may be one: select him and have him seized. Taking an honest man makes people angry, and the guards need
+ten seconds between two arrests. Soldiers near wells, gates and the keep catch spies by themselves, and a night watch for 20 gold
+a day makes them two and a half times as sharp. After a rumor or a poisoned well people look more closely for three days, so the
+same trick does not work every day. In a match with nights a bought gate opens only at night, so the sign is worth most when your
+army marches at dusk.
+
+A captive can hang, and for two days nobody dares to come. Or he goes home with a lie. "We are weak" brings an enemy before he is
+ready, "we are strong" buys time. The report says what it always says, so a ruler never quite knows what his own spies are worth.
+
+Computer lords do all of this, the scorpion most and the regent least (`cunning` in `data/personalities.json`). They save for it,
+storm through a gate they have bought, and believe the lies they are sent.
+
 ## Lords
 
 | Lord | Habit |
@@ -115,7 +139,7 @@ Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rule
 
 | Office | Decides about |
 |---|---|
-| Vizier | Food, gold, taxes, trade, diplomacy, and all that is built for farming, industry and the town |
+| Vizier | Food, gold, taxes, trade, diplomacy, spies, and all that is built for farming, industry and the town |
 | General | Soldiers, recruiting, gates, oil, and all that is built for castle, military and siege |
 
 What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.

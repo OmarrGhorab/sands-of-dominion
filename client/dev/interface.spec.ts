@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { REGIONS } from "../src/generated/conquest";
-import { BUILDINGS, GOODS, PERSONALITIES, UNITS, WEATHER_EFFECTS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way, WEATHER } from "../src/generated/interface";
+import { BUILDINGS, GOODS, PERSONALITIES, SPIES, UNITS, WEATHER_EFFECTS } from "../src/generated/data";
+import { Command, EventKind, Fate, NEUTRAL, SpyAction, SpyNews, SpyTask, Way, WEATHER } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
@@ -288,6 +288,70 @@ test("opens every section by key and trades", async ({ page, open, text }) => {
   expect((await sent(page)).at(-1)![0]).toBe(Command.trade);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("hires a spy, gives the sign and sends a caught one back with a lie", async ({ page, open, text }) => {
+  await open("screen=hud");
+  // An offer of an alliance, a spy at a gate and a spy in the dungeon.
+  await expect(bagButton(page, text)).toContainText(text.number(3));
+  await page.keyboard.press("Tab");
+  await page.getByRole("tab", { name: text.t("panel.spies") }).click();
+  const [gate, other] = [page.locator(".sod-rival").nth(0), page.locator(".sod-rival").nth(1)];
+  await expect(page.locator(".sod-rival")).toHaveCount(2);
+  await expect(gate).toContainText(text.t("spies.report.you"));
+  await gate.getByRole("button", { name: text.t("spies.sign"), exact: true }).click();
+  await expect(gate.getByRole("button", { name: text.t("spies.wait"), exact: true })).toBeVisible();
+  await gate.getByRole("button", { name: text.t("spies.recall"), exact: true }).click();
+  await expect(gate.getByRole("button")).toHaveCount(0);
+
+  await expect(other).toContainText(text.t("spies.captive", { name: text.lord(2) }));
+  await other.getByRole("button", { name: text.t("spies.weak"), exact: true }).click();
+  await expect(other.locator(".sod-captive")).toHaveCount(0);
+  // Nobody has seen a gate of that castle.
+  await expect(other.getByRole("button", { name: text.t("spies.gate"), exact: true })).toHaveAttribute("aria-disabled", "true");
+  await other.getByRole("button", { name: text.t("spies.plans"), exact: true }).click();
+  await expect(other).toContainText(text.t("spies.road"));
+  const watch = page.getByRole("switch", { name: text.t("spies.watch") });
+  await watch.click();
+  await expect(watch).toHaveAttribute("aria-checked", "true");
+  expect((await audit(page)).violations).toEqual([]);
+  expect((await sent(page)).map((words) => words.slice(0, 4))).toEqual([
+    [Command.spy, SpyAction.sign, 1, 1], [Command.spy, SpyAction.recall, 1, 0], [Command.spy, SpyAction.judge, 2, Fate.sayWeak], [Command.spy, SpyAction.send, 2, SpyTask.plans], [Command.spy, SpyAction.watch, 1, 0],
+  ]);
+  await page.evaluate((gold) => window.workbench.match.spend("gold", gold), 2450 - SPIES.price[SpyTask.plans]!);
+  await expect(page.locator(".sod-bag-stores")).toContainText(text.number(0));
+});
+
+test("tells of strangers and lets the guards seize a villager", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const raise = (news: number, player: number): Promise<void> => page.evaluate(([kind, news, player]) => window.workbench.match.raise(kind!, 48, 48, player! << 8, news!), [EventKind.spy, news, player] as const);
+  await raise(SpyNews.stranger, NEUTRAL);
+  await raise(SpyNews.lost, 1);
+  // Two pieces of news about spies are two notices.
+  await expect(page.locator(".sod-toast")).toHaveCount(2);
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("event.spy.stranger"));
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("event.spy.lost", { name: text.lord(3) }));
+  await page.evaluate((kind) => { const { model } = window.workbench.hud; model.select([model.units((one, owner) => one === kind && owner === 0)[0]!.id]); }, UNITS.findIndex((def) => def.key === "villager"));
+  // Villagers take no orders.
+  await expect(page.locator(".sod-command-row")).toHaveCount(0);
+  await button(page, text.t("spies.seize")).click();
+  expect((await sent(page)).at(-1)!.slice(0, 2)).toEqual([Command.spy, SpyAction.seize]);
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("event.spy.innocent"));
+});
+
+test("reaches every section of the bag on a phone on its side", async ({ page, open, text }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open("screen=hud");
+  await bagButton(page, text).click();
+  for (const title of ["panel.goods", "panel.spies", "panel.objectives"] as const) {
+    await page.getByRole("tab", { name: text.t(title), exact: true }).click();
+    await expect(page.getByRole("tab", { name: text.t(title), exact: true })).toHaveAttribute("aria-selected", "true");
+  }
+  // Nothing lies on top of the page.
+  const box = (place: string) => page.locator(place).boundingBox().then((found) => found!);
+  const [panel, ruler, stores] = [await box(".sod-bag .sod-tabpanel"), await box(".sod-bag-ruler"), await box(".sod-bag-stores")];
+  for (const side of [ruler, stores]) expect(side.x + side.width <= panel.x || panel.x + panel.width <= side.x).toBe(true);
+  expect(panel.height).toBeGreaterThan(250);
 });
 
 test("saves, renames, exports, deletes, imports and loads a game", async ({ page, open, text }) => {

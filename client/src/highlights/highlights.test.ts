@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { View } from "../game/view";
-import { Controller } from "../generated/interface";
+import { records, View } from "../game/view";
+import { UNITS } from "../generated/data";
+import { Controller, EventKind, SpyNews, SpyTask, UnitRecord, UNITS_PER_TILE } from "../generated/interface";
 import { Playback } from "../simulation/playback";
 import { Cast } from "./cast";
 import { Scout, type Moment, type MomentKind } from "./moments";
@@ -87,6 +88,22 @@ describe("the best moments of a match", () => {
     expect(noises.length).toBeGreaterThan(10);
     for (const { at, loudness, pan } of noises) { expect(at).toBeGreaterThanOrEqual(0); expect(at).toBeLessThanOrEqual(LENGTH + 0.2); expect(loudness).toBeLessThanOrEqual(1); expect(Math.abs(pan)).toBeLessThanOrEqual(1); }
   }, 60_000);
+
+  it("counts a gate that a spy opens, if somebody is there to go through it", async () => {
+    const { words, events, units } = new View((await match()).sim.view(255, true));
+    const soldier = [...records(units)].find((at) => UnitRecord.owner(words, at) === 0 && UNITS[UnitRecord.kind(words, at)]!.class !== "civilian")!;
+    const [x, y] = [UnitRecord.x(words, soldier), UnitRecord.y(words, soldier)];
+    const best = (away: number, news: SpyNews): MomentKind => {
+      const told = Int32Array.from([...words.subarray(0, events.start), 0, EventKind.spy | (SpyTask.gate | (1 << 8)) << 16, x + away * UNITS_PER_TILE, y, news, ...words.subarray(events.start)]);
+      told[7]!++;
+      const scout = new Scout(0);
+      scout.watch(new View(told));
+      return scout.moments()[0]!.kind;
+    };
+    expect(best(3, SpyNews.opened)).toBe("breach");
+    expect(best(40, SpyNews.opened)).toBe("town");
+    expect(best(3, SpyNews.ready)).toBe("town");
+  });
 });
 
 it("cameras stay out of houses that are only built while they film", async () => {

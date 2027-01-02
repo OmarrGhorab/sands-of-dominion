@@ -4,6 +4,12 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Spies and betrayal. Pay somebody in your tavern to open a gate at night, to poison the water or to steal the plans of another
+  ruler. Watch for strangers among your own people, have them seized, and hang a spy or send him back with a lie: "we are weak"
+  lures an enemy into an attack, "we are strong" keeps one away. The other rulers do the same to you. A switch in the setup of
+  skirmishes and rooms. See [the decision](docs/decisions/0090-a-spy-is-a-villager.md).
+- Villagers no longer show buttons for orders that they never followed.
+- Fixed: on a phone on its side the sections of the inventory could not be tapped, and the list of soldiers lay over the page.
 - The war for Arabia, a new way to play alone: nineteen castles on one painted map, and every castle you take stays yours with its
   damage. Recruit, repair, send armies out, and lead the battles yourself or leave them to your commander. The lords do the same,
   to you and to each other. Whoever holds twelve regions wins.

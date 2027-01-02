@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with weather]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with nights,weather,spies]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { Simulation } from "../../client/src/simulation/module.ts";
-import { Command, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
+import { Command, MapKind, Mechanic, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
 import { DIFFICULTIES, GOODS, NOMADS, PERSONALITIES, UNITS } from "../../client/src/generated/data.ts";
 import { BY_FORCE, modeBits } from "../../client/src/game/ends.ts";
 import { edit, Edit } from "../../client/src/game/edit.ts";

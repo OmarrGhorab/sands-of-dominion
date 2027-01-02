@@ -1,6 +1,6 @@
 import { effect, signal } from "@preact/signals";
 import { BUILDINGS, UNITS } from "../../generated/data";
-import { Anim, EventKind, UNITS_PER_TILE } from "../../generated/interface";
+import { Anim, EventKind, SpyNews, UNITS_PER_TILE } from "../../generated/interface";
 import { centerOf, type GameEvent, type MatchModel } from "../../input/model";
 import type { MapMark } from "../components";
 
@@ -25,6 +25,14 @@ const EVENTS: Partial<Record<number, Look>> = {
   [EventKind.raid]: { icon: "warning", tone: "warning", alarm: true, title: "event.raid.info" },
   [EventKind.caravanArrived]: { icon: "coin", tone: "good", alarm: false, title: "event.caravan" },
   [EventKind.buildingCompleted]: { icon: "check", tone: "good", alarm: false, title: "event.buildingDone" },
+};
+
+/** What a spy did that the whole castle notices. The rest is only between spies and those who hire them. */
+const SPY_EVENTS: Partial<Record<number, Look>> = {
+  [SpyNews.stranger]: { icon: "warning", tone: "warning", alarm: false, title: "event.spy.stranger" },
+  [SpyNews.betrayed]: { icon: "alarm", tone: "danger", alarm: true, title: "event.spy.betrayed" },
+  [SpyNews.opened]: { icon: "command.rally", tone: "good", alarm: true, title: "event.spy.opened" },
+  [SpyNews.poisoned]: { icon: "skull", tone: "danger", alarm: true, title: "event.spy.poisoned" },
 };
 
 interface Happening extends MapMark { kind: number | "fight" | "fire" | "call"; until: number }
@@ -58,7 +66,7 @@ export class Happenings {
     const mine = event.player === model.viewer || model.spectating;
     // Blows that nobody sees being struck, such as shots from behind a hill.
     if (event.kind === EventKind.underAttack) { if (mine) this.#mark("fight", event, FIGHT, LINGER_MS * 2); return; }
-    const look = EVENTS[event.kind];
+    const look = event.kind === EventKind.spy ? SPY_EVENTS[event.b] : EVENTS[event.kind];
     if (!look || (!mine && event.kind !== EventKind.raid) || (event.kind === EventKind.buildingCompleted && BUILDINGS[event.a]?.drag)) return;
     this.#mark(event.kind, event, look, EVENT_MS);
   }

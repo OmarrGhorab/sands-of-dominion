@@ -18,7 +18,7 @@ const OTHER_PICTURES = {
   "unit.medic": "units/medic", "unit.caravan": "units/caravan",
   army: "orders/military", casualties: "goods/casualties", demolish: "orders/demolish", diplomacy: "orders/diplomacy", food: "goods/food", friends: "goods/population", guard: "orders/guard",
   happiness: "goods/happiness", jobs: "goods/jobs", leave: "orders/openGate", morale: "orders/rally", objectives: "orders/rally", paused: "orders/pauseWork", population: "goods/population",
-  research: "orders/research", showcase: "buildings/keep", skirmish: "goods/swords", storage: "buildings/warehouse", trade: "orders/trade", tutorial: "orders/research", worker: "goods/population",
+  research: "orders/research", showcase: "buildings/keep", skirmish: "goods/swords", spies: "menu/eye", storage: "buildings/warehouse", trade: "orders/trade", tutorial: "orders/research", worker: "goods/population",
 } as const;
 
 export type IconName =
