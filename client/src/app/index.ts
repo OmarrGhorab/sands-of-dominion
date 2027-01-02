@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
-import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mechanic, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
 import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
@@ -39,7 +39,7 @@ interface Plan {
 
 /** The demonstration: a finished castle by the river, an army at its gate, and a quiet rival to practise on. */
 const SHOWCASE: Plan = {
-  start: { config: [128, 11, 0, MapKind.showcase, 2, 100, 0, 0, Controller.human, 0, 0, 2, Controller.computer, 1, PERSONALITIES.indexOf("architect"), DIFFICULTIES.indexOf("beginner")] },
+  start: { config: [128, 11, 0, MapKind.showcase, 2, 100, 0, Mechanic.tunnels, Controller.human, 0, 0, 2, Controller.computer, 1, PERSONALITIES.indexOf("architect"), DIFFICULTIES.indexOf("beginner")] },
   map: MapKind.showcase,
   seed: "11",
 };

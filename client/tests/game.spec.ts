@@ -244,6 +244,47 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   expect(await broken()).toBeGreaterThan(0);
 });
 
+test("engineers dig a tunnel under the outpost's wall and bring it down", async ({ page }, info) => {
+  const errors = await open(page);
+  await ready(page);
+  await page.evaluate(() => window.sod.match.setSpeed(6));
+  await page.keyboard.press("F2");
+  const engineers = page.locator(".sod-card.is-recruit", { hasText: "Engineer" }).last();
+  await engineers.click({ modifiers: ["Shift"] });
+  const ENGINEER = UNITS.findIndex((def) => def.key === "engineer");
+  await expect.poll(async () => (await army(page)).filter((unit) => unit.kind === ENGINEER).length, { timeout: 40_000 }).toBeGreaterThan(2);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+KeyA");
+  await look(page, 54, 94);
+  const near = await tile(page, 54, 97);
+  await page.mouse.click(near.x, near.y, { button: "right" });
+  const WALL = kindOf("sandstone_wall");
+  await expect.poll(async () => (await buildings(page, WALL, 1)).length, { timeout: 40_000 }).toBeGreaterThan(5);
+  const walls = (await buildings(page, WALL, 1)).sort((a, b) => a.x - b.x);
+  const target = walls[Math.floor(walls.length / 2)]!;
+
+  await page.keyboard.press("F2");
+  await page.locator(".sod-army-row", { hasText: "Engineer" }).first().click();
+  await page.keyboard.press("KeyJ");
+  await expect(page.locator(".sod-banner")).toContainText("Dig a tunnel");
+  await look(page, target.x, target.y);
+  let at = await tile(page, target.x, target.y);
+  await page.mouse.click(at.x, at.y - 10);
+  const TUNNEL = kindOf("tunnel");
+  await expect.poll(async () => (await buildings(page, TUNNEL)).length).toBe(1);
+  const [entrance] = await buildings(page, TUNNEL);
+  await expect.poll(() => page.evaluate((id) => window.sod.hud.model.building(id)?.good, entrance!.id), { timeout: 60_000 }).toBe(1);
+  await page.keyboard.press("Escape");
+  await look(page, entrance!.x, entrance!.y);
+  at = await tile(page, entrance!.x + 0.5, entrance!.y + 0.5);
+  await page.mouse.click(at.x, at.y - 6);
+  await page.screenshot({ path: info.outputPath("tunnel.png") });
+  await page.getByRole("button", { name: "Collapse the tunnel", exact: true }).click();
+  await expect.poll(async () => (await buildings(page, WALL, 1)).some((wall) => wall.id === target.id)).toBe(false);
+  await expect.poll(async () => (await buildings(page, TUNNEL)).length).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("a map is drawn, saved and played", async ({ page }) => {
   const errors = await open(page, "/?sharpness=0.25");
   const button = (name: string) => page.getByRole("button", { name, exact: true });

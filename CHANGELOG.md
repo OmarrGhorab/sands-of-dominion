@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Tunnels and traps. Engineers dig under an enemy wall, gate or tower, and when they are below it, you bring it down. Whoever stands
+  above hears them, and a trench across their way or a raid on the entrance stops them. Castles get pitch ditches that burn from end to end,
+  spikes under the sand, and hidden gates that look like wall. Enemies see none of it until they find it. Computer rulers dig, lay traps
+  and answer yours. An option of skirmishes and rooms, on from the start. In such matches the siege workshop trains engineers.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.

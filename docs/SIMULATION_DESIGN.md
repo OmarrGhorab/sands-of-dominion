@@ -120,6 +120,19 @@ until one is left. `ViewHeader.reckoning` is the tick of the next one, 0 in othe
 the event `reckoning`, whose `b` counts the ticks left. All `diplomacy` is refused, and half the gold of a fallen realm goes
 to whoever brought it down. See [the decision](decisions/0060-the-reckoning.md).
 
+### Tunnels and traps
+
+With the mechanic `tunnels`. `dig` opens an entrance (building `tunnel`) near the engineers and sends them to work, in
+`sim/tunnels.blood`. The last word of an entrance's `Building` record says to those who know the tunnel where it ends, in tiles from the
+corner of the building plus 128 (`stock & 255` is x, `stock >> 8` is y), whether it is `ready` (`good`), and how much is dug (`work`). To
+all others it is 0. `tunnel_heard` goes only to the players who hear it, `tunnel_lost` to both sides.
+
+Pitch ditches and spikes are missing from the views of enemies who have not found them, and a hidden gate (`postern`) has the kind
+`sandstone_wall` there, under its own id. `Building.known` has one bit for every player who knows better. See `sim/traps.blood`.
+
+Numbers are in `data/balance.json`. Buildings that only such a match has name it in `needs`, and units that a building trains only
+then are in `trains_with`.
+
 ### Places
 
 Every match ranks its sides. `Player.place` is 0 while a side stands. When its last member falls it becomes the number of
@@ -141,6 +154,8 @@ and has `b` = 1 if the reckoning took the realm.
 | `build` | kind | x | y | rotation |
 | `build_line` | kind | x0 \| y0 << 16 | x1 \| y1 << 16 | |
 | `demolish`, `repair`, `toggle_gate`, `pour_oil`, `upgrade` | building id | | | |
+| `dig` | enemy building, or an own entrance to help there | | | |
+| `collapse`, `light` | own entrance, own pitch ditch | | | |
 | `recruit` | building id | unit kind | count | |
 | `cancel_recruit` | building id | | | |
 | `set_rally` | building id | x | y | |
