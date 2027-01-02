@@ -59,7 +59,7 @@ export const SPEECH = {
   "rider.attack.1": say("Ride them down!", "دوسوا عليهم!"),
   "rider.attack.2": say("Into them!", "خشّوا فيهم!"),
   "rider.attack.3": say("Run while you can!", "اهربوا لو تقدروا!"),
-  "rider.attack.4": say("Spurs, now!", "سوقوا الخيل عليهم!"),
+  "rider.attack.4": say("Spurs, now!", "دوسوا عليهم!"),
   // Siege crews and engineers.
   "engineer.select.1": say("What shall we knock down?", "عايزنا نهدّ إيه؟"),
   "engineer.select.2": say("Ropes are tight.", "الحبال مشدودة."),
@@ -71,7 +71,7 @@ export const SPEECH = {
   "engineer.move.4": say("Mind the wheels!", "خلّوا بالكم من العجل!"),
   "engineer.attack.1": say("Bring it down!", "هدّوه!"),
   "engineer.attack.2": say("That wall is finished.", "السور ده خلاص انتهى."),
-  "engineer.attack.3": say("Stand clear!", "ابعدوا من هنا!"),
+  "engineer.attack.3": say("Stand clear!", "وسّعوا السكة!"),
   "engineer.attack.4": say("Now we'll see how well they build.", "دلوقتي نشوف بيعرفوا يبنوا ولا لأ."),
   // Villagers, medics and caravans. They don't fight.
   "villager.select.1": say("Yes?", "أيوه؟"),
@@ -130,6 +130,8 @@ export const SPEECH = {
   "narrator.rulerFreed": say("Our ruler is free again.", "الحاكم رجع لنا بالسلامة."),
   "narrator.rulerWounded": say("Our ruler is wounded, but alive.", "الحاكم اتجرح، بس لسه عايش."),
   "narrator.prisoner": say("We have an enemy ruler in our hands. Name your price.", "معانا حاكم من الأعداء. اطلب الفدية اللي تعجبك."),
+  "narrator.nightfall": say("Night falls. Watch for torches in the dark.", "الليل دخل. خلّوا عينيكم على المشاعل في الضلمة."),
+  "narrator.daybreak": say("The sun rises, and the land shows itself again.", "الشمس طلعت، والأرض بانت من تاني."),
   "narrator.claim": say("A rival is close to winning. Stop them!", "فيه خصم قرّب يكسب. وقّفوه!"),
   "narrator.claimOurs": say("Victory is near. Hold what we have.", "النصر قرّب. حافظوا على اللي معانا."),
   "narrator.victory": say("Victory! The sands are yours.", "النصر! الصحرا كلها بقت بتاعتك."),
