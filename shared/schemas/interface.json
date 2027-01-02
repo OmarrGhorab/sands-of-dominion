@@ -1,13 +1,13 @@
 {
   "$comment": "Binary interface of the simulation module. Everything is little-endian i32 words. Packed fields list [name, bits] from the low bit up. tools/code-generation turns this into Blood, TypeScript and Rust.",
-  "abi": 4,
+  "abi": 5,
   "units_per_tile": 1024,
   "max_players": 10,
   "neutral": 255,
   "enums": {
     "Terrain": ["sand", "dune", "grass", "fertile", "rock", "cliff", "shallow", "water", "deep", "road"],
     "Feature": ["none", "palm", "tree", "stone", "iron", "game", "ruin", "bush"],
-    "MapKind": ["oasis", "river_valley", "desert", "mountain_pass", "coast", "plains", "showcase"],
+    "MapKind": ["oasis", "river_valley", "desert", "mountain_pass", "coast", "plains", "forest", "ruins", "showcase"],
     "Controller": ["none", "human", "computer"],
     "Season": ["spring", "summer", "autumn", "winter"],
     "Anim": ["idle", "walk", "attack", "shoot", "work", "carry", "die", "repair"],

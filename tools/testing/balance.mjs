@@ -18,7 +18,7 @@ import { View, records } from "../../client/src/game/view.ts";
 
 const DAY = 1200, TILE = 1024, COMPUTER = 2;
 const TEMPERS = PERSONALITIES.filter((lord) => !NOMADS.includes(lord));
-const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains];
+const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains, MapKind.forest, MapKind.ruins];
 const HARD = DIFFICULTIES.indexOf("hard");
 /** Soldiers that fight on open ground. */
 const ARMS = UNITS.filter((unit) => unit.damage >= 8 && unit.class !== "siege" && !unit.limit);

@@ -19,6 +19,22 @@ flowchart LR
 Happiness is the hinge. Above 50 people arrive, below 35 they leave. Taxes, rations, variety of food, crowding, water, work
 and recent deaths all move it, so a greedy ruler loses workers long before the walls fall.
 
+## Lands
+
+Eight kinds of maps, made from a seed in six sizes from 96 to 512 tiles a side. Every castle starts with the same ground and
+goods around it; what lies between the castles is what differs.
+
+| Land | What it asks |
+|---|---|
+| Oasis | Who holds the water in the middle |
+| River valley | Fords, and who guards them |
+| Open desert | Long roads and little wood |
+| Mountain pass | A ridge with a few gaps |
+| Coast | A back that nobody can attack, and fish |
+| Green plains | Fields everywhere, nowhere to hide |
+| Forest of lakes | Wood and game in plenty, winding ways between the water |
+| Ruined city | Paved streets that make armies fast, and cut stone that makes early walls |
+
 ## Economy
 
 - 21 goods, 56 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
