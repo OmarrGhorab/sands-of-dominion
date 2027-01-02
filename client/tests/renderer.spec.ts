@@ -22,11 +22,13 @@ test.afterAll(() => server.close());
 
 const frames = (page: Page) => page.evaluate(() => Number(document.body.dataset["frames"]));
 
-/** Share of the picture that is sand and that is river, how far down the river lies, and how many shades there are. */
-async function look(page: Page, picture?: string): Promise<{ sand: number; river: number; down: number; shades: number }> {
-  const shot = picture ?? `data:image/png;base64,${(await page.screenshot()).toString("base64")}`;
-  return page.evaluate(async (png) => {
-    const bitmap = await createImageBitmap(await (await fetch(png)).blob());
+/**
+ * Share of the picture that is sand and that is river, how far down the river lies, and how many shades there are.
+ * The desk is an empty page: one that draws the world in software has hardly any time left to read a picture.
+ */
+function look(desk: Page, picture: Buffer): Promise<{ sand: number; river: number; down: number; shades: number }> {
+  return desk.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
@@ -43,13 +45,14 @@ async function look(page: Page, picture?: string): Promise<{ sand: number; river
     }
     const pixels = data.length / 4;
     return { sand: sand / pixels, river: river / pixels, down: down / river / canvas.height, shades: shades.size };
-  }, shot);
+  }, picture.toString("base64"));
 }
 
 for (const backend of ["webgpu", "webgl2"] as const) {
   test(`the settlement is drawn with ${backend}, answers picks and cleans up`, async ({}, info) => {
     const browser: Browser = await chromium.launch({ args: backend === "webgpu" ? WEBGPU : [] });
     try {
+      const desk = await browser.newPage();
       const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -57,9 +60,11 @@ for (const backend of ["webgpu", "webgl2"] as const) {
       await page.goto(`${bench}&zoom=0.5&renderer=${backend}`);
       await expect.poll(() => frames(page), { timeout: 120_000 }).toBeGreaterThan(5);
       await page.waitForFunction(() => document.body.dataset["loading"] === "false", null, { timeout: 120_000 });
-      await expect.poll(async () => (await look(page)).river, { timeout: 120_000 }).toBeGreaterThan(0.02);
-      const seen = await look(page);
-      await page.screenshot({ path: info.outputPath(`${backend}.png`) });
+      let seen = { sand: 0, river: 0, down: 0, shades: 0 };
+      await expect.poll(async () => {
+        seen = await look(desk, await page.screenshot({ path: info.outputPath(`${backend}.png`) }));
+        return seen.river;
+      }, { timeout: 120_000 }).toBeGreaterThan(0.02);
       expect(seen.sand).toBeGreaterThan(0.3);
       expect(seen.shades).toBeGreaterThan(200);
       const stats = await page.evaluate(() => window.world.stats);
@@ -70,9 +75,9 @@ for (const backend of ["webgpu", "webgl2"] as const) {
 
       // The photo for the map shows the whole land from above, with the river that runs through its north at the top.
       await page.waitForFunction(() => window.world.aerial, null, { timeout: 60_000 });
-      const photo = await page.evaluate(() => window.world.aerial!.image.toDataURL());
-      await writeFile(info.outputPath(`${backend}-photo.png`), photo.split(",")[1]!, "base64");
-      const land = await look(page, photo);
+      const photo = Buffer.from(await page.evaluate(() => window.world.aerial!.image.toDataURL().split(",")[1]!), "base64");
+      await writeFile(info.outputPath(`${backend}-photo.png`), photo);
+      const land = await look(desk, photo);
       expect(land.sand).toBeGreaterThan(0.4);
       expect(land.river).toBeGreaterThan(0.04);
       expect(land.down).toBeLessThan(0.45);
@@ -105,7 +110,7 @@ for (const backend of ["webgpu", "webgl2"] as const) {
         await page.waitForTimeout(1000);
         const resumed = await frames(page);
         await expect.poll(() => frames(page), { timeout: 60_000 }).toBeGreaterThan(resumed + 3);
-        await expect.poll(async () => (await look(page)).sand, { timeout: 60_000 }).toBeGreaterThan(0.3);
+        await expect.poll(async () => (await look(desk, await page.screenshot())).sand, { timeout: 60_000 }).toBeGreaterThan(0.3);
       }
       expect(errors).toEqual([]);
 
