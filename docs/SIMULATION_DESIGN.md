@@ -62,7 +62,7 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 Starts lie on a ring around the middle. Each has stone, iron, woods, fields and game at the same distances and in the same
 directions, because people come and go south of a building. Two realms stand west and east of each other, and one half of the
 map is the other with left and right swapped; a river valley is turned around its middle. Every realm knows the land within
-24 tiles of its keep. See [the decision](decisions/0064-even-starts.md).
+24 tiles of its keep. See [the decision](decisions/0065-even-starts.md).
 
 ### The reckoning
 

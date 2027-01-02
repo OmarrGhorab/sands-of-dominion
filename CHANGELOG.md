@@ -4,6 +4,15 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
+  in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
+- So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
+- From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
+  fewer triangles for the same picture.
+- The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals
+  are in an inventory on Tab. Orders appear only while something is selected, and a good only while it runs short.
+- New colors: dark glass with one strong color, in three palettes to choose from in the settings. Older saved keys are kept,
+  except that Tab now opens the inventory and C looks at the next selected unit.
 - Fairer starts. Every castle has its woods, fields and mines on the same sides, rulers know the land around their keep from
   the first moment, and in a duel one half of the map mirrors the other. Seeds give other maps than before.
 - Cleverer lords: they take villages and towers that nobody holds, send the next wave while the last one still fights, strike
@@ -15,15 +24,6 @@ Newest first. The number links to the pull request.
 - Ways across the map are found about twice as fast.
 - Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
-- The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
-  in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
-- So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
-- From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
-  fewer triangles for the same picture.
-- The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals
-  are in an inventory on Tab. Orders appear only while something is selected, and a good only while it runs short.
-- New colors: dark glass with one strong color, in three palettes to choose from in the settings. Older saved keys are kept,
-  except that Tab now opens the inventory and C looks at the next selected unit.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

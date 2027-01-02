@@ -110,7 +110,7 @@ and what they burn. Nothing here measures that.
 ## Lessons
 
 - **Look at the days before the deaths.** Who wins says little about why. Comparing people, gold, arms and houses of both seats
-  on days 1 to 9 showed in a minute what sixty whole matches did not: see [decision 0064](decisions/0064-even-starts.md).
+  on days 1 to 9 showed in a minute what sixty whole matches did not: see [decision 0065](decisions/0065-even-starts.md).
 - **Waiting has to cost something.** Lords who wait for an army that their gold cannot feed never march, and the match never
   ends. They now go with what they can pay, and care less for safety every day until day 30.
 - **Horses need to arrive.** Arrows hurt a galloping horse half as much. Without that, riders lost to archers for the same gold,

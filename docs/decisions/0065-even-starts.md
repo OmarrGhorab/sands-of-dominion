@@ -1,4 +1,4 @@
-# 0064: No seat is better than another
+# 0065: No seat is better than another
 
 **Status:** accepted, 2027-01-02
 
