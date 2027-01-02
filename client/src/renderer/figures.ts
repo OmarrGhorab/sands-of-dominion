@@ -1,4 +1,4 @@
-import { DoubleSide, MeshStandardNodeMaterial, type MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { CylinderGeometry, DoubleSide, MeshStandardNodeMaterial, Quaternion, Vector3, type BufferAttribute, type MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import {
   attribute, cos, Fn, fract, interleavedGradientNoise, int, ivec2, mix, normalize, screenCoordinate, sin, smoothstep, texture, textureLoad,
   uv, varyingProperty, vec3, vec4,
@@ -6,7 +6,7 @@ import {
 import { UNITS } from "../generated/data";
 import { Actor, Beat, type Mover } from "./acting";
 import { toViewNormal, type Atmosphere } from "./atmosphere";
-import { Batch, type Instance } from "./batch";
+import { Batch, type Instance, type Shape } from "./batch";
 import { PLACE_SCALE, type Figure, type FigureLibrary, type Wick } from "./figure";
 import { FIRELIGHT, FLAME_SHAPE } from "./flames";
 import type { Stage } from "./stage";
@@ -22,6 +22,12 @@ const FINE = 105;
 const MIDDLE = 40;
 /** More people than this on screen are drawn one level coarser. */
 const CROWD = 900;
+
+/** Everybody's torch is strapped to the back, because both hands are busy. From the belt, in rest pose, to above the left shoulder. */
+const CHEST = 3;
+const FOOT = new Vector3(0.1, 1.12, -0.21);
+const TORCH: Wick = { bone: CHEST, at: [0.34, 2.12, -0.3] };
+const TORCH_FLAME = 1.25;
 
 const instanceVectors = () => [0, 1, 2, 3, 4].map((i) => attribute<"vec4">(`instance${i}`, "vec4")) as unknown as [place: V4, state: V4, tone: V4, attitude: V4, shape: V4];
 
@@ -119,33 +125,89 @@ function createFigureSurface(air: Atmosphere, figure: Figure): MeshStandardNodeM
   return material;
 }
 
+/** A pole with pitched tow around its head. */
+function torchShape(): Shape {
+  const way = new Vector3(...TORCH.at).sub(FOOT);
+  const made = new CylinderGeometry(0.026, 0.02, 1, 5, 6, false);
+  const place = made.getAttribute("position") as BufferAttribute;
+  // The topmost ring but one is where the tow begins.
+  for (let i = 0; i < place.count; i++) if (place.getY(i) > 0.3) place.setXYZ(i, place.getX(i) * 2.6, place.getY(i), place.getZ(i) * 2.6);
+  made.scale(1, way.length(), 1).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().normalize())).translate(...FOOT.clone().addScaledVector(way, 0.5).toArray());
+  return { attributes: { position: place, normal: made.getAttribute("normal") as BufferAttribute }, index: made.index! };
+}
+
+/** Moves the torch with its bearer's back. */
+function createTorchSurface(air: Atmosphere, figure: Figure): MeshStandardNodeMaterial {
+  const material = new MeshStandardNodeMaterial({ roughness: 0.9 });
+  const [place, state, , attitude, shape] = instanceVectors();
+  const turned = varyingProperty("vec3", "vTurned") as unknown as V3;
+  const high = varyingProperty("float", "vHigh") as unknown as F;
+  const fade = varyingProperty("float", "vFade") as unknown as F;
+  material.positionNode = Fn(() => {
+    const rows = [0, 1, 2].map((k) => poseRow(figure, state, int(CHEST * 3 + k)).toVar()) as unknown as [V4, V4, V4];
+    const columns = facing(place, attitude);
+    const own = attribute<"vec3">("position", "vec3");
+    const way = attribute<"vec3">("normal", "vec3");
+    const p = rows.map((row) => vec3(row.dot(vec4(own, 1)).mul(shape.x))) as unknown as [V3, V3, V3];
+    const n = rows.map((row) => vec3(row.xyz.dot(way))) as unknown as [V3, V3, V3];
+    const [x, y, z] = columns(...p);
+    const [a, b, c] = columns(...n);
+    turned.assign(vec3(a.x, b.x, c.x));
+    high.assign(own.y);
+    fade.assign(attitude.w);
+    return vec3(x.x, y.x, z.x).add(place.xyz);
+  })();
+  material.normalNode = toViewNormal(normalize(turned) as unknown as V3);
+  const tow = smoothstep(TORCH.at[1] - 0.3, TORCH.at[1] - 0.24, high);
+  material.colorNode = vec4(mix(vec3(0.17, 0.085, 0.04), vec3(0.06, 0.04, 0.03), tow), 1);
+  material.emissiveNode = vec3(...FIRELIGHT).mul(tow).mul(0.8) as unknown as V3;
+  material.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(fade.mul(1.001)) as unknown as Node<"bool">;
+  material.outputNode = air.finish();
+  return material;
+}
+
 /** Everybody who looks alike, in three levels of detail. */
 class Kind {
   readonly levels: Batch[];
   readonly flames?: Batch;
+  private torch?: { stick: Batch; flame: Batch; surface: MeshStandardNodeMaterial; fire: MeshBasicNodeMaterial };
   private readonly surface: MeshStandardNodeMaterial;
   private readonly fire?: MeshBasicNodeMaterial;
 
-  constructor(stage: Stage, readonly figure: Figure) {
+  constructor(private readonly stage: Stage, readonly figure: Figure) {
     this.surface = createFigureSurface(stage.air, figure);
     this.levels = figure.levels.map((level) => new Batch(stage.scene, level, this.surface));
     if (!figure.wick) return;
-    const [place, state, , attitude] = instanceVectors();
-    const { at, size } = burning(figure, figure.wick);
-    // Walking leaves the flame behind.
-    const wind = vec3(sin(place.w), 0, cos(place.w)).mul(state.w.mul(-0.3));
-    this.fire = stage.flames.material(at, wind as unknown as V3, size, attitude.x as F);
+    this.fire = this.flame(figure.wick, 1);
     this.flames = new Batch(stage.scene, FLAME_SHAPE(), this.fire, { castShadow: false, order: 6 });
   }
 
   get batches(): readonly Batch[] {
-    return this.flames ? [...this.levels, this.flames] : this.levels;
+    return [...this.levels, ...(this.flames ? [this.flames] : []), ...(this.torch ? [this.torch.stick, this.torch.flame] : [])];
+  }
+
+  /** Draws somebody's torch. Nothing of it is made before the first night. */
+  light(made: Instance): void {
+    const { scene, air } = this.stage;
+    if (!this.torch) {
+      const [surface, fire] = [createTorchSurface(air, this.figure), this.flame(TORCH, TORCH_FLAME)];
+      this.torch = { surface, fire, stick: new Batch(scene, torchShape(), surface), flame: new Batch(scene, FLAME_SHAPE(), fire, { castShadow: false, order: 6 }) };
+    }
+    this.torch.stick.push(made);
+    this.torch.flame.push(made);
   }
 
   dispose(): void {
     for (const batch of this.batches) batch.dispose();
-    this.surface.dispose();
-    this.fire?.dispose();
+    for (const material of [this.surface, this.fire, this.torch?.surface, this.torch?.fire]) material?.dispose();
+  }
+
+  private flame(wick: Wick, scale: number): MeshBasicNodeMaterial {
+    const [place, state, , attitude] = instanceVectors();
+    const { at, size } = burning(this.figure, wick);
+    // Walking leaves the flame behind.
+    const wind = vec3(sin(place.w), 0, cos(place.w)).mul(state.w.mul(-0.3));
+    return this.stage.flames.material(at, wind as unknown as V3, size.mul(scale) as unknown as F, attitude.x as F);
   }
 }
 
@@ -167,8 +229,8 @@ export class Figures {
     for (const kind of this.kinds.values()) for (const batch of kind.batches) batch.begin();
   }
 
-  /** Draws one with `made` for everything but its moment. False while there is no figure for the key. */
-  push(key: string, mover: Mover, seconds: number, made: Instance, size = FIGURE_SIZE): boolean {
+  /** Draws one with `made` for everything but its moment, and a torch if it has one. False while there is no figure for the key. */
+  push(key: string, mover: Mover, seconds: number, made: Instance, size = FIGURE_SIZE, torch = false): boolean {
     const look = this.library.look(key, (made.seed * 7.3) % 1);
     let kind = this.kinds.get(look);
     if (!kind) {
@@ -183,6 +245,7 @@ export class Figures {
     made.sx = made.sy = made.sz = size * (0.97 + made.seed * 0.06);
     kind.levels[Math.min(this.level, kind.levels.length - 1)]!.push(made);
     kind.flames?.push(made);
+    if (torch) kind.light(made);
     return true;
   }
 

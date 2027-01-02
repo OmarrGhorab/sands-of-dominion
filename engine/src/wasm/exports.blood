@@ -95,6 +95,66 @@ pub fn sod_checksum(world: u64) -> u64 { std.hot.try_with_box<sod.sim.World, u64
 @export("sod_world_free")
 pub fn sod_world_free(world: u64) -> bool { std.hot.try_box_drop<sod.sim.World>(world) }
 
+// ── The map of conquest ────────────────────────────────────────────────────────────────────────
+/// Returns a handle to a new war, or 0 if the configuration is invalid.
+@export("sod_conquest_new")
+pub fn sod_conquest_new(config: [i32]) -> u64 {
+    match move sod.sim.Conquest.create(config) { .Some(c) => keep(move c), .None => 0 }
+}
+priv fn keep(move war: sod.sim.Conquest) -> u64 {
+    match std.hot.try_box_new(move war) { .Ok(raw) => raw, .Err(_) => 0 }
+}
+
+@export("sod_conquest_command")
+pub fn sod_conquest_command(war: u64, words: [i32]) -> u32 {
+    let .Some(c) = std.hot.try_box_take<sod.sim.Conquest>(war) else { return sod.sim.REJECT_UNKNOWN_COMMAND.to_u32() }
+    let code = c.command(words)
+    std.hot.box_put(war, move c)
+    code.to_u32()
+}
+
+/// These write words and return how many, or 0 if `out` is too small.
+@export("sod_conquest_view")
+pub fn sod_conquest_view(war: u64, mut out: [i32]) -> u32 {
+    let .Some(c) = std.hot.try_box_take<sod.sim.Conquest>(war) else { return 0 }
+    let n = c.write_view(mut out)
+    std.hot.box_put(war, move c)
+    n.to_u32()
+}
+
+@export("sod_conquest_castle")
+pub fn sod_conquest_castle(war: u64, at: u32, mut out: [i32]) -> u32 {
+    let .Some(c) = std.hot.try_box_take<sod.sim.Conquest>(war) else { return 0 }
+    let n = c.write_castle(at.to_i32(), mut out)
+    std.hot.box_put(war, move c)
+    n.to_u32()
+}
+
+@export("sod_conquest_battle")
+pub fn sod_conquest_battle(war: u64, mut out: [i32]) -> u32 {
+    let .Some(c) = std.hot.try_box_take<sod.sim.Conquest>(war) else { return 0 }
+    let n = c.write_battle(mut out)
+    std.hot.box_put(war, move c)
+    n.to_u32()
+}
+
+/// Returns the length of the save, and writes it if `out` has room.
+@export("sod_conquest_save")
+pub fn sod_conquest_save(war: u64, mut out: [u8]) -> u32 {
+    let .Some(c) = std.hot.try_box_take<sod.sim.Conquest>(war) else { return 0 }
+    let n = c.write_save(mut out)
+    std.hot.box_put(war, move c)
+    n.to_u32()
+}
+
+@export("sod_conquest_load")
+pub fn sod_conquest_load(bytes: [u8]) -> u64 {
+    match move sod.sim.Conquest.load(bytes) { .Some(c) => keep(move c), .None => 0 }
+}
+
+@export("sod_conquest_free")
+pub fn sod_conquest_free(war: u64) -> bool { std.hot.try_box_drop<sod.sim.Conquest>(war) }
+
 /// Roots every export, so the linker keeps them in the cdylib.
 @export("sod_root")
 pub fn root(flag: u32) -> u32 {
@@ -115,6 +175,14 @@ pub fn root(flag: u32) -> u32 {
         let _ = sod_checksum(world)
         let _ = sod_world_free(sod_load(bytes))
         let _ = sod_world_free(world)
+        let war = sod_conquest_new(words)
+        let _ = sod_conquest_command(war, words)
+        let _ = sod_conquest_view(war, mut words)
+        let _ = sod_conquest_castle(war, 0, mut words)
+        let _ = sod_conquest_battle(war, mut words)
+        let _ = sod_conquest_save(war, mut bytes)
+        let _ = sod_conquest_free(sod_conquest_load(bytes))
+        let _ = sod_conquest_free(war)
     }
     sod_abi_version()
 }

@@ -62,6 +62,14 @@ horse is hard to hit, which is how riders arrive at all. What each kind is worth
 [BALANCE](BALANCE.md). Height adds reach and damage. Attacks from behind hurt more. Morale ends most fights: beaten
 soldiers run home before they die, and commanders hold them together.
 
+## Nights
+
+An option for any match that is not ranked. From day 4 the sun sets every six days, for two days. People then see less than half as far,
+but a fire they see from far away. So a torch is a choice: with it soldiers march at full pace, see what comes, and set fire to
+what they strike, and everybody sees them come. Without it they are slow and nobody knows where they are until they stand in the light of a
+castle, and the first blow out of the dark hits harder. A castle that wants to sleep well builds towers and gates, whose fires
+light the ground before them, and keeps its farms close. Computer lords know all this: they come at night, in the dark.
+
 ## Lords
 
 | Lord | Habit |

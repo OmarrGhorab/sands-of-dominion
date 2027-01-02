@@ -1,0 +1,276 @@
+/// Battles of a conquest: as a world that somebody plays, or decided by the commanders.
+namespace sod.sim
+
+/// A small place still has townspeople who take up arms. Measured with a computer on both sides.
+priv const TOWNSPEOPLE: i32 = 500
+/// Percent of a beaten army that finds its way home.
+priv const STRAGGLERS: i32 = 25
+/// Percent that gets away when a siege is given up in good order.
+priv const WITHDRAWN: i32 = 75
+
+// ── In the field ───────────────────────────────────────────────────────────────────────────────
+/// Everything the battle needs: the number of config words, those words, the number of commands, and each command's six words.
+/// The person sits in seat 0 and the lord in seat 1, whoever attacks. Returns the words written, or 0.
+pub fn Conquest.write_battle(c: Conquest, mut out: [i32]) -> u64 {
+    if !c.march.open { return 0 }
+    let m = c.march
+    let def = REGION[ix(m.to)]
+    let home = c.regions[ix(m.to)]
+    let person_attacks = m.attacker == 0
+    let lord = c.realms[ix(if person_attacks { home.owner } else { m.attacker })].personality
+    let holder: i32 = if person_attacks { 1 } else { 0 }
+    let o = Out { at: 0, limit: out.len() }
+    let size: i32 = 128
+    let config: [i32; 16] = [size, def.seed, 0, def.map, 2, 100, 0, MODE_EDIT | MODE_SIEGE, CONTROLLER_HUMAN, 0, 0, 2, CONTROLLER_COMPUTER, 1, lord, c.difficulty]
+    put(mut out, mut o, 16)
+    for v in config { put(mut out, mut o, v) }
+    let count_at = o.at
+    put(mut out, mut o, 0)
+    // The castle, as it stands.
+    let keep = (size / 2, size / 2)
+    let posts: Vec<(i32, i32)> = []
+    let i: u64 = 0
+    while i < home.pieces.len() {
+        let word = home.pieces[i]
+        let at = home.pieces[i + 1]
+        i += CASTLEBUILDING_WORDS
+        if piece_health(word) == 0 { continue }
+        let kind = piece_kind(word)
+        order(mut out, mut o, EDIT_BUILDING, kind | (holder << 8) | (((word >> 8) & 3) << 16), at, piece_health(word) | ((word >> 24 & 1) * EDIT_UPGRADED) | EDIT_RESTORED)
+        if kind == B_KEEP { keep = ((at & 0xffff) + 3, (at >> 16) + 3) }
+        // A man in each corner of a tower. Walls are for those who come later.
+        if BUILDING[ix(kind)].role is .Tower | .Gate && BUILDING[ix(kind)].top {
+            let (wide, deep) = footprint(word)
+            let corners: [(i32, i32); 4] = [(0, 0), (wide - 1, deep - 1), (wide - 1, 0), (0, deep - 1)]
+            for corner in corners { posts.push(((at & 0xffff) + corner.0, (at >> 16) + corner.1)) }
+        }
+    }
+    // Shooters man the towers, first one on each. Everybody else waits below the keep.
+    let taken: u64 = 0
+    let groups: i32 = 0
+    for kind in 0..UNITS {
+        let n = if in_shed(kind) { 0 } else { home.have(kind) }
+        if UNIT[ix(kind)].class is .Ranged {
+            while n > 0 && taken < posts.len() {
+                let post = posts[(taken % (posts.len() / 4)) * 4 + taken / (posts.len() / 4)]
+                order(mut out, mut o, EDIT_UNITS, kind | (holder << 8) | (1 << 16), post.0 | (post.1 << 16), EDIT_ON_WALL)
+                taken += 1
+                n -= 1
+            }
+        }
+        if n > 0 { order(mut out, mut o, EDIT_UNITS, kind | (holder << 8) | (n << 16), (keep.0 + (groups % 3 - 1) * 5) | ((keep.1 + 6 + groups / 3 * 2) << 16), 0); groups += 1 }
+    }
+    order(mut out, mut o, EDIT_UNITS, U_VILLAGER | (holder << 8) | (CASTLE_PEOPLE << 16), keep.0 | ((keep.1 + 5) << 16), 0)
+    let store: [(i32, i32); 7] = [(GOLD, 250), (WOOD, 120), (STONE, 150), (IRON, 20), (WATER, 80), (BREAD, 120), (MEAT, 40)]
+    for s in store { order(mut out, mut o, EDIT_STOCK, s.0, s.1, holder) }
+    // The army pitches its tents where the other realm of a duel would begin.
+    let camp = start_of(size, def.map, 1, 2)
+    groups = 0
+    for kind in 0..UNITS { if m.force[ix(kind)] > 0 {
+        order(mut out, mut o, EDIT_UNITS, kind | ((1 - holder) << 8) | (m.force[ix(kind)] << 16), (camp.0 + (groups % 3 - 1) * 6) | ((camp.1 + (groups / 3 - 1) * 5) << 16), 0)
+        groups += 1
+    } }
+    order(mut out, mut o, EDIT_PLAY, 0, 0, 0)
+    if o.at > out.len() { return 0 }
+    out[count_at] = ((o.at - count_at - 1) / 6).to_i32()
+    o.at
+}
+/// Villagers in a castle at the beginning of a battle.
+priv const CASTLE_PEOPLE: i32 = 14
+
+priv fn order(mut out: [i32], mut o: Out, op: i32, a: i32, b: i32, c: i32) { for v in [COMMAND_EDIT, op, a, b, c, 0] { put(mut out, mut o, v) } }
+
+/// The battle was played. `words` holds the castle and the soldiers of both seats after it.
+pub fn Conquest.settle(mut c: Conquest, words: [i32]) -> i32 {
+    let first: u64 = 1
+    let second = after_castle(words, first)
+    if second == 0 || after_castle(words, second) != words.len() { return REJECT_UNKNOWN_COMMAND }
+    if words[first + CASTLEHEADER_SIZE] != 128 || words[first + CASTLEHEADER_MAP] != REGION[ix(c.march.to)].map { return REJECT_NOT_AVAILABLE }
+    let attacker = if c.march.attacker == 0 { first } else { second }
+    let defender = if c.march.attacker == 0 { second } else { first }
+    let team = if c.march.attacker == 0 { 0i32 } else { 1i32 }
+    let won = words[first + CASTLEHEADER_WINNER_TEAM] == team
+    let open = words[first + CASTLEHEADER_WINNER_TEAM] == 255
+    // Nobody breaks off an attack by leaving the field. The attacker alone decides that.
+    if open && c.march.attacker != 0 { return REJECT_UNDER_ATTACK }
+    c.rebuild_plan(words, if won { attacker } else { defender })
+    let survivors = soldiers_in(words, attacker)
+    if won { c.take(survivors); return REJECT_OK }
+    // Who gives up a siege gets most of the army away.
+    if open { c.repel(soldiers_in(words, defender), portion(mut c.rng, survivors, WITHDRAWN)) } else { c.repel(soldiers_in(words, defender), no_force()) }
+    REJECT_OK
+}
+
+/// Where the castle that begins at `at` ends, or 0.
+priv fn after_castle(words: [i32], at: u64) -> u64 {
+    if at + CASTLEHEADER_WORDS > words.len() { return 0 }
+    let buildings = words[at + CASTLEHEADER_BUILDINGS]
+    let units = words[at + CASTLEHEADER_UNITS]
+    if buildings < 0 || units < 0 || buildings > MAX_BUILDINGS || units > MAX_UNITS { return 0 }
+    let end = at + CASTLEHEADER_WORDS + ix(buildings) * CASTLEBUILDING_WORDS + ix(units) * CASTLEUNIT_WORDS
+    if end > words.len() { 0 } else { end }
+}
+
+priv fn soldiers_in(words: [i32], at: u64) -> Vec<i32> {
+    let force = no_force()
+    let from = at + CASTLEHEADER_WORDS + ix(words[at + CASTLEHEADER_BUILDINGS]) * CASTLEBUILDING_WORDS
+    for i in 0..ix(words[at + CASTLEHEADER_UNITS]) {
+        let kind = words[from + i * CASTLEUNIT_WORDS] & 255
+        if marches(kind) && men_of(force) < CONQUEST_GARRISON_LIMIT { force[ix(kind)] += 1 }
+    }
+    force
+}
+
+/// What still stands is as the battle left it, what is gone is a ruin, and what was built in the meantime belongs to it.
+priv fn Conquest.rebuild_plan(mut c: Conquest, words: [i32], at: u64) {
+    let s = ix(c.march.to)
+    let from = at + CASTLEHEADER_WORDS
+    let n = ix(words[at + CASTLEHEADER_BUILDINGS])
+    // Which of the new ones stands on a tile, plus one.
+    let on = Vec.filled<i32>(128 * 128, 0)
+    for i in 0..n {
+        let word = words[from + i * CASTLEBUILDING_WORDS]
+        let place = words[from + i * CASTLEBUILDING_WORDS + 1]
+        if piece_kind(word) >= BUILDINGS { continue }
+        let (wide, deep) = footprint(word)
+        for y in place >> 16..(place >> 16) + deep { for x in place & 0xffff..(place & 0xffff) + wide { if x >= 0 && y >= 0 && x < 128 && y < 128 { on[ix(y * 128 + x)] = i.to_i32() + 1 } } }
+    }
+    let known = Vec.filled<bool>(n, false)
+    let pieces: Vec<i32> = []
+    let i: u64 = 0
+    while i < c.regions[s].pieces.len() {
+        let word = c.regions[s].pieces[i]
+        let place = c.regions[s].pieces[i + 1]
+        i += CASTLEBUILDING_WORDS
+        let now = on[ix((place >> 16) * 128 + (place & 0xffff))] - 1
+        if now >= 0 && words[from + ix(now) * CASTLEBUILDING_WORDS + 1] == place && piece_kind(words[from + ix(now) * CASTLEBUILDING_WORDS]) == piece_kind(word) {
+            known[ix(now)] = true
+            pieces.push(words[from + ix(now) * CASTLEBUILDING_WORDS])
+            pieces.push(place)
+            continue
+        }
+        if piece_kind(word) == B_KEEP { pieces.push(with_health(word, SHELL)); pieces.push(place); continue }
+        // A ruin stays unless something new stands in its place.
+        let (wide, deep) = footprint(word)
+        let free = true
+        for y in place >> 16..(place >> 16) + deep { for x in place & 0xffff..(place & 0xffff) + wide { if on[ix(y * 128 + x)] > 0 { free = false } } }
+        if free { pieces.push(with_health(word, 0)); pieces.push(place) }
+    }
+    for k in 0..n {
+        let word = words[from + k * CASTLEBUILDING_WORDS]
+        if known[k] || piece_kind(word) >= BUILDINGS || piece_kind(word) == B_KEEP || pieces.len() >= PIECES * CASTLEBUILDING_WORDS { continue }
+        pieces.push(word)
+        pieces.push(words[from + k * CASTLEBUILDING_WORDS + 1])
+    }
+    c.regions[s].pieces = move pieces
+}
+priv fn footprint(word: i32) -> (i32, i32) {
+    let def = BUILDING[ix(piece_kind(word))]
+    if word >> 8 & 1 == 1 { (def.h, def.w) } else { (def.w, def.h) }
+}
+
+// ── Left to the commanders ─────────────────────────────────────────────────────────────────────
+/// How an army compares with a castle and its garrison: 100 is an even fight.
+pub fn Conquest.odds(c: Conquest, force: Vec<i32>, to: i32) -> i32 { power_of(force) * 100 / max(1, c.resistance(force, to)) }
+
+/// What the garrison is worth on its walls.
+priv fn Conquest.guards(c: Conquest, at: i32) -> i32 {
+    let sum: i32 = 0
+    for k in 0..UNITS { if !in_shed(k) { sum += c.regions[ix(at)].have(k) * price_of(k) } }
+    sum
+}
+
+pub fn Conquest.resistance(c: Conquest, force: Vec<i32>, to: i32) -> i32 {
+    let cover = c.regions[ix(to)].cover()
+    // Every engine takes an eighth of what the walls are still worth.
+    for k in 0..UNITS { if is_engine(k) { for _ in 0..min(force[ix(k)], 12) { cover = cover * 7 / 8 } } }
+    TOWNSPEOPLE + c.guards(to) * (100 + cover) / 100
+}
+
+/// Decides the open battle from what both sides brought, with a little luck.
+pub fn Conquest.decide(mut c: Conquest) {
+    let to = c.march.to
+    let attack = c.march.power_with_luck(mut c.rng)
+    let defence = c.resistance(c.march.force, to)
+    let won = attack > defence
+    let engines: i32 = 0
+    for k in 0..UNITS { if is_engine(k) { engines += c.march.force[ix(k)] } }
+    c.scar(to, clamp(attack / 300 + engines * 4, 3, 45))
+    // A close fight costs the winner three in four, an easy one hardly anybody.
+    let strong = max(attack, defence).to_i64()
+    let weak = min(attack, defence).to_i64()
+    let left = 97 - (72i64 * weak * weak / (strong * strong)).to_i32()
+    if won {
+        for i in 0..c.regions[ix(to)].pieces.len() {
+            let word = c.regions[ix(to)].pieces[i]
+            if i % CASTLEBUILDING_WORDS == 0 && piece_kind(word) == B_KEEP { c.regions[ix(to)].pieces[i] = with_health(word, SHELL) }
+        }
+        let survivors = portion(mut c.rng, c.march.force, left)
+        c.take(survivors)
+    } else {
+        let all = no_force()
+        for k in 0..UNITS { if !in_shed(k) { all[ix(k)] = c.regions[ix(to)].have(k) } }
+        let garrison = portion(mut c.rng, all, left)
+        let home = portion(mut c.rng, c.march.force, STRAGGLERS)
+        c.repel(garrison, home)
+    }
+}
+priv fn March.power_with_luck(m: March, mut rng: Rng) -> i32 { power_of(m.force) * (88 + rng.below(25)) / 100 }
+
+/// So many percent of each kind. What is left of a man is a matter of luck.
+priv fn portion(mut rng: Rng, force: Vec<i32>, percent: i32) -> Vec<i32> {
+    let out = no_force()
+    for k in 0..ix(UNITS) { let n = force[k] * percent; out[k] = n / 100 + if rng.chance(n % 100) { 1 } else { 0 } }
+    out
+}
+
+/// Blows fall on the walls around one place.
+priv fn Conquest.scar(mut c: Conquest, at: i32, blows: i32) {
+    let s = ix(at)
+    let targets: Vec<u64> = []
+    for i in 0..c.regions[s].pieces.len() { if i % CASTLEBUILDING_WORDS == 0 && is_defence(piece_kind(c.regions[s].pieces[i])) && piece_health(c.regions[s].pieces[i]) > 0 { targets.push(i) } }
+    if targets.is_empty() { return }
+    let centre = c.regions[s].pieces[targets[ix(c.rng.below(targets.len().to_i32()))] + 1]
+    let near: Vec<u64> = []
+    for i in 0..c.regions[s].pieces.len() {
+        if i % CASTLEBUILDING_WORDS != 0 || piece_kind(c.regions[s].pieces[i]) == B_KEEP { continue }
+        let p = c.regions[s].pieces[i + 1]
+        if length((p & 0xffff) - (centre & 0xffff), (p >> 16) - (centre >> 16)) <= 9 { near.push(i) }
+    }
+    for _ in 0..blows {
+        let i = near[ix(c.rng.below(near.len().to_i32()))]
+        let word = c.regions[s].pieces[i]
+        // Towers stand more than a length of wall.
+        let blow = (40 + c.rng.below(70)) * 900 / max(900, BUILDING[ix(piece_kind(word))].hp)
+        c.regions[s].pieces[i] = with_health(word, max(0, piece_health(word) - blow))
+    }
+}
+
+// ── The outcome ────────────────────────────────────────────────────────────────────────────────
+/// The castle belongs to these men now, and so does what is in the shed.
+priv fn Region.quarter(mut r: Region, men: Vec<i32>) {
+    for k in 0..UNITS { r.tired[ix(k)] = men[ix(k)] + if in_shed(k) { r.have(k) } else { 0 }; r.ready[ix(k)] = 0 }
+}
+
+priv fn Conquest.take(mut c: Conquest, survivors: Vec<i32>) {
+    let m = ix(c.march.to)
+    let loser = c.regions[m].owner
+    c.news.push(News { kind: CONQUESTNEWS_TOOK, realm: c.march.attacker, from: c.march.from, to: c.march.to, other: loser })
+    c.offend(loser, c.march.attacker, 45)
+    c.regions[m].owner = c.march.attacker
+    c.regions[m].quarter(survivors)
+    c.regions[m].recruits = CONQUEST_RECRUITS_PER_TURN
+    c.march.open = false
+}
+
+priv fn Conquest.repel(mut c: Conquest, garrison: Vec<i32>, home: Vec<i32>) {
+    let to = ix(c.march.to)
+    let from = ix(c.march.from)
+    c.news.push(News { kind: CONQUESTNEWS_REPELLED, realm: c.march.attacker, from: c.march.from, to: c.march.to, other: c.regions[to].owner })
+    c.offend(c.regions[to].owner, c.march.attacker, 25)
+    c.regions[to].quarter(garrison)
+    for k in 0..ix(UNITS) { c.regions[from].tired[k] += home[k] }
+    c.march.open = false
+}
+
+priv fn Conquest.offend(mut c: Conquest, who: i32, by: i32, much: i32) { c.realms[ix(who)].ire[ix(by)] = min(100, c.realms[ix(who)].ire[ix(by)] + much) }

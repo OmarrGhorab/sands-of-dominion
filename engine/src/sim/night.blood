@@ -1,0 +1,151 @@
+/// Nights: a clock, the light of fires, and torches. In the dark people see what is near and whatever a fire lights, and they
+/// see that from far away. A torch therefore shows its bearer the way, and shows him to everybody else.
+namespace sod.sim
+
+/// How dark it is: 0 by day, rising at dusk to 255 and falling again at dawn.
+pub fn World.gloom(w: World) -> i32 {
+    let t = w.into_night()
+    if t < 0 { 0 } else { min(255, min(t, NIGHT_DAYS * DAY - t) * 255 / (NIGHT_TWILIGHT_SECONDS * SECOND)) }
+}
+
+pub fn World.dark(w: World) -> bool { w.gloom() >= 128 }
+
+/// Ticks since dusk, or -1 by day.
+priv fn World.into_night(w: World) -> i32 {
+    let since = w.tick - (NIGHT_FIRST_DAY - 1) * DAY
+    if !w.plays(MODE_NIGHTS) || since < 0 { return -1 }
+    let t = since % (NIGHT_EVERY_DAYS * DAY)
+    if t < NIGHT_DAYS * DAY { t } else { -1 }
+}
+
+/// The tick at which the sun sets next or, during a night, at which the night is over. 0 in matches without nights.
+pub fn World.night_turn(w: World) -> i32 {
+    if !w.plays(MODE_NIGHTS) { return 0 }
+    let t = w.into_night()
+    if t >= 0 { return w.tick - t + NIGHT_DAYS * DAY }
+    let first = (NIGHT_FIRST_DAY - 1) * DAY
+    let every = NIGHT_EVERY_DAYS * DAY
+    if w.tick < first { first } else { first + ((w.tick - first) / every + 1) * every }
+}
+
+priv fn World.ring_hours(mut w: World) {
+    let t = w.into_night()
+    if t == 0 { w.tell(EVERYONE, EVENTKIND_NIGHTFALL, NEUTRAL, 0, 0, 0, NIGHT_DAYS * DAY) }
+    if t == NIGHT_DAYS * DAY - NIGHT_TWILIGHT_SECONDS * SECOND { w.tell(EVERYONE, EVENTKIND_DAYBREAK, NEUTRAL, 0, 0, 0, 0) }
+}
+
+// ── Light ──────────────────────────────────────────────────────────────────────────────────────
+/// Whether a fire lights this tile. Only during a tick: between two of them the light is not known, so that a match that was
+/// loaded there goes on like the original.
+@inline
+pub fn World.is_lit(w: World, tile: i32) -> bool { w.cache.night > 0 && w.cache.lit[ix(tile)] >> 1 == w.cache.night }
+
+/// Finds every lit tile, at the beginning of a tick.
+pub fn World.light_up(mut w: World) {
+    w.ring_hours()
+    if w.gloom() == 0 { return }
+    w.cache.night = w.tick
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live { continue }
+        if w.shows_torch(s) { w.shine(u.x >> 10, u.y >> 10, NIGHT_LIGHT_TORCH, true) } else if u.burning > 0 { w.shine(u.x >> 10, u.y >> 10, NIGHT_LIGHT_FLAME, false) }
+    }
+    for b in w.buildings { if b.live { w.shine(b.x + b.wide() / 2, b.y + b.deep() / 2, lamplight(b), false) } }
+    for s in w.shots {
+        if s.kind != PROJECTILEKIND_FIRE_ARROW && s.kind != PROJECTILEKIND_OIL { continue }
+        let t = w.tile_of(s.from_x + (s.to_x - s.from_x) * s.age / max(1, s.flight), s.from_y + (s.to_y - s.from_y) * s.age / max(1, s.flight))
+        w.shine(t % w.size, t / w.size, NIGHT_LIGHT_FLAME, false)
+    }
+}
+
+pub fn World.lights_out(mut w: World) { w.cache.night = 0 }
+
+/// Does this unit's torch burn now? Rain puts it out.
+pub fn World.shows_torch(w: World, slot: i32) -> bool { w.units[ix(slot)].torch && w.gloom() > 0 && !w.too_wet() }
+
+/// Those who live by not being seen carry no torch unless told to, and people at work have none.
+pub fn World.takes_torch(w: World, kind: i32) -> bool { w.plays(MODE_NIGHTS) && kind != U_VILLAGER && kind != U_SCOUT && !UNIT[ix(kind)].stealth }
+
+/// How far the fires of a building reach, in tiles. Fields, mines and walls lie in the dark, and a trap with a lamp would be none.
+priv fn lamplight(b: Building) -> i32 {
+    if b.fire > 30 { return NIGHT_LIGHT_FIRE }
+    if !b.done { return 0 }
+    match b.role() {
+        .Keep => NIGHT_LIGHT_KEEP
+        .Gate => NIGHT_LIGHT_GATE
+        .Tower => if b.owner == NEUTRAL { 0 } else { NIGHT_LIGHT_TOWER }
+        .Wall | .Stairs | .Trench | .Canal | .Farm | .Gather | .Water | .Pitch | .Spikes | .Postern => 0
+        _ => NIGHT_LIGHT_BUILDING
+    }
+}
+
+/// Lights a circle. The lowest bit marks the middle of a torch's, so that a crowd on one tile is counted once.
+priv fn World.shine(mut w: World, cx: i32, cy: i32, r: i32, torch: bool) {
+    let now = w.cache.night << 1
+    if r == 0 || (torch && w.cache.lit[ix(w.tile(cx, cy))] == now + 1) { return }
+    let zones = (w.size + ZONE - 1) / ZONE
+    for y in max(0, cy - r)..min(w.size, cy + r + 1) { for x in max(0, cx - r)..min(w.size, cx + r + 1) {
+        if (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r + r { continue }
+        let t = ix(w.tile(x, y))
+        if w.cache.lit[t] >> 1 != w.cache.night { w.cache.lit[t] = now }
+        w.cache.lit_zone[ix(y / ZONE * zones + x / ZONE)] = w.cache.night
+    } }
+    if torch { w.cache.lit[ix(w.tile(cx, cy))] = now + 1 }
+}
+
+/// Shows a player what is lit within `r` tiles.
+pub fn World.see_lights(mut w: World, cx: i32, cy: i32, r: i32, mask: i32) {
+    if w.cache.night == 0 { return }
+    let m = mask.to_u16()
+    let zones = (w.size + ZONE - 1) / ZONE
+    for zy in max(0, cy - r) / ZONE..min(w.size - 1, cy + r) / ZONE + 1 { for zx in max(0, cx - r) / ZONE..min(w.size - 1, cx + r) / ZONE + 1 {
+        if w.cache.lit_zone[ix(zy * zones + zx)] != w.cache.night { continue }
+        for y in max(cy - r, zy * ZONE)..min(min(w.size, cy + r + 1), zy * ZONE + ZONE) { for x in max(cx - r, zx * ZONE)..min(min(w.size, cx + r + 1), zx * ZONE + ZONE) {
+            let t = ix(w.tile(x, y))
+            if w.cache.lit[t] >> 1 != w.cache.night || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r + r { continue }
+            w.visible[t] = w.visible[t] | m
+            w.explored[t] = w.explored[t] | m
+        } }
+    } }
+}
+
+// ── What the dark does to soldiers ─────────────────────────────────────────────────────────────
+/// Nobody sees this unit stand here unless they are close.
+pub fn World.in_shadow(w: World, slot: i32) -> bool { let u = w.units[ix(slot)]; w.cache.night > 0 && w.dark() && !w.is_lit(w.tile_of(u.x, u.y)) }
+
+/// Lights the torches of some units, or puts them out.
+pub fn World.set_torches(mut w: World, units: Vec<i32>, on: bool) -> i32 {
+    if !w.plays(MODE_NIGHTS) { return REJECT_NOT_AVAILABLE }
+    if units.is_empty() { return REJECT_NOT_YOURS }
+    for s in units { w.units[ix(s)].torch = on }
+    REJECT_OK
+}
+
+// ── Computer lords ─────────────────────────────────────────────────────────────────────────────
+/// A raid has to be there and back before the sun rises.
+priv const RAID_TIME: i32 = 70 * SECOND
+
+pub fn World.raid_hour(w: World) -> bool { w.dark() && w.night_turn() - w.tick > RAID_TIME }
+
+/// Lords who like raids also march at night, and wait for it when it is near.
+pub fn World.waits_for_night(w: World, p: i32) -> bool {
+    w.plays(MODE_NIGHTS) && PERSONALITY[ix(w.players[ix(p)].personality)].raids && w.gloom() == 0 && w.night_turn() - w.tick < 3 * DAY / 2
+}
+
+/// At home and in the open field torches show the enemy. Whoever sneaks goes without, and lights up where there is something to burn.
+pub fn World.tend_torches(mut w: World, p: i32, home: Vec<i32>, away: Vec<i32>) {
+    if w.gloom() == 0 { return }
+    let sneaks = !w.minds[ix(p)].attacking || PERSONALITY[ix(w.players[ix(p)].personality)].raids
+    let on: Vec<i32> = []
+    let off: Vec<i32> = []
+    for s in home { if !w.units[ix(s)].torch && w.takes_torch(w.units[ix(s)].kind) { on.push(s) } }
+    for s in away {
+        let u = w.units[ix(s)]
+        let o = w.orders[ix(s)]
+        let there = o.wall != 0 || (o.kind == ORDER_ATTACK_MOVE && length(o.x - u.x, o.y - u.y) < 6 * TILE)
+        let lit = w.takes_torch(u.kind) && (!sneaks || there)
+        if lit != u.torch { if lit { on.push(s) } else { off.push(s) } }
+    }
+    w.order_units(p, COMMAND_TORCHES, 1, 0, 0, on)
+    w.order_units(p, COMMAND_TORCHES, 0, 0, 0, off)
+}

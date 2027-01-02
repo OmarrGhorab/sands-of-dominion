@@ -1,0 +1,414 @@
+/// Conquest: the war for Arabia, played in turns on a map of regions. Each region has one castle, and every castle keeps the
+/// damage of its battles. Battles are sieges (see castle.blood) that a host plays and reports back, or that are left to the
+/// commander. Realm 0 is the person, and every lord comes after that in the order of the personalities.
+namespace sod.sim
+
+/// A garrison by unit kind.
+@derive(std.Json)
+pub struct Region {
+    pub owner: i32
+    /// Those who can march, and those who have marched, fought or joined this turn.
+    pub ready: Vec<i32>, pub tired: Vec<i32>
+    /// `CastleBuilding` records. What has health 0 is a ruin that can be rebuilt.
+    pub pieces: Vec<i32>
+    pub recruits: i32
+}
+
+/// `ire` is how much it hates each of the others, 0 to 100.
+@derive(std.Json)
+pub struct Realm { pub personality: i32, pub gold: i32, pub stone: i32, pub ire: Vec<i32>, pub fallen: bool }
+
+/// An army before the walls of `to`. Nothing else happens until its battle is decided.
+@derive(std.Json)
+pub struct March { pub open: bool, pub from: i32, pub to: i32, pub attacker: i32, pub force: Vec<i32> }
+
+@derive(Copy, std.Json)
+pub struct News { pub kind: i32, pub realm: i32, pub from: i32, pub to: i32, pub other: i32 }
+
+@derive(std.Json)
+pub struct Conquest {
+    pub version: i32, pub rng: Rng, pub turn: i32, pub difficulty: i32, pub outcome: i32
+    pub regions: Vec<Region>, pub realms: Vec<Realm>, pub march: March
+    /// What happened since the person ended the last turn.
+    pub news: Vec<News>
+    /// Whose turn goes on after the battle. 0 is the person's.
+    pub acting: i32, pub attacked: bool
+}
+
+priv const CONQUEST_VERSION: i32 = 1
+/// Lords with land, and the person.
+pub const REALMS: i32 = 7
+/// A keep that fell is a shell, but it stands. Percent of its strength.
+priv const SHELL: i32 = 25
+/// The most buildings that a castle can have.
+priv const PIECES: u64 = 700
+
+pub fn no_force() -> Vec<i32> { Vec.filled<i32>(ix(UNITS), 0) }
+pub fn is_neighbour(a: i32, b: i32) -> bool { REGION[ix(a)].near >> b & 1 == 1 }
+/// Whether a kind marches with armies.
+pub fn marches(kind: i32) -> bool { kind >= 0 && kind < UNITS && !(UNIT[ix(kind)].class is .Civilian) && price_of(kind) > 0 }
+pub fn is_engine(kind: i32) -> bool { UNIT[ix(kind)].class is .Siege && UNIT[ix(kind)].damage > 0 }
+/// Engines are for attacks. In a castle they stand in the shed, and whoever holds it after a battle has them.
+pub fn in_shed(kind: i32) -> bool { UNIT[ix(kind)].class is .Siege }
+
+/// Gold for one soldier with arms. Market prices are for ten.
+pub fn price_of(kind: i32) -> i32 {
+    let price = UNIT[ix(kind)].cost[ix(GOLD)]
+    for g in 1..GOODS { price += UNIT[ix(kind)].cost[ix(g)] * GOOD_PRICE[ix(g)] / 10 }
+    price
+}
+/// What an army is worth in the field: what it cost.
+pub fn power_of(force: Vec<i32>) -> i32 {
+    let sum: i32 = 0
+    for kind in 0..UNITS { if force[ix(kind)] > 0 { sum += force[ix(kind)] * price_of(kind) } }
+    sum
+}
+pub fn men_of(force: Vec<i32>) -> i32 {
+    let n: i32 = 0
+    for count in force { n += count }
+    n
+}
+
+pub fn Region.men(r: Region) -> i32 { men_of(r.ready) + men_of(r.tired) }
+pub fn Region.power(r: Region) -> i32 { power_of(r.ready) + power_of(r.tired) }
+pub fn Region.have(r: Region, kind: i32) -> i32 { r.ready[ix(kind)] + r.tired[ix(kind)] }
+
+// ── A castle on the map ────────────────────────────────────────────────────────────────────────
+pub fn piece_kind(word: i32) -> i32 { word & 255 }
+pub fn piece_health(word: i32) -> i32 { (word >> 16) & 255 }
+pub fn with_health(word: i32, health: i32) -> i32 { (word & ~(255 << 16)) | (health << 16) }
+pub fn is_defence(kind: i32) -> bool { BUILDING[ix(kind)].role is .Wall | .Gate | .Tower }
+
+/// Percent of a castle that stands, by strength. Of the walls, gates and towers alone, or of all.
+pub fn Region.standing(r: Region, walls_only: bool) -> i32 {
+    let whole: i64 = 0
+    let left: i64 = 0
+    let i: u64 = 0
+    while i < r.pieces.len() {
+        let kind = piece_kind(r.pieces[i])
+        if !walls_only || is_defence(kind) { whole += BUILDING[ix(kind)].hp.to_i64() * 100; left += BUILDING[ix(kind)].hp.to_i64() * piece_health(r.pieces[i]).to_i64() }
+        i += CASTLEBUILDING_WORDS
+    }
+    if whole == 0 { 0 } else { (left * 100 / whole).to_i32() }
+}
+
+/// How much its walls add to the defenders of a castle, in percent.
+pub fn Region.cover(r: Region) -> i32 {
+    let sum: i32 = 0
+    let i: u64 = 0
+    while i < r.pieces.len() {
+        if is_defence(piece_kind(r.pieces[i])) { sum += BUILDING[ix(piece_kind(r.pieces[i]))].hp * piece_health(r.pieces[i]) / 100 }
+        i += CASTLEBUILDING_WORDS
+    }
+    min(120, sum / 2500)
+}
+
+/// Whether soldiers of a kind can be raised here: the building that trains them stands.
+pub fn Region.trains(r: Region, unit: i32) -> bool {
+    let i: u64 = 0
+    while i < r.pieces.len() { if piece_health(r.pieces[i]) > 0 && can_train(piece_kind(r.pieces[i]), unit) { return true }; i += CASTLEBUILDING_WORDS }
+    false
+}
+
+/// Gold of a turn. A castle in ruins still draws some trade.
+pub fn Region.yields(r: Region, whole: i32) -> i32 { whole * (40 + 60 * r.standing(false) / 100) / 100 }
+
+/// Repairs as much as the purse allows, the most important first, and returns the price as (gold, stone). Only asks for the
+/// price of everything if `purse` is absent.
+pub fn Region.mend(mut r: Region, purse: Option<(i32, i32)>) -> (i32, i32) {
+    // In 1/10000, so that a hundred small cracks don't each cost a whole stone.
+    let gold: i64 = 0
+    let stone: i64 = 0
+    for turn in 0..4i32 {
+        let i: u64 = 0
+        while i < r.pieces.len() {
+            let word = r.pieces[i]
+            let at = i
+            i += CASTLEBUILDING_WORDS
+            let def = BUILDING[ix(piece_kind(word))]
+            let rank: i32 = match def.role { .Keep => 0, .Gate | .Tower => 1, .Wall | .Stairs => 2, _ => 3 }
+            let missing = 100 - piece_health(word)
+            if rank != turn || missing <= 0 { continue }
+            // What stands is mended for less than it costs to build, a ruin is not.
+            let share = (missing * if piece_health(word) == 0 { 100 } else { REPAIR_COST_PERCENT }).to_i64()
+            let due_gold = gold + share * (if def.role is .Keep { 200 } else { def.cost[ix(GOLD)] + def.cost[ix(WOOD)] * GOOD_PRICE[ix(WOOD)] / 10 + def.cost[ix(IRON)] * GOOD_PRICE[ix(IRON)] / 10 }).to_i64()
+            let due_stone = stone + share * (if def.role is .Keep { 200 } else { def.cost[ix(STONE)] }).to_i64()
+            if purse is .Some(have) {
+                if (due_gold + 9999) / 10000 > have.0.to_i64() || (due_stone + 9999) / 10000 > have.1.to_i64() { continue }
+                r.pieces[at] = with_health(word, 100)
+            }
+            gold = due_gold
+            stone = due_stone
+        }
+    }
+    (((gold + 9999) / 10000).to_i32(), ((stone + 9999) / 10000).to_i32())
+}
+
+// ── The beginning ──────────────────────────────────────────────────────────────────────────────
+/// `config` is [seed, difficulty], then how much each lord already hates the person, 0 to 100.
+pub fn Conquest.create(config: [i32]) -> Option<Conquest> {
+    if config.len() != 1 + ix(REALMS) || config[1] < 0 || config[1] >= DIFFICULTY.len().to_i32() { return .None }
+    let c = Conquest {
+        version: CONQUEST_VERSION, rng: Rng.new(config[0].to_u32().to_u64()), turn: 1, difficulty: config[1], outcome: CONQUESTOUTCOME_OPEN
+        regions: [], realms: [], march: March { open: false, from: 0, to: 0, attacker: 0, force: no_force() }, news: [], acting: 0, attacked: false
+    }
+    for r in 0..REALMS {
+        let ire = Vec.filled<i32>(ix(REALMS), 0)
+        if r > 0 { ire[0] = clamp(config[ix(1 + r)], 0, 100) }
+        c.realms.push(Realm { personality: max(0, r - 1), gold: CONQUEST_START_GOLD, stone: CONQUEST_START_STONE, ire, fallen: false })
+    }
+    for i in 0..REGIONS {
+        let def = REGION[ix(i)]
+        let pieces: Vec<i32> = []
+        for k in def.first..def.first + def.words { pieces.push(CASTLES[ix(k)]) }
+        let r = Region { owner: def.owner, ready: no_force(), tired: no_force(), pieces: move pieces, recruits: 0 }
+        if def.owner == 0 {
+            r.ready[ix(U_SPEARMAN)] = 12
+            r.ready[ix(U_ARCHER)] = 14
+            r.ready[ix(U_SWORDSMAN)] = 8
+            r.ready[ix(U_CATAPULT)] = 2
+        } else {
+            let worth = 1000 * def.weight / 100 * (60 + DIFFICULTY[ix(c.difficulty)].skill * 4 / 5) / 100
+            while power_of(r.ready) < worth { let kind = c.realms[ix(def.owner)].fancy(mut c.rng, r); r.ready[ix(kind)] += 1 }
+        }
+        c.regions.push(move r)
+    }
+    .Some(c)
+}
+
+/// The kind of soldier a lord would like next in a region that can train him.
+pub fn Realm.fancy(q: Realm, mut rng: Rng, r: Region) -> i32 {
+    let army = PERSONALITY[ix(q.personality)].army
+    let sum: i32 = 0
+    for kind in 0..UNITS { if army[ix(kind)] > 0 && marches(kind) && r.trains(kind) { sum += army[ix(kind)] } }
+    if sum == 0 { return if r.trains(U_ARCHER) { U_ARCHER } else if r.trains(U_SPEARMAN) { U_SPEARMAN } else { U_MILITIA } }
+    let roll = rng.below(sum)
+    for kind in 0..UNITS {
+        if army[ix(kind)] == 0 || !marches(kind) || !r.trains(kind) { continue }
+        roll -= army[ix(kind)]
+        if roll < 0 { return kind }
+    }
+    U_MILITIA
+}
+
+// ── What the person may do ─────────────────────────────────────────────────────────────────────
+/// `words` begins with a `ConquestOrder`. Returns a `Reject` code.
+///   march: from, to, then a kind and a count as often as needed
+///   recruit: region, kind, count
+///   repair: region
+///   settle: what `sod_castle` says of player 0 and then of player 1 after the battle
+pub fn Conquest.command(mut c: Conquest, words: [i32]) -> i32 {
+    if words.len() == 0 { return REJECT_UNKNOWN_COMMAND }
+    if c.outcome != CONQUESTOUTCOME_OPEN { return REJECT_DEFEATED }
+    let kind = words[0]
+    if c.march.open {
+        return match kind {
+            CONQUESTORDER_DELEGATE => { c.decide(); c.go_on(); REJECT_OK }
+            CONQUESTORDER_SETTLE => { let reason = c.settle(words); if reason == REJECT_OK { c.go_on() }; reason }
+            CONQUESTORDER_CALL_OFF => {
+                if c.march.attacker != 0 { return REJECT_UNDER_ATTACK }
+                for k in 0..UNITS { c.regions[ix(c.march.from)].ready[ix(k)] += c.march.force[ix(k)] }
+                c.march.open = false
+                REJECT_OK
+            }
+            _ => REJECT_UNDER_ATTACK
+        }
+    }
+    if kind == CONQUESTORDER_END_TURN { c.news.clear(); c.acting = 1; c.attacked = false; c.go_on(); return REJECT_OK }
+    if words.len() < 2 { return REJECT_UNKNOWN_COMMAND }
+    let at = words[1]
+    if at < 0 || at >= REGIONS { return REJECT_NO_SUCH_TARGET }
+    if c.regions[ix(at)].owner != 0 { return REJECT_NOT_YOURS }
+    match kind {
+        CONQUESTORDER_MARCH => c.order_march(at, words)
+        CONQUESTORDER_RECRUIT => if words.len() == 4 { c.raise(0, at, words[2], words[3]) } else { REJECT_UNKNOWN_COMMAND }
+        CONQUESTORDER_REPAIR => c.repair(0, at)
+        _ => REJECT_UNKNOWN_COMMAND
+    }
+}
+
+priv fn Conquest.order_march(mut c: Conquest, from: i32, words: [i32]) -> i32 {
+    if words.len() < 5 || words.len() % 2 != 1 { return REJECT_UNKNOWN_COMMAND }
+    let to = words[2]
+    if to < 0 || to >= REGIONS || !is_neighbour(from, to) { return REJECT_NOT_CONNECTED }
+    let force = no_force()
+    let i: u64 = 3
+    while i < words.len() {
+        if !marches(words[i]) || words[i + 1] < 0 || words[i + 1] > CONQUEST_GARRISON_LIMIT { return REJECT_NOT_AVAILABLE }
+        force[ix(words[i])] += words[i + 1]
+        i += 2
+    }
+    if men_of(force) == 0 { return REJECT_NO_POPULATION }
+    for k in 0..UNITS { if force[ix(k)] > c.regions[ix(from)].ready[ix(k)] { return REJECT_NO_POPULATION } }
+    if c.regions[ix(to)].owner == 0 && c.regions[ix(to)].men() + men_of(force) > CONQUEST_GARRISON_LIMIT { return REJECT_LIMIT_REACHED }
+    c.send(0, from, to, move force)
+    REJECT_OK
+}
+
+/// The force leaves. It joins friends at once, and stands before the walls of anybody else.
+pub fn Conquest.send(mut c: Conquest, realm: i32, from: i32, to: i32, move force: Vec<i32>) {
+    for k in 0..UNITS { c.regions[ix(from)].ready[ix(k)] -= force[ix(k)] }
+    if c.regions[ix(to)].owner == realm { for k in 0..UNITS { c.regions[ix(to)].tired[ix(k)] += force[ix(k)] }; return }
+    c.march = March { open: true, from, to, attacker: realm, force: move force }
+}
+
+pub fn Conquest.raise(mut c: Conquest, realm: i32, at: i32, kind: i32, count: i32) -> i32 {
+    if !marches(kind) || count < 1 || count > CONQUEST_RECRUITS_PER_TURN { return REJECT_NOT_AVAILABLE }
+    let s = ix(at)
+    if !c.regions[s].trains(kind) { return REJECT_NEEDS_BUILDING }
+    let limit = UNIT[ix(kind)].limit
+    if c.regions[s].recruits + count > CONQUEST_RECRUITS_PER_TURN { return REJECT_QUEUE_FULL }
+    if c.regions[s].men() + count > CONQUEST_GARRISON_LIMIT || (limit > 0 && c.regions[s].have(kind) + count > limit) { return REJECT_LIMIT_REACHED }
+    if c.realms[ix(realm)].gold < count * price_of(kind) { return REJECT_TOO_EXPENSIVE }
+    c.realms[ix(realm)].gold -= count * price_of(kind)
+    c.regions[s].recruits += count
+    c.regions[s].tired[ix(kind)] += count
+    REJECT_OK
+}
+
+pub fn Conquest.repair(mut c: Conquest, realm: i32, at: i32) -> i32 {
+    let whole = c.regions[ix(at)].mend(.None)
+    if whole.0 == 0 && whole.1 == 0 { return REJECT_ALREADY_DONE }
+    let paid = c.regions[ix(at)].mend(.Some((c.realms[ix(realm)].gold, c.realms[ix(realm)].stone)))
+    if paid.0 == 0 && paid.1 == 0 { return REJECT_TOO_EXPENSIVE }
+    c.realms[ix(realm)].gold -= paid.0
+    c.realms[ix(realm)].stone -= paid.1
+    REJECT_OK
+}
+
+// ── Turns ──────────────────────────────────────────────────────────────────────────────────────
+pub fn Conquest.held(c: Conquest, realm: i32) -> i32 {
+    let n: i32 = 0
+    for r in c.regions { if r.owner == realm { n += 1 } }
+    n
+}
+/// What a turn brings in, as (gold, stone).
+pub fn Conquest.income(c: Conquest, realm: i32) -> (i32, i32) {
+    let gold: i32 = 0
+    let stone: i32 = 0
+    for i in 0..REGIONS { let r = c.regions[ix(i)]; if r.owner == realm { gold += r.yields(REGION[ix(i)].gold); stone += r.yields(REGION[ix(i)].stone) } }
+    (gold, stone)
+}
+pub fn Conquest.upkeep(c: Conquest, realm: i32) -> i32 {
+    let sum: i32 = 0
+    for r in c.regions { if r.owner == realm { for k in 0..UNITS { sum += r.have(k) * UNIT[ix(k)].upkeep * CONQUEST_UPKEEP_GOLD } } }
+    sum
+}
+
+/// Collects and pays. Soldiers without pay walk off, one in six from every castle.
+pub fn Conquest.settle_accounts(mut c: Conquest, realm: i32, percent: i32) {
+    let q = ix(realm)
+    let (gold, stone) = c.income(realm)
+    c.realms[q].stone += stone * percent / 100
+    c.realms[q].gold += gold * percent / 100 - c.upkeep(realm)
+    if c.realms[q].gold >= 0 { return }
+    c.realms[q].gold = 0
+    let gone: i32 = 0
+    for i in 0..ix(REGIONS) { if c.regions[i].owner == realm { for k in 0..ix(UNITS) { let n = (c.regions[i].ready[k] + 5) / 6; c.regions[i].ready[k] -= n; gone += n } } }
+    if gone > 0 { c.news.push(News { kind: CONQUESTNEWS_DESERTED, realm, from: 0, to: 0, other: gone }) }
+}
+
+/// The lords act one after the other until somebody attacks the person or all have had their turn.
+priv fn Conquest.go_on(mut c: Conquest) {
+    c.judge()
+    while c.outcome == CONQUESTOUTCOME_OPEN && !c.march.open && c.acting > 0 {
+        if c.acting >= REALMS { c.new_turn(); return }
+        let realm = c.acting
+        c.acting += 1
+        if c.realms[ix(realm)].fallen { continue }
+        c.rule(realm)
+        // The person decides how to meet an attack. Lords leave their battles to their commanders.
+        if c.march.open && c.regions[ix(c.march.to)].owner == 0 { c.attacked = true; return }
+        if c.march.open { c.decide() }
+        c.judge()
+    }
+}
+
+priv fn Conquest.new_turn(mut c: Conquest) {
+    c.acting = 0
+    c.turn += 1
+    for i in 0..ix(REGIONS) {
+        c.regions[i].recruits = 0
+        for k in 0..ix(UNITS) { c.regions[i].ready[k] += c.regions[i].tired[k]; c.regions[i].tired[k] = 0 }
+    }
+    for q in 0..ix(REALMS) { for o in 0..ix(REALMS) { c.realms[q].ire[o] = max(0, c.realms[q].ire[o] - 4) } }
+    c.settle_accounts(0, 100)
+}
+
+/// Who has lost the last castle, and whether the war is decided.
+priv fn Conquest.judge(mut c: Conquest) {
+    for q in 1..REALMS {
+        if !c.realms[ix(q)].fallen && c.held(q) == 0 { c.realms[ix(q)].fallen = true; c.news.push(News { kind: CONQUESTNEWS_REALM_FELL, realm: q, from: 0, to: 0, other: 0 }) }
+    }
+    if c.outcome != CONQUESTOUTCOME_OPEN { return }
+    let held = c.held(0)
+    if held == 0 { c.outcome = CONQUESTOUTCOME_LOST; c.news.push(News { kind: CONQUESTNEWS_DEFEAT, realm: 0, from: 0, to: 0, other: c.turn }) }
+    // Whoever holds most of the land is served by the rest.
+    if held >= CONQUEST_TO_WIN { c.outcome = CONQUESTOUTCOME_WON; c.news.push(News { kind: CONQUESTNEWS_VICTORY, realm: 0, from: 0, to: 0, other: c.turn }) }
+}
+
+// ── What the host reads ────────────────────────────────────────────────────────────────────────
+/// A `ConquestHeader`, then the realms, the regions and the news. Returns the words written, or 0 if `out` is too small.
+pub fn Conquest.write_view(c: Conquest, mut out: [i32]) -> u64 {
+    let o = Out { at: 0, limit: out.len() }
+    let (gold, stone) = c.income(0)
+    let m = c.march
+    let head: [i32; 18] = [
+        c.turn, c.difficulty, c.outcome, REGIONS, REALMS, c.news.len().to_i32(), c.realms[0].gold, c.realms[0].stone, gold, stone, c.upkeep(0), c.held(0), CONQUEST_TO_WIN
+        if m.open { 1 } else { 0 }, m.from, m.to, m.attacker, if m.open { c.odds(m.force, m.to) } else { 0 }
+    ]
+    for v in head { put(mut out, mut o, v) }
+    for n in m.force { put(mut out, mut o, if m.open { n } else { 0 }) }
+    for k in 0..UNITS { put(mut out, mut o, if marches(k) { price_of(k) } else { 0 }) }
+    for q in 0..REALMS {
+        let power: i32 = 0
+        for r in c.regions { if r.owner == q { power += r.power() } }
+        put(mut out, mut o, c.realms[ix(q)].personality)
+        put(mut out, mut o, c.held(q))
+        put(mut out, mut o, power)
+        put(mut out, mut o, c.realms[ix(q)].ire[0])
+    }
+    for i in 0..REGIONS {
+        let r = c.regions[ix(i)]
+        let repair = r.mend(.None)
+        let facts: [i32; 9] = [r.owner, r.standing(false), r.standing(true), r.power(), r.yields(REGION[ix(i)].gold), r.yields(REGION[ix(i)].stone), repair.0, repair.1, CONQUEST_RECRUITS_PER_TURN - r.recruits]
+        for v in facts { put(mut out, mut o, v) }
+        for n in r.ready { put(mut out, mut o, n) }
+        for n in r.tired { put(mut out, mut o, n) }
+        for k in 0..UNITS { put(mut out, mut o, if marches(k) && r.trains(k) { 1 } else { 0 }) }
+    }
+    for n in c.news { for v in [n.kind, n.realm, n.from, n.to, n.other] { put(mut out, mut o, v) } }
+    if o.at > out.len() { 0 } else { o.at }
+}
+
+/// The castle of a region: `CastleBuilding` records, ruins with health 0.
+pub fn Conquest.write_castle(c: Conquest, at: i32, mut out: [i32]) -> u64 {
+    if at < 0 || at >= REGIONS || out.len() < c.regions[ix(at)].pieces.len() { return 0 }
+    for i in 0..c.regions[ix(at)].pieces.len() { out[i] = c.regions[ix(at)].pieces[i] }
+    c.regions[ix(at)].pieces.len()
+}
+
+// ── Saves ──────────────────────────────────────────────────────────────────────────────────────
+/// Writes the save if it fits, and returns its length either way.
+pub fn Conquest.write_save(c: Conquest, mut out: [u8]) -> u64 {
+    let bytes = std.bytes.of_str(std.json.encode(c))
+    if out.len() >= bytes.len() { for i in 0..bytes.len() { out[i] = bytes[i] } }
+    bytes.len()
+}
+
+pub fn Conquest.load(bytes: [u8]) -> Option<Conquest> {
+    let c = try { std.json.decode_bytes<Conquest>(bytes)? } catch { std.json.Bad { .. } => { return .None } }
+    if c.version != CONQUEST_VERSION || c.regions.len() != ix(REGIONS) || c.realms.len() != ix(REALMS) { return .None }
+    // Kinds that were added since the save.
+    grow(mut c.march.force)
+    for i in 0..c.regions.len() {
+        grow(mut c.regions[i].ready)
+        grow(mut c.regions[i].tired)
+        if c.regions[i].ready.len() != ix(UNITS) || c.regions[i].tired.len() != ix(UNITS) || c.regions[i].owner < 0 || c.regions[i].owner >= REALMS || c.regions[i].pieces.len() > PIECES * CASTLEBUILDING_WORDS { return .None }
+        for k in 0..c.regions[i].pieces.len() { if k % CASTLEBUILDING_WORDS == 0 && piece_kind(c.regions[i].pieces[k]) >= BUILDINGS { return .None } }
+    }
+    for q in c.realms { if q.ire.len() != ix(REALMS) { return .None } }
+    if c.march.from < 0 || c.march.from >= REGIONS || c.march.to < 0 || c.march.to >= REGIONS || c.march.attacker < 0 || c.march.attacker >= REALMS { return .None }
+    .Some(c)
+}
+priv fn grow(mut force: Vec<i32>) { while force.len() < ix(UNITS) { force.push(0) } }

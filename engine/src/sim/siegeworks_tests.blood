@@ -184,6 +184,21 @@ test "a hidden gate lets its own side through, on foot" {
     assert w.order_to(1, COMMAND_TOGGLE_GATE, w.building_id(gate), []) == REJECT_OK && w.ground_cost(w.tile(45, 40), 1, MODE_FOOT) == 0
 }
 
+test "no lamp gives a trap away at night, until the pitch burns" {
+    let w = dug_field(8)
+    w.options |= MODE_NIGHTS
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    w.weather_until = 100 * DAY
+    let ditch = w.raise(B_PITCH_DITCH, 1, 30, 30, 0, true)
+    let _ = w.raise(B_SPIKES, 1, 30, 36, 0, true)
+    let _ = w.raise(B_POSTERN, 1, 36, 30, 0, true)
+    w.light_up()
+    for t in [w.tile(30, 30), w.tile(30, 36), w.tile(36, 30)] { assert !w.is_lit(t) }
+    w.buildings[ix(ditch)].fire = 255
+    w.light_up()
+    assert w.is_lit(w.tile(30, 30))
+}
+
 test "a fire arrow sets the whole ditch alight, but not in the rain" {
     let w = dug_field(9)
     for x in 20..40i32 { for y in 30..32i32 { let _ = w.raise(B_PITCH_DITCH, 1, x, y, 0, true) } }

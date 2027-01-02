@@ -1,5 +1,6 @@
 """Things on the pictures of `orders.py`: stouter than real ones, so that they stay what they are when they are small."""
 import math
+from pathlib import Path
 
 import bpy
 import bmesh  # Comes with bpy.
@@ -322,6 +323,47 @@ def cauldron(w):
     stream = finish(gear.sweep("stream", path, [0.15 - 0.07 * min(1, t * 2) + 0.016 * math.sin(t * 19) + 0.05 * max(0, t - 0.8) * 5 for t in np.linspace(0, 1, 40)], 16, 1.0), burning, 0)
     pool = turned("pool", [(0.0, -0.49), (0.3, -0.5), (0.36, -0.53), (0.3, -0.56), (0, -0.56)], burning, 0.7)
     return [*pot, stream, *put([pool], (-0.3, 0, 0))]
+
+
+def torch(w, toward):
+    """Pitch and rags in an iron basket, alight. `toward` is the (turn, pitch) from which it is seen: the flame is a moment
+    of the game's own moving sheet, drawn on a pane that faces the viewer."""
+    iron = fabric.steel("iron", (0.2, 0.2, 0.21), 0.4, 0.25, 0.4)
+    coal = fabric.Mix("coal")
+    heat = coal.ramp(coal.noise(9, 4), 0.4, 0.62)
+    coal.tree.links.new(coal.blend(heat, (0.25, 0.01, 0.0), (1.0, 0.3, 0.02)), coal.shader.inputs["Emission Color"])
+    coal.shader.inputs["Emission Strength"].default_value = 0.9
+    parts = [finish(gear.sweep("haft", [(0, 0, -0.72), (0, 0, -0.3), (0, 0, 0.1)], [0.082, 0.076, 0.088], 18), w.pale, 0), turned("rags", [(0.0, 0.05), (0.12, 0.07), (0.17, 0.18), (0.16, 0.32), (0.08, 0.4), (0, 0.42)], coal.done((0.03, 0.02, 0.015), 0.8))]
+    for z, r in ((0.05, 0.09), (0.3, 0.215)):
+        parts.append(finish(gear.sweep("band", [(math.sin(a) * r, -math.cos(a) * r, z) for a in np.linspace(0, 2 * math.pi, 41)], [0.026] * 41, 10), iron, 0))
+    for a in np.linspace(0, 2 * math.pi, 7)[:-1]:
+        parts.append(finish(gear.sweep("rib", [(math.sin(a) * r, -math.cos(a) * r, z) for r, z in ((0.08, 0.0), (0.15, 0.1), (0.21, 0.28), (0.25, 0.44))], [0.026, 0.026, 0.024, 0.014], 10), iron, 0))
+    parts += [finish(gear.sweep("wrap", [(math.sin(a) * 0.084, -math.cos(a) * 0.084, -0.5 + a * 0.008) for a in np.linspace(0, 12 * math.pi, 160)], [0.016] * 160, 8), w.cord, 0)]
+    put(parts, turn=(0, -38, 0), scale=1.1)
+    top = parts[1].data.vertices
+    at = sum((v.co for v in top), Vector()) / len(top)
+    m = fabric.Mix("flame")
+    sheet = m.node("ShaderNodeTexImage", Vector=m.node("ShaderNodeTexCoord").outputs["UV"])
+    sheet.image = bpy.data.images.load(str(Path(__file__).parents[2] / "client/public/sprites/flame.webp"))
+    tree, glow, clear, both = m.tree, m.node("ShaderNodeEmission"), m.node("ShaderNodeBsdfTransparent"), m.node("ShaderNodeMixShader")
+    glow.inputs["Strength"].default_value = 1.05
+    # Film bleaches so bright a light, so it starts out redder than it is.
+    deep = m.node("ShaderNodeVectorMath")
+    deep.operation, deep.inputs[1].default_value = "MULTIPLY", (1.0, 0.72, 0.02)
+    m.tree.links.new(sheet.outputs["Color"], deep.inputs[0])
+    for a, b in ((deep.outputs[0], glow.inputs["Color"]), (sheet.outputs["Alpha"], both.inputs[0]), (clear.outputs[0], both.inputs[1]), (glow.outputs[0], both.inputs[2])):
+        tree.links.new(a, b)
+    lit = m.done((0, 0, 0), 1.0)
+    tree.links.new(both.outputs[0], next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    t, p = (math.radians(x) for x in toward)
+    right, up = Vector((math.cos(t), math.sin(t), 0)), Vector((-math.sin(t) * math.sin(p), math.cos(t) * math.sin(p), math.cos(p)))
+    near = right.cross(up)
+    pane = finish(mesh_object("flame", [tuple(at + near * 0.02 + right * x + up * z) for x, z in ((-0.56, -0.16), (0.56, -0.16), (0.56, 1.3), (-0.56, 1.3))], [(0, 1, 2, 3)]), lit, 0, smooth=False)
+    # A moment in which it is full and leans the way the torch leans, without the empty air around it.
+    column, row = 2, 2
+    for loop, (u, v) in zip(pane.data.uv_layers.new(name="UVMap").data, ((0.08, 0.05), (0.92, 0.05), (0.92, 0.75), (0.08, 0.75))):
+        loop.uv = ((column + u) / 8, 1 - (row + 1 - v) / 4)
+    return [*parts, pane]
 
 
 def standard(w):

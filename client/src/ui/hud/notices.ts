@@ -76,6 +76,8 @@ const RULES: Partial<Record<number, Rule | ((mine: boolean) => Rule)>> = {
   [EventKind.tunnelLost]: (mine) => ({ tone: mine ? "danger" : "good", title: mine ? "event.tunnelLost" : "event.tunnelCut", icon: "building.tunnel", everyone: true, sound: mine ? "warning" : "notify" }),
   [EventKind.trapSprung]: (mine) => ({ tone: mine ? "good" : "danger", title: mine ? "event.trapSprung" : "event.trapped", detail: "event.jump", icon: (e) => buildingIcon(e.a), everyone: true, urgent: true }),
   [EventKind.pitchLit]: (mine) => ({ tone: mine ? "good" : "danger", title: mine ? "event.pitchLit" : "event.pitchNear", detail: "event.pitchLit.info", icon: "building.pitch_ditch", everyone: true, urgent: true }),
+  [EventKind.nightfall]: { tone: "info", title: "event.nightfall", detail: "event.nightfall.info", icon: "moon", everyone: true, sound: "notify" },
+  [EventKind.daybreak]: { tone: "info", title: "event.daybreak", icon: "sun", everyone: true, sound: "notify" },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
 };
 

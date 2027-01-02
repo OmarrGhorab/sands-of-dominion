@@ -1269,3 +1269,22 @@ pub const SPIKE_DAMAGE: i32 = 80
 pub const SPIKE_USES: i32 = 3
 pub const PITCH_DAMAGE: i32 = 18
 pub const PITCH_BURN_SECONDS: i32 = 20
+
+// Nights
+pub const NIGHT_FIRST_DAY: i32 = 4
+pub const NIGHT_EVERY_DAYS: i32 = 6
+pub const NIGHT_DAYS: i32 = 2
+pub const NIGHT_TWILIGHT_SECONDS: i32 = 15
+pub const NIGHT_SIGHT_PERCENT: i32 = 45
+pub const NIGHT_BEACON_PERCENT: i32 = 150
+pub const NIGHT_PACE_PERCENT: i32 = 85
+pub const NIGHT_AMBUSH_PERCENT: i32 = 150
+pub const NIGHT_AMBUSH_SHOCK: i32 = 12
+pub const NIGHT_TORCH_HEAT: i32 = 20
+pub const NIGHT_LIGHT_TORCH: i32 = 3
+pub const NIGHT_LIGHT_KEEP: i32 = 8
+pub const NIGHT_LIGHT_GATE: i32 = 6
+pub const NIGHT_LIGHT_TOWER: i32 = 6
+pub const NIGHT_LIGHT_BUILDING: i32 = 3
+pub const NIGHT_LIGHT_FIRE: i32 = 7
+pub const NIGHT_LIGHT_FLAME: i32 = 2

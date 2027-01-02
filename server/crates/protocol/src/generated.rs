@@ -13,7 +13,7 @@ pub mod mode {
     pub const SIEGE: i32 = 1024;
     pub const CHALLENGE: i32 = 2048;
     /// All the rules that a match may have or not.
-    pub const MECHANICS: i32 = 128;
+    pub const MECHANICS: i32 = 384;
 }
 
 pub mod command {
@@ -49,9 +49,10 @@ pub mod command {
     pub const SURRENDER: i32 = 29;
     pub const AUTOPILOT: i32 = 30;
     pub const EDIT: i32 = 31;
-    pub const DIG: i32 = 32;
-    pub const COLLAPSE: i32 = 33;
-    pub const LIGHT: i32 = 34;
+    pub const TORCHES: i32 = 32;
+    pub const DIG: i32 = 33;
+    pub const COLLAPSE: i32 = 34;
+    pub const LIGHT: i32 = 35;
 }
 
 pub mod reject {
@@ -116,12 +117,14 @@ pub mod event_kind {
     pub const RAID: i32 = 27;
     pub const RECKONING: i32 = 28;
     pub const CLAIM: i32 = 29;
-    pub const TUNNEL_HEARD: i32 = 30;
-    pub const TUNNEL_READY: i32 = 31;
-    pub const TUNNEL_COLLAPSED: i32 = 32;
-    pub const TUNNEL_LOST: i32 = 33;
-    pub const TRAP_SPRUNG: i32 = 34;
-    pub const PITCH_LIT: i32 = 35;
+    pub const NIGHTFALL: i32 = 30;
+    pub const DAYBREAK: i32 = 31;
+    pub const TUNNEL_HEARD: i32 = 32;
+    pub const TUNNEL_READY: i32 = 33;
+    pub const TUNNEL_COLLAPSED: i32 = 34;
+    pub const TUNNEL_LOST: i32 = 35;
+    pub const TRAP_SPRUNG: i32 = 36;
+    pub const PITCH_LIT: i32 = 37;
 }
 
 pub mod map_kind {
@@ -149,7 +152,7 @@ pub mod office {
 }
 
 pub mod view_header {
-    pub const WORDS: usize = 25;
+    pub const WORDS: usize = 27;
     pub const ABI: usize = 0;
     pub const TICK: usize = 1;
     pub const VIEWER: usize = 2;
@@ -175,6 +178,8 @@ pub mod view_header {
     pub const RICHES_TEAM: usize = 22;
     pub const RICHES_UNTIL: usize = 23;
     pub const OPTIONS: usize = 24;
+    pub const NIGHT: usize = 25;
+    pub const NIGHT_TURN: usize = 26;
 }
 
 pub mod unit {
@@ -346,4 +351,61 @@ pub mod castle_unit {
     pub const ON_WALL: usize = 0;
     pub const X: usize = 1;
     pub const Y: usize = 1;
+}
+
+pub mod conquest_header {
+    pub const WORDS: usize = 84;
+    pub const TURN: usize = 0;
+    pub const DIFFICULTY: usize = 1;
+    pub const OUTCOME: usize = 2;
+    pub const REGIONS: usize = 3;
+    pub const REALMS: usize = 4;
+    pub const NEWS: usize = 5;
+    pub const GOLD: usize = 6;
+    pub const STONE: usize = 7;
+    pub const INCOME_GOLD: usize = 8;
+    pub const INCOME_STONE: usize = 9;
+    pub const UPKEEP: usize = 10;
+    pub const HELD: usize = 11;
+    pub const NEEDED: usize = 12;
+    pub const BATTLE: usize = 13;
+    pub const FROM: usize = 14;
+    pub const TO: usize = 15;
+    pub const ATTACKER: usize = 16;
+    pub const ODDS: usize = 17;
+    pub const FORCE: usize = 18;
+    pub const PRICES: usize = 51;
+}
+
+pub mod conquest_realm {
+    pub const WORDS: usize = 4;
+    pub const PERSONALITY: usize = 0;
+    pub const REGIONS: usize = 1;
+    pub const POWER: usize = 2;
+    pub const IRE: usize = 3;
+}
+
+pub mod conquest_region {
+    pub const WORDS: usize = 108;
+    pub const OWNER: usize = 0;
+    pub const STANDING: usize = 1;
+    pub const WALLS: usize = 2;
+    pub const POWER: usize = 3;
+    pub const GOLD: usize = 4;
+    pub const STONE: usize = 5;
+    pub const REPAIR_GOLD: usize = 6;
+    pub const REPAIR_STONE: usize = 7;
+    pub const RECRUITS: usize = 8;
+    pub const READY: usize = 9;
+    pub const TIRED: usize = 42;
+    pub const TRAINS: usize = 75;
+}
+
+pub mod conquest_news {
+    pub const WORDS: usize = 5;
+    pub const KIND: usize = 0;
+    pub const REALM: usize = 1;
+    pub const FROM: usize = 2;
+    pub const TO: usize = 3;
+    pub const OTHER: usize = 4;
 }

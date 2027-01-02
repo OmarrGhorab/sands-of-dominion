@@ -12,7 +12,7 @@ priv const IN_REACH: i32 = 26
 /// Everything a ruler does at home with the ground before its walls.
 pub fn World.tend_ground(mut w: World, p: i32, keep: i32) {
     if !w.plays(MODE_TUNNELS) { return }
-    w.light_up(p)
+    w.fire_ditches(p)
     w.answer_tunnels(p)
     w.collapse_ready(p)
     w.lay_traps(p, keep)
@@ -60,7 +60,7 @@ priv fn World.lay_traps(mut w: World, p: i32, keep: i32) {
 }
 
 /// Burns the ditch when enough enemies stand in it and none of its own.
-priv fn World.light_up(mut w: World, p: i32) {
+priv fn World.fire_ditches(mut w: World, p: i32) {
     let ditch: i32 = 0
     let n: i32 = 0
     for s in 0..w.units.len().to_i32() {

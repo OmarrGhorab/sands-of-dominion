@@ -214,6 +214,12 @@ def rally(w):
     return dict(turn=-14, pitch=16)
 
 
+def torches(w):
+    view = dict(turn=-14, pitch=12)
+    torch(w, (view["turn"], view["pitch"]))
+    return view
+
+
 def upgrade(w):
     tower(w)
     arrow([(0.34, -0.62, 0.02), (0.34, -0.62, 0.5)], 0.27, (0.62, 0.44), gilt())
@@ -279,7 +285,7 @@ def military(w):
 SCENES = {"attackMove": attack_move, "patrol": patrol, "guard": guard, "hold": hold, "stop": stop, "retreat": retreat,
           "line": line, "column": column, "square": square, "wedge": wedge, "shieldWall": shield_wall, "loose": loose, "defensive": defensive,
           "openGate": open_gate, "closeGate": close_gate, "pourOil": pour_oil, "pauseWork": pause_work, "resumeWork": resume_work, "rally": rally,
-          "upgrade": upgrade, "repair": repair, "demolish": demolish, "dig": dig, "collapse": collapse, "light": set_alight, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military}
+          "upgrade": upgrade, "repair": repair, "demolish": demolish, "dig": dig, "collapse": collapse, "light": set_alight, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military, "torches": torches}
 
 
 def light(middle, reach):

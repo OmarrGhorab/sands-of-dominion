@@ -4,11 +4,14 @@ namespace sod.sim
 /// Recruits waiting at one building.
 priv const QUEUE: u64 = 12
 
+/// What a kind of building trains in every match.
+pub fn can_train(kind: i32, unit: i32) -> bool { trains(BUILDING[ix(kind)].trains, unit) }
+/// What it trains in this one, where a mechanic may add to that.
 pub fn World.can_train(w: World, kind: i32, unit: i32) -> bool {
-    if unit < 0 || unit >= UNITS { return false }
     let def = BUILDING[ix(kind)]
-    ((def.trains | if def.extra_needs != 0 && w.plays(def.extra_needs) { def.extra } else { 0 }) >> unit.to_u32()) & 1 == 1
+    can_train(kind, unit) || (def.extra_needs != 0 && w.plays(def.extra_needs) && trains(def.extra, unit))
 }
+priv fn trains(units: u64, unit: i32) -> bool { unit >= 0 && unit < UNITS && (units >> unit.to_u32()) & 1 == 1 }
 
 pub fn World.recruit(mut w: World, player: i32, slot: i32, unit: i32, count: i32) -> i32 {
     let s = ix(slot)

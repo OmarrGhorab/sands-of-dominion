@@ -12,7 +12,7 @@ export const en = {
 
   "season.spring": "Spring", "season.summer": "Summer", "season.autumn": "Autumn", "season.winter": "Winter",
   "weather.clear": "Clear sky", "weather.rain": "Rain", "weather.sandstorm": "Sandstorm", "weather.drought": "Drought",
-  "time.title": "Time", "time.day": "Day {day}, {season}", "time.played": "Time played", "time.weather": "Weather",
+  "time.title": "Time", "time.day": "Day {day}, {season}", "time.played": "Time played", "time.weather": "Weather", "time.dusk": "Night falls in", "time.dawn": "Night ends in", "time.night.info": "In the dark nobody sees far. Torches light the way, and show from afar where you are.",
   "speed.label": "Game speed", "speed.pause": "Pause time", "speed.resume": "Resume time", "speed.times": "Speed ×{speed}",
 
   "resource.food": "Food", "resource.stock": "In store", "resource.of": "{have} of {limit}", "resource.perDay": "Change per day", "resource.upkeep": "Army upkeep per day", "resource.price": "Market price for 10", "resource.lasts": "Food lasts",
@@ -59,8 +59,8 @@ export const en = {
   "formation.wedge": "Wedge", "formation.wedge.info": "Drives into the middle of a line.", "formation.shieldWall": "Shield wall", "formation.shieldWall.info": "Slow and tight. Best against arrows.", "formation.loose": "Loose", "formation.loose.info": "Spread out to dodge boulders.", "formation.defensive": "Ring", "formation.defensive.info": "Protects whoever stands in the middle.",
 
   "action.cameraUp": "Camera up", "action.cameraDown": "Camera down", "action.cameraLeft": "Camera left", "action.cameraRight": "Camera right", "action.rotateLeft": "Turn camera left", "action.rotateRight": "Turn camera right", "action.zoomIn": "Zoom in", "action.zoomOut": "Zoom out", "action.jumpToEvent": "Go to the last alarm",
-  "action.attackMove": "Advance and attack", "action.patrol": "Patrol", "action.hold": "Hold position", "action.stop": "Stop", "action.guard": "Guard a building", "action.dig": "Dig a tunnel", "action.regroup": "Regroup", "action.retreat": "Retreat", "action.cycleSelection": "Look at next selected unit", "action.selectArmy": "Select the whole army",
-  "order.attackMove.info": "Walk there and fight anyone on the way.", "order.patrol.info": "Walk back and forth between here and there.", "order.hold.info": "Stand still and fight only what comes close.", "order.stop.info": "Drop every order.", "order.guard.info": "Stay by a building and defend it.", "order.dig.info": "Engineers open a tunnel and dig it under an enemy wall, gate or tower. It costs 20 wood. A trench across its way stops it.", "order.regroup.info": "Gather around the one in the middle, in formation.", "order.retreat.info": "Run back to the keep.",
+  "action.attackMove": "Advance and attack", "action.patrol": "Patrol", "action.hold": "Hold position", "action.stop": "Stop", "action.guard": "Guard a building", "action.dig": "Dig a tunnel", "action.regroup": "Regroup", "action.retreat": "Retreat", "action.torches": "Torches", "action.cycleSelection": "Look at next selected unit", "action.selectArmy": "Select the whole army",
+  "order.attackMove.info": "Walk there and fight anyone on the way.", "order.patrol.info": "Walk back and forth between here and there.", "order.hold.info": "Stand still and fight only what comes close.", "order.stop.info": "Drop every order.", "order.guard.info": "Stay by a building and defend it.", "order.dig.info": "Engineers open a tunnel and dig it under an enemy wall, gate or tower. It costs 20 wood. A trench across its way stops it.", "order.regroup.info": "Gather around the one in the middle, in formation.", "order.retreat.info": "Run back to the keep.", "order.torches.info": "Light them or put them out. With torches, soldiers see their way at night and are seen from afar. Without, they walk slower, and nobody notices them until they are close.",
   "action.openBuild": "Open buildings", "action.rotateBuilding": "Rotate building", "action.demolish": "Demolish selected building", "action.cycleOverlay": "Change map overlay",
   "action.inventory": "Inventory", "action.economy": "Economy", "action.military": "Army", "action.diplomacy": "Diplomacy", "action.research": "Research", "action.objectives": "Goals", "action.performance": "Performance figures",
   "action.menu": "Menu", "action.pause": "Pause time", "action.slower": "Slower", "action.faster": "Faster", "action.quickSave": "Quick save", "action.quickLoad": "Quick load",
@@ -69,6 +69,7 @@ export const en = {
 
   "panel.build": "Build", "panel.goods": "Goods", "panel.people": "People", "panel.trade": "Market", "panel.military": "Army", "panel.diplomacy": "Diplomacy", "panel.research": "Research", "panel.objectives": "Goals", "panel.standings": "Standings",
   "reckoning.title": "The Reckoning", "reckoning.info": "From day {day} on, the weakest realm falls every {count} days until one is left. Nobody makes peace.",
+  "mechanic.nights.title": "Nights", "mechanic.nights.info": "Every few days night falls. Nobody sees far in the dark, torches show where you are, and raiders come.",
   "land.title": "Land wins", "land.info": "Whoever holds most of the free villages and towers for {count} days wins.",
   "riches.title": "Gold wins", "riches.info": "Whoever holds {gold} gold for {count} days wins. A team needs as much for each of its rulers.",
   "claim.ways": "Other ways to win", "claim.land": "Hold {needed} of the free villages and towers for {count} days", "claim.riches": "Hold {needed} gold for {count} days", "claim.soon": "{name}: victory in {time}",
@@ -110,6 +111,7 @@ export const en = {
   "event.tunnelLost": "A tunnel of yours is lost", "event.tunnelCut": "You have stopped an enemy tunnel", "event.trapSprung": "Enemies have walked into your spikes", "event.trapped": "Your soldiers have walked into spikes!",
   "event.pitchLit": "Your pitch ditch is burning", "event.pitchNear": "Burning pitch!", "event.pitchLit.info": "Keep your soldiers out of the flames",
   "mechanic.tunnels.title": "Tunnels and traps", "mechanic.tunnels.info": "Engineers dig under walls and bring them down. Pitch ditches, spikes and hidden gates defend a castle.",
+  "event.nightfall": "Night is falling", "event.nightfall.info": "Nobody sees far now. Look for torches", "event.daybreak": "The sun is rising",
   "event.drought": "Drought", "event.drought.info": "Wells and farms give less until it rains",
 
   "reject.ok": "Ready to build", "reject.unknown": "That isn't possible.", "reject.notYours": "That isn't yours.", "reject.noTarget": "There is nothing there.", "reject.offMap": "Outside the map.", "reject.terrain": "Can't build on this ground.", "reject.occupied": "Something is in the way.", "reject.tooExpensive": "Not enough goods.",
