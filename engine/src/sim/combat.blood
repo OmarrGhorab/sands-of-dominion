@@ -517,7 +517,9 @@ priv fn World.covered(w: World, slot: i32) -> bool {
 pub fn World.run_home(mut w: World, slot: i32) {
     let u = w.units[ix(slot)]
     if u.owner >= MAX_PLAYERS { return }
-    let keep = w.find_building(w.players[ix(u.owner)].keep)
+    let q = w.players[ix(u.owner)]
+    if w.host(u.owner) && length(u.x - q.start_x * TILE, u.y - q.start_y * TILE) > 5 * TILE { w.go_to(slot, q.start_x * TILE + 512, q.start_y * TILE + 512, false) }
+    let keep = w.find_building(q.keep)
     if keep < 0 { return }
     let b = w.buildings[ix(keep)]
     if b.distance(u.x, u.y) > 5 * TILE { w.go_to_building(slot, keep) }

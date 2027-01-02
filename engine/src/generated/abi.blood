@@ -375,3 +375,35 @@ pub const INSPECT_LEVEL: u64 = 15
 pub const INSPECT_STOCK: u64 = 16
 pub const INSPECT_GARRISON: u64 = 37
 pub const INSPECT_STATUS: u64 = 38
+
+pub const CASTLEHEADER_WORDS: u64 = 30
+pub const CASTLEHEADER_SIZE: u64 = 0
+pub const CASTLEHEADER_MAP: u64 = 1
+pub const CASTLEHEADER_TICK: u64 = 2
+pub const CASTLEHEADER_WINNER_TEAM: u64 = 3
+pub const CASTLEHEADER_PLAYER: u64 = 4
+pub const CASTLEHEADER_TEAM: u64 = 4
+pub const CASTLEHEADER_ALIVE: u64 = 4
+pub const CASTLEHEADER_HAS_KEEP: u64 = 4
+pub const CASTLEHEADER_X: u64 = 5
+pub const CASTLEHEADER_Y: u64 = 5
+pub const CASTLEHEADER_PEOPLE: u64 = 6
+pub const CASTLEHEADER_BUILDINGS: u64 = 7
+pub const CASTLEHEADER_UNITS: u64 = 8
+pub const CASTLEHEADER_GOODS: u64 = 9
+
+pub const CASTLEBUILDING_WORDS: u64 = 2
+pub const CASTLEBUILDING_KIND: u64 = 0
+pub const CASTLEBUILDING_ROTATION: u64 = 0
+pub const CASTLEBUILDING_HEALTH: u64 = 0
+pub const CASTLEBUILDING_LEVEL: u64 = 0
+pub const CASTLEBUILDING_X: u64 = 1
+pub const CASTLEBUILDING_Y: u64 = 1
+
+pub const CASTLEUNIT_WORDS: u64 = 2
+pub const CASTLEUNIT_KIND: u64 = 0
+pub const CASTLEUNIT_HEALTH: u64 = 0
+pub const CASTLEUNIT_LEVEL: u64 = 0
+pub const CASTLEUNIT_ON_WALL: u64 = 0
+pub const CASTLEUNIT_X: u64 = 1
+pub const CASTLEUNIT_Y: u64 = 1

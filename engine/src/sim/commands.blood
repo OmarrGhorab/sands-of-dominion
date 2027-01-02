@@ -47,7 +47,9 @@ pub fn World.command(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_HOLD => w.each(units, ORDER_HOLD, 0, 0, 0, 0)
         COMMAND_STOP => w.each(units, ORDER_IDLE, 0, 0, 0, 0)
         COMMAND_RETREAT => {
-            let keep = w.find_building(w.players[ix(player)].keep)
+            let q = w.players[ix(player)]
+            if w.host(player) { return w.march(player, units, ORDER_RETREAT, q.start_x * TILE + 512, q.start_y * TILE + 512, -1, 0) }
+            let keep = w.find_building(q.keep)
             if keep < 0 { return REJECT_NO_SUCH_TARGET }
             let k = w.buildings[ix(keep)]
             w.march(player, units, ORDER_RETREAT, k.center_x(), (k.y + k.deep() + 3) * TILE, -1, 0)
@@ -405,7 +407,7 @@ pub fn World.set_relation(mut w: World, a: i32, b: i32, relation: i32) {
 pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold: i32) -> i32 {
     if other < 0 || other >= MAX_PLAYERS || other == player || !w.players[ix(other)].alive { return REJECT_NO_SUCH_TARGET }
     // Under the reckoning everybody stands alone: friends who share out the places would spoil it for the rest.
-    if w.nomad(other) || w.reckoning > 0 { return REJECT_NOT_AVAILABLE }
+    if w.nomad(other) || w.reckoning > 0 || w.siege { return REJECT_NOT_AVAILABLE }
     let now = w.relation_of(player, other)
     // Teams chosen before the match stay teams.
     let sworn = w.players[ix(player)].team == w.players[ix(other)].team
@@ -483,33 +485,8 @@ priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
             w.set_feature(t, c & 255, (c >> 8) & 255)
             REJECT_OK
         }
-        EDIT_BUILDING => {
-            let kind = a & 255
-            let owner = (a >> 8) & 255
-            if kind >= BUILDINGS || (owner >= MAX_PLAYERS && owner != NEUTRAL) { return REJECT_NOT_AVAILABLE }
-            let reason = w.check_place(NEUTRAL, kind, x, y, (a >> 16) & 3)
-            if reason != REJECT_OK { return reason }
-            if kind == B_KEEP {
-                if owner == NEUTRAL { return REJECT_NOT_AVAILABLE }
-                // A player has one keep: placing it again moves it.
-                let old = w.find_building(w.players[ix(owner)].keep)
-                if old >= 0 { w.remove_building(old) }
-            }
-            let slot = w.raise(kind, owner, x, y, (a >> 16) & 3, true)
-            if slot >= 0 && kind == B_KEEP { w.players[ix(owner)].keep = w.building_id(slot); w.players[ix(owner)].start_x = x + 3; w.players[ix(owner)].start_y = y + 3 }
-            if slot < 0 { REJECT_LIMIT_REACHED } else { REJECT_OK }
-        }
-        EDIT_UNITS => {
-            let kind = a & 255
-            let owner = (a >> 8) & 255
-            if kind >= UNITS || owner >= MAX_PLAYERS || !w.inside(x, y) { return REJECT_NOT_AVAILABLE }
-            for i in 0..clamp(a >> 16, 1, 100) {
-                let place = formation_place(FORMATION_SQUARE, i, clamp(a >> 16, 1, 100), 900)
-                let t = w.open_tile(x + place.0 / TILE, y + place.1 / TILE, 8, owner, mode_of(kind))
-                if t < 0 || w.spawn(kind, owner, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512) < 0 { return REJECT_BLOCKED_TERRAIN }
-            }
-            REJECT_OK
-        }
+        EDIT_BUILDING => w.put_building(a & 255, (a >> 8) & 255, x, y, (a >> 16) & 3, c)
+        EDIT_UNITS => w.put_units(a & 255, (a >> 8) & 255, x, y, clamp(a >> 16, 1, 100), c)
         EDIT_STOCK => {
             if a < 0 || a >= GOODS || c < 0 || c >= MAX_PLAYERS || b < 0 || b > 100000 { return REJECT_NOT_AVAILABLE }
             w.goods[ix(c * GOODS + a)] = b
