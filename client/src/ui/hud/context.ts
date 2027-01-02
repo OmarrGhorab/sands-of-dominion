@@ -2,6 +2,7 @@ import type { ReadonlySignal, Signal } from "@preact/signals";
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { GameLink, WorldRenderer } from "../../game/contract";
+import type { SharedCastle } from "../../game/offices";
 import { BUILDINGS, type BuildingDef } from "../../generated/data";
 import type { InputController } from "../../input/controller";
 import type { BuildingInfo, MatchModel, PlayerInfo } from "../../input/model";
@@ -49,6 +50,8 @@ export interface HudOptions extends Services {
   tutorial?: boolean;
   /** Human players by seat. */
   humans?: (player: number) => Pick<Person, "name" | "look"> | undefined;
+  /** Somebody rules this castle together with the player. */
+  castle?: SharedCastle | undefined;
   /** In-match chat and the reconnect banner. */
   online?: OnlineApi;
   /** A recorded match: its length, and the way to any moment of it. */

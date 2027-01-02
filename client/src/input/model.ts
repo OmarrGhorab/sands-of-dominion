@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
+import { officeOf, type OfficeName } from "../game/offices";
 import { records, type View } from "../game/view";
 import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
 import {
@@ -81,6 +82,8 @@ export class MatchModel {
   readonly groups = signal<readonly (readonly number[])[]>(Array.from({ length: 10 }, () => []));
   /** The player a spectator looks at. */
   readonly watched = signal(0);
+  /** In a castle with two rulers, what this player decides. Undefined when that is everything. */
+  readonly office = signal<OfficeName | undefined>(undefined);
 
   view: View | undefined;
   terrain = new Uint8Array();
@@ -108,6 +111,11 @@ export class MatchModel {
 
   get viewer(): number { return this.view?.viewer ?? SPECTATOR; }
   get spectating(): boolean { return this.viewer === SPECTATOR; }
+  /** Whether a command is this player's to give, and not the other ruler's. `kind` is the building it is about. */
+  may(command: number, kind?: number): boolean {
+    const office = this.office.value;
+    return !office || (officeOf(command, kind) ?? office) === office;
+  }
   get size(): number { return this.view?.size ?? 0; }
   get season(): number { return this.view ? ViewHeaderRecord.season(this.view.words, 0) : 0; }
   get day(): number { return this.view ? ViewHeaderRecord.day(this.view.words, 0) : 0; }
