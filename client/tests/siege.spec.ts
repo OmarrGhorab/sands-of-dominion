@@ -12,8 +12,9 @@ const castle = (page: Page) => page.evaluate(() => {
   const { buildings, men } = (hud as unknown as { draft: CastleDraft }).draft.plan.value;
   return { buildings: buildings.length, men: men.length, high: men.filter((man) => man[3] === 1).length, standing: hud.model.buildings(() => true).length, people: hud.model.units(() => true).length };
 });
-async function shown(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.sod && !window.sod.world.loading && window.sod.hud.model.view !== undefined, undefined, { timeout: 45_000 });
+/** Waits for a world. On a slow machine the one before is still there for a while, so it matters whether this one is for building. */
+async function shown(page: Page, where: "builder" | "match"): Promise<void> {
+  await page.waitForFunction((builds) => window.sod && "draft" in window.sod.hud === builds && !window.sod.world.loading && window.sod.hud.model.view !== undefined, where === "builder", { timeout: 45_000 });
   await expect(page.locator(".sod-loading")).toHaveCount(0);
 }
 async function stroke(page: Page, from: [number, number], to: [number, number]): Promise<void> {
@@ -34,7 +35,7 @@ test("a castle is built, tried by the lords, attacked and sent to somebody else"
   await button("New castle").click();
   await page.getByLabel("Name of the castle").fill("Gate of Winds");
   await button("Build").click();
-  await shown(page);
+  await shown(page, "builder");
   await expect.poll(async () => (await castle(page)).standing).toBeGreaterThan(40);
   const before = await castle(page);
   expect(before.standing).toBe(before.buildings);
@@ -64,7 +65,7 @@ test("a castle is built, tried by the lords, attacked and sent to somebody else"
   await page.keyboard.press("Escape");
   await button("Leave match").click();
   await page.getByRole("dialog").last().getByRole("button", { name: "Leave match", exact: true }).click();
-  await shown(page);
+  await shown(page, "builder");
   await expect.poll(async () => (await castle(page)).standing).toBe(before.buildings + 10);
 
   // The player leads the army against it.
@@ -72,7 +73,7 @@ test("a castle is built, tried by the lords, attacked and sent to somebody else"
   const attack = page.getByRole("dialog", { name: "Gate of Winds" });
   await attack.getByRole("radio", { name: "East" }).click();
   await attack.getByRole("button", { name: "Attack", exact: true }).click();
-  await shown(page);
+  await shown(page, "match");
   await expect(page.locator(".sod-goal")).toContainText(/Take the keep within .9:\d\d/);
   await expect(button("Inventory")).toHaveCount(0);
   await page.evaluate(() => { window.sod.match.setSpeed(40); void window.sod.match.send([30, 2, 0, 0, 0, 0]); });
