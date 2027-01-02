@@ -61,6 +61,7 @@ pub mod reject {
     pub const DEFEATED: i32 = 18;
     pub const NEEDS_BUILDING: i32 = 19;
     pub const ALREADY_DONE: i32 = 20;
+    pub const OUTSIDE_YARD: i32 = 21;
 }
 
 pub mod event_kind {

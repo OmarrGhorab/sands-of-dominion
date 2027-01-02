@@ -60,6 +60,7 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
 | 1024 | A siege, see below |
+| 2048 | A challenge, see below |
 
 ### Sieges
 
@@ -69,6 +70,18 @@ it brought, falls back to where its first men were put, and is beaten when its l
 castle whose keep falls stays as it is and changes its flag, and `sod_castle` reads it, damage and all, so that the next world
 can begin with it. A computer lord gathers his army, lets the engines open the walls while the soldiers wait out of reach, and
 then goes for the keep. See [the decision](decisions/0110-castles-outlive-a-match.md).
+
+### Challenges
+
+Mode 2048 is "siege my castle": a siege for two players on a land of 96 tiles, player 0 with the army and player 1 with the
+castle. Before `play`, three edit commands are open, and each is checked as if a stranger had written it: `building` and `units`
+put one building or one man of the castle on exactly the named tiles, inside the yard and from the castle's purse, and `army`
+draws up soldiers of one kind in a camp on one of the four sides, from the army's purse. The last word of `units` is 1 on top of
+a wall, plus the duty times 256. `play` needs a keep and an army.
+
+The garrison is led by `step_garrison` and not by a lord: `hold` stays at its post, `reserve` meets whoever gets inside and goes
+back, `sally` rides at siege engines with a weak escort. Oil is hot from the start. There is no economy, no weather and no free
+place. The castle wins when the days in `data/challenge.json` are over. See [the decision](decisions/0115-a-castle-to-break.md).
 
 ### Starts
 
@@ -140,6 +153,7 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 5 play | | | |
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
+| 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
 
 ### Nomads
 

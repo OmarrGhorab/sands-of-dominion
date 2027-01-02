@@ -13,6 +13,7 @@ tables on any machine.
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
+| Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |
 
 `--json file` keeps every match with its armies, people and gold for a closer look.
 

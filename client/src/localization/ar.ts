@@ -107,7 +107,7 @@ export const ar: Record<MessageKey, Message> = {
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",
   "reject.limit": "لديك أقصى عدد مسموح به.", "reject.fertile": "يحتاج إلى تربة خصبة.", "reject.shore": "يحتاج إلى شاطئ.", "reject.resource": "لا شيء يُجمع في الجوار.", "reject.population": "لا أحد من الأهالي متاح للتجنيد.", "reject.equipment": "مخزن السلاح ينقصه العتاد.", "reject.queue": "قائمة التدريب ممتلئة.",
-  "reject.notAvailable": "غير متاح هنا.", "reject.underAttack": "لا يمكن ذلك أثناء الهجوم.", "reject.notConnected": "غير متصل.", "reject.defeated": "سقطت مملكتك.", "reject.building": "ينقصك مبنى لذلك.", "reject.done": "تمّ من قبل.",
+  "reject.notAvailable": "غير متاح هنا.", "reject.underAttack": "لا يمكن ذلك أثناء الهجوم.", "reject.notConnected": "غير متصل.", "reject.defeated": "سقطت مملكتك.", "reject.building": "ينقصك مبنى لذلك.", "reject.done": "تمّ من قبل.", "reject.yard": "خارج ساحة القلعة.",
 
   "hint.title": "الخطوات الأولى", "hint.hide": "إخفاء الإرشادات", "hint.next": "تخطَّ", "hint.finish": "إنهاء",
   "hint.camera": "ألقِ نظرة حولك. حرّك الكاميرا بالمفاتيح W وA وS وD، أو بلمس حافة الشاشة بالمؤشر، أو بإصبعين. استخدم العجلة للتقريب.",

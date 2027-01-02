@@ -160,7 +160,7 @@ priv fn World.recall(w: World, slot: i32, allies: i32) -> i32 {
 
 priv fn World.work_share(w: World, slot: i32) -> i32 {
     let b = w.buildings[ix(slot)]
-    if b.role() is .Oil { return share(b.input, 20) }
+    if b.role() is .Oil { return share(b.input, OIL_HOT) }
     let whole = BUILDING[ix(b.kind)].work_ticks
     if whole == 0 || b.present == 0 { 0 } else { share(whole - b.timer, whole) }
 }

@@ -107,7 +107,7 @@ export const en = {
 
   "reject.ok": "Ready to build", "reject.unknown": "That isn't possible.", "reject.notYours": "That isn't yours.", "reject.noTarget": "There is nothing there.", "reject.offMap": "Outside the map.", "reject.terrain": "Can't build on this ground.", "reject.occupied": "Something is in the way.", "reject.tooExpensive": "Not enough goods.",
   "reject.limit": "You already have as many as allowed.", "reject.fertile": "Needs fertile soil.", "reject.shore": "Needs a shore.", "reject.resource": "Nothing to gather nearby.", "reject.population": "No villager is free to enlist.", "reject.equipment": "The armory lacks equipment.", "reject.queue": "The training queue is full.",
-  "reject.notAvailable": "Not available here.", "reject.underAttack": "Not while under attack.", "reject.notConnected": "Not connected.", "reject.defeated": "Your realm has fallen.", "reject.building": "A building is missing for that.", "reject.done": "Already done.",
+  "reject.notAvailable": "Not available here.", "reject.underAttack": "Not while under attack.", "reject.notConnected": "Not connected.", "reject.defeated": "Your realm has fallen.", "reject.building": "A building is missing for that.", "reject.done": "Already done.", "reject.yard": "Outside the castle's yard.",
 
   "hint.title": "First steps", "hint.hide": "Hide hints", "hint.next": "Skip", "hint.finish": "Finish",
   "hint.camera": "Look around. Move the camera with W, A, S and D, by touching the screen edge with the pointer, or with two fingers. Use the wheel to zoom.",
