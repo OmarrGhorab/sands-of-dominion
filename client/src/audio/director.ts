@@ -1,15 +1,17 @@
 import type { CameraRig } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
-import { Anim, EventKind, Terrain, UNITS_PER_TILE } from "../generated/interface";
+import { Anim, EventKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
-import type { AudioEngine } from "./engine";
+import type { AudioEngine, Sound } from "./engine";
+import { directSpeech } from "./heralds";
 import type { Mood } from "./music";
-import type { Sound } from "./synth";
 
 const EVENT_SOUNDS: Partial<Record<number, Sound>> = {
   [EventKind.buildingPlaced]: "place", [EventKind.buildingCompleted]: "complete", [EventKind.buildingDestroyed]: "collapse", [EventKind.wallBreached]: "collapse",
-  [EventKind.fireStarted]: "ignite", [EventKind.impact]: "boulder",
+  [EventKind.fireStarted]: "ignite", [EventKind.impact]: "boulder", [EventKind.unitDied]: "cry",
 };
+/** What work sounds like, by what stands nearby. Everybody else hammers. */
+const TOOLS: Partial<Record<string, Sound>> = { lumber_camp: "chop", stone_quarry: "pick", iron_mine: "pick" };
 const CALM_AFTER = 18_000;
 const HEARING = 22;
 
@@ -27,6 +29,8 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
   const onEvents = (events: readonly GameEvent[]): void => {
     for (const event of events) {
       const sound = EVENT_SOUNDS[event.kind];
+      // Engines of war end without a cry. In this event the lowest byte of `a` is the kind.
+      if (event.kind === EventKind.unitDied && UNITS[event.a & 255]?.class === "siege") continue;
       if (sound) audio.playAt(sound, event.x / UNITS_PER_TILE, event.y / UNITS_PER_TILE);
       if ((event.kind === EventKind.underAttack || event.kind === EventKind.wallBreached) && event.player === model.viewer) lastFight = performance.now();
     }
@@ -37,8 +41,11 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
     const { x, y } = audio.listener;
     const near = (px: number, py: number): boolean => Math.abs(px - x) < HEARING && Math.abs(py - y) < HEARING;
 
+    const tools = model.buildings((kind) => TOOLS[BUILDINGS[kind]!.key] !== undefined).map(({ kind, x, y }) => ({ x, y, sound: TOOLS[BUILDINGS[kind]!.key]! }));
     let fighting = 0;
     let enemies = 0;
+    let marching = 0;
+    let marched = false;
     for (const unit of model.units(() => true)) {
       const ux = unit.x / UNITS_PER_TILE;
       const uy = unit.y / UNITS_PER_TILE;
@@ -50,9 +57,14 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
         if (Math.random() < 0.05) audio.playAt(Math.random() < 0.7 ? "swordClash" : "shieldHit", ux, uy);
       } else if (unit.anim === Anim.shoot) {
         fighting++;
-        if (Math.random() < 0.08) audio.playAt(def.class === "siege" ? "catapult" : "arrow", ux, uy);
-      } else if (unit.anim === Anim.walk && def.class === "cavalry" && Math.random() < 0.02) audio.playAt("hooves", ux, uy);
-      else if ((unit.anim === Anim.work || unit.anim === Anim.repair) && Math.random() < 0.015) audio.playAt("chop", ux, uy);
+        if (Math.random() < 0.08) audio.playAt(def.class === "siege" ? "catapult" : Math.random() < 0.7 ? "arrow" : "arrowHit", ux, uy);
+      } else if (unit.anim === Anim.walk) {
+        if (def.class === "cavalry") { if (Math.random() < 0.02) audio.playAt(Math.random() < 0.9 ? "hooves" : "neigh", ux, uy); }
+        else if (def.key === "caravan") { if (Math.random() < 0.02) audio.playAt("camel", ux, uy); }
+        else if (def.class !== "civilian") marching++;
+        if (marching > 7 && !marched) { marched = true; if (Math.random() < 0.3) audio.playAt("march", ux, uy); }
+      } else if (unit.anim === Anim.work && Math.random() < 0.015) audio.playAt(tools.find((place) => Math.hypot(place.x - ux, place.y - uy) < 9)?.sound ?? "hammer", ux, uy);
+      else if (unit.anim === Anim.repair && Math.random() < 0.015) audio.playAt("hammer", ux, uy);
     }
     if (fighting > 2) lastFight = performance.now();
 
@@ -82,9 +94,12 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
       }
     }
     const closeness = Math.min(1, camera.zoom);
+    const weather = WEATHER[model.weather];
     audio.setBed("wind", 0.55 - closeness * 0.25);
+    audio.setBed("rain", weather === "rain" ? 0.6 : 0);
+    audio.setBed("sandstorm", weather === "sandstorm" ? 0.7 : 0);
     audio.setBed("water", sampled ? Math.min(0.8, (water / sampled) * 1.8) * closeness : 0);
-    audio.setBed("birds", sampled && !fighting ? Math.min(0.7, 0.15 + (green / sampled) * 1.2) * closeness : 0);
+    audio.setBed("birds", sampled && !fighting && weather !== "rain" && weather !== "sandstorm" ? Math.min(0.7, 0.15 + (green / sampled) * 1.2) * closeness : 0);
     audio.setBed("market", market * 0.7 * closeness);
     audio.setBed("battle", Math.min(0.8, fighting / 40));
     audio.setBed("fire", fire * 0.8);
@@ -92,10 +107,12 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
   };
 
   const stopEvents = model.onEvents(onEvents);
+  const stopSpeech = directSpeech(audio.speaker, model);
   const timer = window.setInterval(listen, 250);
   return () => {
     over = true;
     stopEvents();
+    stopSpeech();
     clearInterval(timer);
     audio.silenceBeds();
   };

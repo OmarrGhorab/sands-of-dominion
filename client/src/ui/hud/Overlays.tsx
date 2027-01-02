@@ -1,13 +1,15 @@
 import { useSignal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BUILDINGS } from "../../generated/data";
+import { rulerOf } from "../../audio/speech";
+import { BUILDINGS, PERSONALITIES } from "../../generated/data";
 import { Controller, Reject } from "../../generated/interface";
 import type { PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, Panel, ScrollArea, Segmented, TextField, Toast } from "../components";
+import { SPEECH, SPOKEN, type SpeechId } from "../../localization/speech";
+import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, Panel, Portrait, ScrollArea, Segmented, TextField, Toast } from "../components";
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
@@ -66,21 +68,37 @@ export function DragBox(): JSX.Element | null {
 
 export function Hints(): JSX.Element | null {
   const hud = useHud();
-  const { tutorial, settings, model, renderer, localization: text } = hud;
-  const [step, setStep] = useState(0);
-  const start = useRef({ x: renderer.camera.x, y: renderer.camera.y });
+  const { tutorial, settings, model, renderer, hintStep, localization: text } = hud;
+  const home = (hud.home ??= { x: renderer.camera.x, y: renderer.camera.y });
+  const step = hintStep.value;
+  const next = (): void => { hintStep.value = step + 1; };
   const frame = model.frame.value;
   const on = (tutorial ?? false) && settings.signal.value.hints && !model.spectating;
-  useEffect(() => { if (on && HINTS[step]?.done(hud, start.current)) { hud.audio.play("complete"); setStep(step + 1); } }, [frame, on, step]);
+  useEffect(() => { if (on && HINTS[step]?.done(hud, home)) { hud.audio.play("complete"); next(); } }, [frame, on, step]);
   const hint = HINTS[step];
   if (!on || !hint) return null;
   return (
     <Panel class="sod-hint" label={text.t("hint.title")}>
       <header><Icon name="tutorial" /><strong>{text.t("hint.title")}</strong><small class="sod-number">{text.t("resource.of", { have: step + 1, limit: HINTS.length })}</small></header>
       <p role="status">{text.t(hint.key)}</p>
-      <footer><Button size="small" variant="quiet" onClick={() => settings.update({ hints: false })}>{text.t("hint.hide")}</Button><Button size="small" onClick={() => setStep(step + 1)}>{text.t(step === HINTS.length - 1 ? "hint.finish" : "hint.next")}</Button></footer>
+      <footer><Button size="small" variant="quiet" onClick={() => settings.update({ hints: false })}>{text.t("hint.hide")}</Button><Button size="small" onClick={next}>{text.t(step === HINTS.length - 1 ? "hint.finish" : "hint.next")}</Button></footer>
     </Panel>
   );
+}
+
+/**
+ * What a ruler or a soldier says. Rulers are always shown, because their face tells who speaks. Soldiers only where the
+ * voices are not in the player's language, or captions are on. What the narrator tells already stands on the screen.
+ */
+export function Speech(): JSX.Element | null {
+  const { audio, settings, localization: text } = useHud();
+  const id = audio.speaker.saying.value;
+  if (!id || !(id in SPEECH) || id.startsWith("narrator.")) return null;
+  const line = SPEECH[id as SpeechId][text.language.value];
+  const ruler = rulerOf(id);
+  if (ruler) return <Panel class="sod-speaker"><Portrait ruler={ruler} /><div><strong>{text.lord(PERSONALITIES.indexOf(ruler))}</strong><p role="status">{line}</p></div></Panel>;
+  if (!settings.signal.value.subtitles && text.language.value === SPOKEN) return null;
+  return <div class="sod-subtitles"><p>{line}</p></div>;
 }
 
 export function Subtitles(): JSX.Element | null {
@@ -154,7 +172,11 @@ export function Results(): JSX.Element | null {
   const mine = result?.players.find(({ slot }) => slot === model.viewer) ?? settled?.result;
   const won = mine ? mine.outcome === "victory" : decided && me?.team === model.winner;
   const over = !!me && (decided || result !== undefined || (!me.alive && !model.spectating));
-  useEffect(() => { if (over && !model.spectating) audio.setMood(won ? "victory" : "defeat"); }, [over]);
+  useEffect(() => {
+    if (!over || model.spectating) return;
+    audio.setMood(won ? "victory" : "defeat");
+    audio.speaker.announce(won ? "narrator.victory" : "narrator.defeat");
+  }, [over]);
   const phase = decided || result ? "ended" : "fallen";
   if (!over || closed.value === phase) return null;
   const standings = model.standings();

@@ -1,6 +1,6 @@
 # 0034: Sound and music are synthesized
 
-**Status:** accepted, 2027-01-01
+**Status:** replaced by [0070](0070-voices-and-recorded-sound.md), except for the signals of the interface
 
 We may only ship audio we made or licensed, and have no recordings.
 

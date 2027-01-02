@@ -1,0 +1,35 @@
+{
+  "$comment": "What each sound of the world is made from. `takes` are cut from one recording with pauses between the hits; a `bed` is one long recording that loops. Peaks are set to `peak`, beds to `level` in dB.",
+  "hits": {
+    "swordClash": { "prompt": "Single steel sword clashes one after another with pauses between them, sharp metallic clang with a short ring, close, dry, medieval duel, no music, no voices", "seconds": 10, "takes": 7, "longest": 0.9 },
+    "shieldHit": { "prompt": "A sword striking a wooden shield, single heavy dull wooden thuds one after another with pauses, close, dry, no music", "seconds": 10, "takes": 5, "longest": 0.6 },
+    "arrow": { "prompt": "Longbow shots one after another with pauses, the bowstring twangs and the arrow whooshes away, close, dry, no music", "seconds": 10, "takes": 6, "longest": 0.8 },
+    "arrowHit": { "prompt": "Arrows hitting wood one after another with pauses, short dry thunk, close, no music", "seconds": 10, "takes": 5, "longest": 0.5 },
+    "cry": { "prompt": "Different men grunting and crying out in pain as they are struck down in battle, one at a time with pauses, short, no music, no words", "seconds": 10, "takes": 6, "longest": 1.3 },
+    "hammer": { "prompt": "A blacksmith striking hot iron on an anvil with a hammer, single ringing blows with pauses, close, no music", "seconds": 10, "takes": 5, "longest": 0.8 },
+    "chop": { "prompt": "An axe chopping into a tree trunk, single solid wood chops with pauses, outdoors, no music", "seconds": 10, "takes": 5, "longest": 0.6 },
+    "pick": { "prompt": "A pickaxe striking stone in a quarry, single hits with small falling stone chips, pauses between them, no music", "seconds": 10, "takes": 5, "longest": 0.7 },
+    "catapult": { "prompt": "A wooden catapult firing, creaking ropes, then the heavy throwing arm slams against the beam with a loud wooden thump, medieval siege engine, no music", "seconds": 10, "takes": 3, "longest": 2.4 },
+    "boulder": { "prompt": "A huge boulder crashes into a stone castle wall, massive deep impact, rubble and stones falling, no music", "seconds": 10, "takes": 3, "longest": 2.6 },
+    "collapse": { "prompt": "A stone tower collapses, deep rumble, heavy blocks and rubble crashing down, dust settling, no music", "seconds": 10, "takes": 2, "longest": 4.5 },
+    "ignite": { "prompt": "Fire flares up with a sudden whoosh and begins to crackle, no music", "seconds": 8, "takes": 2, "longest": 2.0 },
+    "hooves": { "prompt": "A single horse galloping past on dry sand, clear hoofbeats, no music", "seconds": 10, "takes": 4, "longest": 1.8, "cut": true },
+    "march": { "prompt": "A column of armored soldiers marching in step on sand and gravel, boots and clinking armor, no music, no voices", "seconds": 10, "takes": 3, "longest": 2.6, "cut": true },
+    "neigh": { "prompt": "A horse neighs loudly, then pauses, then neighs again, outdoors, no music", "seconds": 10, "takes": 3, "longest": 2.0 },
+    "camel": { "prompt": "A camel groaning and grunting, pauses between, outdoors, no music", "seconds": 10, "takes": 2, "longest": 1.8 },
+    "gate": { "prompt": "A heavy wooden castle gate with iron chains is raised, chains rattling, wood creaking, ends with a heavy thud, no music", "seconds": 8, "takes": 1, "longest": 3.5 },
+    "bell": { "prompt": "A large bronze alarm bell struck three times quickly, loud, in a castle tower, long ring, no music", "seconds": 8, "takes": 1, "longest": 3.5 },
+    "horn": { "prompt": "A deep medieval war horn blown once, long and ominous, echoing over a desert valley, pause, then blown again, no other instruments", "seconds": 10, "takes": 2, "longest": 3.5 },
+    "cheer": { "prompt": "A medieval army of soldiers cheering and shouting in victory, raising weapons, outdoors, no music", "seconds": 8, "takes": 1, "longest": 5.0, "cut": true }
+  },
+  "beds": {
+    "battle": { "prompt": "Medieval battle heard from a hill, hundreds of soldiers shouting and fighting, swords and shields clashing, continuous, no music", "seconds": 20, "level": -24 },
+    "wind": { "prompt": "Soft desert wind blowing over dunes, gentle steady gusts, calm, empty, no birds, no music", "seconds": 20, "level": -32 },
+    "sandstorm": { "prompt": "Strong desert sandstorm, howling wind and blowing sand, continuous, no music", "seconds": 20, "level": -26 },
+    "rain": { "prompt": "Steady rain falling on dry ground and roofs, continuous, no thunder, no music", "seconds": 20, "level": -28 },
+    "water": { "prompt": "A calm river flowing over stones, gentle continuous water, no birds, no music", "seconds": 20, "level": -28 },
+    "market": { "prompt": "A busy old oriental bazaar, crowd of people murmuring and bargaining, footsteps, pots clinking, continuous, no music", "seconds": 20, "level": -28 },
+    "birds": { "prompt": "A few birds singing in an oasis with palm trees, quiet morning, sparse calls, no music", "seconds": 20, "level": -32 },
+    "fire": { "prompt": "A large fire burning, steady crackling and low roar of flames, close, continuous, no music", "seconds": 20, "level": -26 }
+  }
+}

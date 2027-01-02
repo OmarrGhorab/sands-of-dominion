@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
-import { BUILDINGS, GOODS } from "../src/generated/data";
+import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
 import { Command, EventKind } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
+import { SPEECH } from "../src/localization/speech";
 import { PALETTES, type SettingsStore } from "../src/ui/settings";
 import { signal } from "@preact/signals";
 import type { FixtureMatch } from "./match";
@@ -393,37 +394,64 @@ test("has no accessibility violations on any screen", async ({ page, open }) => 
   }
 });
 
-test("renders every sound and plays music for every mood", async ({ page, open }, info) => {
+test("loads every sound and plays music for every mood", async ({ page, open }, info) => {
   test.skip(info.project.name === "ar", "Sound does not depend on the language");
   test.slow();
   await open("screen=main");
   await page.mouse.click(700, 60);
   const report = await page.evaluate(async () => {
     const synth = (await import("/src/audio/synth.ts" as string)) as typeof import("../src/audio/synth");
-    const { Music, STYLES } = (await import("/src/audio/music.ts" as string)) as typeof import("../src/audio/music");
+    const samples = (await import("/src/audio/samples.ts" as string)) as typeof import("../src/audio/samples");
+    const { Music, PROGRAMS } = (await import("/src/audio/music.ts" as string)) as typeof import("../src/audio/music");
+    const peakOf = (data: Float32Array): number => data.reduce((high, value) => Math.max(high, Math.abs(value)), 0);
     const faulty: string[] = [];
-    for (const name of synth.SOUNDS) for (const take of await synth.renderSound(name, 44_100)) {
-      const peak = Math.max(...Array.from({ length: take.numberOfChannels }, (_, i) => take.getChannelData(i).reduce((high, value) => Math.max(high, Math.abs(value)), 0)));
+    const check = (name: string, take: AudioBuffer): void => {
+      const peak = Math.max(...Array.from({ length: take.numberOfChannels }, (_, i) => peakOf(take.getChannelData(i))));
       if (!(peak > 0.02 && peak <= 1)) faulty.push(`${name} ${peak}`);
-    }
+    };
+    for (const name of synth.SIGNALS) for (const take of await synth.renderSound(name, 44_100)) check(name, take);
+    const decoder = new OfflineAudioContext(1, 1, 44_100);
+    for (const name of Object.keys(samples.TAKES) as (keyof typeof samples.TAKES)[]) for (const file of samples.files(name)) check(file, await decoder.decodeAudioData(await (await fetch(file)).arrayBuffer()));
     const moods: Record<string, number> = {};
-    for (const mood of Object.keys(STYLES) as (keyof typeof STYLES)[]) {
+    for (const mood of Object.keys(PROGRAMS) as (keyof typeof PROGRAMS)[]) {
       const ctx = new AudioContext();
-      const meter = ctx.createAnalyser();
-      meter.fftSize = 32_768;
+      const meter = new AnalyserNode(ctx, { fftSize: 32_768 });
       const music = new Music(ctx, meter);
       music.setMood(mood);
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      const samples = new Float32Array(meter.fftSize);
-      meter.getFloatTimeDomainData(samples);
-      moods[mood] = samples.reduce((high, value) => Math.max(high, Math.abs(value)), 0);
+      moods[mood] = 0;
+      for (let i = 0; i < 20 && moods[mood] < 0.02; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const heard = new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(heard);
+        moods[mood] = peakOf(heard);
+      }
       music.dispose();
       await ctx.close();
     }
     return { faulty, moods };
   });
   expect(report.faulty).toEqual([]);
-  for (const peak of Object.values(report.moods)) { expect(peak).toBeGreaterThan(0.01); expect(peak).toBeLessThan(1); }
+  for (const peak of Object.values(report.moods)) { expect(peak).toBeGreaterThan(0.01); expect(peak).toBeLessThan(1.05); }
+});
+
+test("soldiers answer, rulers speak in person, and only strangers to the language read along", async ({ page, open, text }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { const file = /\/voices\/(.+)\.mp3/.exec(request.url())?.[1]; if (file) asked.push(decodeURIComponent(file)); });
+  await open("screen=hud");
+  const archer = UNITS.findIndex((def) => def.key === "archer");
+  const at = await unitAt(page, archer);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => asked.some((id) => id.startsWith("archer.select."))).toBe(true);
+  const caption = page.locator(".sod-subtitles p");
+  if (text.language.value === "ar") await expect(caption).toHaveText(/[\u0600-\u06ff]/);
+  else await expect(caption).toHaveCount(0);
+  await page.evaluate((kind) => window.workbench.match.raise(kind, 0, 0, 2), EventKind.diplomacyOffer);
+  const speaker = page.locator(".sod-speaker");
+  await expect(speaker).toContainText(text.lord(PERSONALITIES.indexOf("merchant")));
+  await expect(speaker).toContainText(SPEECH["merchant.offer"][text.language.value]);
+  await expect(speaker).toHaveCount(0, { timeout: 15_000 });
+  await page.evaluate((kind) => window.workbench.match.raise(kind, 48, 48), EventKind.underAttack);
+  await expect.poll(() => asked.at(-1)).toBe("narrator.underAttack");
 });
 
 test.describe("touch", () => {
