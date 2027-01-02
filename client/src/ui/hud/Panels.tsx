@@ -7,12 +7,13 @@ import { chordLabel } from "../../input/bindings";
 import { FULL, isNomad, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, CostList, Emblem, Icon, IconButton, missing, Portrait, ProgressBar, ScrollArea, Segmented, Tabs, Tooltip, UnitArt } from "../components";
+import { Button, CostLine, CostList, Emblem, Feeling, Icon, IconButton, missing, Portrait, ProgressBar, ScrollArea, Segmented, Tabs, Tooltip, UnitArt } from "../components";
 import { technologyIcon, type IconName } from "../icons";
 import { Build } from "./BuildMenu";
 import { Recruits } from "./BuildingPanel";
 import { Goods, People, Trade } from "./Economy";
 import { Reserved } from "./Offices";
+import { PleaAnswer } from "./Plea";
 import { Row, Speed, Stores, Watching } from "./Stores";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
 
@@ -51,7 +52,7 @@ function Army({ me }: { me: PlayerInfo }): JSX.Element {
 const RELATIONS: readonly { key: MessageKey; icon: IconName; tone: string }[] = [
   { key: "relation.war", icon: "army", tone: "is-bad" }, { key: "relation.ceasefire", icon: "hourglass", tone: "is-warning" }, { key: "relation.peace", icon: "diplomacy", tone: "" }, { key: "relation.allied", icon: "alliance", tone: "is-good" },
 ];
-const OFFER_KEYS: Partial<Record<number, MessageKey>> = { [Diplomacy.offerCeasefire]: "offer.ceasefire", [Diplomacy.offerPeace]: "offer.peace", [Diplomacy.offerAlliance]: "offer.alliance" };
+const OFFER_KEYS: Partial<Record<number, MessageKey>> = { [Diplomacy.offerCeasefire]: "offer.ceasefire", [Diplomacy.offerPeace]: "offer.peace", [Diplomacy.offerAlliance]: "offer.alliance", [Diplomacy.begMercy]: "offer.mercy" };
 const GIFTS = [50, 100, 250] as const;
 
 function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: PlayerInfo; gift: number; place?: number }): JSX.Element {
@@ -67,11 +68,14 @@ function Neighbour({ player, me, gift, place }: { player: PlayerInfo; me: Player
       <div class="sod-neighbour-name">
         <h3>{place !== undefined && <b class="sod-number">{text.number(place)}. </b>}{nameOf(player)}</h3><p class="sod-second">{titleOf(player) ?? text.t("diplomacy.human")}</p>
         {(place === undefined || !player.alive) && <p class={`sod-relation ${player.alive ? relation.tone : ""}`}><Icon name={player.alive ? relation.icon : "casualties"} />{text.t(!player.alive ? "diplomacy.defeated" : ally ? "diplomacy.team" : relation.key)}</p>}
+        {place === undefined && !ally && player.memory !== 0 && <Feeling word={player.memory} />}
       </div>
       {!isNomad(player) && <div class="sod-neighbour-figures">{place !== undefined && <div class="sod-stat"><b class="sod-number">{text.number(player.conquests)}</b><span>{text.t("standing.conquests")}</span></div>}<div class="sod-stat"><b class="sod-number">{text.number(player.score)}</b><span>{text.t("diplomacy.score")}</span></div></div>}
       {player.alive && !ally && !isNomad(player) && !model.spectating && place === undefined && (
         <div class="sod-neighbour-actions">
-          {offer && <div class="sod-offer"><span>{text.t(offer)}</span><Button size="small" variant="primary" onClick={say(Diplomacy.accept)}>{text.t("diplomacy.accept")}</Button><Button size="small" onClick={say(Diplomacy.reject)}>{text.t("diplomacy.reject")}</Button></div>}
+          {offer && player.offer === Diplomacy.begMercy && <div class="sod-offer is-plea"><strong>{text.t(offer)}</strong><PleaAnswer player={player} /></div>}
+          {offer && player.offer !== Diplomacy.begMercy && <div class="sod-offer"><span>{text.t(offer)}</span><Button size="small" variant="primary" onClick={say(Diplomacy.accept)}>{text.t("diplomacy.accept")}</Button><Button size="small" onClick={say(Diplomacy.reject)}>{text.t("diplomacy.reject")}</Button></div>}
+          {player.mayBeg && <Button size="small" hint={text.t("diplomacy.beg.info")} onClick={say(Diplomacy.begMercy)}>{text.t("diplomacy.beg")}</Button>}
           {player.relation === Relation.war && <Button size="small" onClick={say(Diplomacy.offerCeasefire)}>{text.t("diplomacy.ceasefire")}</Button>}
           {player.relation !== Relation.peace && player.relation !== Relation.allied && <Button size="small" onClick={say(Diplomacy.offerPeace)}>{text.t("diplomacy.peace")}</Button>}
           {player.relation !== Relation.allied && <Button size="small" onClick={say(Diplomacy.offerAlliance)}>{text.t("diplomacy.alliance")}</Button>}

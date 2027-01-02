@@ -2,13 +2,14 @@ import { signal } from "@preact/signals";
 import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
-import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, TICKS_PER_SECOND, UnitRecord, ViewHeaderRecord } from "../generated/interface";
 import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
 import { sharedBy } from "../game/offices";
 import type { MatchInfo } from "../network/online/messages";
 import { Online } from "../network/online/online";
+import { remember, type Memories } from "../rivals/memory";
 import { createWorldRenderer, type World } from "../renderer";
 import { SaveStore, type SaveEntry } from "../saves/store";
 import { keepGame } from "../offline";
@@ -23,6 +24,7 @@ const SEAT = 0;
 /** The viewer who sees every realm. */
 const OBSERVER = 255;
 const TILE = 1024;
+const NO_TEAM = 255;
 
 /** What a match is about, apart from the world itself: enough to restart it, save it and name it. */
 interface Plan {
@@ -35,6 +37,8 @@ interface Plan {
   feats?: readonly string[];
   /** A map from the editor. */
   rules?: MapRules;
+  /** The same match from the beginning, for rulers who have learned something since. */
+  again?: () => Plan;
 }
 
 /** The demonstration: a finished castle by the river, an army at its gate, and a quiet rival to practise on. */
@@ -71,7 +75,7 @@ export class App {
     this.#change();
     this.#leave = createMenu(this.#interface, {
       ...this.#services, saves: this.#saves, version: __VERSION__, missions: this.#missions,
-      onStart: (setup, tutorial) => void this.play(skirmish(setup, tutorial)),
+      onStart: (setup, tutorial) => void this.play(skirmish(setup, tutorial, () => this.#services.settings.value.rivals)),
       onShowcase: () => void this.play(SHOWCASE),
       onMission: (id) => { const mission = this.#missions.find((one) => one.id === id); if (mission) void this.play(campaign(mission)); },
       onLoad: (id) => void this.load(id), online: this.#online, onReplay: (recording) => void this.replay(recording),
@@ -86,7 +90,7 @@ export class App {
       const save = await this.#saves.load(id);
       const { map, seed, rules, editable, mission: played, feats } = await this.#saves.entry(id);
       const mission = this.#missions.find((one) => one.id === played);
-      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) });
+      await this.play({ start: { save, ...(editable ? { setup: begin(rules ?? NO_RULES, this.#services.settings.value.rivals) } : {}) }, map, seed, ...(mission ? { mission } : {}), ...(feats ? { feats } : {}), ...(rules ? { rules } : {}) });
     } catch (error) {
       await this.#failed(error instanceof Error ? error.message : String(error));
     }
@@ -124,10 +128,32 @@ export class App {
       },
       onQuit: () => this.menu(),
       // A continued save can't go back to its beginning, only to the save.
-      onRestart: () => void this.play(plan),
+      onRestart: () => void this.play(plan.again?.() ?? plan),
       onReplay: () => void match.record().then((recording) => this.replay(recording)),
     });
     this.#ownTime(match, plan);
+    this.#learn(match);
+  }
+
+  /** The rulers keep what they feel when the match is decided, and again when the player leaves it or closes the page. */
+  #learn(match: LocalMatch): void {
+    const { settings } = this.#services;
+    let newest: View | undefined;
+    let over = false;
+    const keep = (): void => {
+      if (!newest) return;
+      const rivals = remember(settings.value.rivals, playersOf(newest), newest.tick / TICKS_PER_SECOND);
+      if (rivals !== settings.value.rivals) settings.update({ rivals });
+    };
+    const stop = match.onView((view) => {
+      newest = view;
+      if (over || !isOver(view)) return;
+      over = true;
+      keep();
+    });
+    addEventListener("pagehide", keep);
+    const leave = this.#leave;
+    this.#leave = () => { removeEventListener("pagehide", keep); stop(); keep(); leave(); };
   }
 
   async #finished(what: readonly string[], ticks: number): Promise<void> {
@@ -276,7 +302,9 @@ export class App {
   }
 }
 
-const skirmish = (setup: SkirmishSetup, tutorial: boolean): Plan => ({ start: { config: configWords(setup) }, map: setup.map, seed: setup.seed, tutorial, feats: featsOf(setup) });
+const skirmish = (setup: SkirmishSetup, tutorial: boolean, rivals: () => Memories): Plan => ({
+  start: { config: configWords(setup, 0, rivals()) }, map: setup.map, seed: setup.seed, tutorial, feats: featsOf(setup), again: () => skirmish(setup, tutorial, rivals),
+});
 const campaign = (mission: Mission): Plan => ({ start: mission.start, map: mission.map, seed: mission.id, mission });
 
 /** Settings are lost, but the game still runs, where the browser forbids storage. */
@@ -293,6 +321,16 @@ function lookHome(world: World, view: View): void {
   for (const at of records(view.units)) if (UnitRecord.owner(words, at) === home) { x = UnitRecord.x(words, at); y = UnitRecord.y(words, at); break; }
   for (const at of records(view.buildings)) if (BuildingRecord.owner(words, at) === home && BuildingRecord.kind(words, at) === keep) { x = (BuildingRecord.x(words, at) + 3) * TILE; y = (BuildingRecord.y(words, at) + 4) * TILE; }
   world.camera.moveTo(x, y, true);
+}
+
+const playersOf = (view: View): { controller: number; personality: number; memory: number }[] =>
+  [...records(view.players)].map((at) => ({ controller: PlayerRecord.controller(view.words, at), personality: PlayerRecord.personality(view.words, at), memory: PlayerRecord.memory(view.words, at) }));
+
+/** Whether the match is decided, or the player is out of it. */
+function isOver(view: View): boolean {
+  if (ViewHeaderRecord.winnerTeam(view.words, 0) !== NO_TEAM) return true;
+  for (const at of records(view.players)) if (PlayerRecord.id(view.words, at) === view.viewer) return !PlayerRecord.alive(view.words, at);
+  return false;
 }
 
 /** Has the side of whoever looks at this view won? */

@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS, GOODS, PERSONALITIES, UNITS, WEATHER_EFFECTS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way, WEATHER } from "../src/generated/interface";
+import { Command, Deed, Diplomacy, EventKind, NEUTRAL, Saying, Way, WEATHER } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
 import { PALETTES, type SettingsStore } from "../src/ui/settings";
 import { signal } from "@preact/signals";
-import type { FixtureMatch } from "./match";
+import { defaultSetup } from "../src/ui/screens/skirmish";
+import { memoryWord, type FixtureMatch } from "./match";
 import type { FixtureOnline } from "./online";
 import type { Stage } from "./stage";
 import type { SaveStore } from "../src/saves/store";
@@ -419,6 +420,66 @@ test("ranks ten realms and counts down to the reckoning", async ({ page, open, t
   await page.evaluate(() => window.workbench.match.fall(7));
   await expect(page.locator(".sod-results-lead")).toHaveText(text.t("results.place", { place: 7, count: 10 }));
   expect((await audit(page)).violations).toEqual([]);
+});
+
+test("a beaten ruler begs for mercy, and the player decides", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const plead = (ruler: number, seconds: number): Promise<void> => page.evaluate(([who, left]) => window.workbench.match.plead(who!, 420, left!), [ruler, seconds]);
+  const plea = (lord: number) => page.getByRole("region", { name: text.t("plea.title", { name: text.lord(lord) }) });
+  const answer = async (): Promise<number[]> => (await sent(page)).at(-1)!.slice(0, 3);
+  await plead(2, 40);
+  await plead(1, 25);
+  // The one with the least time left comes first, and only one at a time.
+  await expect(plea(3)).toContainText(text.t("plea.terms", { gold: 420 }));
+  await expect(plea(3)).toContainText(text.t("plea.left", { time: text.duration(25) }));
+  await expect(page.locator(".sod-plea")).toHaveCount(1);
+  expect((await audit(page)).violations).toEqual([]);
+  await plea(3).getByRole("button", { name: text.t("plea.refuse") }).click();
+  expect(await answer()).toEqual([Command.diplomacy, 1, Diplomacy.reject]);
+  await plea(2).getByRole("button", { name: text.t("plea.spare") }).click();
+  expect(await answer()).toEqual([Command.diplomacy, 2, Diplomacy.accept]);
+  await expect(page.locator(".sod-plea")).toHaveCount(0);
+
+  await plead(1, 30);
+  await page.keyboard.press("F3");
+  const neighbour = page.locator(".sod-neighbour", { hasText: text.lord(3) });
+  await expect(neighbour).toContainText(text.t("feeling.hatred"));
+  await expect(neighbour).toContainText(text.t("deed.refused"));
+  await expect(neighbour).toContainText(text.t("rivals.count", { falls: 2, triumphs: 1 }));
+  expect((await audit(page)).violations).toEqual([]);
+  await neighbour.getByRole("button", { name: text.t("plea.spare") }).click();
+  expect(await answer()).toEqual([Command.diplomacy, 1, Diplomacy.accept]);
+});
+
+test("rulers speak their mind, and the results tell what they will remember", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await page.evaluate(([kind, saying]) => window.workbench.match.raise(kind!, 0, 0, 1, saying), [EventKind.saying, Saying.greetCrushed]);
+  await expect(page.locator(".sod-speaker")).toContainText(SPEECH["scorpion.greetCrushed"][text.language.value]);
+  await page.evaluate(() => window.workbench.match.finish(0));
+  const after = page.locator(".sod-memories");
+  await expect(after.getByRole("listitem")).toHaveCount(3);
+  await expect(after).toContainText(text.t("feeling.hatred"));
+  await expect(after).toContainText(text.t("deed.helped"));
+});
+
+test("rivals are known before the match, and the past can be forgotten", async ({ page, open, text }) => {
+  await open("screen=skirmish");
+  const first = page.locator(".sod-opponent").first();
+  const shown = PERSONALITIES[defaultSetup().opponents[0]!.personality]!;
+  await expect(first.locator(".sod-feeling")).toHaveCount(0);
+  await page.evaluate(([who, word]) => window.workbench.services.settings.update({ rivals: { [who as string]: word as number } }), [shown, memoryWord(-70, Deed.crushed, 3, 1)]);
+  await expect(first).toContainText(text.t("deed.crushed"));
+  await expect(first).toContainText(text.t("rivals.count", { falls: 3, triumphs: 1 }));
+  expect((await audit(page)).violations).toEqual([]);
+  const remembers = page.getByRole("switch", { name: text.t("mechanic.grudges.title") });
+  await remembers.click();
+  await expect(first.locator(".sod-feeling")).toHaveCount(0);
+  await remembers.click();
+  await button(page, text.t("rivals.forget")).click();
+  await expect(page.getByRole("dialog")).toContainText(text.t("rivals.forget.info"));
+  await button(page, text.t("rivals.forget")).click();
+  await expect(first.locator(".sod-feeling")).toHaveCount(0);
+  expect(await page.evaluate(() => window.workbench.services.settings.value.rivals)).toEqual({});
 });
 
 test("opens a list above its window", async ({ page, open, text }) => {

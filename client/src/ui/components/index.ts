@@ -2,6 +2,7 @@ export { Cloth, Emblem, Medal, OrderArt, Portrait, UnitArt, usePlayerColor } fro
 export { Button, IconButton } from "./Button";
 export { CostLine, CostList, costOf, missing } from "./Cost";
 export { Dialog } from "./Dialog";
+export { Feeling } from "./Feeling";
 export { Icon } from "./Icon";
 export { KeyCap } from "./KeyCap";
 export { Loading } from "./Loading";

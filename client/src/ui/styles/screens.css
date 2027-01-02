@@ -43,8 +43,9 @@
 .sod-self .sod-field { inline-size: 5.5em; }
 .sod-opponents { display: grid; gap: 0.6em; }
 .sod-opponent { display: grid; grid-template: auto 1fr / auto minmax(0, 1fr) 7.6em 4.2em auto; align-items: end; gap: 0.4em 0.7em; padding: 0.6em; background: var(--sod-sunken); border: 1px solid var(--sod-line); border-radius: var(--sod-radius); }
-.sod-opponent-portrait { grid-row: 1 / 3; align-self: center; inline-size: 4em; block-size: 5.1em; border: 2px solid var(--sod-trim); overflow: hidden; }
+.sod-opponent-portrait { grid-row: 1 / 4; align-self: center; inline-size: 4em; block-size: 5.1em; border: 2px solid var(--sod-trim); overflow: hidden; }
 .sod-opponent-main { display: contents; }
+.sod-opponent-main .sod-feeling { grid-row: 3; }
 .sod-opponent-main p { grid-area: 2 / 2 / 3 / 6; align-self: start; font-size: 0.9375em; line-height: 1.3; }
 
 .sod-saves { display: grid; gap: var(--sod-s3); justify-items: start; }

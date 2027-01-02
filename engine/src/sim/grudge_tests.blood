@@ -1,0 +1,208 @@
+namespace sod.sim
+
+priv const FALCON: i32 = 0
+priv const ARCHITECT: i32 = 1
+priv const SCORPION: i32 = 3
+priv const REGENT: i32 = 4
+
+/// A person and some rulers, each on their own side, with what the rulers remember.
+priv fn court(seed: i32, rulers: [i32], memories: [i32]) -> World {
+    let n = rulers.len().to_i32() + 1
+    let config: Vec<i32> = [96, seed, 0, MAPKIND_DESERT, n, 100, 1, MODE_GRUDGES, CONTROLLER_HUMAN, 0, 0, 2]
+    for i in 0..rulers.len() { for word in [CONTROLLER_COMPUTER, i.to_i32() + 1, rulers[i], 2] { config.push(word) } }
+    config.push(0)
+    for m in memories { config.push(m) }
+    let .Some(w) = move World.create(config) else { assert false; return court(seed, rulers, memories) }
+    w
+}
+priv fn word(regard: i32, deed: i32, falls: i32, triumphs: i32) -> i32 { (regard + 101) | (deed << 8) | (falls << 16) | (triumphs << 24) }
+priv fn World.treat(mut w: World, p: i32, o: i32, action: i32) -> i32 {
+    let words: [i32; 6] = [COMMAND_DIPLOMACY, o, action, 0, 0, 0]
+    w.command(p, words)
+}
+/// How often a ruler has said something to the person.
+priv fn World.told(w: World, from: i32, saying: i32) -> i32 {
+    let n: i32 = 0
+    for e in w.cache.happenings { if e.kind == EVENTKIND_SAYING && e.player == 0 && e.a == from && e.b == saying { n += 1 } }
+    n
+}
+/// The person's army stands before the keep of `p` and has struck it.
+priv fn World.corner(mut w: World, p: i32) {
+    w.players[0].army = 60
+    w.players[ix(p)].army = 2
+    w.hurt_building(w.find_building(w.players[ix(p)].keep), 1, 0)
+}
+
+test "a ruler takes up where the last match ended, a little milder" {
+    let w = court(1, [FALCON, ARCHITECT], [word(-80, DEED_CRUSHED, 2, 1), 0])
+    assert w.regard(1, 0) == -60 && w.regard(2, 0) == 0
+    assert w.memory_of(1, 0) == word(-60, DEED_CRUSHED, 2, 1)
+    assert w.memory_of(0, 1) == 0
+    for _ in 0..6 * SECOND { w.step() }
+    assert w.told(1, SAYING_GREET_CRUSHED) == 1 && w.told(2, SAYING_GREET) == 0
+}
+
+test "a memory that no match has written is refused" {
+    let config: [i32; 18] = [96, 1, 0, MAPKIND_DESERT, 2, 100, 1, MODE_GRUDGES, CONTROLLER_HUMAN, 0, 0, 2, CONTROLLER_COMPUTER, 1, 0, 2, 0, 250]
+    assert World.create(config).is_none()
+    config[17] = 101 | (200 << 8)
+    assert World.create(config).is_none()
+    config[17] = 101
+    assert World.create(config).is_some()
+    assert World.create(config[0..16]).is_none()
+}
+
+test "a ruler whose keep is struck begs, and is grateful for his life" {
+    let w = court(2, [FALCON, REGENT], [0, 0])
+    w.parley(1)
+    assert w.offer[ix(MAX_PLAYERS)] == 0
+    w.corner(1)
+    w.parley(1)
+    assert w.offer[ix(MAX_PLAYERS)] == DIPLOMACY_BEG_MERCY && w.told(1, SAYING_BEG) == 1
+    let gold = w.stock(0, GOLD)
+    assert w.plea_of(1, 0).0 == w.stock(1, GOLD) / 2
+    assert w.treat(0, 1, DIPLOMACY_ACCEPT) == REJECT_OK
+    assert w.relation_of(0, 1) == RELATION_PEACE && w.players[1].alive && w.winner == 255
+    assert w.stock(0, GOLD) > gold && w.told(1, SAYING_THANKS) == 1
+    assert w.memory_of(1, 0) == word(GRUDGE_SPARED, DEED_SPARED, 0, 0)
+    // He pays a part of his gold every morning.
+    gold = w.stock(0, GOLD)
+    w.goods[ix(GOODS + GOLD)] = 500
+    w.tick = 2 * DAY - 1
+    for p in 1..3i32 { w.minds[ix(p)].think_at = std.i32.MAX }
+    for _ in 0..SECOND { w.step() }
+    assert w.stock(0, GOLD) >= gold + 40
+}
+
+test "no mercy is remembered, and nobody begs twice" {
+    let w = court(3, [SCORPION, REGENT], [0, 0])
+    w.corner(1)
+    w.parley(1)
+    assert w.treat(0, 1, DIPLOMACY_REJECT) == REJECT_OK
+    assert w.hostile(0, 1) && w.told(1, SAYING_CURSE) == 1
+    assert w.grudges.feelings[ix(MAX_PLAYERS)].deed == DEED_REFUSED && w.regard(1, 0) < -20
+    w.tick += 10 * DAY
+    w.corner(1)
+    w.parley(1)
+    assert w.offer[ix(MAX_PLAYERS)] == 0
+}
+
+test "silence is an answer" {
+    let w = court(4, [SCORPION, REGENT], [0, 0])
+    w.corner(1)
+    w.parley(1)
+    for _ in 0..(GRUDGE_PLEA_SECONDS + 2) * SECOND { w.step() }
+    assert w.offer[ix(MAX_PLAYERS)] == 0 && w.grudges.feelings[ix(MAX_PLAYERS)].deed == DEED_REFUSED
+}
+
+test "in a duel mercy ends the match" {
+    let w = court(5, [ARCHITECT], [word(0, DEED_NONE, 1, 0)])
+    w.corner(1)
+    w.parley(1)
+    assert w.offer[ix(MAX_PLAYERS)] == DIPLOMACY_BEG_MERCY
+    assert w.treat(0, 1, DIPLOMACY_ACCEPT) == REJECT_OK
+    assert w.winner == 0 && w.players[0].conquests == 1
+    assert w.memory_of(1, 0) == word(GRUDGE_SPARED, DEED_SPARED, 2, 0)
+    // A person in the same place would have to give up instead.
+    let other = court(5, [ARCHITECT], [0])
+    other.hurt_building(other.find_building(other.players[0].keep), 1, 1)
+    assert other.treat(0, 1, DIPLOMACY_BEG_MERCY) == REJECT_NOT_AVAILABLE
+}
+
+test "a person may beg too, if there is somebody left to play against" {
+    let w = court(6, [ARCHITECT, FALCON], [0, word(-100, DEED_BETRAYED, 0, 0)])
+    assert w.treat(0, 1, DIPLOMACY_BEG_MERCY) == REJECT_NOT_AVAILABLE
+    for p in 1..3i32 { w.hurt_building(w.find_building(w.players[0].keep), 1, p); assert w.treat(0, p, DIPLOMACY_BEG_MERCY) == REJECT_OK; w.parley(p) }
+    assert w.relation_of(0, 1) == RELATION_PEACE && w.told(1, SAYING_MERCY) == 1
+    assert w.hostile(0, 2) && w.told(2, SAYING_SCORN) == 1
+}
+
+test "whoever breaks a treaty is remembered, by the others too" {
+    let w = court(7, [FALCON, REGENT], [0, 0])
+    w.set_relation(0, 1, RELATION_PEACE)
+    assert w.treat(0, 1, DIPLOMACY_DECLARE_WAR) == REJECT_OK
+    assert w.grudges.feelings[ix(MAX_PLAYERS)].deed == DEED_BETRAYED && w.regard(1, 0) <= -40 && w.told(1, SAYING_WOUNDED) == 1
+    assert w.regard(2, 0) < 0 && w.regard(2, 0) > -15
+    // War is no breach of a treaty that there never was.
+    assert w.treat(0, 2, DIPLOMACY_DECLARE_WAR) == REJECT_ALREADY_DONE
+}
+
+test "the scorpion strikes a weak friend at once, the regent gives a day's notice" {
+    let w = court(8, [SCORPION, REGENT], [0, word(-100, DEED_BETRAYED, 0, 0)])
+    for p in 1..3i32 { w.set_relation(0, p, RELATION_PEACE); w.players[ix(p)].army = 60 }
+    w.grudges.feelings[ix(2 * MAX_PLAYERS)].regard = -100
+    w.players[0].army = 5
+    for _ in 0..400 { if !w.hostile(0, 1) { w.parley(1) } }
+    assert w.hostile(0, 1) && w.told(1, SAYING_BETRAY) == 1 && w.grudges.feelings[ix(MAX_PLAYERS)].deed == DEED_DECEIVED
+    // Even the regent ends a treaty with somebody he hates who is weak and under attack.
+    w.tick = 100
+    w.players[0].warned_at = 100
+    for _ in 0..400 { w.parley(2) }
+    assert !w.hostile(0, 2) && w.told(2, SAYING_WARN) == 1
+    w.tick += DAY
+    w.parley(2)
+    assert w.hostile(0, 2) && w.grudges.feelings[ix(2 * MAX_PLAYERS)].deed == DEED_BETRAYED && w.told(2, SAYING_BETRAY) == 0
+}
+
+test "hatred chooses the enemy, until others are at it already" {
+    let w = court(9, [FALCON, ARCHITECT, REGENT], [0, 0, 0])
+    let before = w.choose_enemy(1)
+    assert before >= 0
+    for o in 0..4i32 { if o != 1 {
+        for other in 0..4i32 { w.grudges.feelings[ix(MAX_PLAYERS + other)].regard = if other == o { -100 } else { 40 } }
+        assert w.choose_enemy(1) == o
+    } }
+    assert w.spite(1, 3) == -40 * w.size / 100 || w.spite(1, 3) == w.size
+    let alone = w.spite(1, 3)
+    w.minds[2].attacking = true
+    w.minds[2].enemy = 3
+    assert w.spite(1, 3).abs() < alone.abs()
+}
+
+test "the rulers of a map from the editor recognize whoever plays it" {
+    let config: [i32; 22] = [96, 12, 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT | MODE_GRUDGES, CONTROLLER_HUMAN, 0, 0, 2, CONTROLLER_COMPUTER, 1, FALCON, 2, 0, 0, 0, 0, 0, 0]
+    let .Some(w) = move World.create(config[0..18]) else { assert false; return }
+    let bad: [i32; 6] = [COMMAND_EDIT, EDIT_MEMORY, FALCON, 255, 0, 0]
+    assert w.command(0, bad) == REJECT_NOT_AVAILABLE
+    for who in [FALCON, SCORPION] {
+        let words: [i32; 6] = [COMMAND_EDIT, EDIT_MEMORY, who, word(-80, DEED_REFUSED, 1, 0), 0, 0]
+        assert w.command(0, words) == REJECT_OK
+    }
+    assert w.memory_of(1, 0) == word(-60, DEED_REFUSED, 1, 0) && w.memory_of(0, 1) == 0
+}
+
+test "gifts warm a heart, and less so a warm one" {
+    let w = court(10, [FALCON], [word(-40, DEED_REFUSED, 0, 0)])
+    w.goods[ix(GOLD)] = 2000
+    let cold = w.regard(1, 0)
+    w.be_grateful(1, 0, 100)
+    let first = w.regard(1, 0) - cold
+    assert first == 10 && w.grudges.feelings[ix(MAX_PLAYERS)].deed == DEED_HELPED
+    w.grudges.feelings[ix(MAX_PLAYERS)].regard = 80
+    w.be_grateful(1, 0, 100)
+    assert w.regard(1, 0) - 80 < first
+}
+
+test "grudges survive a save, and saves from before them still load" {
+    let w = court(11, [FALCON, REGENT], [word(-80, DEED_CRUSHED, 2, 1), 0])
+    w.corner(1)
+    w.parley(1)
+    let text = std.json.encode(w)
+    let .Some(copy) = move World.load(std.bytes.of_str(text)) else { assert false; return }
+    for _ in 0..600 { w.step(); copy.step() }
+    assert copy.checksum() == w.checksum() && copy.memory_of(1, 0) == w.memory_of(1, 0)
+    w.grudges = Grudges { feelings: [], quiet: [] }
+    let old = std.json.encode(w)
+    let from = old.find(",\"grudges\":")?
+    let to = old.find(",\"cache\":")?
+    let .Some(plain) = move World.load(std.bytes.of_str("${old[0..from]}${old[to..old.len()]}")) else { assert false; return }
+    assert !plain.bears_grudges() && plain.memory_of(1, 0) == 0
+}
+
+test "a match with grudges is played to its end" (seed: u64) {
+    let w = court((seed % 1000).to_i32(), [FALCON, SCORPION, ARCHITECT], [word(-100, DEED_BETRAYED, 1, 1), 0, 0])
+    let words: [i32; 6] = [COMMAND_AUTOPILOT, 3, 3, 0, 0, 0]
+    assert w.command(0, words) == REJECT_OK
+    for _ in 0..12 * DAY { w.step() }
+    for p in 1..4i32 { assert is_memory(w.memory_of(p, 0)) && w.regard(p, 0).abs() <= 100 }
+}

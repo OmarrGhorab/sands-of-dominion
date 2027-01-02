@@ -38,6 +38,10 @@ pub struct PersonalityDef {
     pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; 33]
 }
 
+/// How a personality holds a grudge. Nomads have no heart, and zeros here.
+@derive(Copy)
+pub struct TemperDef { pub honor: i32, pub pride: i32, pub plead: i32 }
+
 @derive(Copy)
 pub struct DifficultyDef { pub think_ticks: i32, pub income_percent: i32, pub skill: i32 }
 
@@ -1071,6 +1075,15 @@ pub const PERSONALITY: [PersonalityDef; 7] = [
     PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 ]
+pub const TEMPER: [TemperDef; 7] = [
+    TemperDef { honor: 65, pride: 130, plead: 40 }
+    TemperDef { honor: 90, pride: 80, plead: 60 }
+    TemperDef { honor: 40, pride: 70, plead: 110 }
+    TemperDef { honor: 10, pride: 110, plead: 130 }
+    TemperDef { honor: 80, pride: 120, plead: 30 }
+    TemperDef { honor: 50, pride: 140, plead: 50 }
+    TemperDef { honor: 0, pride: 0, plead: 0 }
+]
 pub const RAID_FIRST_DAY: i32 = 4
 pub const RAID_EVERY_DAYS: i32 = 2
 pub const RAID: [[i32; 33]; 10] = [
@@ -1190,3 +1203,22 @@ pub const DROUGHT_THIRST_PERCENT: i32 = 200
 pub const DROUGHT_TINDER: i32 = 4
 pub const DROUGHT_SPREAD_PERCENT: i32 = 18
 pub const DROUGHT_PRICE_PERCENT: i32 = 150
+
+// Grudges
+pub const GRUDGE_FADE_PERCENT: i32 = 75
+pub const GRUDGE_NOTICE_HONOR: i32 = 60
+pub const GRUDGE_CRUSHED: i32 = -40
+pub const GRUDGE_TRIUMPHED: i32 = 25
+pub const GRUDGE_SPARED: i32 = 50
+pub const GRUDGE_REFUSED: i32 = -25
+pub const GRUDGE_BROKEN_WORD: i32 = -20
+pub const GRUDGE_HEARSAY: i32 = -8
+pub const GRUDGE_TREATY: i32 = 10
+pub const GRUDGE_GIFT_GOLD: i32 = 10
+pub const GRUDGE_GIFT_MOST: i32 = 20
+pub const GRUDGE_WAR_FLOOR: i32 = -30
+pub const GRUDGE_PEACE_CEILING: i32 = 60
+pub const GRUDGE_PLEA_SECONDS: i32 = 60
+pub const GRUDGE_SIEGE_SECONDS: i32 = 90
+pub const GRUDGE_RANSOM_PERCENT: i32 = 50
+pub const GRUDGE_TITHE_PERCENT: i32 = 10

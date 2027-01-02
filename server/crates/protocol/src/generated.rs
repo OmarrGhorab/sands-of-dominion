@@ -12,8 +12,11 @@ pub mod mode {
     pub const RICHES: i32 = 8;
     pub const SIEGE: i32 = 1024;
     pub const CHALLENGE: i32 = 2048;
+    pub const GRUDGES: i32 = 16;
+    pub const NIGHTS: i32 = 256;
+    pub const WEATHER: i32 = 512;
     /// All the rules that a match may have or not.
-    pub const MECHANICS: i32 = 768;
+    pub const MECHANICS: i32 = 784;
 }
 
 pub mod command {
@@ -112,6 +115,8 @@ pub mod event_kind {
     pub const NIGHTFALL: i32 = 30;
     pub const DAYBREAK: i32 = 31;
     pub const WEATHER: i32 = 32;
+    pub const SAYING: i32 = 33;
+    pub const BETRAYAL: i32 = 34;
 }
 
 pub mod map_kind {
@@ -242,7 +247,7 @@ pub mod tile {
 }
 
 pub mod player {
-    pub const WORDS: usize = 102;
+    pub const WORDS: usize = 104;
     pub const ID: usize = 0;
     pub const TEAM: usize = 0;
     pub const CONTROLLER: usize = 0;
@@ -279,6 +284,18 @@ pub mod player {
     pub const OBJECTIVES: usize = 99;
     pub const PLACE: usize = 100;
     pub const CONQUESTS: usize = 101;
+    pub const MEMORY: usize = 102;
+    pub const RANSOM: usize = 103;
+    pub const PLEA_SECONDS: usize = 103;
+    pub const MAY_BEG: usize = 103;
+}
+
+pub mod memory {
+    pub const WORDS: usize = 1;
+    pub const REGARD: usize = 0;
+    pub const DEED: usize = 0;
+    pub const FALLS: usize = 0;
+    pub const TRIUMPHS: usize = 0;
 }
 
 pub mod inspect {

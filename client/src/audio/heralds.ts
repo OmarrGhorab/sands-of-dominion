@@ -1,6 +1,6 @@
 import { weatherKey } from "../game/weather";
 import { PERSONALITIES } from "../generated/data";
-import { Controller, EventKind, NEUTRAL } from "../generated/interface";
+import { Controller, Diplomacy, EventKind, NEUTRAL, Saying } from "../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../input/model";
 import { isNomad } from "../input/model";
 import { SPEECH, type SpeechId } from "../localization/speech";
@@ -16,11 +16,15 @@ const NEWS: Partial<Record<number, SpeechId>> = {
 const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought" };
 const GREETING_MS = 4500;
 
-/** The line of a computer ruler. Nomads and people at other screens have none. */
-function lineOf(player: PlayerInfo | undefined, line: "greet" | "offer" | "fall" | "triumph"): SpeechId | undefined {
+const SAYINGS = Object.keys(Saying) as (keyof typeof Saying)[];
+
+/** The line of a computer ruler. Nomads and people at other screens have none. Of several, `turn` picks one. */
+function lineOf(player: PlayerInfo | undefined, line: keyof typeof Saying | "offer" | "fall" | "triumph", turn = 0): SpeechId | undefined {
   if (!player || player.controller !== Controller.computer || isNomad(player)) return undefined;
   const id = `${PERSONALITIES[player.personality]}.${line}`;
-  return id in SPEECH ? (id as SpeechId) : undefined;
+  const lines = [id, `${id}.1`, `${id}.2`].filter((one) => one in SPEECH) as SpeechId[];
+  // Whoever has no words for what he remembers greets like a stranger.
+  return lines[turn % lines.length] ?? (line !== "greet" && line.startsWith("greet") ? lineOf(player, "greet") : undefined);
 }
 
 export function newsOf(event: GameEvent, viewer: number, players: readonly PlayerInfo[]): SpeechId | undefined {
@@ -32,6 +36,9 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   if (event.kind === EventKind.weather) return event.b === 0 && weatherKey(event.a) === "drought" ? "narrator.drought" : undefined;
   if (TIDINGS[event.kind]) return TIDINGS[event.kind];
   if (event.player !== viewer) return undefined;
+  if (event.kind === EventKind.saying) return lineOf(ruler(event.a), SAYINGS[event.b]!, event.tick);
+  // Whoever begs for mercy does so in words of his own.
+  if (event.kind === EventKind.diplomacyOffer && event.b === Diplomacy.begMercy && ruler(event.a)?.controller === Controller.computer) return undefined;
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];
 }
 
@@ -39,11 +46,14 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
 export function directSpeech(speaker: Speaker, model: MatchModel): () => void {
   const stop = model.onEvents((events) => {
     if (model.spectating) return;
-    for (const event of events) { const id = newsOf(event, model.viewer, model.players()); if (id) speaker.announce(id); }
+    // A ruler who is spared for the match gives thanks instead of mourning his realm.
+    const thankful = new Set(events.filter(({ kind, b }) => kind === EventKind.saying && b === Saying.thanks).map(({ a }) => a));
+    for (const event of events) if (event.kind !== EventKind.playerDefeated || !thankful.has(event.player)) { const id = newsOf(event, model.viewer, model.players()); if (id) speaker.announce(id); }
   });
-  // One enemy among the rulers opens the match in person. Not again in a loaded one.
+  // One enemy among the rulers opens the match in person. Not again in a loaded one, and where they remember the engine
+  // picks who speaks.
   const greeting = setTimeout(() => {
-    if (model.spectating || model.seconds > 20) return;
+    if (model.spectating || model.seconds > 20 || model.players().some(({ memory }) => memory !== 0)) return;
     const id = lineOf(model.players().find((player) => player.alive && model.relationTo(player.id) === "enemy"), "greet");
     if (id) speaker.announce(id);
   }, GREETING_MS);

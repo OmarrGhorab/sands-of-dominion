@@ -12,6 +12,7 @@ tables on any machine.
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | Does a rule that can be switched on favor somebody? | `balance.mjs duel 4 60 --with weather` | 12 minutes |
+| What does a grudge do to the one it is about? | `balance.mjs grudge 3 45` | 10 minutes |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 | Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |

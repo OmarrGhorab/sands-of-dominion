@@ -13,6 +13,7 @@ pub const MODE_LAND: i32 = 4
 pub const MODE_RICHES: i32 = 8
 pub const MODE_SIEGE: i32 = 1024
 pub const MODE_CHALLENGE: i32 = 2048
+pub const MODE_GRUDGES: i32 = 16
 pub const MODE_NIGHTS: i32 = 256
 pub const MODE_WEATHER: i32 = 512
 
@@ -192,6 +193,8 @@ pub const EVENTKIND_CLAIM: i32 = 29
 pub const EVENTKIND_NIGHTFALL: i32 = 30
 pub const EVENTKIND_DAYBREAK: i32 = 31
 pub const EVENTKIND_WEATHER: i32 = 32
+pub const EVENTKIND_SAYING: i32 = 33
+pub const EVENTKIND_BETRAYAL: i32 = 34
 
 // Way
 pub const WAY_LAND: i32 = 0
@@ -210,6 +213,7 @@ pub const DIPLOMACY_OFFER_ALLIANCE: i32 = 3
 pub const DIPLOMACY_ACCEPT: i32 = 4
 pub const DIPLOMACY_REJECT: i32 = 5
 pub const DIPLOMACY_SEND_TRIBUTE: i32 = 6
+pub const DIPLOMACY_BEG_MERCY: i32 = 7
 
 // ConquestOrder
 pub const CONQUESTORDER_NONE: i32 = 0
@@ -234,6 +238,39 @@ pub const CONQUESTNEWS_DEFEAT: i32 = 6
 pub const CONQUESTOUTCOME_OPEN: i32 = 0
 pub const CONQUESTOUTCOME_WON: i32 = 1
 pub const CONQUESTOUTCOME_LOST: i32 = 2
+
+// Deed
+pub const DEED_NONE: i32 = 0
+pub const DEED_CRUSHED: i32 = 1
+pub const DEED_TRIUMPHED: i32 = 2
+pub const DEED_SPARED: i32 = 3
+pub const DEED_REFUSED: i32 = 4
+pub const DEED_BETRAYED: i32 = 5
+pub const DEED_DECEIVED: i32 = 6
+pub const DEED_HELPED: i32 = 7
+
+// Saying
+pub const SAYING_NONE: i32 = 0
+pub const SAYING_GREET: i32 = 1
+pub const SAYING_GREET_CRUSHED: i32 = 2
+pub const SAYING_GREET_TRIUMPHED: i32 = 3
+pub const SAYING_GREET_SPARED: i32 = 4
+pub const SAYING_GREET_REFUSED: i32 = 5
+pub const SAYING_GREET_BETRAYED: i32 = 6
+pub const SAYING_GREET_DECEIVED: i32 = 7
+pub const SAYING_GREET_HELPED: i32 = 8
+pub const SAYING_MARCH: i32 = 9
+pub const SAYING_TAUNT: i32 = 10
+pub const SAYING_GLOAT: i32 = 11
+pub const SAYING_VOW: i32 = 12
+pub const SAYING_BEG: i32 = 13
+pub const SAYING_THANKS: i32 = 14
+pub const SAYING_CURSE: i32 = 15
+pub const SAYING_BETRAY: i32 = 16
+pub const SAYING_WOUNDED: i32 = 17
+pub const SAYING_WARN: i32 = 18
+pub const SAYING_SCORN: i32 = 19
+pub const SAYING_MERCY: i32 = 20
 
 pub const UNIT_FLAG_TORCH: i32 = 1
 pub const UNIT_FLAG_ON_WALL: i32 = 2
@@ -372,7 +409,7 @@ pub const TILE_HEIGHT: u64 = 1
 pub const TILE_FEATURE: u64 = 1
 pub const TILE_AMOUNT: u64 = 1
 
-pub const PLAYER_WORDS: u64 = 102
+pub const PLAYER_WORDS: u64 = 104
 pub const PLAYER_ID: u64 = 0
 pub const PLAYER_TEAM: u64 = 0
 pub const PLAYER_CONTROLLER: u64 = 0
@@ -409,6 +446,16 @@ pub const PLAYER_BUILDINGS_LOST: u64 = 98
 pub const PLAYER_OBJECTIVES: u64 = 99
 pub const PLAYER_PLACE: u64 = 100
 pub const PLAYER_CONQUESTS: u64 = 101
+pub const PLAYER_MEMORY: u64 = 102
+pub const PLAYER_RANSOM: u64 = 103
+pub const PLAYER_PLEA_SECONDS: u64 = 103
+pub const PLAYER_MAY_BEG: u64 = 103
+
+pub const MEMORY_WORDS: u64 = 1
+pub const MEMORY_REGARD: u64 = 0
+pub const MEMORY_DEED: u64 = 0
+pub const MEMORY_FALLS: u64 = 0
+pub const MEMORY_TRIUMPHS: u64 = 0
 
 pub const INSPECT_WORDS: u64 = 39
 pub const INSPECT_ID: u64 = 0

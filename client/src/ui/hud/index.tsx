@@ -26,6 +26,7 @@ import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, 
 import { MatchStatus } from "./MatchStatus";
 import { Rulers } from "./Offices";
 import { Bag } from "./Panels";
+import { Plea } from "./Plea";
 import { Sky } from "./Sky";
 import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
@@ -100,7 +101,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
         <>
           <Beacons />
           <div class="sod-start"><WorldMap /><Rulers /><Watching /><Shortages /><Goal /><Hints /></div>
-          <div class="sod-top"><OverlayLegend /></div>
+          <div class="sod-top"><Plea /><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
           <div class="sod-pocket"><MatchChat /><BagButton /></div>

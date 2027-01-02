@@ -79,6 +79,7 @@ listed in `modes` and `mechanics` of `shared/schemas/interface.json`:
 | 2 | The reckoning, see below |
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
+| 16 | Rulers remember, see below. After the players follows one `Memory` word for each of them |
 | 256 | Nights, see below |
 | 512 | Weather decides battles, see below |
 | 1024 | A siege, see below |
@@ -139,6 +140,22 @@ Starts lie on a ring around the middle. Each has stone, iron, woods, fields and 
 directions, because people come and go south of a building. Two realms stand west and east of each other, and one half of the
 map is the other with left and right swapped; a river valley is turned around its middle. Every realm knows the land within
 24 tiles of its keep. See [the decision](decisions/0065-even-starts.md).
+
+### Grudges
+
+With mode 16 every computer ruler has a `Feeling` for every other realm in `World.grudges`, and `parley` takes the place of `talk`
+(`engine/src/sim/grudges.blood`). A `Memory` word is what a ruler takes from one match to the next about the first person in it:
+regard + 101 (0 is a stranger), the `Deed` remembered best, and how often each brought the other down. It comes in with the config,
+loses a quarter of its regard, and stands in `Player.memory` for the viewer from then on, so a client stores the last one it saw.
+A word that no match can have written is refused like any other bad config.
+
+- `beg_mercy` is a `Diplomacy` action, allowed for `siege_seconds` after the other broke a gate, a tower or a wall or struck the keep.
+  `Player.may_beg` says so to the viewer. It is answered with `accept` or `reject` within `plea_seconds`; no answer is a refusal.
+  `Player.ransom` and `plea_seconds` say what is offered and how long.
+- Events: `saying` has the speaker in `a` and the `Saying` in `b`, and goes only to whom it is said. `betrayal` names who broke the
+  treaty as the player, the victim in `a` and the former `Relation` in `b`, and everybody hears it.
+
+Without the bit `World.grudges` is empty and no number is drawn for it. See [the decision](decisions/0080-rulers-remember.md).
 
 ### Land and gold
 
@@ -233,6 +250,7 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
 | 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
+| 9 memory | personality | `Memory` word: all rulers of this name remember it | |
 
 ### Nomads
 

@@ -1,37 +1,42 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with weather]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|grudge|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--with weather]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
 //   free    the six tempers in one match, everyone against everyone
+//   grudge  a steward in the seat of a person against three tempers, who don't know him, hate him or trust him
 //   arms    each kind of soldier against every other, for the same gold. Takes no arguments
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { Simulation } from "../../client/src/simulation/module.ts";
-import { Command, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
+import { Command, MapKind, Mechanic, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
 import { DIFFICULTIES, GOODS, NOMADS, PERSONALITIES, UNITS } from "../../client/src/generated/data.ts";
 import { BY_FORCE, modeBits } from "../../client/src/game/ends.ts";
 import { edit, Edit } from "../../client/src/game/edit.ts";
 import { MECHANICS, withMechanic } from "../../client/src/game/mechanics.ts";
 import { View, records } from "../../client/src/game/view.ts";
 
-const DAY = 1200, TILE = 1024, COMPUTER = 2;
+const DAY = 1200, TILE = 1024, HUMAN = 1, COMPUTER = 2;
 const TEMPERS = PERSONALITIES.filter((lord) => !NOMADS.includes(lord));
 const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains, MapKind.forest, MapKind.ruins];
-const HARD = DIFFICULTIES.indexOf("hard");
+const HARD = DIFFICULTIES.indexOf("hard"), REGENT = TEMPERS.indexOf("iron_regent");
 /** Soldiers that fight on open ground. */
 const ARMS = UNITS.filter((unit) => unit.damage >= 8 && unit.class !== "siege" && !unit.limit);
 const PURSE = 1600;
+/** What the rulers bring along about the person, as regard + 101. */
+const FEELINGS = { off: undefined, strangers: 0, hatred: 1, trust: 191 };
 
 /** What a unit costs with its arms at market price, where prices are for ten. */
 const worth = (unit) => Object.entries(unit.cost).reduce((sum, [good, n]) => sum + (good === "gold" ? n : (n * GOODS.find((g) => g.key === good).price) / 10), 0);
 
 /** One match to its end or to `last`, with the state of the realms every fifth day. */
-async function play(wasm, { lords, map, seed, size, last, mode }) {
-  const config = [size, seed, 0, map, lords.length, 100, 0, mode, ...lords.flatMap(([temper, difficulty], team) => [COMPUTER, team, temper, difficulty])];
+async function play(wasm, { lords, map, seed, size, last, mode, feeling }) {
+  const config = [size, seed, 0, map, lords.length, 100, 0, mode, ...lords.flatMap(([temper, difficulty], team) => [feeling && team === 0 ? HUMAN : COMPUTER, team, temper, difficulty])];
+  if (feeling && feeling !== "off") config[7] |= Mechanic.grudges, config.push(0, ...lords.slice(1).map(() => FEELINGS[feeling]));
   const world = await Simulation.create(wasm, config);
+  if (feeling) world.command(0, [Command.autopilot, lords[0][0] + 1, lords[0][1], 0, 0, 0]);
   const book = [];
   let winner = 255, day = 1, places = [];
   while (day < last && winner === 255) {
@@ -93,12 +98,13 @@ if (!isMainThread) {
     if (mode === "duel") for (const a of ids) for (const b of ids) { if (a !== b && wanted(a, b)) add([[a, HARD], [b, HARD]], 128); }
     if (mode === "mirror") for (const a of ids) { if (wanted(a)) add([[a, HARD], [a, HARD]], 128); }
     if (mode === "ladder") for (const a of ids) for (let d = 1; d < DIFFICULTIES.length; d++) { if (wanted(a)) add(world % 2 ? [[a, d], [a, d - 1]] : [[a, d - 1], [a, d]], 128); }
+    if (mode === "grudge") for (const rivals of [[0, 1, 2], [3, 4, 5]]) for (const feeling of Object.keys(FEELINGS)) { add([[REGENT, HARD], ...rivals.map((i) => [i, HARD])], 192); matches.at(-1).feeling = feeling; }
     if (mode === "free") add(ids.map((i) => [(i + world) % ids.length, HARD]), 224);
   }
   if (mode === "arms") ARMS.forEach((a, i) => { for (const b of ARMS.slice(i + 1)) matches.push({ pair: [UNITS.indexOf(a), UNITS.indexOf(b)] }); });
   const results = await playAll(matches);
   if (file) writeFileSync(file, JSON.stringify(results));
-  ({ duel: reportDuels, mirror: summary, ladder: reportLadder, free: reportFree, arms: reportArms })[mode](results);
+  ({ duel: reportDuels, mirror: summary, ladder: reportLadder, free: reportFree, grudge: reportGrudge, arms: reportArms })[mode](results);
 }
 
 async function playAll(matches) {
@@ -156,6 +162,15 @@ function reportFree(results) {
     return [name, results.filter(({ match, result }) => match.lords[result.winner]?.[0] === temper).length, (places.reduce((a, b) => a + b, 0) / places.length).toFixed(1)];
   }));
   summary(results);
+}
+
+/** How the steward fares. Nobody hears the pleas: they run out. */
+function reportGrudge(results) {
+  table(["", "won", "open", "lost", "mean place", "half of the lost by day"], Object.keys(FEELINGS).map((feeling) => {
+    const some = results.filter(({ match }) => match.feeling === feeling).map(({ result }) => result);
+    const fell = some.filter(({ places }) => places[0] > 1).map(({ book }) => book.find(({ realms }) => realms[0].people === 0)?.day ?? 0).sort((a, b) => a - b);
+    return [feeling, some.filter(({ winner }) => winner === 0).length, some.filter(({ places }) => places[0] === 0).length, fell.length, (some.reduce((sum, { places }) => sum + (places[0] || 1), 0) / some.length).toFixed(1), fell[fell.length >> 1] ?? "-"];
+  }));
 }
 
 /** Each cell: what is left of the row's purse less what is left of the column's, in percent. */

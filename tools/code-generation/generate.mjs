@@ -14,6 +14,7 @@ const balance = await json("data/balance.json");
 const night = await json("data/night.json");
 delete night.$comment;
 const weather = await json("data/weather.json");
+const grudges = await json("data/grudges.json");
 const progression = await json("data/progression.json");
 const conquest = await json("data/conquest.json");
 const regionCastles = await json("data/conquest-castles.json");
@@ -84,6 +85,7 @@ const none = 255;
 const ticks = (days) => Math.round(days * balance.seconds_per_day) * tps;
 const spells = schema.weather.map((key) => weather.spells[key]);
 for (const { days } of spells) if (days[0] <= weather.warning_days) throw new Error("a spell of weather must outlast its warning");
+Object.keys(grudges.rulers).forEach((key) => index(personalities, key, "personality"));
 for (const p of [...personalities, ...raids.waves.map((army) => ({ army }))]) Object.keys(p.army).forEach((key) => index(units, key, "unit"));
 
 const buildingRow = (b) => `        BuildingDef {
@@ -187,6 +189,10 @@ pub struct PersonalityDef {
     pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; ${units.length}]
 }
 
+/// How a personality holds a grudge. Nomads have no heart, and zeros here.
+@derive(Copy)
+pub struct TemperDef { pub honor: i32, pub pride: i32, pub plead: i32 }
+
 @derive(Copy)
 pub struct DifficultyDef { pub think_ticks: i32, pub income_percent: i32, pub skill: i32 }
 
@@ -223,6 +229,9 @@ ${technologies.map((t) => `    TechnologyDef { at: ${index(buildings, t.at, "bui
 pub const PERSONALITY: [PersonalityDef; ${personalities.length}] = [
 ${personalities.map((p) => `    PersonalityDef { aggression: ${p.aggression}, economy: ${p.economy}, defense: ${p.defense}, expansion: ${p.expansion}, trade: ${p.trade}, first_attack_day: ${p.first_attack_day}, attack_size: ${p.attack_size}, raids: ${bool(p.raids)}, nomad: ${bool(p.nomad)}, layout: ${layouts.indexOf(p.layout)}, army: ${u32s(units.map((u) => p.army[u.key] ?? 0))} }`).join("\n")}
 ]
+pub const TEMPER: [TemperDef; ${personalities.length}] = [
+${personalities.map(({ key }) => { const { honor = 0, pride = 0, plead = 0 } = grudges.rulers[key] ?? {}; return `    TemperDef { honor: ${honor}, pride: ${pride}, plead: ${plead} }`; }).join("\n")}
+]
 pub const RAID_FIRST_DAY: i32 = ${raids.first_day}
 pub const RAID_EVERY_DAYS: i32 = ${raids.every_days}
 pub const RAID: [[i32; ${units.length}]; ${raids.waves.length}] = [
@@ -255,6 +264,9 @@ pub const WEATHER_SPELL: [[i32; 2]; ${spells.length}] = ${u32s(spells.map(({ day
 /// Percent in each season.
 pub const WEATHER_CHANCE: [[i32; 4]; ${spells.length}] = ${u32s(spells.map(({ chance = [0, 0, 0, 0] }) => u32s(chance)))}
 ${Object.entries(weather.effects).map(([k, v]) => `pub const ${upper(k)}: i32 = ${v}`).join("\n")}
+
+// Grudges
+${Object.entries(grudges.rules).map(([k, v]) => `pub const GRUDGE_${upper(k)}: i32 = ${v}`).join("\n")}
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
@@ -426,7 +438,7 @@ pub const MAX_PLAYERS: usize = ${schema.max_players};
 
 /// Bits of the mode word of a new world.
 pub mod mode {
-${Object.entries(schema.modes).map(([k, bit]) => `    pub const ${upper(k)}: i32 = ${bit};`).join("\n")}
+${Object.entries({ ...schema.modes, ...schema.mechanics }).map(([k, bit]) => `    pub const ${upper(k)}: i32 = ${bit};`).join("\n")}
     /// All the rules that a match may have or not.
     pub const MECHANICS: i32 = ${Object.values(schema.mechanics).reduce((all, bit) => all | bit, 0)};
 }

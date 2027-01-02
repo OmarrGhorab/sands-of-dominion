@@ -13,6 +13,7 @@
     "challenge": 2048
   },
   "mechanics": {
+    "grudges": 16,
     "nights": 256,
     "weather": 512
   },
@@ -29,13 +30,15 @@
     "Fog": ["hidden", "explored", "visible"],
     "Command": ["none", "move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "build", "build_line", "demolish", "repair", "toggle_gate", "recruit", "cancel_recruit", "set_rally", "set_product", "set_paused", "set_tax", "set_ration", "trade", "diplomacy", "pour_oil", "upgrade", "research", "surrender", "autopilot", "edit", "torches"],
     "Reject": ["ok", "unknown_command", "not_yours", "no_such_target", "off_map", "blocked_terrain", "occupied", "too_expensive", "limit_reached", "needs_fertile_ground", "needs_shore", "needs_resource_nearby", "no_population", "missing_equipment", "queue_full", "not_available", "under_attack", "not_connected", "defeated", "needs_building", "already_done", "other_office", "outside_yard"],
-    "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease", "raid", "reckoning", "claim", "nightfall", "daybreak", "weather"],
+    "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease", "raid", "reckoning", "claim", "nightfall", "daybreak", "weather", "saying", "betrayal"],
     "Way": ["land", "riches"],
     "Office": ["both", "vizier", "general"],
-    "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute"],
+    "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute", "beg_mercy"],
     "ConquestOrder": ["none", "march", "call_off", "delegate", "settle", "recruit", "repair", "end_turn"],
     "ConquestNews": ["none", "took", "repelled", "realm_fell", "deserted", "victory", "defeat"],
-    "ConquestOutcome": ["open", "won", "lost"]
+    "ConquestOutcome": ["open", "won", "lost"],
+    "Deed": ["none", "crushed", "triumphed", "spared", "refused", "betrayed", "deceived", "helped"],
+    "Saying": ["none", "greet", "greet_crushed", "greet_triumphed", "greet_spared", "greet_refused", "greet_betrayed", "greet_deceived", "greet_helped", "march", "taunt", "gloat", "vow", "beg", "thanks", "curse", "betray", "wounded", "warn", "scorn", "mercy"]
   },
   "offices": {
     "$comment": "Who gives which command when two people share a castle. What is in by_building belongs to whoever has the category of the building that the command is about. What is in both needs a ruler who holds both offices. Every command and every category of building stands in exactly one list.",
@@ -97,8 +100,11 @@
       "buildings_lost",
       "objectives",
       "place",
-      "conquests"
+      "conquests",
+      "memory",
+      [["ransom", 16], ["plea_seconds", 8], ["may_beg", 8]]
     ],
+    "Memory": [[["regard", 8], ["deed", 8], ["falls", 8], ["triumphs", 8]]],
     "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"],
     "CastleHeader": ["size", "map", "tick", "winner_team", [["player", 8], ["team", 8], ["alive", 8], ["has_keep", 8]], [["x", 16], ["y", 16]], "people", "buildings", "units", { "goods": 21 }],
     "CastleBuilding": [[["kind", 8], ["rotation", 8], ["health", 8], ["level", 8]], [["x", 16], ["y", 16]]],

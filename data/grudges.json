@@ -1,0 +1,30 @@
+{
+  "$comment": "What the rulers feel about those they meet, and what it makes them do. Regard runs from -100, a sworn enemy, to 100, a friend. honor: keeps treaties, and from notice_honor on gives a day's notice before ending one. pride: how hard a great wrong hits, in percent. plead: begs for mercy once its army is smaller than this percentage of the besieger's.",
+  "rulers": {
+    "falcon": { "honor": 65, "pride": 130, "plead": 40 },
+    "architect": { "honor": 90, "pride": 80, "plead": 60 },
+    "merchant": { "honor": 40, "pride": 70, "plead": 110 },
+    "scorpion": { "honor": 10, "pride": 110, "plead": 130 },
+    "iron_regent": { "honor": 80, "pride": 120, "plead": 30 },
+    "sand_queen": { "honor": 50, "pride": 140, "plead": 50 }
+  },
+  "rules": {
+    "fade_percent": 75,
+    "notice_honor": 60,
+    "crushed": -40,
+    "triumphed": 25,
+    "spared": 50,
+    "refused": -25,
+    "broken_word": -20,
+    "hearsay": -8,
+    "treaty": 10,
+    "gift_gold": 10,
+    "gift_most": 20,
+    "war_floor": -30,
+    "peace_ceiling": 60,
+    "plea_seconds": 60,
+    "siege_seconds": 90,
+    "ransom_percent": 50,
+    "tithe_percent": 10
+  }
+}

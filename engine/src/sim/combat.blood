@@ -441,7 +441,7 @@ priv fn World.fall(mut w: World, slot: i32, by: i32, attacker: i32) {
     let u = w.units[s]
     w.tell_near(EVENTKIND_UNIT_DIED, u.owner, u.kind | (u.facing << 8), u.x, u.y, w.unit_id(slot))
     if u.owner < MAX_PLAYERS {
-        if u.kind == U_VILLAGER { w.players[ix(u.owner)].casualties += 2 } else { w.players[ix(u.owner)].losses += 1 }
+        if u.kind == U_VILLAGER { w.players[ix(u.owner)].casualties += 2; w.mourn(u.owner, by) } else { w.players[ix(u.owner)].losses += 1 }
     }
     if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
     if attacker >= 0 && w.units[ix(attacker)].live {

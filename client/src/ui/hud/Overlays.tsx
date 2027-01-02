@@ -5,11 +5,12 @@ import { rulerOf } from "../../audio/speech";
 import { BUILDINGS, PERSONALITIES } from "../../generated/data";
 import { Controller, Reject } from "../../generated/interface";
 import type { PlayerInfo } from "../../input/model";
+import { hasHistory } from "../../rivals/memory";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
 import { SPEECH, SPOKEN, type SpeechId } from "../../localization/speech";
-import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, Panel, Portrait, ScrollArea, Segmented, TextField, Toast } from "../components";
+import { Button, CostLine, Dialog, Emblem, Feeling, Icon, IconButton, KeyCap, OrderArt, Panel, Portrait, ScrollArea, Segmented, TextField, Toast } from "../components";
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
@@ -190,6 +191,7 @@ export function Results(): JSX.Element | null {
   // Somebody won while enemies still stood, so by land or by gold.
   const unbroken = decided && !objectives && new Set(standings.filter(({ player }) => player.alive).map(({ player }) => player.team)).size > 1;
   const allies = standings.some(({ player }) => player.alive && player.team === me.team && player.id !== me.id);
+  const rivals = model.spectating ? [] : standings.filter(({ player }) => player.team !== me.team && hasHistory(player.memory));
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
     <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
@@ -211,6 +213,7 @@ export function Results(): JSX.Element | null {
           </tbody>
         </table>
       </div>
+      {rivals.length > 0 && <section class="sod-memories"><h3>{text.t("rivals.after")}</h3><ul>{rivals.map(({ player }) => <li key={player.id}><Portrait ruler={PERSONALITIES[player.personality]!} /><div><strong>{nameOf(player)}</strong><Feeling word={player.memory} /></div></li>)}</ul></section>}
       <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>
     </Dialog>
   );

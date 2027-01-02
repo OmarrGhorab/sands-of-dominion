@@ -350,6 +350,10 @@ fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
             player.difficulty.into(),
         ]);
     }
+    if settings.mechanics & mode::GRUDGES != 0 {
+        // One word for each player: what that ruler remembers. In a room they all meet for the first time.
+        config.resize(config.len() + players.len(), 0);
+    }
     config
 }
 
@@ -767,6 +771,15 @@ pub mod tests {
             &[],
         );
         assert_eq!(config[7], mode::LAND + mode::RICHES);
+    }
+
+    #[test]
+    fn rulers_who_remember_know_nobody_in_a_room() {
+        let unranked = matchmade(Mode::FreeForAll, false, (0..4).map(person).collect()).config;
+        assert_ne!(unranked[7] & mode::GRUDGES, 0);
+        assert_eq!(unranked[8 + 4 * 4..], [0; 4]);
+        let ranked = matchmade(Mode::FreeForAll, true, (0..4).map(person).collect()).config;
+        assert_eq!(ranked.len(), 8 + 4 * 4);
     }
 
     #[test]

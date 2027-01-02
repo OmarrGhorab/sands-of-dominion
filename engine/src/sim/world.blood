@@ -147,6 +147,7 @@ pub struct World {
     /// Word 3 of the building record as each player last saw it.
     pub remembered: Vec<i32>
     pub shots: Vec<Shot>, pub ghosts: Vec<Ghost>, pub fields: Vec<Field>
+    pub grudges: Grudges = Grudges { feelings: [], quiet: [] }
     pub cache: Cache
 }
 
