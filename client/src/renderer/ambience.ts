@@ -1,13 +1,14 @@
 import { Color } from "three/webgpu";
 import { BUILDINGS, UNITS, type BuildingKey } from "../generated/data";
 import { Anim, Fog, PlayerRecord } from "../generated/interface";
+import type { Bystander } from "../game/contract";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
 import type { Buildings, Site } from "./buildings";
 import type { ClipName, FigureLibrary } from "./figure";
 import { FIGURE_SIZE, Figures } from "./figures";
 import { Flock } from "./flock";
-import { hash, TILE } from "./scale";
+import { hash, METRES_PER_UNIT, TILE } from "./scale";
 import type { Scenery } from "./scenery";
 import { between, go, Soul, stay, type Life, type Spot } from "./soul";
 import { Batches, type Stage } from "./stage";
@@ -103,6 +104,17 @@ export class Ambience implements Surroundings {
     this.boats.dispose();
   }
 
+  /** Everybody here whom the camera sees. */
+  seen(): Bystander[] {
+    const { rig } = this.stage;
+    const found: Bystander[] = [];
+    const look = (souls: readonly Soul[]) => { for (const { key, act, x, z, fade } of souls) if (fade > 0.5 && rig.sees(x, z, 2)) found.push({ key, act, x: x / METRES_PER_UNIT, y: z / METRES_PER_UNIT }); };
+    for (const souls of this.folk.everybody()) look(souls);
+    for (const souls of this.animals.values()) look(souls);
+    for (const flock of this.flocks.values()) look(flock.birds);
+    return found;
+  }
+
   // Surroundings ---------------------------------------------------------------------------------------------------------
 
   mood(owner: number): number {
@@ -115,6 +127,10 @@ export class Ambience implements Surroundings {
     const side = this.friendly(owner);
     return this.someone(x, z, metres, (track) => track.owner !== owner && this.friendly(track.owner) !== side && UNITS[track.kind]!.class !== "civilian" && UNITS[track.kind]!.class !== "support");
   }
+
+  night(): number { return this.stage.air.night.value; }
+
+  storm(): boolean { return this.stage.air.dust.value > 0.4; }
 
   visible(x: number, z: number): boolean {
     return this.view?.fogAt(this.stage.ground.tileAt((x / TILE) | 0, (z / TILE) | 0)) !== Fog.explored;

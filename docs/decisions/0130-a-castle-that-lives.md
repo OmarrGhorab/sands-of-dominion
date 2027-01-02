@@ -17,6 +17,9 @@ games are remembered for the opposite, for children, jugglers and dogs that do n
 Nobody may mistake them for what matters. Townspeople carry no weapons, run inside as soon as enemies come near, and are gone before a
 fight reaches their street. Their number depends on the quality setting and shrinks when many soldiers are on screen.
 
+At night they sleep, each from an hour of their own. Only the fire by the keep and the tavern have a long evening. A sandstorm
+empties the streets. What they let hear comes from who is in the picture (`town.ts`), a few sounds at a time.
+
 Real villagers without work sit by the fire in front of the keep: that is a clip instead of standing still, the place is the engine's.
 
 **Alternatives.** Townspeople as units: every one of them would cost a slot, a path and bytes on the wire, and two players would pay

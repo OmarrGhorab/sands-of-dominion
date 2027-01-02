@@ -23,6 +23,8 @@ const DANGER = 26;
 /** Below this happiness nobody plays, and above the other one people dance to the drum. */
 const GLUM = 35;
 const MERRY = 65;
+/** Where the evening is long, for everybody but the children. */
+const AWAKE: ReadonlySet<BuildingKey> = new Set(["tavern", "keep"]);
 /** Who does not live in a house of their own, per building. */
 type Cast = (folk: Townsfolk, site: Site) => Soul[];
 
@@ -32,6 +34,10 @@ export interface Surroundings {
   mood(owner: number): number;
   /** Whether enemies of `owner` with weapons are this close. */
   danger(x: number, z: number, owner: number, metres: number): boolean;
+  /** How dark it is, from 0 by day to 1. */
+  night(): number;
+  /** Whether sand flies so thick that nobody stays outside. */
+  storm(): boolean;
 }
 
 /** Everybody in a castle who is not a unit: families at their doors, women at the well, merchants, children, entertainers and their
@@ -78,6 +84,10 @@ export class Townsfolk {
 
   dispose(): void {
     this.props.dispose();
+  }
+
+  *everybody(): Iterable<readonly Soul[]> {
+    for (const { souls } of this.homes.values()) yield souls;
   }
 
   /** A peasant without work who stands by the fire sits down at it. */
@@ -157,15 +167,28 @@ export class Townsfolk {
 
   // Lives ----------------------------------------------------------------------------------------------------------------
 
-  /** Somebody who lives at `site` and runs home from enemies. */
+  /** Somebody who lives at `site`, runs home from enemies and from a sandstorm, and sleeps at night. */
   person(key: string, site: Site, number: number, life: (self: Soul) => Life, at: Spot = this.yard(site)): Soul {
-    return new Soul(key, hash(site.id * 17 + number, 5), 1, at[0], at[1], life, (self) => (this.around.danger(self.x, self.z, site.owner, DANGER) ? this.hide(site) : undefined));
+    const seed = hash(site.id * 17 + number, 5);
+    const sleepy = key === "child" || !AWAKE.has(BUILDINGS[site.kind]!.key);
+    // Not everybody goes to bed and gets up at the same time.
+    const late = () => this.around.storm() || (sleepy && this.around.night() > 0.25 + seed * 0.5);
+    return new Soul(key, seed, 1, at[0], at[1], (self) => (late() ? this.indoors(site, late) : life(self)), (self) => {
+      const flees = this.around.danger(self.x, self.z, site.owner, DANGER);
+      if (!flees && !late()) return undefined;
+      return self.fade > 0 ? this.home(site, late, flees ? 3.4 : this.around.storm() ? 2.4 : 1.3) : this.indoors(site, late);
+    });
   }
 
-  /** Home as fast as the legs carry, and not out again before the soldiers are gone. */
-  private *hide(site: Site): Life {
-    yield go(this.door(site, 0.6), 3.4);
-    do yield { seconds: between(3, 6), hidden: true }; while (this.around.danger(...this.door(site), site.owner, DANGER * 1.3));
+  /** From soldiers as fast as the legs carry, in the evening at leisure. */
+  private *home(site: Site, late: () => boolean, pace: number): Life {
+    yield go(this.door(site, 0.6), pace);
+    yield* this.indoors(site, late);
+  }
+
+  /** Not out again before the soldiers, the night and the storm are gone. */
+  private *indoors(site: Site, late: () => boolean): Life {
+    do yield { seconds: between(3, 6), hidden: true }; while (late() || this.around.danger(...this.door(site), site.owner, DANGER * 1.3));
   }
 
   /** To the well for water or to the market for bread, a word with whoever is there, and home again. */

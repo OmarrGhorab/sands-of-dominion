@@ -141,7 +141,7 @@ describe("the people of a castle", () => {
     const streets = new Streets(flat, (x, y) => at(x, y)?.kind);
     const drawn: Soul[] = [];
     const figures = { push: (_: string, soul: Soul) => { drawn.push(soul); return true; } } as unknown as Figures;
-    const around = { enemies: false, mood: () => 70, danger: () => around.enemies };
+    const around = { enemies: false, dark: 0, sand: false, mood: () => 70, danger: () => around.enemies, night: () => around.dark, storm: () => around.sand };
     const folk = new Townsfolk(stage, { sites } as unknown as Buildings, streets, figures, around);
     const live = (seconds: number, most = 99) => { for (let t = 0; t < seconds; t += 0.1) { drawn.length = 0; folk.update(0.1, most); } return drawn; };
     return { folk, sites, streets, around, live };
@@ -178,6 +178,31 @@ describe("the people of a castle", () => {
     expect(live(30)).toHaveLength(0);
     around.enemies = false;
     expect(live(30).length).toBeGreaterThan(5);
+  });
+
+  test("sleep at night, except at the fire of the keep", () => {
+    const { live, around } = castle();
+    live(20);
+    around.dark = 1;
+    live(40);
+    expect(live(20).map((soul) => soul.key).sort()).toEqual(["elder", "villager"]);
+    around.dark = 0;
+    expect(live(30).length).toBeGreaterThan(5);
+  });
+
+  test("wait for the end of a sandstorm behind their doors", () => {
+    const { live, around } = castle();
+    live(20);
+    around.sand = true;
+    expect(live(30)).toHaveLength(0);
+    around.sand = false;
+    expect(live(30).length).toBeGreaterThan(5);
+  });
+
+  test("do not step out at night to be seen going to bed", () => {
+    const { live, around } = castle();
+    around.dark = 1;
+    for (let i = 0; i < 100; i++) expect(live(0.1).some((soul) => soul.key === "child" || soul.key === "woman")).toBe(false);
   });
 
   test("leave with the house they lived in", () => {

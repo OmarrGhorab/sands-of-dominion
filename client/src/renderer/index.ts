@@ -1,5 +1,5 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
-import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
+import type { AerialPhoto, Bystander, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
 import { hasMechanic } from "../game/mechanics";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
@@ -282,6 +282,8 @@ class GameRenderer implements World {
   viewBounds(): readonly { x: number; y: number }[] {
     return this.camera.corners().map(({ x, z }) => ({ x: Math.round(x / METRES_PER_UNIT), y: Math.round(z / METRES_PER_UNIT) }));
   }
+
+  bystanders(): readonly Bystander[] { return this.layers?.ambience.seen() ?? []; }
 
   dispose(): void {
     if (this.disposed) return;

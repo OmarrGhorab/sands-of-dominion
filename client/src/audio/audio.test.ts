@@ -13,9 +13,23 @@ import { newsOf } from "./heralds";
 import { pickTrack, PROGRAMS } from "./music";
 import { files, TAKES, type Recorded } from "./samples";
 import { answers, Speaker, spokesman, voiceOf, type Mouth } from "./speech";
+import { cries } from "./town";
 import { admit, hear, MAX_SAME, MAX_VOICES, type Voice } from "./voices";
 
 const voice = (name: string, priority: number, loudness: number, startedAt = 0): Voice => ({ name, priority, loudness, startedAt });
+
+describe("the town", () => {
+  const at = { x: 5, y: 6 };
+  it("barks, and laughs only at play", () => {
+    const town = [{ key: "woman", ...at }, { key: "child", ...at }, { key: "dog", ...at }, { key: "child", act: "cheer", ...at }];
+    expect(cries(town, 250, false, () => 0)).toEqual([{ sound: "dog", ...at }, { sound: "children", ...at }]);
+    expect(cries(town, 250, false, () => 0.9)).toEqual([]);
+  });
+  it("is silent at night, but for the dogs", () => {
+    expect(cries([{ key: "rooster", ...at }, { key: "cow", ...at }, { key: "dog", ...at }], 250, true, () => 0)).toEqual([{ sound: "dog", ...at }]);
+  });
+  it("is no zoo, however many hens there are", () => expect(cries(Array.from({ length: 40 }, () => ({ key: "hen", ...at })), 250, false, () => 0).length).toBeLessThan(4));
+});
 
 describe("voice limiting", () => {
   it("lets sounds in while there is room", () => expect(admit([voice("arrow", 1, 1)], voice("arrow", 1, 0.1))).toBe("free"));

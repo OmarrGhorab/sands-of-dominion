@@ -4,12 +4,13 @@
  */
 export const TAKES = {
   bell: 1, horn: 2, hammer: 5, chop: 5, pick: 5, arrow: 6, arrowHit: 5, swordClash: 7, shieldHit: 5, cry: 6, catapult: 3, boulder: 3, collapse: 2, ignite: 2, hooves: 4, march: 3, neigh: 3, camel: 2, gate: 1, cheer: 1,
+  dog: 4, sheep: 4, hen: 3, rooster: 2, cow: 2, donkey: 2, crow: 4, wings: 2, children: 5,
   // Beds, looped under the scene.
-  wind: 1, sandstorm: 1, rain: 1, water: 1, market: 1, birds: 1, battle: 1, fire: 1,
+  wind: 1, sandstorm: 1, rain: 1, water: 1, market: 1, birds: 1, battle: 1, fire: 1, drum: 1,
 } as const;
 
 export type Recorded = keyof typeof TAKES;
-export const BEDS = ["wind", "sandstorm", "rain", "water", "market", "birds", "battle", "fire"] as const satisfies readonly Recorded[];
+export const BEDS = ["wind", "sandstorm", "rain", "water", "market", "birds", "battle", "fire", "drum"] as const satisfies readonly Recorded[];
 export type Bed = (typeof BEDS)[number];
 export const isBed = (name: string): name is Bed => (BEDS as readonly string[]).includes(name);
 export const isRecorded = (name: string): name is Recorded => name in TAKES;

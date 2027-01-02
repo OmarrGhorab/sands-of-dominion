@@ -245,7 +245,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);
     }),
-    directAudio(audio, model, renderer.camera),
+    directAudio(audio, model, renderer),
     mount(root, options, <HudRoot hud={hud} />, (children) => <HudContext.Provider value={hud}>{children}</HudContext.Provider>),
   ];
   return {
