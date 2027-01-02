@@ -2,7 +2,7 @@ import { Matrix4, BoxGeometry, Vector3 } from "three/webgpu";
 import { describe, expect, test } from "vitest";
 import { Fixture } from "../../dev/fixture";
 import { BUILDINGS } from "../generated/data";
-import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag, ViewHeaderRecord } from "../generated/interface";
+import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag, ViewHeaderRecord, WEATHER } from "../generated/interface";
 import { View } from "../game/view";
 import { coarse } from "./coarse";
 import { Ground } from "./ground";
@@ -13,6 +13,7 @@ import { HEIGHT_STEP, yawOfFacing, yawOfRotation } from "./scale";
 import { standIn } from "./standins";
 import { presence, shortTurn, Tracks } from "./tracks";
 import { footprint, openSides, yawOfSide } from "./walls";
+import { moodOf } from "./weather";
 
 const kindOf = (key: string) => BUILDINGS.findIndex((def) => def.key === key);
 
@@ -197,5 +198,20 @@ describe("coarse models", () => {
     expect(made.index.count).toBeLessThan(fine.index.count * 0.7);
     expect(box(made)[1]![1]).toBeGreaterThan(box(fine)[1]![1] * 0.9);
     expect(Math.max(...made.index.array)).toBeLessThan(made.vertices.length / STRIDE);
+  });
+});
+
+describe("weather", () => {
+  const [clear, rain, storm] = (["clear", "rain", "sandstorm"] as const).map((key) => WEATHER.indexOf(key)) as [number, number, number];
+  test("shows itself in the sky before it comes, but drops, grains and blindness wait for it", () => {
+    const calm = moodOf(0, clear, true), ahead = moodOf(0, clear, true, { weather: storm, seconds: 1 }), here = moodOf(0, storm, true);
+    expect(moodOf(0, clear, true, { weather: storm, seconds: 60 })).toEqual(calm);
+    for (const key of ["hazeAmount", "wind"] as const) { expect(ahead[key]).toBeGreaterThan(calm[key]); expect(ahead[key]).toBeLessThan(here[key]); }
+    expect([ahead.streaks, ahead.dust]).toEqual([0, 0]);
+    expect([here.streaks, here.dust]).toEqual([1, 1]);
+  });
+  test("hides land only where it hides armies", () => {
+    expect(moodOf(0, storm, false).dust).toBe(0);
+    expect(moodOf(0, rain, true).dust).toBe(0);
   });
 });

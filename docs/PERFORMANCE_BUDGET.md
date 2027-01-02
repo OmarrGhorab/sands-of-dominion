@@ -66,6 +66,9 @@ release WebAssembly module. Milliseconds per tick over at least 200 ticks; memor
 | Ten realms on 320×320 under the reckoning, days 10 to 12 | 2.58 | 5.03 | 10.74 | 11 MB |
 | Four realms on 192×192, days 30 to 32 | 0.59 | 1.82 | 3.87 | 6 MB |
 
+A night of ten realms with their torches takes 11 percent more than the same days in the light: 4.37 ms against 3.92 ms a tick for days
+10 and 11, both measured side by side on 2027-01-02 on a slower machine, 4 cores at 2.30 GHz.
+
 The worst tick of any scene is under half of the 25 ms target, on a machine slower than the reference.
 
 ## Measured: download

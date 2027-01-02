@@ -95,12 +95,12 @@ export class Online implements OnlineApi {
 
   async rooms(): Promise<readonly RoomSummary[]> {
     return (await this.api.rooms()).map((room) => ({
-      id: room.code, name: room.name, host: room.host, mode: room.style, map: room.map, size: room.size, seats: room.slots, isPrivate: false,
+      id: room.code, name: room.name, host: room.host, mode: room.style as RoomMode, map: room.map, size: room.size, seats: room.slots, isPrivate: false,
       startGoods: room.start_scale, spectators: room.spectators, players: room.players, started: room.playing,
     }));
   }
-  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, land, riches, spectators }: RoomSettings): Promise<void> {
-    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, land, riches, spectators };
+  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, land, riches, mechanics, spectators }: RoomSettings): Promise<void> {
+    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, land, riches, mechanics, spectators };
     return this.#socket.request({ type: "create_room", settings, players: seats });
   }
   joinRoom(idOrCode: string): Promise<void> { return this.#socket.request({ type: "join_room", code: idOrCode, spectate: false }); }
@@ -179,7 +179,7 @@ export class Online implements OnlineApi {
         id: match.id, playedAt: match.ended, map: match.map, mode: match.style, seconds: Math.round(match.ticks / 20), won: match.outcome === "victory",
         place: match.place || undefined, sides: new Set(match.players.map((player) => player.team)).size, experience: match.experience,
         ratingChange: match.rating ? match.rating.after - match.rating.before : undefined, opponents: match.players.filter((player) => player.team !== team).map(({ user, name }) => ({ id: user ?? undefined, name })),
-        hasReplay: match.replay,
+        hasReplay: match.replay, ...(match.castle ? { castle: match.castle } : {}),
       };
     });
   }
@@ -361,8 +361,8 @@ function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
     }
   });
   return {
-    id: code, code, name: settings.name, mode: settings.style satisfies RoomMode, map: settings.map, size: settings.size, seats: seatList.length, isPrivate: !settings.public,
-    startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
+    id: code, code, name: settings.name, mode: settings.style as RoomMode, map: settings.map, size: settings.size, seats: seatList.length, isPrivate: !settings.public,
+    startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, mechanics: settings.mechanics, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
     host: seatList.flatMap(rulersOf).find(({ id }) => id === host)?.name ?? "", players: seatList.filter(({ player, computer }) => player || computer).length,
     started: playing !== null, seatList,
   };

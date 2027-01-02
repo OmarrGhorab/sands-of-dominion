@@ -76,6 +76,8 @@ pub enum Style {
     FreeForAll,
     /// Everyone together against the computer.
     Cooperative,
+    /// One player against a castle that somebody built. Never the style of a room.
+    Siege,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -100,6 +102,8 @@ pub struct RoomSettings {
     pub land: bool,
     /// So does enough gold.
     pub riches: bool,
+    /// The bits of the rules that a match may have or not, see `generated::mode`.
+    pub mechanics: i32,
     pub spectators: bool,
 }
 
@@ -254,6 +258,18 @@ pub struct MatchInfo {
     pub you: Option<u8>,
     pub players: Vec<MatchPlayer>,
     pub spectators: bool,
+    /// The castle under attack, in a siege.
+    #[serde(default)]
+    pub castle: Option<Besieged>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Besieged {
+    pub code: String,
+    pub name: String,
+    /// Who built it. Empty for the castle of a lord.
+    pub owner: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -451,6 +467,13 @@ pub enum ClientMessage {
         ranked: bool,
     },
     LeaveQueue,
+    /// Attacks a castle. The camp is on a `side` of the land: 0 is north, then with the clock. `troops` are pairs of kind and
+    /// number, drawn up one behind the other.
+    Besiege {
+        castle: String,
+        side: u8,
+        troops: Vec<(u8, u16)>,
+    },
     /// Starts or resumes the views of your match, or of a match you watch.
     JoinMatch {
         id: Uuid,

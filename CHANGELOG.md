@@ -9,12 +9,23 @@ Newest first. The number links to the pull request.
   Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.
 - New animals: dogs, cows, sheep, donkeys, hens and a rooster, doves that rise when somebody walks among them, and crows that come
   to a battlefield. Goats, camels and gazelles lie down, graze and run in a way of their own.
+- Nights, as an option: from day 4 the sun sets every six days, for two days. In the dark nobody sees far, but everybody sees a fire.
+  Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
+  away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and
+  computer rulers come at night. Under the map stands the sun or the moon, and how long it stays there.
+- Weather is a weapon. A sandstorm blinds everybody, so an army arrives unseen. Rain puts out every fire and keeps the oil cold.
+  A drought dries out fields and wells, makes people thirsty and food dear, and lets fires run. Everybody is warned a day ahead,
+  by a message, by a countdown beside the map and by the sky itself. Rulers of the computer march with a storm and store water
+  before a drought. It can be switched off for each match, and ranked matches go without.
+- Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
+- Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.
 - The rules for "Siege my castle": one castle and one army, each bought from a purse, and a garrison that keeps the castle alone.
-  Every man has a post and a duty: hold it, meet intruders, or ride at siege engines. Four lords' castles to break. The
-  screens and the links follow.
+  Every man has a post and a duty: hold it, meet intruders, or ride at siege engines. Four lords' castles to break.
+- The server keeps castles under a code, lets the armies of the lords try each new one, plays every attack itself and ranks the
+  castles by how long they stood. The screens follow.
 - The view of the classic castle games: a match starts close to the castle, seen corner-on, and the camera stays close. Nothing turns
   it by accident any more: turning with Q, E and the middle mouse button is a setting, and the middle button moves the land instead.
 - The camera moves as soon as the pointer comes near the edge of the screen, and goes on when it slips out of the window.

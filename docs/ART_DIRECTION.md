@@ -30,7 +30,13 @@ looks like people and not like tokens.
 ## Light
 
 One low, warm sun from the north-west, a cool sky as fill, and soft cloud shadows. Shadows are long enough to read a crowd.
-Weather changes the haze, not the palette. Values are in `client/src/renderer/atmosphere.ts`.
+Weather changes the haze, not the palette. Where weather decides battles, its light, haze and wind begin to turn half a minute
+before it comes, and in a sandstorm driving sand covers all land that nobody sees. Values are in `client/src/renderer/weather.ts`.
+
+Night is blue and never black: the moon takes the color and about half of the light, and everything stays readable without a fire.
+Warmth belongs to fires alone, so what is orange at night is where people are. `firelight.ts` draws every fire of the
+night as a spot into one small picture of the land, and all surfaces read their light from it. A hundred torches therefore cost
+little more than one.
 
 ## Type
 

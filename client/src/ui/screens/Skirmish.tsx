@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { BALANCE, PERSONALITIES } from "../../generated/data";
 import { BY_FORCE, ENDS, TERMS, type Ends } from "../../game/ends";
+import { hasMechanic, MECHANICS, withMechanic } from "../../game/mechanics";
 import { MAX_PLAYERS } from "../../generated/interface";
 import { mapScene } from "../art/maps";
 import { Button, Dialog, Emblem, IconButton, Portrait, Segmented, Select, TextField, Toggle } from "../components";
@@ -28,6 +29,12 @@ export function MapPicker({ value, onChange }: { value: number; onChange: (map: 
 export function EndPicker({ value, without, onChange }: { value: Ends; without?: keyof Ends | undefined; onChange: (patch: Partial<Ends>) => void }): JSX.Element {
   const text = useText();
   return <>{ENDS.filter((end) => end !== without).map((end) => <Toggle key={end} label={text.t(`${end}.title`)} info={text.t(`${end}.info`, TERMS[end])} checked={value[end]} onChange={(on) => onChange({ [end]: on })} />)}</>;
+}
+
+/** Which of the switchable rules the match has. */
+export function MechanicPicker({ value, onChange }: { value: number; onChange: (mechanics: number) => void }): JSX.Element {
+  const text = useText();
+  return <>{MECHANICS.map((key) => <Toggle key={key} label={text.t(`mechanic.${key}.title`)} info={text.t(`mechanic.${key}.info`)} checked={hasMechanic(value, key)} onChange={(on) => onChange(withMechanic(value, key, on))} />)}</>;
 }
 
 function OpponentRow({ one, seat, onChange, onRemove }: { one: Opponent; seat: number; onChange: (next: Opponent) => void; onRemove: () => void }): JSX.Element {
@@ -70,6 +77,7 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
           <p class="sod-second">{text.t("skirmish.goods.info", { gold: (BALANCE.start_goods.gold * setup.startGoods) / 100, wood: (BALANCE.start_goods.wood * setup.startGoods) / 100, stone: (BALANCE.start_goods.stone * setup.startGoods) / 100 })}</p>
           <div class="sod-seed"><TextField label={text.t("skirmish.seed")} latin value={setup.seed} maxLength={24} onInput={(seed) => change({ seed })} /><Button onClick={() => change({ seed: randomSeed() })}>{text.t("skirmish.newSeed")}</Button></div>
           <Toggle label={text.t("skirmish.fog")} info={text.t("skirmish.fog.info")} checked={setup.fog} onChange={(fog) => change({ fog })} />
+          <MechanicPicker value={setup.mechanics} onChange={(mechanics) => change({ mechanics })} />
           {!editor && !isSurvival(setup) && <EndPicker value={setup} onChange={change} />}
         </section>
         <section>
