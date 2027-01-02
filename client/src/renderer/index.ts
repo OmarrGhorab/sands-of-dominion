@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
-import type { AerialPhoto, Overlay, Pick, Placement, Quality, RenderStats, WorldRenderer } from "../game/contract";
+import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
+import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
 import { UNITS } from "../generated/data";
 import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
@@ -41,13 +42,6 @@ export interface RendererOptions {
 export interface World extends WorldRenderer {
   readonly camera: Rig;
 }
-
-const PRESETS: Record<Exclude<Quality, "auto">, Preset> = {
-  low: { pixelRatio: 0.75, shadowSize: 1024, particles: 0.35, plants: 0.4 },
-  medium: { pixelRatio: 1, shadowSize: 2048, particles: 0.8, plants: 0.8 },
-  high: { pixelRatio: 2, shadowSize: 4096, particles: 1, plants: 1 },
-};
-type Preset = Omit<Settings, "reducedMotion" | "colorblind">;
 
 /** Draws `View`s in WebGPU, or in WebGL 2 where that is missing. */
 export async function createWorldRenderer(container: HTMLElement, options: RendererOptions = {}): Promise<World> {
@@ -113,7 +107,7 @@ class GameRenderer implements World {
     this.camera = new Rig(canvas);
     this.sharpness = options.sharpness ?? 1;
     this.quality = options.quality ?? "auto";
-    this.settings = { ...PRESETS[this.quality === "auto" ? "medium" : this.quality], reducedMotion: options.reducedMotion ?? false, colorblind: options.colorblind ?? false };
+    this.settings = { ...detailOf(this.quality), reducedMotion: options.reducedMotion ?? false, colorblind: options.colorblind ?? false };
     this.camera.reducedMotion = this.settings.reducedMotion;
     this.scene.background = new Color("#1B140C");
     this.scene.add(this.sun, this.sun.target, this.sky);
@@ -207,7 +201,7 @@ class GameRenderer implements World {
 
   setQuality(quality: Quality): void {
     this.quality = quality;
-    Object.assign(this.settings, PRESETS[quality === "auto" ? "medium" : quality]);
+    Object.assign(this.settings, detailOf(quality));
     this.applySettings();
   }
 
@@ -371,12 +365,16 @@ class GameRenderer implements World {
   }
 
   private applySettings(): void {
-    if (this.sun.shadow.mapSize.x !== this.settings.shadowSize) {
-      this.sun.shadow.mapSize.setScalar(this.settings.shadowSize);
+    // WebGPU promises 8192, WebGL 2 on old hardware half or a quarter of it.
+    const { gl } = this.renderer.backend as { gl?: WebGL2RenderingContext };
+    const shadows = Math.min(this.settings.shadows, (gl?.getParameter(gl.MAX_TEXTURE_SIZE) as number | undefined) ?? 8192);
+    if (this.sun.shadow.mapSize.x !== shadows) {
+      this.sun.shadow.mapSize.setScalar(shadows);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
     this.layers?.scenery.redo();
+    this.layers?.buildings.reseat();
     this.resize();
   }
 
@@ -384,7 +382,7 @@ class GameRenderer implements World {
     if (!this.renderer || this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.renderer.setPixelRatio(this.sharpness * Math.min(devicePixelRatio, 2, this.settings.pixelRatio * Math.max(1, devicePixelRatio > 1 ? 1.25 : 1)));
+    this.renderer.setPixelRatio(this.sharpness * pixelRatio(this.settings.sharpness, devicePixelRatio));
     this.renderer.setSize(width, height, false);
     this.camera.resize(width, height);
   }
@@ -476,7 +474,7 @@ class GameRenderer implements World {
       Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: away * 2 });
       box.updateProjectionMatrix();
     }
-    const texel = (reach * 2) / this.settings.shadowSize;
+    const texel = (reach * 2) / this.settings.shadows;
     const side = new Vector3(0, 1, 0).cross(SUN).normalize();
     const up = SUN.clone().cross(side);
     const center = new Vector3(over.x, 0, over.z);
@@ -512,12 +510,12 @@ class GameRenderer implements World {
     stats.buildings = layers?.buildings.drawn ?? 0;
     if (this.quality !== "auto" || this.loading) return;
     this.slow = clamp(this.slow + (real > 1 / 45 ? 1 : real < 1 / 57 ? -0.5 : 0), -240, 60);
-    const ratio = this.settings.pixelRatio;
+    const ratio = this.settings.sharpness;
     // Sharpness is the cheapest thing to trade for speed, and the least noticed. Shadows, plants and smoke go last and stay
     // that way, or a machine at the limit would switch back and forth.
-    if (this.slow >= 60 && ratio > 0.6) { this.settings.pixelRatio = Math.max(0.6, ratio - 0.1); this.slow = 0; this.resize(); }
-    else if (this.slow >= 60 && this.settings.shadowSize > PRESETS.low.shadowSize) { Object.assign(this.settings, PRESETS.low, { pixelRatio: ratio }); this.slow = 0; this.applySettings(); }
-    else if (this.slow <= -240 && ratio < 1.5) { this.settings.pixelRatio = ratio + 0.1; this.slow = 0; this.resize(); }
+    if (this.slow >= 60 && ratio > 0.6) { this.settings.sharpness = Math.max(0.6, ratio - 0.1); this.slow = 0; this.resize(); }
+    else if (this.slow >= 60 && this.settings.shadows > LEVELS.low.shadows) { Object.assign(this.settings, LEVELS.low, { sharpness: ratio }); this.slow = 0; this.applySettings(); }
+    else if (this.slow <= -240 && ratio < 1.5) { this.settings.sharpness = ratio + 0.1; this.slow = 0; this.resize(); }
   }
 }
 

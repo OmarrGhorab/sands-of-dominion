@@ -3,7 +3,7 @@ import { BUILDINGS, type BuildingKey } from "../generated/data";
 import { BuildingFlag, BuildingRecord, Fog, NEUTRAL } from "../generated/interface";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
-import { coarse, COARSE_ZOOM } from "./coarse";
+import { coarse } from "./coarse";
 import { debrisOf, type Debris } from "./debris";
 import type { Particles } from "./effects";
 import { fireAt, smokeAt, dustRing } from "./emitters";
@@ -189,7 +189,7 @@ export class Buildings {
 
   private fill(): void {
     const { rig, settings, library } = this.stage;
-    this.batches = rig.currentZoom < COARSE_ZOOM ? this.far : this.fine;
+    this.batches = rig.currentZoom < settings.simpler ? this.far : this.fine;
     for (const batches of [this.fine, this.far, this.crops]) batches.begin();
     this.drawn = 0;
     for (const site of this.sites.values()) {
