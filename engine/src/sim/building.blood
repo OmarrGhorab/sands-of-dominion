@@ -351,7 +351,7 @@ priv fn World.burn(mut w: World, slot: i32) {
     let s = ix(slot)
     let b = w.buildings[s]
     let wood = BUILDING[ix(b.kind)].cost[ix(WOOD)] > 0
-    let wet = w.weather == WEATHER_RAIN
+    let wet = w.too_wet()
     // People with water put fires out faster.
     let helped = b.owner < MAX_PLAYERS && w.stock(b.owner, WATER) > 0
     if helped && w.tick % (2 * SECOND) < SECOND { w.add_stock(b.owner, WATER, -1) }
