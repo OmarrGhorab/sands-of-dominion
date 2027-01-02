@@ -130,11 +130,15 @@ const apart = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540
 /** Fewer people than this in a picture that is about people, and another one is taken. */
 const LONELY = 1.5;
 
+/** Metres that a building site reaches up, with its poles and planks. */
+const SCAFFOLD = 10;
 /** Moments that are about a building coming down. */
 const TOPPLES: ReadonlySet<MomentKind> = new Set(["conquest", "breach", "fall"]);
 
 /** Chooses every camera of the clip. `sun` is the direction the light comes from, in degrees. */
-export function direct(cuts: readonly Cut[], kind: MomentKind, cast: Cast, land: Land, sun: number): Shot[] {
+export function direct(cuts: readonly Cut[], kind: MomentKind, cast: Cast, { ground, top }: Land, sun: number): Shot[] {
+  const scaffold = (x: number, z: number): boolean => cast.growing.some(({ at, half }) => Math.max(Math.abs(at[0] - x), Math.abs(at[1] - z)) < half + 1);
+  const land: Land = { ground, top: (x, z) => Math.max(top(x, z), scaffold(x, z) ? ground(x, z) + SCAFFOLD : 0) };
   const still = (at: Spot, radius: number): Subject => ({ at: () => at, radius });
   const wishes = { facing: axis(cast), sun, edge: cast.edge };
   const sights = kind === "town" ? tour(cast.houses) : [];

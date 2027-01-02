@@ -89,6 +89,24 @@ describe("the best moments of a match", () => {
   }, 60_000);
 });
 
+it("cameras stay out of houses that are only built while they film", async () => {
+  const playback = await match();
+  await playback.seek(200);
+  const views = [new View(playback.sim.view(255, true))];
+  while (playback.tick < 1400) { await playback.seek(playback.tick + 20); views.push(new View(playback.sim.view(255, false))); }
+  const moment = (x: number, y: number): Moment => ({ kind: "battle", tick: 800, x, y, day: 1, before: 800, kills: 0, losses: 0, mine: 0, theirs: 0, foe: undefined, score: 1 });
+  const { growing } = new Cast(views, moment(48, 48), 0);
+  expect(growing.length).toBeGreaterThan(0);
+  const plan = cuts("battle", scoreFor("battle", 0).pulse);
+  for (const { at, half } of growing) for (const [x, z] of [[20, 0], [-20, 0], [0, 20], [0, -20]] as const) {
+    const cast = new Cast(views, moment((at[0] + x) / 2, (at[1] + z) / 2), 0, 0);
+    for (const { role, pose } of direct(plan, "battle", cast, { ground: () => 0, top: () => 0 }, 0)) for (const share of [0, 0.35, 0.7, 1]) {
+      const { eye } = pose(share);
+      expect(eye[1] < 8 && Math.max(Math.abs(eye[0] - at[0]), Math.abs(eye[2] - at[1])) < half, role).toBe(false);
+    }
+  }
+}, 30_000);
+
 it("a recorded match can be run to any tick, forwards and back", async () => {
   const playback = await match();
   await playback.seek(3000);

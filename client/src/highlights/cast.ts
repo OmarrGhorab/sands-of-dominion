@@ -30,6 +30,8 @@ export class Cast {
   /** All buildings when the scene opens, and those of the player. */
   readonly everything: readonly House[];
   readonly houses: readonly House[];
+  /** What is only built while the scene runs. Nothing of it stands there yet when the cameras are chosen. */
+  readonly growing: readonly House[];
   /** What comes down at the moment itself. */
   readonly ruin: House | undefined;
   readonly #samples: readonly Sample[];
@@ -49,6 +51,10 @@ export class Cast {
     this.houses = standing.filter(({ owner }) => owner === player);
     const last = new Set(houses(views.at(-1)!).map(({ id }) => id));
     this.#dust = standing.filter(({ id }) => !last.has(id));
+    // Some are begun and gone again before the scene is over.
+    const everywhere = new Map(views.flatMap(houses).map((house) => [house.id, house]));
+    for (const { id } of standing) everywhere.delete(id);
+    this.growing = [...everywhere.values()];
     // A realm is only counted as fallen a few ticks after its keep has come down.
     const before = views.findLast(({ tick }) => tick <= moment.tick - TICKS_PER_SECOND) ?? first;
     const after = views.find(({ tick }) => tick > moment.tick + 2) ?? first;
