@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 import { BUILDINGS, GOODS } from "../src/generated/data";
-import { Command, EventKind } from "../src/generated/interface";
+import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { PALETTES, type SettingsStore } from "../src/ui/settings";
@@ -315,6 +315,29 @@ test("a player sets every detail of the picture alone", async ({ page, open, tex
   await page.getByRole("switch", { name: text.t("detail.full") }).click();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sod.settings")!).quality);
   expect(saved).toEqual({ sharpness: 2, shadows: 1024, particles: 1.5, plants: 0, simpler: 0.45 });
+});
+
+test("says who is about to win by land or by gold", async ({ page, open, text }) => {
+  await open("screen=hud&skirmish");
+  const claim = (words: number[]) => page.evaluate((all) => window.workbench.match.claim(all), words);
+  await claim([3, 2, NEUTRAL, 0, 6000, 2450, NEUTRAL, 0]);
+  const goal = page.locator(".sod-goal");
+  await expect(goal).toContainText(text.t("objective.defeat", { name: text.lord(3) }));
+  await claim([3, 2, 1, 100_000, 6000, 2450, NEUTRAL, 0]);
+  await expect(goal).toContainText(text.lord(3));
+  await expect(goal).toHaveClass(/is-last/);
+  await page.evaluate(([kind, way]) => window.workbench.match.raise(kind!, 0, 0, way, 3600, 1), [EventKind.claim, Way.land]);
+  await expect(page.locator(".sod-toasts")).toContainText(text.t("event.land", { name: text.lord(3), time: text.duration(180) }));
+  await goal.click();
+  const ways = page.locator(".sod-goals").last().locator("li");
+  await expect(ways).toHaveCount(2);
+  await expect(ways.last()).toContainText(text.t("resource.of", { have: 2450, limit: 6000 }));
+  // Away from the stores, which explain themselves under the pointer.
+  await page.mouse.move(640, 600);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  expect((await audit(page)).violations).toEqual([]);
+  await page.evaluate(() => window.workbench.match.finish(1));
+  await expect(page.locator(".sod-results-lead")).toHaveText(text.t("results.claim.lost"));
 });
 
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {

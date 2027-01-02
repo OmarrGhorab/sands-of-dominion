@@ -9,7 +9,7 @@ import { Stage } from "./stage";
 
 /**
  * The interface workbench: every screen over hand-written data. `?screen=hud` opens a match, `?screen=skirmish` and the
- * other menu screens open directly. `language`, `scale`, `state=quiet|watch|won|lost`, `reckoning` and `tutorial` adjust it.
+ * other menu screens open directly. `language`, `scale`, `state=quiet|watch|won|lost`, `reckoning`, `skirmish` (no mission goals) and `tutorial` adjust it.
  */
 const query = new URLSearchParams(location.search);
 const root = document.getElementById("interface")!;
@@ -46,7 +46,7 @@ function play(tutorial: boolean, match = new FixtureMatch(state === "watch" ? SP
     { id: "b", text: services.settings.value.language === "ar" ? "ابنِ برجًا عظيمًا" : "Build a great tower", done: false, optional: true },
   ]);
   const hud = createHud(root, {
-    ...services, link: match, renderer: stage, tutorial, objectives, onQuit: () => menu(), ...(remote ? { onAgain: () => { menu("online"); void online.findMatch("ffa", true); } } : { onRestart: () => play(tutorial) }),
+    ...services, link: match, renderer: stage, tutorial, ...(!query.has("skirmish") && { objectives }), onQuit: () => menu(), ...(remote ? { onAgain: () => { menu("online"); void online.findMatch("ffa", true); } } : { onRestart: () => play(tutorial) }),
     ...(remote ? { online, humans: (player: number) => (player === 0 ? { name: "Amira", look: { banner: 4, title: "well_digger" } } : undefined) } : { clock: match, saves: { store: saves, capture: async () => new Uint8Array(4096).fill(7), load: () => play(false), details: { map: 1, seed: "481516", gameVersion: "0.1.0" } } }),
   });
   Object.assign(workbench, { match, stage, hud });

@@ -65,12 +65,21 @@ so here.
 |---|---|
 | Skirmish, 1 to 9 lords, teams | One team has a keep left |
 | The Reckoning, an option for any match | The weakest has fallen often enough that one is left |
+| Land wins, an option | A side holds most of the free villages and towers for three days |
+| Gold wins, an option | A side holds 6,000 gold for each of its rulers for two days |
 | Survival | The last of ten waves is beaten, or the castle falls |
 | Campaign | The mission's goals are met |
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
+
+## Land and gold
+
+Both options give a match a second front. Everybody hears at once who is about to win and when, and again one day before, so
+there is always time to ride out and prevent it. Losing the majority for a moment, or spending the gold, starts the days again.
+A free village that decides the match can be taken from its owner like a watchtower, and everybody knows from the start where
+the places lie. Computer lords send men for them, march on whoever is about to win, and keep no peace with that side.
 
 ## The Reckoning
 

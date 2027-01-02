@@ -3,6 +3,9 @@ namespace sod.sim
 
 pub const MODE_EDIT: i32 = 1
 pub const MODE_RECKONING: i32 = 2
+/// Besides by force, a side may win by holding most of the free places, and by its gold. One bit for each WAY from here on.
+pub const MODE_LAND: i32 = 4
+pub const MODE_RICHES: i32 = 8
 
 /// `config` is [size, seed_low, seed_high, map, players, start_percent, no_fog, mode], then four words per player.
 pub fn World.create(config: [i32]) -> Option<World> {
@@ -25,6 +28,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
         version: SAVE_VERSION, tick: 0, rng: Rng.new(seed), size, map, no_fog: config[6] != 0, editing: config[7] & MODE_EDIT != 0
         weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
         reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }
+        claims: [Claim { open: config[7] & MODE_LAND != 0, team: 255, until: 0 }, Claim { open: config[7] & MODE_RICHES != 0, team: 255, until: 0 }], outposts: []
         players: [], minds: [], goals: []
         goods: Vec.filled<i32>(players * ix(GOODS), 0), income: Vec.filled<i32>(players * ix(GOODS), 0), flow: Vec.filled<i32>(players * ix(GOODS), 0)
         price: Vec.filled<i32>(ix(GOODS), 100), relation: Vec.filled<i32>(players * players, RELATION_WAR), offer: Vec.filled<i32>(players * players, 0)
@@ -109,7 +113,7 @@ pub fn World.step(mut w: World) {
         if w.tick % SECOND == p && w.players[ix(p)].alive { w.assign_work(p) }
     }
     w.step_lords()
-    if w.tick % SECOND == 19 { w.judge_victory(); w.reckon() }
+    if w.tick % SECOND == 19 { w.judge_victory(); w.reckon(); w.hear_claims() }
 }
 
 // ── Sight ──────────────────────────────────────────────────────────────────────────────────────
@@ -232,6 +236,13 @@ priv fn World.take_place(mut w: World, team: i32, place: i32) {
     for p in 0..MAX_PLAYERS { if w.players[ix(p)].controller != CONTROLLER_NONE && w.players[ix(p)].team == team { w.players[ix(p)].place = place } }
 }
 
+/// What the living members of a side are worth together.
+priv fn World.strength(w: World, team: i32) -> i32 {
+    let sum: i32 = 0
+    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && w.players[ix(p)].team == team { sum += w.score(p) } }
+    sum
+}
+
 /// Every few days the weakest side falls. Nobody outlasts the others by hiding, and no match goes on forever.
 priv fn World.reckon(mut w: World) {
     if w.reckoning == 0 || w.winner != 255 || w.sides_left() < 2 { return }
@@ -245,8 +256,7 @@ priv fn World.reckon(mut w: World) {
     let least = std.i32.MAX
     for p in 0..MAX_PLAYERS {
         if !w.leads_side(p) { continue }
-        let strength: i32 = 0
-        for o in p..MAX_PLAYERS { if w.players[ix(o)].alive && w.players[ix(o)].team == w.players[ix(p)].team { strength += w.score(o) } }
+        let strength = w.strength(w.players[ix(p)].team)
         if strength < least { least = strength; team = w.players[ix(p)].team }
     }
     for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && w.players[ix(p)].team == team { w.defeat(p, true) } }
@@ -281,9 +291,88 @@ pub fn World.judge_victory(mut w: World) {
         if sides == 0 { won = 254 }
     } else if started > 1 && sides <= 1 { won = if sides == 1 { team } else { 254 } }
     if won == 255 { return }
+    w.crown(won)
+}
+
+/// Ends the match. Sides that still stand take their places by strength.
+priv fn World.crown(mut w: World, won: i32) {
     w.winner = won
+    let sides: Vec<i32> = []
+    for p in 0..MAX_PLAYERS { if w.leads_side(p) && w.players[ix(p)].team != won { sides.push(w.players[ix(p)].team) } }
+    for i in 0..sides.len() {
+        let place: i32 = 2
+        for o in 0..sides.len() { if o != i && (w.strength(sides[o]) > w.strength(sides[i]) || (o < i && w.strength(sides[o]) == w.strength(sides[i]))) { place += 1 } }
+        w.take_place(sides[i], place)
+    }
     w.take_place(won, 1)
     w.tell(EVERYONE, EVENTKIND_VICTORY, NEUTRAL, won, 0, 0, 0)
+}
+
+// ── Winning without a siege ────────────────────────────────────────────────────────────────────
+/// How many free places make a majority. Places that were torn down don't count.
+pub fn World.land_needed(w: World) -> i32 {
+    let standing: i32 = 0
+    for id in w.outposts { if w.find_building(id) >= 0 { standing += 1 } }
+    standing / 2 + 1
+}
+
+pub fn World.land_held(w: World, team: i32) -> i32 {
+    let held: i32 = 0
+    for id in w.outposts { let b = w.find_building(id); if b >= 0 && w.buildings[ix(b)].owner < MAX_PLAYERS && w.players[ix(w.buildings[ix(b)].owner)].team == team { held += 1 } }
+    held
+}
+
+pub fn World.riches_held(w: World, team: i32) -> i32 {
+    let gold: i32 = 0
+    for p in 0..MAX_PLAYERS { if w.players[ix(p)].alive && w.players[ix(p)].team == team { gold += w.stock(p, GOLD) } }
+    gold
+}
+
+/// Whether a building is one of the places that decide the match.
+pub fn World.counts_as_land(w: World, slot: i32) -> bool { w.claims[ix(WAY_LAND)].open && w.outposts.contains(w.building_id(slot)) }
+
+/// The gold a side needs: the same for each ruler who started in it, so that losing one makes it no easier.
+pub fn World.riches_needed(w: World, team: i32) -> i32 {
+    let rulers: i32 = 0
+    for q in w.players { if q.controller != CONTROLLER_NONE && q.team == team { rulers += 1 } }
+    rulers * RICHES_GOLD
+}
+
+priv fn World.may_claim(w: World, way: i32, team: i32) -> bool {
+    if way == WAY_LAND { w.land_held(team) >= w.land_needed() } else { w.riches_held(team) >= w.riches_needed(team) }
+}
+
+/// Whoever holds most of the land or enough gold for some days wins. Everybody hears of it in time to prevent it.
+priv fn World.hear_claims(mut w: World) {
+    for way in 0..w.claims.len().to_i32() {
+        let c = w.claims[ix(way)]
+        if !c.open || w.winner != 255 { continue }
+        // The first to get there keeps the claim for as long as it holds.
+        let team: i32 = 255
+        for p in 0..MAX_PLAYERS { if w.leads_side(p) && w.may_claim(way, w.players[ix(p)].team) && (team == 255 || w.players[ix(p)].team == c.team) { team = w.players[ix(p)].team } }
+        let left = c.until - w.tick
+        if team != c.team {
+            left = (if way == WAY_LAND { LAND_DAYS } else { RICHES_DAYS }) * DAY
+            w.claims[ix(way)].team = team
+            w.claims[ix(way)].until = w.tick + left
+        } else if team == 255 || left > DAY || left <= DAY - SECOND {
+            if team != 255 && left <= 0 { w.crown(team) }
+            continue
+        }
+        // A new claim, one that ended, or the last day of one.
+        if team == 255 { w.tell(EVERYONE, EVENTKIND_CLAIM, NEUTRAL, way, 0, 0, 0) } else { w.tell(EVERYONE, EVENTKIND_CLAIM, w.speaker(team), way, 0, 0, left) }
+    }
+}
+
+priv fn World.speaker(w: World, team: i32) -> i32 {
+    for p in 0..MAX_PLAYERS { if w.leads_side(p) && w.players[ix(p)].team == team { return p } }
+    NEUTRAL
+}
+
+/// Whether a realm's side is about to win without a siege.
+pub fn World.claims_victory(w: World, p: i32) -> bool {
+    for c in w.claims { if c.team == w.players[ix(p)].team { return true } }
+    false
 }
 
 priv fn World.goal_met(w: World, p: i32, g: Goal, sides: i32) -> bool {

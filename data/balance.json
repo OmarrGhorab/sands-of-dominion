@@ -36,5 +36,8 @@
   "reckoning_first_day": 12,
   "reckoning_every_days": 3,
   "spoils_percent": 50,
+  "land_days": 3,
+  "riches_gold": 6000,
+  "riches_days": 2,
   "conquest_score": 500
 }

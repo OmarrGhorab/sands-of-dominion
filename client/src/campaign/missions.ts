@@ -142,7 +142,7 @@ const PLANS: readonly Plan[] = [
     ],
   },
   {
-    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, feud: true, rivals: [{ lord: "iron_regent", difficulty: "easy" }, { lord: "sand_queen", difficulty: "normal" }, { lord: "falcon", difficulty: "easy", peace: true }],
+    id: "throne", speaker: "sand_queen", map: MapKind.riverValley, size: 192, seed: 88, goods: 200, feud: true, rivals: [{ lord: "iron_regent", difficulty: "easy" }, { lord: "sand_queen", difficulty: "easy" }, { lord: "falcon", difficulty: "easy", peace: true }],
     title: { en: "The Last Throne", ar: "العرش الأخير" },
     briefing: {
       en: "Three thrones and one river. You have come a long way from a dry well. The Falcon remembers his pass and keeps the peace, for now.\nThe desert keeps only one name. Let us find out whose.",

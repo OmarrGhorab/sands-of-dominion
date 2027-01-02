@@ -37,6 +37,10 @@ Newest first. The number links to the pull request.
 - Ways across the map are found about twice as fast.
 - Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
+- Lords with a full purse no longer hire fifty soldiers before anybody is there to feed them, and the last mission is no longer
+  won or lost by luck.
+- Two more ways to win, as options for skirmishes and rooms: hold most of the free villages and towers for three days, or
+  6,000 gold for two. Everybody hears who is about to win and how long is left. Free villages and towers now stand on every map.
 - Two more picture levels: Ultra, and Custom with sharpness, shadows, smoke, plants and full models set one by one.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.

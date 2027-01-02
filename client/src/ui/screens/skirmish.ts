@@ -1,8 +1,9 @@
-import { BALANCE, DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data.ts";
+import { BY_FORCE, modeBits, type Ends } from "../../game/ends.ts";
+import { DIFFICULTIES, NOMADS, PERSONALITIES } from "../../generated/data.ts";
 import { Controller, MapKind, MAX_PLAYERS } from "../../generated/interface.ts";
 
 export interface Opponent { personality: number; difficulty: number; team: number }
-export interface SkirmishSetup {
+export interface SkirmishSetup extends Ends {
   map: number;
   /** Tiles along one side. */
   size: number;
@@ -11,8 +12,6 @@ export interface SkirmishSetup {
   /** Percent of the normal start goods. */
   startGoods: number;
   fog: boolean;
-  /** Every few days the weakest realm falls. */
-  reckoning: boolean;
   team: number;
   opponents: readonly Opponent[];
 }
@@ -23,10 +22,6 @@ export const START_GOODS = [50, 100, 200, 400] as const;
 export const MAX_OPPONENTS = MAX_PLAYERS - 1;
 /** The smallest map on which that many castles do not stand in each other's fields. */
 export const roomFor = (players: number): number => (players <= 4 ? 96 : players <= 6 ? 128 : players <= 8 ? 192 : 256);
-export const RECKONING = { day: BALANCE.reckoning_first_day, count: BALANCE.reckoning_every_days };
-
-/** The bit of the mode word that turns the reckoning on. */
-const MODE_RECKONING = 2;
 
 export const randomSeed = (): string => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000);
 
@@ -48,7 +43,7 @@ export function configWords(setup: SkirmishSetup, mode = 0): number[] {
   const [low, high] = seedWords(setup.seed);
   const normal = DIFFICULTIES.indexOf("normal");
   return [
-    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, mode | (setup.reckoning ? MODE_RECKONING : 0),
+    setup.size, low, high, setup.map, setup.opponents.length + 1, setup.startGoods, setup.fog ? 0 : 1, mode | modeBits(setup),
     Controller.human, setup.team, 0, normal,
     ...setup.opponents.flatMap((one) => [Controller.computer, one.team, one.personality, one.difficulty]),
   ];
@@ -59,7 +54,7 @@ export const isRaider = (personality: number): boolean => NOMADS.includes(PERSON
 export const isSurvival = ({ opponents }: SkirmishSetup): boolean => opponents.length > 0 && opponents.every((one) => isRaider(one.personality));
 
 export function defaultSetup(): SkirmishSetup {
-  return { map: MapKind.riverValley, size: 128, seed: randomSeed(), startGoods: 100, fog: true, reckoning: false, team: 0, opponents: [{ personality: PERSONALITIES.indexOf("falcon"), difficulty: DIFFICULTIES.indexOf("normal"), team: 1 }] };
+  return { map: MapKind.riverValley, size: 128, seed: randomSeed(), startGoods: 100, fog: true, ...BY_FORCE, team: 0, opponents: [{ personality: PERSONALITIES.indexOf("falcon"), difficulty: DIFFICULTIES.indexOf("normal"), team: 1 }] };
 }
 /** A calm first match: one beginner who builds rather than attacks. */
 export function tutorialSetup(): SkirmishSetup {

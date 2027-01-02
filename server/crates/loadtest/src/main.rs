@@ -88,6 +88,8 @@ async fn play(options: Options) -> Result<Vec<Seen>> {
         start_scale: options.scale,
         no_fog: false,
         reckoning: false,
+        land: false,
+        riches: false,
         spectators: false,
     };
     let players = options.players;

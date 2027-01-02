@@ -95,6 +95,10 @@ pub struct RoomSettings {
     pub no_fog: bool,
     /// Every few days the weakest realm falls, and nobody makes peace.
     pub reckoning: bool,
+    /// Most of the free villages and towers, held for some days, win.
+    pub land: bool,
+    /// So does enough gold.
+    pub riches: bool,
     pub spectators: bool,
 }
 

@@ -2,7 +2,7 @@ import { Matrix4, BoxGeometry, Vector3 } from "three/webgpu";
 import { describe, expect, test } from "vitest";
 import { Fixture } from "../../dev/fixture";
 import { BUILDINGS } from "../generated/data";
-import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag } from "../generated/interface";
+import { ABI_VERSION, Anim, EventKind, Terrain, UnitFlag, ViewHeaderRecord } from "../generated/interface";
 import { View } from "../game/view";
 import { coarse } from "./coarse";
 import { Ground } from "./ground";
@@ -16,9 +16,12 @@ import { footprint, openSides, yawOfSide } from "./walls";
 
 const kindOf = (key: string) => BUILDINGS.findIndex((def) => def.key === key);
 
+/** The first words of a view, and nothing in the rest of its header. */
+const header = (...first: number[]): number[] => [...first, ...Array<number>(ViewHeaderRecord.words - first.length).fill(0)];
+
 /** A view with only units: id, x and y in tiles, facing, flags, animation. `died` are the ids in its news. */
 function unitView(units: { id: number; x: number; y: number; facing?: number; flags?: number; anim?: number }[], died: number[] = []): View {
-  const words = [ABI_VERSION, 0, 0, 0, units.length, 0, 0, died.length, 0, 0, 0, 0, 0, 0, 0, 0];
+  const words = header(ABI_VERSION, 0, 0, 0, units.length, 0, 0, died.length);
   for (const u of units) words.push(u.id, ((u.anim ?? 0) << 16) | ((u.flags ?? 0) << 24), u.x * 1024, u.y * 1024, 2048 | ((u.facing ?? 0) << 16), 255);
   for (const id of died) words.push(0, EventKind.unitDied, 1024, 1024, id);
   return new View(Int32Array.from(words));
@@ -26,7 +29,7 @@ function unitView(units: { id: number; x: number; y: number; facing?: number; fl
 
 /** A map from rows of terrain numbers, all at one height unless given. */
 function groundOf(size: number, terrain: (x: number, y: number) => number, height: (x: number, y: number) => number = () => 8): Ground {
-  const words = [ABI_VERSION, 0, 0, size, 0, 0, 0, 0, size * size, 0, 0, 0, 0, 0, 0, 0];
+  const words = header(ABI_VERSION, 0, 0, size, 0, 0, 0, 0, size * size);
   for (let i = 0; i < size * size; i++) words.push(i, terrain(i % size, (i / size) | 0) | (height(i % size, (i / size) | 0) << 8));
   const ground = new Ground(size);
   ground.apply(new View(Int32Array.from(words)));
@@ -111,7 +114,7 @@ describe("ground", () => {
 
   test("a later view changes only what it names", () => {
     const ground = groundOf(8, () => Terrain.sand);
-    const words = Int32Array.from([ABI_VERSION, 0, 0, 8, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 27, Terrain.sand | (20 << 8)]);
+    const words = Int32Array.from([...header(ABI_VERSION, 0, 0, 8, 0, 0, 0, 0, 1), 27, Terrain.sand | (20 << 8)]);
     expect(ground.apply(new View(words))).toEqual({ tiles: [27], surface: true });
     expect(ground.heightAt(7, 7)).toBeCloseTo(20 * HEIGHT_STEP);
     expect(ground.heightAt(13, 13)).toBeCloseTo(8 * HEIGHT_STEP);
