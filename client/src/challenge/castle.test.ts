@@ -34,7 +34,7 @@ test("the attacker sees the walls from the camp, and not who stands on them", as
 test("a castle that costs too much or leaves its yard is refused", async () => {
   const kind = (key: string): number => BUILDINGS.findIndex((building) => building.key === key);
   const world = await Simulation.create(wasm, challengeWords(0));
-  expect(world.command(ARMY_SEAT, buildingEdit([kind("keep"), 0, 0, 0]))).toBe(Reject.outsideYard);
+  expect(world.command(ARMY_SEAT, buildingEdit([kind("keep"), 26, 0, 0]))).toBe(Reject.outsideYard);
   expect(world.command(ARMY_SEAT, buildingEdit([kind("market"), 14, 14, 0]))).toBe(Reject.notAvailable);
   // One below the other, as many as fit: the purse is empty first.
   const towers = Array.from({ length: 36 }, (_, i) => world.command(ARMY_SEAT, buildingEdit([kind("great_tower"), 5 + (i % 6) * 4, 5 + Math.floor(i / 6) * 4, 0])));

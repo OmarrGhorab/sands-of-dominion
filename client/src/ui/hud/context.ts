@@ -52,6 +52,8 @@ export interface HudOptions extends Services {
   humans?: (player: number) => Pick<Person, "name" | "look"> | undefined;
   /** Somebody rules this castle together with the player. */
   castle?: SharedCastle | undefined;
+  /** Name of the castle, when the match is an attack on one. */
+  siege?: string | undefined;
   /** In-match chat and the reconnect banner. */
   online?: OnlineApi;
   /** A recorded match: its length, and the way to any moment of it. */

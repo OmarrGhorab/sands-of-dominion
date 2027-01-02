@@ -230,7 +230,7 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 3 stock | good | amount | player |
 | 4 objective | `objectives` index | good or building | amount |
 | 5 play | | | |
-| 6 erase | x, y | | |
+| 6 erase | x, y | 1: only the people | |
 | 7 relation | player | player | `Relation` |
 | 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
 

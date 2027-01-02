@@ -1,7 +1,7 @@
 import { OnlineError, type OnlineErrorCode } from "../contract";
 import type {
-  Achievement, ApiError, CampaignMission, CloudSave, ErrorCode, Friend, HistoryEntry, Leaderboard, LiveMatch, Mode, PlayerPage,
-  Profile, Report, ReportReason, RoomSummary, Sanction, ServerInfo, Session, SessionSummary, SharedMap, UpdateProfile, Week,
+  Achievement, ApiError, CampaignMission, CastlePage, CastleSummary, CloudSave, ErrorCode, Friend, HistoryEntry, Leaderboard, LiveMatch, Mode, PlayerPage,
+  Profile, PublishCastle, Report, ReportReason, RoomSummary, Sanction, ServerInfo, Session, SessionSummary, SharedMap, UpdateProfile, Week,
 } from "./messages";
 
 const CODES: Partial<Record<ErrorCode, OnlineErrorCode>> = {
@@ -111,6 +111,13 @@ export class Api {
   downloadMap(id: string): Promise<Uint8Array<ArrayBuffer>> { return this.#bytes(`/maps/${id}`); }
   publishMap(id: string, isPublic: boolean): Promise<void> { return this.#send("PATCH", `/maps/${id}`, { public: isPublic }); }
   deleteMap(id: string): Promise<void> { return this.#send("DELETE", `/maps/${id}`); }
+
+  castles(show: "ranked" | "new" | "lords", page = 0): Promise<CastleSummary[]> { return this.#json("GET", `/castles?show=${show}&page=${page}`, undefined, false); }
+  /** The owner gets the garrison as well, so whoever is signed in says so. */
+  castle(code: string): Promise<CastlePage> { return this.#json("GET", `/castles/${encodeURIComponent(code)}`, undefined, this.#session !== undefined); }
+  myCastles(): Promise<CastleSummary[]> { return this.#json("GET", "/me/castles"); }
+  publishCastle(castle: PublishCastle): Promise<CastlePage> { return this.#json("POST", "/castles", castle); }
+  withdrawCastle(code: string): Promise<void> { return this.#send("DELETE", `/castles/${encodeURIComponent(code)}`); }
 
   reports(): Promise<Report[]> { return this.#json("GET", "/moderation/reports"); }
   dismissReport(id: string): Promise<void> { return this.#send("DELETE", `/moderation/reports/${id}`); }

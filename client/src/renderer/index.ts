@@ -94,6 +94,7 @@ class GameRenderer implements World {
   private quality: Quality;
   private overlay: Overlay = "none";
   private lastView: View | undefined;
+  private border: { x: number; y: number; size: number } | undefined;
   private arrived = 0;
   private drawn = false;
   private before = 0;
@@ -178,7 +179,8 @@ class GameRenderer implements World {
     const allies = new Set<number>();
     for (const at of records(view.players)) if (PlayerRecord.id(words, at) === view.viewer) team = PlayerRecord.team(words, at);
     for (const at of records(view.players)) if (PlayerRecord.team(words, at) === team || PlayerRecord.relation(words, at) === Relation.allied) allies.add(PlayerRecord.id(words, at));
-    layers.markers.friendly = (owner) => allies.has(owner);
+    // Whoever only watches has no enemies.
+    layers.markers.friendly = team < 0 ? () => true : (owner) => allies.has(owner);
   }
 
   // Requests from the interface --------------------------------------------------------------------------------------------
@@ -192,6 +194,11 @@ class GameRenderer implements World {
   setPlacement(placement: Placement | undefined): void {
     this.layers?.markers.setPlacement(placement);
     this.layers?.landscape.setGrid(placement !== undefined);
+  }
+
+  setBorder(border: { x: number; y: number; size: number } | undefined): void {
+    this.border = border;
+    if (this.layers) this.layers.markers.border = border;
   }
 
   setRally(point: { x: number; y: number } | undefined): void {
@@ -261,6 +268,10 @@ class GameRenderer implements World {
       const [w, h] = [(site.w * TILE) / 2, (site.h * TILE) / 2];
       const t = hitBox(origin, direction, [site.cx - w, site.cy - 0.2, site.cz - h], [site.cx + w, site.cy + Math.max(0.3, layers.buildings.heightOf(site) * 0.94), site.cz + h]);
       if (t !== undefined && t < close) { close = t; found.building = site.id; }
+    }
+    if (found.building !== undefined) {
+      direction.multiplyScalar(close).add(origin);
+      found.surface = { x: clamp(Math.round(direction.x / METRES_PER_UNIT), 0, edge), y: clamp(Math.round(direction.z / METRES_PER_UNIT), 0, edge) };
     }
     return found;
   }
@@ -350,6 +361,7 @@ class GameRenderer implements World {
     const markers = new Markers(stage);
     markers.selected = this.selection.units;
     markers.building = this.selection.building;
+    markers.border = this.border;
     const scenery = new Scenery(stage, (x, y) => buildings.at(x, y) !== undefined);
     this.camera.moved = true;
     return {

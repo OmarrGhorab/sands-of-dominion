@@ -90,6 +90,8 @@ jobs:
         include:
           - suite: game
             run: npx playwright test game.spec.ts
+          - suite: siege
+            run: npx playwright test siege.spec.ts
           - suite: renderer
             run: npx playwright test renderer.spec.ts --workers=1
           - suite: offline

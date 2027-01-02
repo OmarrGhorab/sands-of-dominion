@@ -11,9 +11,9 @@ import type { FixtureMatch } from "./match";
 import type { FixtureOnline } from "./online";
 import type { Stage } from "./stage";
 import type { SaveStore } from "../src/saves/store";
-import type { HudHandle } from "../src/ui";
+import type { Assault, HudHandle } from "../src/ui";
 
-declare global { interface Window { workbench: { match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline; services: { settings: SettingsStore }; saves: SaveStore } } }
+declare global { interface Window { workbench: { assault?: Assault; match: FixtureMatch; stage: Stage; hud: HudHandle; online: FixtureOnline; services: { settings: SettingsStore }; saves: SaveStore } } }
 
 /** Every test runs in both languages and fails on any page error. */
 const test = base.extend<{ text: Localization; open: (query: string) => Promise<void> }>({
@@ -671,9 +671,94 @@ test("keeps a save in the account and brings it back", async ({ page, open, text
 
 const audit = (page: Page) => new AxeBuilder({ page }).exclude("body > canvas").analyze();
 
+test("puts an army together and sends it against the castle of a lord", async ({ page, open, text }) => {
+  await open("screen=main");
+  await button(page, text.t("main.siege")).click();
+  await expect(page.locator(".sod-castles li")).toHaveCount(4);
+  await page.locator(".sod-castles li").nth(1).getByRole("button", { name: text.t("siege.attack") }).click();
+  const dialog = page.getByRole("dialog", { name: text.t("siege.castle.merchant") });
+  await expect(dialog).toContainText(text.t("siege.notSigned"));
+  // The sides lie around the plan as on a map, in every language, and the arrows go there.
+  const at = async (side: MessageKey): Promise<{ x: number; y: number }> => (await dialog.getByRole("radio", { name: text.t(side) }).boundingBox())!;
+  expect((await at("siege.west")).x).toBeLessThan((await at("siege.east")).x);
+  expect((await at("siege.north")).y).toBeLessThan((await at("siege.south")).y);
+  await dialog.getByRole("radio", { name: text.t("siege.north") }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("radio", { name: text.t("siege.east") })).toBeChecked();
+
+  await dialog.locator(".sod-army-card", { hasText: text.t("siege.army.rain.info") }).click();
+  await dialog.locator(".sod-army-card", { hasText: text.t("siege.army.own.info") }).click();
+  const trebuchet = UNITS.findIndex(({ key }) => key === "trebuchet"), archer = UNITS.findIndex(({ key }) => key === "archer");
+  await dialog.getByRole("slider", { name: text.unit(trebuchet) }).press("Home");
+  // No more than the gold is good for, however far the slider goes.
+  await dialog.getByRole("slider", { name: text.unit(archer), exact: true }).press("End");
+  await expect(dialog.locator(".sod-purse")).not.toContainText("-");
+  await dialog.getByRole("button", { name: text.t("siege.attack"), exact: true }).click();
+  const { army, target } = (await page.evaluate(() => window.workbench.assault))!;
+  const count = new Map(army.troops);
+  expect([army.side, target.name, count.has(trebuchet), count.get(archer)! > 5]).toEqual([1, text.t("siege.castle.merchant"), false, true]);
+});
+
+test("shares a castle in a link and on the server, and takes it down again", async ({ page, open, text }) => {
+  await open("screen=siege&castles");
+  await page.getByRole("tab", { name: text.t("siege.own") }).click();
+  await page.locator(".sod-save-list li", { hasText: "Gate of Winds" }).getByRole("button", { name: text.t("siege.share") }).click();
+  const dialog = page.getByRole("dialog", { name: text.t("siege.share.title", { name: "Gate of Winds" }) });
+  await expect(dialog.getByLabel(text.t("siege.link"))).toHaveValue(/#castle=~[\w-]+$/);
+  await dialog.getByLabel(text.t("siege.yourName")).fill("Amira");
+  await dialog.getByRole("button", { name: text.t("siege.publish"), exact: true }).click();
+  await expect(dialog.getByLabel(text.t("siege.link")).first()).toHaveValue(/#castle=MINE10$/);
+  await expect(dialog.getByRole("button", { name: text.t("siege.copy") }).first()).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  const row = page.locator(".sod-castle-board li", { hasText: "Gate of Winds" });
+  await row.getByRole("button", { name: text.t("siege.results") }).click();
+  const results = page.getByRole("dialog", { name: "Gate of Winds" });
+  await expect(results.locator("table")).toHaveCount(3);
+  await expect(results).toContainText(text.t("siege.ownAttack"));
+  await page.keyboard.press("Escape");
+  await row.getByRole("button", { name: text.t("siege.withdraw") }).click();
+  await row.getByRole("button", { name: text.t("siege.withdraw"), exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator(".sod-save-list")).not.toContainText(text.t("siege.published"));
+});
+
+test("opens a castle by its code, and asks a stranger for a name", async ({ page, open, text }) => {
+  await open("screen=siege");
+  await page.getByRole("radio", { name: text.t("siege.show.ranked") }).click();
+  await expect(page.locator(".sod-castle-board li")).toHaveCount(3);
+  await page.getByPlaceholder(text.t("siege.code")).fill("not a castle");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText(text.t("siege.brokenLink"));
+  await page.getByPlaceholder(text.t("siege.code")).fill("k7m2pq");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Gate of Winds" });
+  const attack = dialog.getByRole("button", { name: text.t("siege.attack"), exact: true });
+  // The walls are there, and the garrison is the builder's secret.
+  await expect(dialog.locator(".sod-plan rect").first()).toBeVisible();
+  await expect(dialog.locator(".sod-plan circle")).toHaveCount(0);
+  await expect(attack).toBeDisabled();
+  await dialog.getByLabel(text.t("siege.yourName")).fill("Qamar");
+  await attack.click();
+  await expect(page.locator(".sod-map")).toBeVisible();
+});
+
+test("counts down before a castle, and says how it ended", async ({ page, open, text }) => {
+  await open("screen=hud&siege&state=won");
+  const results = page.getByRole("dialog", { name: text.t("results.victory") });
+  await expect(results).toContainText(text.t("siege.taken", { name: "Gate of Winds", time: "" }).split("\u2066")[0]!.trim().slice(0, 12));
+  await expect(results.getByRole("button", { name: text.t("siege.again") })).toBeVisible();
+  await open("screen=hud&siege");
+  await expect(page.getByRole("timer")).toBeVisible();
+  // There is nothing to build and nothing to trade.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(bagButton(page, text)).toHaveCount(0);
+});
+
 test("has no accessibility violations on any screen", async ({ page, open }) => {
   test.slow();
-  for (const query of ["screen=main", "screen=skirmish", "screen=campaign", "screen=load", "screen=settings", "screen=credits", "screen=online", "screen=online&signedin", "screen=hud", "screen=hud&state=won", "screen=hud&tutorial"]) {
+  for (const query of ["screen=main", "screen=skirmish", "screen=campaign", "screen=load", "screen=settings", "screen=credits", "screen=siege&castles", "screen=online", "screen=online&signedin", "screen=hud", "screen=hud&state=won", "screen=hud&tutorial"]) {
     await open(query);
     await page.waitForTimeout(query.includes("won") ? 900 : 300);
     const { violations } = await audit(page);

@@ -68,6 +68,16 @@ test "every man of the garrison stands exactly where he was put, or nowhere" {
     assert w.man(U_CATAPULT, C - 6, C, 0, DUTY_HOLD) == REJECT_OK && w.man(U_CATAPULT, C - 6, C + 2, 0, DUTY_HOLD) == REJECT_OK
     assert w.man(U_CATAPULT, C - 6, C + 4, 0, DUTY_HOLD) == REJECT_LIMIT_REACHED
     assert w.soldiers(SEAT_CASTLE) == 3
+    // He can leave his wall without taking it along.
+    assert w.lay(EDIT_ERASE, (C - 8) | (C << 16), 1, 0) == REJECT_OK
+    assert w.soldiers(SEAT_CASTLE) == 2 && w.building_at(w.tile(C - 8, C)) >= 0
+    assert w.man(U_CROSSBOWMAN, C - 8, C, 1, DUTY_RESERVE) == REJECT_OK
+    // A keep can be taken up and put down one step further, but nobody can attack a castle without one.
+    assert w.army(U_SWORDSMAN, 10, 0) == REJECT_OK
+    assert w.lay(EDIT_ERASE, C | (C << 16), 0, 0) == REJECT_OK
+    assert w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_NEEDS_BUILDING
+    assert w.wall(B_KEEP, C - 2, C - 3) == REJECT_OK
+    assert w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
 }
 
 test "an army has one camp, a purse and ranks" {

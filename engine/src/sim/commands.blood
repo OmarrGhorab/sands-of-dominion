@@ -467,6 +467,7 @@ pub const EDIT_UNITS: i32 = 2
 pub const EDIT_STOCK: i32 = 3
 pub const EDIT_OBJECTIVE: i32 = 4
 pub const EDIT_PLAY: i32 = 5
+/// With 1 in its second word only the people leave, and the building stays.
 pub const EDIT_ERASE: i32 = 6
 pub const EDIT_RELATION: i32 = 7
 /// Only in a challenge: soldiers for the army, see `muster_army`.
@@ -505,8 +506,9 @@ priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
             let tx = a & 0xffff
             let ty = a >> 16
             if !w.inside(tx, ty) { return REJECT_OFF_MAP }
-            let slot = w.building_at(w.tile(tx, ty))
-            if slot >= 0 { if w.buildings[ix(slot)].kind == B_KEEP { return REJECT_NOT_AVAILABLE }; w.remove_building(slot) }
+            let slot = if b & 1 == 1 { -1 } else { w.building_at(w.tile(tx, ty)) }
+            // A realm without a keep has lost, but a challenge begins only once its castle has one.
+            if slot >= 0 { if w.buildings[ix(slot)].kind == B_KEEP && !w.challenge { return REJECT_NOT_AVAILABLE }; w.remove_building(slot) }
             for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].x >> 10 == tx && w.units[ix(s)].y >> 10 == ty { w.remove_unit(s) } }
             REJECT_OK
         }

@@ -107,6 +107,7 @@ so here.
 | Gold wins, an option | A side holds 6,000 gold for each of its rulers for two days |
 | Survival | The last of ten waves is beaten, or the castle falls |
 | Campaign | The mission's goals are met |
+| Siege my castle, alone or online | The keep falls, or the castle has stood for ten days |
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
@@ -118,6 +119,21 @@ Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rule
 | General | Soldiers, recruiting, gates, oil, and all that is built for castle, military and siege |
 
 What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.
+
+### Siege my castle
+
+Somebody builds a castle, and everybody who gets its link may try to take it ([0115](decisions/0115-a-castle-to-break.md)).
+
+| Part | Rule |
+|---|---|
+| Castle | 5,000 gold for walls, towers and up to 120 men in a yard of 31 by 31 tiles, on one of five lands |
+| Garrison | Every man has a post and an order: hold it, meet intruders, or go out to siege engines without guards |
+| Army | 6,000 gold for up to 160 men and engines, one of three ready armies or an own one, in a camp on one of four sides |
+| Trial | The ready armies attack from every side before the castle is shared, and any of these attacks can be watched |
+| Score | How long the castle stood against its fastest attacker ([0116](decisions/0116-a-score-nobody-can-write.md)) |
+| Link | A short one to the server, where attacks count, or one that holds the whole castle ([0117](decisions/0117-a-castle-in-a-link.md)) |
+
+Four castles of the lords are there from the start, from one that every army takes to one that few do.
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
 

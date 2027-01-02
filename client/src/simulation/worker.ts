@@ -1,7 +1,7 @@
-import { Reject } from "../generated/interface";
+import { NEUTRAL, Reject, ViewHeaderRecord } from "../generated/interface";
 import { loadEngine } from "./load";
 import { Simulation } from "./module";
-import type { Recorded, Recording, Reply, Request, Start } from "./protocol";
+import type { Recorded, Recording, Reply, Request, Start, Verdict } from "./protocol";
 
 const TICK_MS = 50;
 /** A view carries everything that happened since the last one, so fast matches need no more views than slow ones. */
@@ -17,13 +17,31 @@ const answer = (id: number, value: unknown, transfer: Transferable[] = []): void
 let module: Promise<WebAssembly.Module> | undefined;
 const compile = (): Promise<WebAssembly.Module> => (module ??= loadEngine().then((bytes) => WebAssembly.compile(bytes)));
 
+const create = async (start: Start): Promise<Simulation> => ("save" in start ? Simulation.load(await compile(), start.save) : Simulation.create(await compile(), start.config));
 async function begin(start: Start): Promise<Simulation> {
-  const made = "save" in start ? await Simulation.load(await compile(), start.save) : await Simulation.create(await compile(), start.config);
+  const made = await create(start);
   for (const words of start.setup ?? []) {
     const reason = made.command(0, words);
     if (reason !== Reject.ok) throw new Error(`The map refused a part of itself (${reason}: ${words.join(" ")})`);
   }
   return made;
+}
+
+/** A view costs more than the ticks between two of them, and a second more or less is all the difference. */
+const TRIAL_STEP = 20;
+async function judge(start: Start, ticks: number): Promise<Verdict> {
+  const world = await create(start);
+  for (const words of start.setup ?? []) {
+    const refused = world.command(0, words);
+    if (refused !== Reject.ok) return { refused, fell: false, ticks: 0 };
+  }
+  let tick = 0, winner: number = NEUTRAL;
+  while (tick < ticks && winner === NEUTRAL) {
+    world.step(TRIAL_STEP);
+    tick += TRIAL_STEP;
+    winner = ViewHeaderRecord.winnerTeam(world.view(OBSERVER, false), 0);
+  }
+  return { refused: Reject.ok, fell: winner === 0, ticks: tick };
 }
 
 class Match {
@@ -121,23 +139,37 @@ class Match {
 }
 
 let match: Match | undefined;
+/** What was asked before the world was there. Undefined when no world is on its way. */
+let early: Request[] | undefined;
 
 function guard(work: () => void): void {
   try { work(); } catch (error) { fail(error); }
 }
 /** Any trap ends the instance. The page tells the player and offers the last save. */
 function fail(error: unknown): void {
-  match = undefined;
+  match = early = undefined;
   post({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
 }
 
-onmessage = ({ data }: MessageEvent<Request>): void => {
+onmessage = ({ data }: MessageEvent<Request>): void => hear(data);
+
+function hear(data: Request): void {
+  if (data.kind === "trial") {
+    judge(data.start, data.ticks).then((verdict) => answer(data.id, verdict)).catch(fail);
+    return;
+  }
   if (data.kind === "start") {
-    begin(data.replay?.start ?? data.start).then((sim) => { match = new Match(sim, data.start, data.viewer, data.replay); }).catch(fail);
+    early = [];
+    begin(data.replay?.start ?? data.start).then((sim) => {
+      match = new Match(sim, data.start, data.viewer, data.replay);
+      const waiting = early!;
+      early = undefined;
+      waiting.forEach(hear);
+    }).catch(fail);
     return;
   }
   const running = match;
-  if (!running) return;
+  if (!running) { early?.push(data); return; }
   guard(() => {
     switch (data.kind) {
       case "send": answer(data.id, running.send(data.words)); break;
@@ -149,4 +181,4 @@ onmessage = ({ data }: MessageEvent<Request>): void => {
       case "seek": running.seek(data.tick).catch(fail); break;
     }
   });
-};
+}

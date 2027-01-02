@@ -2,6 +2,7 @@ import { computed, effect, signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
+import { CASTLE_SEAT } from "../../challenge/castle";
 import { ZOOM } from "../../game/contract";
 import type { Manner } from "../../audio/speech";
 import { ABI_VERSION, Controller } from "../../generated/interface";
@@ -93,17 +94,17 @@ function HudRoot({ hud }: { hud: Hud }): JSX.Element {
 
 /** The world fills the screen. Its corners hold the map, the menu and the bag, and everything else comes when it is called. */
 function Play({ hud }: { hud: Hud }): JSX.Element {
-  const { menu, panel, settings, online, localization: text } = hud;
+  const { menu, panel, settings, online, siege, localization: text } = hud;
   return (
     <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
       {panel.value ? <Bag /> : (
         <>
           <Beacons />
-          <div class="sod-start"><WorldMap /><Rulers /><Watching /><Shortages /><Goal /><Hints /></div>
+          <div class="sod-start"><WorldMap /><Rulers />{siege === undefined && <><Watching /><Shortages /></>}<Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
-          <div class="sod-pocket"><MatchChat /><BagButton /></div>
+          <div class="sod-pocket"><MatchChat />{siege === undefined && <BagButton />}</div>
           <DragBox />
         </>
       )}
@@ -125,11 +126,12 @@ export interface HudHandle { readonly model: MatchModel; readonly input: InputCo
  * views from `link` itself. The caller still passes each view to `renderer.update`.
  */
 export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
-  const { link, renderer, settings, localization: text, audio, saves, clock, castle, online } = options;
+  const { link, renderer, settings, localization: text, audio, saves, clock, castle, online, siege } = options;
   const model = new MatchModel(link);
   model.office.value = castle?.office;
-  const nameOf = (player: PlayerInfo): string => options.humans?.(player.id)?.name ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
-  const titleOf = (player: PlayerInfo): string | undefined => (player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
+  const besieged = (player: PlayerInfo): boolean => siege !== undefined && player.id === CASTLE_SEAT;
+  const nameOf = (player: PlayerInfo): string => (besieged(player) ? siege! : undefined) ?? options.humans?.(player.id)?.name ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
+  const titleOf = (player: PlayerInfo): string | undefined => (besieged(player) ? undefined : player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
   const notices = new Notices(model, text, audio, nameOf);
   const happenings = new Happenings(model);
   const orders = new Orders(link, (reason) => notices.refused(reason));
@@ -165,7 +167,8 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     }
   };
 
-  const togglePanel = (name: PanelName): void => { audio.play(panel.peek() === name ? "close" : "open"); panel.value = panel.peek() === name ? undefined : name; };
+  // An army before a castle has nothing to manage.
+  const togglePanel = (name: PanelName): void => { if (siege !== undefined) return; audio.play(panel.peek() === name ? "close" : "open"); panel.value = panel.peek() === name ? undefined : name; };
   const toggleBag = (): void => togglePanel(panel.peek() ?? (model.spectating ? "economy" : section));
   const stepSpeed = (by: number): void => {
     if (!clock) return;

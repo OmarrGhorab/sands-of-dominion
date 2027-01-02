@@ -5,7 +5,6 @@ import type { PersonalityKey } from "../../generated/data";
 import { TICKS_PER_SECOND } from "../../generated/interface";
 import type { Language, Localization } from "../../localization";
 import type { OnlineApi } from "../../network/contract";
-import type { Recording } from "../../simulation/protocol";
 import type { SaveStore } from "../../saves/store";
 import { Button, Dialog, Icon, Portrait } from "../components";
 import type { Services } from "../context";
@@ -14,7 +13,9 @@ import { mount } from "../mount";
 import { OnlineBanner } from "./online/Banner";
 import { Invitations } from "./online/Invitations";
 import { OnlineScreen } from "./online/Online";
+import type { ShowReplay } from "./online/shared";
 import { MapsScreen } from "./Maps";
+import { SiegeScreen, type SiegeProps } from "./siege/Siege";
 import { SavesView } from "./Saves";
 import { SettingsView } from "./Settings";
 import { SkirmishScreen } from "./Skirmish";
@@ -37,12 +38,14 @@ export interface MenuOptions extends Services {
   /** Opens the finished castle that shows the whole game at once. */
   onShowcase?: () => void;
   onLoad: (id: string) => void;
-  onReplay?: (recording: Recording) => void;
+  onReplay?: ShowReplay;
   /** Opens the editor on a new map, or on one from the store. */
   onEdit?: (map: SkirmishSetup | string) => void;
   onPlayMap?: (id: string) => void;
+  /** Castles to build and to break. */
+  siege?: Pick<SiegeProps, "shelf" | "first" | "onBuild" | "onFight" | "onReplay" | "onTrial" | "onLeaveLink">;
 }
-export type Screen = "main" | "skirmish" | "maps" | "newMap" | "campaign" | "load" | "online" | "settings" | "credits";
+export type Screen = "main" | "skirmish" | "siege" | "maps" | "newMap" | "campaign" | "load" | "online" | "settings" | "credits";
 
 export function Backdrop(): JSX.Element {
   return <img class="sod-backdrop" src="/menu/view.webp" alt="" draggable={false} />;
@@ -57,6 +60,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     { icon: "skirmish", label: text.t("main.skirmish"), act: () => go("skirmish") },
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
+    ...(options.siege ? [{ icon: "category.siege" as const, label: text.t("main.siege"), act: () => go("siege") }] : []),
     ...(options.onEdit ? [{ icon: "maps" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
     ...(options.onShowcase ? [{ icon: "showcase" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
     { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
@@ -111,13 +115,15 @@ function Credits({ text, onBack }: { text: Localization; onBack: () => void }): 
 }
 
 function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Screen> }): JSX.Element {
-  const { localization: text, audio } = options;
+  const { localization: text, audio, siege } = options;
+  const [place, setPlace] = useState(siege?.first);
   const go = (next: Screen): void => { audio.play(next === "main" ? "close" : "open"); screen.value = next; };
   const back = (): void => go("main");
   return (
     <div class="sod-menu-screen">
       <Backdrop /><Main options={options} go={go} />
       {screen.value === "skirmish" && <SkirmishScreen onBack={back} onStart={(setup) => options.onStart(setup, false)} />}
+      {screen.value === "siege" && siege && <SiegeScreen {...siege} first={place} online={options.online} onSignIn={() => go("online")} onBack={() => { setPlace(undefined); back(); }} />}
       {screen.value === "maps" && <MapsScreen store={options.saves} online={options.online} onNew={() => go("newMap")} onPlay={(id) => options.onPlayMap?.(id)} onEdit={(id) => options.onEdit?.(id)} onBack={back} />}
       {screen.value === "newMap" && <SkirmishScreen editor onBack={() => go("maps")} onStart={(setup) => options.onEdit?.(setup)} />}
       {screen.value === "campaign" && <Campaign options={options} onBack={back} />}

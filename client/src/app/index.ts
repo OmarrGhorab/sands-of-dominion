@@ -3,6 +3,10 @@ import { records, type View } from "../game/view";
 import { BUILDINGS, DIFFICULTIES, PERSONALITIES } from "../generated/data";
 import { begin, NO_RULES, type MapRules } from "../game/edit";
 import { ABI_VERSION, BuildingRecord, Controller, MapKind, Mode, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../generated/interface";
+import { challengeWords, readyArmy, type Castle } from "../challenge/castle";
+import { readLink } from "../challenge/link";
+import { CastleShelf, type OwnCastle } from "../challenge/shelf";
+import { siegeStart, type Attack } from "../challenge/trial";
 import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
@@ -14,7 +18,10 @@ import { SaveStore, type SaveEntry } from "../saves/store";
 import { keepGame } from "../offline";
 import { LocalMatch } from "../simulation/local";
 import type { Recording, Start } from "../simulation/protocol";
-import { configWords, createEditor, goalText, createFailure, createHud, createMenu, createServices, type HudOptions, type MenuScreen, type Objective, type Services, type SkirmishSetup } from "../ui";
+import {
+  configWords, createBuilder, createEditor, goalText, createFailure, createHud, createMenu, createServices, nameOfCastle,
+  type Assault, type HudOptions, type MenuScreen, type Objective, type Services, type SiegePlace, type SkirmishSetup,
+} from "../ui";
 import { follow, followCampaign } from "./follow";
 
 declare const __VERSION__: string;
@@ -48,6 +55,7 @@ const SHOWCASE: Plan = {
 export class App {
   readonly #services = createServices(storage());
   readonly #saves = new SaveStore();
+  readonly #shelf = new CastleShelf(storage());
   readonly #online = new Online();
   readonly #missions: readonly Mission[];
   readonly #stage: HTMLElement;
@@ -56,6 +64,7 @@ export class App {
   #leave: () => void = () => undefined;
   /** Counts screens, so that a match that is still loading notices that the player left. */
   #screen = 0;
+  #inMenu = false;
 
   constructor(stage: HTMLElement, ui: HTMLElement, missions: readonly Mission[]) {
     this.#stage = stage;
@@ -64,19 +73,37 @@ export class App {
     this.#online.onMatch((link, match) => void this.#join(link, match));
     // Without a server everything but the online screens works, and those say so themselves.
     this.#online.resume().catch(() => undefined);
+    // A link that is opened in this tab changes only the end of the address. A match is not torn down for it.
+    addEventListener("hashchange", () => { if (this.#inMenu) void this.#followLink(); });
     follow(this.#online.api, this.#online.account, this.#saves, this.#services.settings, this.#missions.map(({ id }) => id));
   }
 
-  menu(first?: MenuScreen): void {
+  menu(first?: MenuScreen, place?: SiegePlace): void {
     this.#change();
+    this.#inMenu = true;
     this.#leave = createMenu(this.#interface, {
       ...this.#services, saves: this.#saves, version: __VERSION__, missions: this.#missions,
       onStart: (setup, tutorial) => void this.play(skirmish(setup, tutorial)),
       onShowcase: () => void this.play(SHOWCASE),
       onMission: (id) => { const mission = this.#missions.find((one) => one.id === id); if (mission) void this.play(campaign(mission)); },
-      onLoad: (id) => void this.load(id), online: this.#online, onReplay: (recording) => void this.replay(recording),
+      onLoad: (id) => void this.load(id), online: this.#online, onReplay: (recording, siege) => void this.replay(recording, siege),
       onEdit: (map) => void this.edit(map), onPlayMap: (id) => void this.load(id),
+      siege: {
+        shelf: this.#shelf, first: place,
+        onBuild: (castle) => void this.build(castle), onFight: (assault) => void this.besiege(assault),
+        onReplay: (target, recording) => void this.replay(recording, target.name, () => this.menu("siege", { attack: target })),
+        onTrial: (target, attack, { ticks }) => void this.replay(trialOf(target.castle, attack, ticks), target.name, () => this.menu("siege", { attack: target })),
+        onLeaveLink: () => { if (location.hash) history.replaceState(history.state, "", location.pathname + location.search); },
+      },
     }, first);
+    if (!first) void this.#followLink();
+  }
+
+  /** Shows the castle that the address leads to. */
+  async #followLink(): Promise<void> {
+    const screen = this.#screen;
+    const target = await readLink(location.hash);
+    if (target && screen === this.#screen) this.menu("siege", target === "broken" ? { broken: true } : { attack: target });
   }
 
   showcase(): Promise<void> { return this.play(SHOWCASE); }
@@ -179,22 +206,58 @@ export class App {
     Object.assign(window, { sod: { match, world, hud: editor } });
   }
 
-  /** Shows a finished match again, with every realm in sight. */
-  async replay(recording: Recording): Promise<void> {
+  /** Opens the castle builder on a new castle, or on one from the shelf. */
+  async build({ id = crypto.randomUUID(), name, castle }: Pick<OwnCastle, "name" | "castle"> & { id?: string }): Promise<void> {
+    const world = await this.#world();
+    if (!world) return;
+    const match = new LocalMatch({ config: challengeWords(castle.land) }, OBSERVER);
+    const stop = this.#draw(world, match);
+    const back = (): void => void this.build(this.#shelf.find(id)!);
+    const builder = createBuilder(this.#interface, {
+      ...this.#services, link: match, renderer: world, name, castle,
+      onSave: (title, plan) => this.#shelf.keep(id, title, plan),
+      onAttack: () => { const { name, castle } = this.#shelf.find(id)!; this.menu("siege", { attack: { name, castle, own: id } }); },
+      onShare: () => this.menu("siege", { share: id }),
+      onWatch: (attack, { ticks }) => { const { name, castle } = this.#shelf.find(id)!; void this.replay(trialOf(castle, attack, ticks), name, back); },
+      onQuit: () => this.menu("siege", { own: true }),
+    });
+    this.#leave = () => { stop(); builder.dispose(); match.close(); world.dispose(); };
+    match.onFailure = (message) => void this.#failed(message);
+    Object.assign(window, { sod: { match, world, hud: builder } });
+  }
+
+  /** An attack on a castle that only this computer knows about. */
+  async besiege(assault: Assault): Promise<void> {
+    const { target, army } = assault;
+    const world = await this.#world();
+    if (!world) return;
+    if (this.#online.queue.peek()) void this.#online.stopSearching().catch(() => undefined);
+    const match = new LocalMatch(siegeStart(target.castle, army), SEAT);
+    this.#show(world, match, {
+      clock: match, siege: target.name,
+      onQuit: () => this.menu("siege", { attack: target }), onRestart: () => void this.besiege(assault),
+      onReplay: () => void match.record().then((recording) => this.replay(recording, target.name, () => this.menu("siege", { attack: target }))),
+    });
+    this.#ownTime(match);
+  }
+
+  /** Shows a finished match again, with every realm in sight. `siege` names the castle when it was an attack on one. */
+  async replay(recording: Recording, siege?: string, back = (): void => this.menu()): Promise<void> {
     const world = await this.#world();
     if (!world) return;
     const match = new LocalMatch(recording.start, OBSERVER, recording);
-    this.#show(world, match, { clock: match, replay: { ticks: recording.ticks, seek: (tick) => match.seek(tick) }, onQuit: () => this.menu(), onRestart: () => match.seek(0) });
+    this.#show(world, match, { clock: match, siege, replay: { ticks: recording.ticks, seek: (tick) => match.seek(tick) }, onQuit: back, onRestart: () => match.seek(0) });
     this.#ownTime(match);
   }
 
   /** A match on the server, as a player or as a spectator. */
-  async #join(link: GameLink, { players, mode, ranked, you }: MatchInfo): Promise<void> {
+  async #join(link: GameLink, { players, mode, ranked, you, castle: besieged }: MatchInfo): Promise<void> {
     const world = await this.#world();
     if (!world) { link.close(); return; }
     const castle = players.find(({ slot }) => slot === you);
+    const target = besieged && { code: besieged.code, name: nameOfCastle(this.#services.localization, besieged.name) };
     this.#show(world, link, {
-      online: this.#online, onQuit: () => this.menu("online"),
+      online: this.#online, siege: target?.name, onQuit: () => (target ? this.menu("siege", { attack: target }) : this.menu("online")),
       castle: castle && sharedBy(castle, this.#online.account.peek()?.id),
       humans: (slot) => {
         const one = players.find((player) => player.slot === slot && player.user);
@@ -258,6 +321,7 @@ export class App {
   }
 
   #change(): number {
+    this.#inMenu = false;
     this.#leave();
     this.#leave = () => undefined;
     return ++this.#screen;
@@ -278,6 +342,9 @@ export class App {
 
 const skirmish = (setup: SkirmishSetup, tutorial: boolean): Plan => ({ start: { config: configWords(setup) }, map: setup.map, seed: setup.seed, tutorial, feats: featsOf(setup) });
 const campaign = (mission: Mission): Plan => ({ start: mission.start, map: mission.map, seed: mission.id, mission });
+
+/** An attack by an army of the lords, as the trial of the castle played it. */
+const trialOf = (castle: Castle, { army, side }: Attack, ticks: number): Recording => ({ start: siegeStart(castle, readyArmy(army, side), Controller.computer), commands: [], ticks });
 
 /** Settings are lost, but the game still runs, where the browser forbids storage. */
 function storage(): Storage | undefined {

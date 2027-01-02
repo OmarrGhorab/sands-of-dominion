@@ -1,5 +1,5 @@
 {
-  "$comment": "Siege my castle: one castle in the middle of a small land against one army. Both are paid for from a purse, at market prices. yard: how far from the middle the castle may reach, in tiles. camps: where the army may start, in tiles from the middle. Lands, buildings and soldiers are named in saved castles and armies by their place in these and the other lists, so add new ones at the end. rules: raise it when prices, units or buildings change what a castle is worth, so that new castles aren't measured against old ones. Armies are drawn up in the order written here, the front first.",
+  "$comment": "Siege my castle: one castle in the middle of a small land against one army. Both are paid for from a purse, at market prices. yard: how far from the middle the castle may reach, in tiles to every side. camps: where the army may start, in tiles from the middle. Lands, buildings and soldiers are named in saved castles and armies by their place in these and the other lists, so add new ones at the end. rules: raise it when prices, units or buildings change what a castle is worth, so that new castles aren't measured against old ones. Armies are drawn up in the order written here, the front first.",
   "rules": 1,
   "size": 96,
   "yard": 15,
