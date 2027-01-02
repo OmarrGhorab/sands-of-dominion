@@ -115,7 +115,7 @@ function ToolOptions({ state }: { state: State }): JSX.Element | null {
 
 const nameOf = ({ localization: text }: State, player: PlayerInfo): string => (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
 
-const PAGES: readonly { id: Page; label: MessageKey; icon: IconName }[] = [{ id: "ground", label: "editor.ground", icon: "graphics" }, { id: "nature", label: "editor.nature", icon: "good.fruit" }, { id: "buildings", label: "editor.buildings", icon: "building.keep" }, { id: "units", label: "editor.units", icon: "army" }];
+const PAGES: readonly { id: Page; label: MessageKey; icon: IconName }[] = [{ id: "ground", label: "editor.ground", icon: "building.trench" }, { id: "nature", label: "editor.nature", icon: "good.fruit" }, { id: "buildings", label: "editor.buildings", icon: "building.keep" }, { id: "units", label: "editor.units", icon: "army" }];
 
 function Editor({ state }: { state: State }): JSX.Element {
   const text = useText();

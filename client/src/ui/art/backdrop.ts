@@ -1,5 +1,4 @@
-import { arch, battlement } from "../icons/parts";
-import { UNIT_ICONS } from "../icons/world";
+import { arch, battlement, hole, softLine, solid } from "../icons/parts";
 
 /** The evening view behind the menus: a fortress on a ridge, dunes, palms and a caravan. Drawn, not photographed. */
 const block = (x: number, top: number, width: number, bottom: number, teeth: number, tooth = 9): string => battlement(x, top, width, bottom, teeth, tooth);
@@ -9,7 +8,8 @@ function palm(x: number, y: number, scale: number, fill: string): string {
   const frond = "M0 0C-14 -30 -46 -40 -78 -22C-50 -24 -28 -12 0 0Z";
   return `<g transform="translate(${x} ${y}) scale(${scale})" fill="${fill}"><path d="M-7 190C-12 120 -4 60 -3 0L5 0C6 60 2 120 9 190Z"/>${[-8, 24, 62, 104, 150, 196, 232].map((turn) => `<path d="${frond}" transform="rotate(${turn + 12})"/>`).join("")}<circle cx="-5" cy="6" r="6"/><circle cx="7" cy="8" r="5"/></g>`;
 }
-const camel = (x: number, y: number, scale: number): string => `<g transform="translate(${x} ${y}) scale(${scale})">${UNIT_ICONS.caravan}</g>`;
+const CAMEL = solid("M4 15C4 10 9 9 12 11L14 17C16 22 18 20 20 15C22 9 27 9 30 15C32 11 37 11 40 17L43 26V33H39L38 44H34L33 33H20L19 44H15L14 31C8 28 8 22 8 18L4 18Z") + hole("M21 14H31L33 24H19Z") + solid("M22.5 15.5H29.5L31 22.5H21Z") + softLine("M43 26l2 8", 2);
+const camel = (x: number, y: number, scale: number): string => `<g transform="translate(${x} ${y}) scale(${scale})">${CAMEL}</g>`;
 function hatches(x: number, y: number, count: number, dx: number, dy: number, length: number, slope: number): string {
   let d = "";
   for (let i = 0; i < count; i++) d += `M${x + i * dx} ${y + i * dy}q${length / 2} ${slope} ${length} ${slope * 1.6}`;

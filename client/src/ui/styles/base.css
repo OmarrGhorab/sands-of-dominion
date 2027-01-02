@@ -38,6 +38,8 @@
 .sod-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .sod-icon { display: inline-block; flex: none; inline-size: 1.5em; block-size: 1.5em; vertical-align: middle; fill: currentColor; overflow: visible; }
+/* A picture is finer than a sign, so most places give it more room than the text around it. */
+.sod-picture { object-fit: contain; }
 .sod-art .s { opacity: 0.58; }
 .sod-art .c, .sod-art .l { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .sod-art .l { stroke: currentColor; }

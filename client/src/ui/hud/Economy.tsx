@@ -78,7 +78,7 @@ export function Goods({ me }: { me: PlayerInfo }): JSX.Element {
   }
 }
 
-const HAPPINESS_ICONS: readonly IconName[] = ["good.gold", "food", "good.fruit", "building.house", "good.water", "building.mosque", "command.guard", "jobs", "casualties", "unit.medic"];
+const HAPPINESS_ICONS: readonly IconName[] = ["good.gold", "food", "good.fruit", "building.house", "good.water", "building.mosque", "guard", "jobs", "casualties", "building.hospital"];
 
 export function People({ me }: { me: PlayerInfo }): JSX.Element {
   const { localization: text } = useHud();

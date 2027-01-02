@@ -58,7 +58,7 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
     ...(missions?.length ? [{ icon: "campaign" as const, label: text.t("main.campaign"), act: () => go("campaign") }] : []),
     ...(online ? [{ icon: "online" as const, label: text.t("main.online"), act: () => go("online") }] : []),
     ...(options.onEdit ? [{ icon: "graphics" as const, label: text.t("main.maps"), act: () => go("maps") }] : []),
-    ...(options.onShowcase ? [{ icon: "building.keep" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
+    ...(options.onShowcase ? [{ icon: "eye" as const, label: text.t("main.showcase"), act: options.onShowcase }] : []),
     { icon: "tutorial", label: text.t("main.tutorial"), act: () => options.onStart(tutorialSetup(), true) },
     { icon: "load", label: text.t("main.load"), act: () => go("load") }, { icon: "settings", label: text.t("main.settings"), act: () => go("settings") }, { icon: "credits", label: text.t("main.credits"), act: () => go("credits") },
   ];

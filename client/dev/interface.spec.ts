@@ -115,6 +115,16 @@ test("walks through the bag by keyboard", async ({ page, open, text }) => {
   await expect(tab("panel.military")).toHaveAttribute("aria-selected", "true");
 });
 
+test("shows a picture for everything in the bag", async ({ page, open, text }) => {
+  await open("screen=hud");
+  await page.keyboard.press("Tab");
+  const pictures = page.locator(".sod-bag .sod-picture");
+  for (const section of ["panel.build", "panel.goods", "panel.people", "panel.trade", "panel.research"] as const) {
+    await page.getByRole("tab", { name: text.t(section), exact: true }).click();
+    await expect.poll(() => pictures.evaluateAll((all) => all.length > 12 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  }
+});
+
 test("selects and commands soldiers with mouse and keyboard", async ({ page, open, text }) => {
   await open("screen=hud");
   const spot = await unitAt(page, 2);
