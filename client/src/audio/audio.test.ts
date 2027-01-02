@@ -28,7 +28,12 @@ describe("the town", () => {
   it("is silent at night, but for the dogs", () => {
     expect(cries([{ key: "rooster", ...at }, { key: "cow", ...at }, { key: "dog", ...at }], 250, true, () => 0)).toEqual([{ sound: "dog", ...at }]);
   });
-  it("is no zoo, however many hens there are", () => expect(cries(Array.from({ length: 40 }, () => ({ key: "hen", ...at })), 250, false, () => 0).length).toBeLessThan(4));
+  it("is no zoo, however many hens there are", () => {
+    const hens = (count: number, chance: number) => cries(Array.from({ length: count }, () => ({ key: "hen", ...at })), 250, false, () => chance);
+    expect(hens(40, 0).length).toBeLessThan(4);
+    expect(hens(2, 0.002)).toHaveLength(2);
+    expect(hens(40, 0.002)).toEqual([]);
+  });
 });
 
 describe("voice limiting", () => {

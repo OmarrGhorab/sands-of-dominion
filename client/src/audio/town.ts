@@ -7,15 +7,18 @@ const CUES: Partial<Record<string, { sound: Recorded; often: number; act?: strin
   sheep: { sound: "sheep", often: 1.5 }, goat: { sound: "sheep", often: 1.5 }, donkey: { sound: "donkey", often: 0.7 }, camel: { sound: "camel", often: 0.6 },
   crow: { sound: "crow", often: 5 }, dove: { sound: "wings", often: 3, act: "fly" }, child: { sound: "children", often: 30, act: "cheer" },
 };
-/** However many there are, a town is no zoo. */
+/** However many there are, a town is no zoo: more than three of a kind make no more noise than three, and two sounds begin at once at most. */
+const ENOUGH = 3;
 const MOST = 2;
 
 /** Who makes a sound in these `ms`, and which. In the dark only the dogs are awake. */
 export function cries(town: readonly Bystander[], ms: number, dark = false, random: () => number = Math.random): { sound: Recorded; x: number; y: number }[] {
   const heard: { sound: Recorded; x: number; y: number }[] = [];
+  const crowd = new Map<string, number>();
+  for (const { key } of town) crowd.set(key, (crowd.get(key) ?? 0) + 1);
   for (const { key, act, x, y } of town) {
     const cue = CUES[key];
-    if (cue && (!dark || key === "dog") && (!cue.act || cue.act === act) && random() < (cue.often * ms) / 60_000) heard.push({ sound: cue.sound, x, y });
+    if (cue && (!dark || key === "dog") && (!cue.act || cue.act === act) && random() < ((cue.often * ms) / 60_000) * Math.min(1, ENOUGH / crowd.get(key)!)) heard.push({ sound: cue.sound, x, y });
     if (heard.length === MOST) break;
   }
   return heard;
