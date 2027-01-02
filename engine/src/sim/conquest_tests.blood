@@ -139,6 +139,33 @@ test "a battle that was played is settled from what is left of it" {
 }
 priv const SHELL_LEFT: i32 = 25
 
+/// What a host says after the open battle, if nobody has won it yet.
+fn report(c: Conquest) -> Vec<i32> {
+    let out = Vec.filled<i32>(8000, 0)
+    let words: Vec<i32> = [CONQUESTORDER_SETTLE]
+    if c.write_battle(mut out) == 0 { return words }
+    let .Some(w) = move World.create(out[1..17]) else { return words }
+    for k in 0..ix(out[17]) { let _ = w.command(0, out[18 + k * 6..24 + k * 6]) }
+    for p in 0..2i32 { let part = Vec.filled<i32>(w.castle_bound(), 0); let n = w.write_castle(p, mut part); for v in part[0..n] { words.push(v) } }
+    words
+}
+
+test "only the attacker may break off a battle" {
+    let c = war(6, 1)
+    let to = first_target()
+    assert c.go(CONQUEST_HOME, to, U_SWORDSMAN, 8) == REJECT_OK
+    let siege = report(c)
+    assert c.command(siege) == REJECT_OK && !c.march.open && c.regions[ix(to)].owner != 0
+    let back = c.regions[ix(CONQUEST_HOME)].tired[ix(U_SWORDSMAN)]
+    assert back > 0 && back < 8
+    let force = no_force()
+    force[ix(U_MILITIA)] = 6
+    c.regions[ix(to)].ready[ix(U_MILITIA)] = 6
+    c.send(c.regions[ix(to)].owner, to, CONQUEST_HOME, force)
+    let attack = report(c)
+    assert c.command(attack) == REJECT_UNDER_ATTACK && c.march.open && c.regions[ix(CONQUEST_HOME)].owner == 0
+}
+
 test "the war goes on turn by turn, is the same every time, and survives a save" {
     let a = war(5, 2)
     let b = war(5, 2)

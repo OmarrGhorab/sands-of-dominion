@@ -60,6 +60,13 @@ The map of conquest is a second kind of handle, and every call after the first t
 | `sod_conquest_save(war, out: mut [u8]) -> u32`, `sod_conquest_load(bytes: [u8]) -> u64` | A JSON save. Returns its length, and writes it if `out` has room |
 | `sod_conquest_free(war) -> bool` | Releases |
 
+### Two rulers of one realm
+
+Two people may share a realm ([0125](decisions/0125-two-rulers-one-castle.md)). `sod_command` takes `player | office << 8`. Office 1 is
+the vizier, 2 the general, 0 both. An order of the other office is refused with `other_office`. `sod_view` takes
+`viewer | reader << 8`, reader 0 or 1, and keeps for each what it has told. The world itself does not know who shares what.
+`offices` in `interface.json` lists which commands and kinds of buildings belong to whom. Commands in `by_building` follow the building.
+
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
@@ -94,7 +101,7 @@ each have a health.
 | `march` | from, to, then kind and count as often as needed | Joins friends at once. Before foreign walls it opens a battle, and nothing else happens until that is decided |
 | `call_off` | | The army goes back, if it is the person's |
 | `delegate` | | The commanders decide it: power against power, walls and engines counted, with a little luck |
-| `settle` | `sod_castle` of seat 0, then of seat 1 | The battle was played in a world made from `sod_conquest_battle`. The person always has seat 0 |
+| `settle` | `sod_castle` of seat 0, then of seat 1 | The battle was played in a world made from `sod_conquest_battle`. The person always has seat 0. An attacker may also give up this way, a defender may not |
 | `recruit` | region, kind, count | In a castle where the building that trains them stands |
 | `repair` | region | As much as gold and stone allow: keep, gates and towers, walls, the rest |
 | `end_turn` | | The lords move. If one attacks the person, the battle opens and the turn goes on after it |

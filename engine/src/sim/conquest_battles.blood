@@ -91,6 +91,8 @@ pub fn Conquest.settle(mut c: Conquest, words: [i32]) -> i32 {
     let team = if c.march.attacker == 0 { 0i32 } else { 1i32 }
     let won = words[first + CASTLEHEADER_WINNER_TEAM] == team
     let open = words[first + CASTLEHEADER_WINNER_TEAM] == 255
+    // Nobody breaks off an attack by leaving the field. The attacker alone decides that.
+    if open && c.march.attacker != 0 { return REJECT_UNDER_ATTACK }
     c.rebuild_plan(words, if won { attacker } else { defender })
     let survivors = soldiers_in(words, attacker)
     if won { c.take(survivors); return REJECT_OK }
