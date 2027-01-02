@@ -88,6 +88,15 @@ so here.
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
+Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rulers-one-castle.md)):
+
+| Office | Decides about |
+|---|---|
+| Vizier | Food, gold, taxes, trade, diplomacy, and all that is built for farming, industry and the town |
+| General | Soldiers, recruiting, gates, oil, and all that is built for castle, military and siege |
+
+What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.
+
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
 
 ## Land and gold

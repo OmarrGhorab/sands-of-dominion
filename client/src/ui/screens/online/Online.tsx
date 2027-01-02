@@ -1,14 +1,16 @@
-import type { JSX } from "preact";
+import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BY_FORCE, ENDS } from "../../../game/ends";
+import { OFFICES, otherOffice, type OfficeName } from "../../../game/offices";
 import { PERSONALITIES } from "../../../generated/data";
 import type { MessageKey } from "../../../localization";
 import type { Recording } from "../../../simulation/protocol";
 import { levelOf } from "../../../network/progress";
-import type { Account, Friend, OnlineApi, Room, RoomMode, RoomSettings, RoomSummary } from "../../../network/contract";
+import { rulersOf, waitsFor } from "../../../network/rooms";
+import type { Account, Friend, OnlineApi, Room, RoomMode, RoomPlayer, RoomSettings, RoomSummary } from "../../../network/contract";
 import { Button, Checkbox, Cloth, Dialog, Emblem, Icon, IconButton, Portrait, ScrollArea, Segmented, Select, Tabs, TextField, type Tab } from "../../components";
 import { useText } from "../../context";
-import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "../names";
+import { DIFFICULTY_KEYS, MAP_KEYS, OFFICE_ICONS, SIZE_KEYS } from "../names";
 import { roomFor, SIZES, START_GOODS } from "../skirmish";
 import { EndPicker, MapPicker } from "../Skirmish";
 import { AccountDialog, isName, isPassword, NAME_LENGTH, PASSWORD_LENGTH } from "./Account";
@@ -118,7 +120,7 @@ export function Chat({ online }: { online: OnlineApi }): JSX.Element {
   return (
     <section class="sod-room-chat">
       <h3>{text.t("chat.title")}</h3>
-      <ScrollArea label={text.t("chat.title")}><ul class="sod-chat-list" role="log">{messages.map((message) => <li key={message.id} class={message.system ? "is-system" : ""}>{!message.system && (message.author ? <PersonButton online={online} person={{ id: message.author, name: message.from }} /> : <strong><bdi>{message.from}</bdi></strong>)} <bdi>{message.text}</bdi></li>)}<li ref={end} aria-hidden="true" /></ul></ScrollArea>
+      <ScrollArea label={text.t("chat.title")}><div role="log"><ul class="sod-chat-list">{messages.map((message) => <li key={message.id} class={message.system ? "is-system" : ""}>{!message.system && (message.author ? <PersonButton online={online} person={{ id: message.author, name: message.from }} /> : <strong><bdi>{message.from}</bdi></strong>)} <bdi>{message.text}</bdi></li>)}<li ref={end} aria-hidden="true" /></ul></div></ScrollArea>
       <Problem problem={problem} />
       <div class="sod-chat-write"><TextField label={text.t("chat.write")} hideLabel placeholder={text.t("chat.write")} value={draft} maxLength={200} onInput={setDraft} onSubmit={send} /><IconButton icon="send" mirror label={text.t("chat.send")} onClick={send} /></div>
     </section>
@@ -131,50 +133,81 @@ function InviteFriends({ online, room }: { online: OnlineApi; room: Room }): JSX
   const { value: friends } = useLoaded(() => online.friends());
   const { problem, attempt } = useAttempt();
   const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
-  const here = new Set(room.seatList.map((seat) => seat.player?.id));
+  const here = new Set(room.seatList.flatMap(rulersOf).map(({ id }) => id));
   const free = friends?.filter((friend) => friend.status === "online" && !friend.pending && !friend.blocked && !here.has(friend.id)) ?? [];
-  if (!free.length || room.seatList.every((seat) => seat.player || seat.computer)) return null;
+  const full = room.seatList.every(({ player, computer, shared }) => computer || (player && (!shared || shared.partner)));
+  if (!free.length || full) return null;
   const invite = (id: string): void => void attempt(async () => { await online.invite(id); setAsked(new Set([...asked, id])); });
   return <div class="sod-invite"><span class="sod-second">{text.t("room.invite")}</span>{free.map(({ id, name }) => <Button key={id} size="small" icon={asked.has(id) ? "check" : "plus"} disabled={asked.has(id)} onClick={() => invite(id)}><bdi>{name}</bdi></Button>)}<Problem problem={problem} /></div>;
 }
+
+const WAITS = { players: "room.needPlayers", partner: "room.needPartner", ready: "room.needReady" } as const;
 
 function RoomView({ online, room, account }: { online: OnlineApi; room: Room; account: Account }): JSX.Element {
   const text = useText();
   const { busy, problem, attempt } = useAttempt();
   const host = room.hostId === account.id;
-  const mine = room.seatList.find((seat) => seat.player?.id === account.id);
-  const filled = room.seatList.filter((seat) => seat.player || seat.computer);
-  const waiting = filled.filter((seat) => seat.player && seat.player.id !== room.hostId && !seat.ready).length;
-  const canStart = filled.length >= 2 && waiting === 0;
+  const mine = room.seatList.find((seat) => rulersOf(seat).some(({ id }) => id === account.id));
+  const me = mine && rulersOf(mine).find(({ id }) => id === account.id);
+  const owner = mine?.player === me;
+  const waits = waitsFor(room);
   const teams = Array.from({ length: room.seats }, (_, team) => ({ value: team, label: text.number(team + 1) }));
   const lords = [{ value: -1, label: text.t("room.open") }, ...PERSONALITIES.map((_, id) => ({ value: id, label: text.lord(id) }))];
+
+  const nameOf = (person: RoomPlayer): JSX.Element => <><strong><PersonButton online={online} person={person} />{person.id === room.hostId && <Icon name="crown" />}</strong>{titleName(text, person.look.title) && <small class="sod-bearing">{titleName(text, person.look.title)}</small>}<small class="sod-number">{text.t("room.player", { rating: person.rating, latency: person.latency })}</small></>;
+  const stateOf = (person: RoomPlayer): JSX.Element => (
+    <>
+      <span class={person.ready ? "is-good" : "sod-second"}>{text.t(person.id === room.hostId ? "lobby.host" : person.ready ? "room.ready" : "room.notReady")}</span>
+      {host && person !== me && <IconButton size="small" danger icon="cross" label={text.t("room.kick", { name: person.name })} onClick={() => void attempt(() => online.kick(person.id))} />}
+    </>
+  );
+  const officeTag = (office: OfficeName): JSX.Element => <span class="sod-office"><Icon name={OFFICE_ICONS[office]} />{text.t(`office.${office}`)}</span>;
+  // Whoever sits in somebody else's castle can still move to one of their own.
+  const sit = (seat: number): JSX.Element => <Button size="small" disabled={busy} onClick={() => void attempt(() => online.takeSeat(seat))}>{text.t("room.sit")}</Button>;
   return (
     <div class="sod-room">
       <section>
         <p class="sod-room-facts"><span>{text.t(`mode.${room.mode}`)}</span><span>{text.t(MAP_KEYS[room.map] ?? "map.oasis")}</span><span>{text.t(SIZE_KEYS[room.size] ?? "size.medium")}</span>{ENDS.filter((end) => room[end]).map((end) => <span key={end}>{text.t(`${end}.title`)}</span>)}<span>{text.t("room.code")}: <bdi class="sod-code">{room.code}</bdi></span></p>
         <ul class="sod-seats">
           {room.seatList.map((seat) => (
-            <li key={seat.seat} class={seat.player || seat.computer ? "" : "is-open"}>
-              <Emblem seat={seat.seat} personality={seat.computer?.personality} />
-              {seat.player && <Cloth banner={seat.player.look.banner} />}
-              <div class="sod-seat-name">
-                {seat.player ? <><strong><PersonButton online={online} person={seat.player} />{seat.player.id === room.hostId && <Icon name="crown" />}</strong>{titleName(text, seat.player.look.title) && <small class="sod-bearing">{titleName(text, seat.player.look.title)}</small>}<small class="sod-number">{text.t("room.player", { rating: seat.player.rating, latency: seat.player.latency })}</small></>
-                  : host ? <Select label={text.t("room.seat", { seat: seat.seat + 1 })} hideLabel value={seat.computer?.personality ?? -1} options={lords} onChange={(personality) => void attempt(() => online.setComputer(seat.seat, personality < 0 ? undefined : { personality, difficulty: seat.computer?.difficulty ?? 2 }))} />
-                  : <strong>{seat.computer ? text.lord(seat.computer.personality) : text.t("room.open")}</strong>}
-              </div>
-              {seat.computer && host && <Select label={text.t("skirmish.difficulty")} hideLabel value={seat.computer.difficulty} options={DIFFICULTY_KEYS.map((key, id) => ({ value: id, label: text.t(key) }))} onChange={(difficulty) => void attempt(() => online.setComputer(seat.seat, { ...seat.computer!, difficulty }))} />}
-              {(seat.player || seat.computer) && (host || seat === mine) ? <Select label={text.t("skirmish.team")} hideLabel value={seat.team} options={teams} onChange={(team) => void attempt(() => online.setTeam(seat.seat, team))} /> : (seat.player || seat.computer) && <span class="sod-second">{text.t("room.team", { team: seat.team + 1 })}</span>}
-              {seat.player && <span class={seat.ready || seat.player.id === room.hostId ? "is-good" : "sod-second"}>{text.t(seat.player.id === room.hostId ? "lobby.host" : seat.ready ? "room.ready" : "room.notReady")}</span>}
-              {host && seat.player && seat !== mine && <IconButton size="small" danger icon="cross" label={text.t("room.kick", { name: seat.player.name })} onClick={() => void attempt(() => online.kick(seat.seat))} />}
-            </li>
+            <Fragment key={seat.seat}>
+              <li class={seat.player || seat.computer ? "" : "is-open"}>
+                <Emblem seat={seat.seat} personality={seat.computer?.personality} />
+                {seat.player && <Cloth banner={seat.player.look.banner} />}
+                <div class="sod-seat-name">
+                  {seat.player ? nameOf(seat.player)
+                    : host ? <Select label={text.t("room.seat", { seat: seat.seat + 1 })} hideLabel value={seat.computer?.personality ?? -1} options={lords} onChange={(personality) => void attempt(() => online.setComputer(seat.seat, personality < 0 ? undefined : { personality, difficulty: seat.computer?.difficulty ?? 2 }))} />
+                    : <strong>{seat.computer ? text.lord(seat.computer.personality) : text.t("room.open")}</strong>}
+                </div>
+                {seat.shared && officeTag(seat.shared.office)}
+                {seat.computer && host && <Select label={text.t("skirmish.difficulty")} hideLabel value={seat.computer.difficulty} options={DIFFICULTY_KEYS.map((key, id) => ({ value: id, label: text.t(key) }))} onChange={(difficulty) => void attempt(() => online.setComputer(seat.seat, { ...seat.computer!, difficulty }))} />}
+                {(seat.player || seat.computer) && (host || seat === mine) ? <Select label={text.t("skirmish.team")} hideLabel value={seat.team} options={teams} onChange={(team) => void attempt(() => online.setTeam(seat.seat, team))} /> : (seat.player || seat.computer) && <span class="sod-second">{text.t("room.team", { team: seat.team + 1 })}</span>}
+                {seat.player ? stateOf(seat.player) : !seat.computer && me && !owner && sit(seat.seat)}
+              </li>
+              {seat.shared && (
+                <li class={`is-second${seat.shared.partner ? "" : " is-open"}`}>
+                  {seat.shared.partner && <Cloth banner={seat.shared.partner.look.banner} />}
+                  <div class="sod-seat-name">{seat.shared.partner ? nameOf(seat.shared.partner) : <strong>{text.t(seat === mine ? "castle.waiting" : "castle.open")}</strong>}</div>
+                  {officeTag(otherOffice(seat.shared.office))}
+                  {seat.shared.partner ? stateOf(seat.shared.partner) : seat !== mine && sit(seat.seat)}
+                </li>
+              )}
+            </Fragment>
           ))}
         </ul>
+        {mine && (
+          <div class="sod-castle">
+            {mine.shared ? <Segmented label={text.t("office.choose")} value={owner ? mine.shared.office : otherOffice(mine.shared.office)} options={OFFICES.map((office) => ({ value: office, label: text.t(`office.${office}`), art: <Icon name={OFFICE_ICONS[office]} /> }))} onChange={(office) => void attempt(() => online.setOffice(office))} /> : <Icon name="friends" />}
+            <p class="sod-second">{text.t(mine.shared ? `office.${owner ? mine.shared.office : otherOffice(mine.shared.office)}.info` : "castle.info")}</p>
+            {owner && !mine.shared?.partner && <Button size="small" onClick={() => void attempt(() => online.shareCastle(!mine.shared))}>{text.t(mine.shared ? "castle.alone" : "castle.share")}</Button>}
+          </div>
+        )}
         <InviteFriends online={online} room={room} />
         <Problem problem={problem} />
         <div class="sod-room-actions">
           <Button icon="back" onClick={() => void attempt(() => online.leaveRoom())}>{text.t("room.leave")}</Button>
-          {host ? <Button variant="primary" size="large" disabled={!canStart || busy} hint={canStart ? undefined : text.t(filled.length < 2 ? "room.needPlayers" : "room.needReady")} onClick={() => void attempt(() => online.startMatch())}>{text.t("room.start")}</Button>
-            : mine && <Button variant={mine.ready ? "secondary" : "primary"} size="large" icon={mine.ready ? "check" : "army"} pressed={mine.ready} onClick={() => void attempt(() => online.setReady(!mine.ready))}>{text.t(mine.ready ? "room.ready" : "room.setReady")}</Button>}
+          {host ? <Button variant="primary" size="large" disabled={!!waits || busy} hint={waits && text.t(WAITS[waits])} onClick={() => void attempt(() => online.startMatch())}>{text.t("room.start")}</Button>
+            : me && <Button variant={me.ready ? "secondary" : "primary"} size="large" icon={me.ready ? "check" : "army"} pressed={me.ready} onClick={() => void attempt(() => online.setReady(!me.ready))}>{text.t(me.ready ? "room.ready" : "room.setReady")}</Button>}
         </div>
       </section>
       <Chat online={online} />

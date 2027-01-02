@@ -2,7 +2,7 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BUILDINGS, PERSONALITIES, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
 import { TERMS } from "../../game/ends";
-import { Controller, Diplomacy, Relation } from "../../generated/interface";
+import { Command, Controller, Diplomacy, Relation } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { FULL, isNomad, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
@@ -12,6 +12,7 @@ import { technologyIcon, type IconName } from "../icons";
 import { Build } from "./BuildMenu";
 import { Recruits } from "./BuildingPanel";
 import { Goods, People, Trade } from "./Economy";
+import { Reserved } from "./Offices";
 import { Row, Speed, Stores, Watching } from "./Stores";
 import { useHud, useMe, type Objective, type PanelName } from "./context";
 
@@ -42,7 +43,7 @@ function Army({ me }: { me: PlayerInfo }): JSX.Element {
       <div class="sod-stat-row">
         {([["people.army", me.army], ["military.upkeep", me.upkeep], ["military.kills", me.kills], ["military.losses", me.losses], ["military.buildingsLost", me.buildingsLost]] as const).map(([label, value]) => <div key={label} class="sod-stat"><b class="sod-number">{text.number(value)}</b><span>{text.t(label)}</span></div>)}
       </div>
-      {!model.spectating && BUILDINGS.map((def, kind) => def.trains && <Recruits key={def.key} kind={kind} me={me} />)}
+      {!model.spectating && <Reserved command={Command.recruit}>{BUILDINGS.map((def, kind) => def.trains && <Recruits key={def.key} kind={kind} me={me} />)}</Reserved>}
     </>
   );
 }
@@ -96,10 +97,10 @@ function Neighbours({ me }: { me: PlayerInfo }): JSX.Element {
   }
   const others = model.players().filter((player) => player.id !== me.id || model.spectating);
   return (
-    <>
+    <Reserved command={Command.diplomacy}>
       {!model.spectating && others.length > 0 && <Segmented label={text.t("diplomacy.gift")} value={gift} options={GIFTS.map((value) => ({ value, label: text.number(value) }))} onChange={setGift} />}
       {others.length ? <ul class="sod-neighbours">{others.map((player) => <Neighbour key={player.id} player={player} me={me} gift={gift} />)}</ul> : <p class="sod-empty">{text.t("diplomacy.alone")}</p>}
-    </>
+    </Reserved>
   );
 }
 
@@ -130,7 +131,7 @@ function Research({ me }: { me: PlayerInfo }): JSX.Element {
       {(["school", "military_academy"] as const).map((place) => {
         const kind = BUILDINGS.findIndex((def) => def.key === place);
         const built = model.buildings((k, owner) => k === kind && owner === me.id).some((building) => building.progress >= FULL);
-        return <section key={place}><h3><Icon name={`building.${place}`} />{text.building(kind)}{!built && <small>{text.t("research.notBuilt")}</small>}</h3><ul class="sod-technologies">{TECHNOLOGIES.map((def, id) => def.at === place && <Technology key={def.key} def={def} id={id} me={me} hasPlace={built} />)}</ul></section>;
+        return <section key={place}><h3><Icon name={`building.${place}`} />{text.building(kind)}{!built && <small>{text.t("research.notBuilt")}</small>}</h3><Reserved command={Command.research} kind={kind}><ul class="sod-technologies">{TECHNOLOGIES.map((def, id) => def.at === place && <Technology key={def.key} def={def} id={id} me={me} hasPlace={built} />)}</ul></Reserved></section>;
       })}
     </div>
   );

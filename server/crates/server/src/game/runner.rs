@@ -700,6 +700,7 @@ impl Runner {
         let away = shared
             .flat_map(|seat| &seat.chairs)
             .filter(|chair| chair.gone || chair.link.is_none());
+        let left = away.clone().filter(|chair| chair.gone);
         let message = ServerMessage::MatchState {
             state: MatchState {
                 loading: self.loading.is_some(),
@@ -708,6 +709,7 @@ impl Runner {
                 votes_needed: self.votes_needed() as u8,
                 missing: missing.collect(),
                 away: away.map(|chair| chair.user).collect(),
+                left: left.map(|chair| chair.user).collect(),
             },
         };
         let links = self.seats.iter().flat_map(Seat::links);
