@@ -1,13 +1,20 @@
 import type { JSX } from "preact";
-import { BUILDINGS, type BuildingDef } from "../../generated/data";
-import type { PlayerInfo } from "../../input/model";
+import { BUILDINGS, CATEGORY_OFFICE, type BuildingDef } from "../../generated/data";
+import { Command } from "../../generated/interface";
+import type { MatchModel, PlayerInfo } from "../../input/model";
 import { CostLine, CostList, Icon, missing, Tabs, Tooltip } from "../components";
 import type { IconName } from "../icons";
+import { Reserved } from "./Offices";
 import { Row } from "./Stores";
 import { useHud } from "./context";
 
 export const CATEGORIES = ["castle", "industry", "farming", "town", "military", "siege"] as const;
 export type BuildCategory = (typeof CATEGORIES)[number];
+/** In the order of the tabs. In a shared castle those of the other ruler come last. */
+export const categoriesOf = ({ office: { value: office } }: MatchModel): BuildCategory[] => {
+  const theirs = (category: BuildCategory): boolean => !!office && CATEGORY_OFFICE[category] !== office;
+  return [...CATEGORIES].sort((a, b) => Number(theirs(a)) - Number(theirs(b)));
+};
 export const categoryIcon = (category: BuildCategory): IconName => `category.${category}`;
 
 /** The keep is placed by the map, so it is never offered. */
@@ -48,10 +55,11 @@ function Card({ kind, me, full }: { kind: number; me: PlayerInfo; full: boolean 
 export function Build({ me }: { me: PlayerInfo }): JSX.Element {
   const { model, buildCategory, localization: text } = useHud();
   const built = new Map<number, number>();
+  const kinds = offered(buildCategory.value);
   for (const { kind } of model.buildings((_, owner) => owner === me.id)) built.set(kind, (built.get(kind) ?? 0) + 1);
   return (
-    <Tabs label={text.t("build.label")} tabs={CATEGORIES.map((category) => ({ id: category, label: text.t(`category.${category}`), icon: categoryIcon(category) }))} value={buildCategory.value} onChange={(category) => { buildCategory.value = category; }}>
-      <div class="sod-items">{offered(buildCategory.value).map((kind) => <Card key={kind} kind={kind} me={me} full={(built.get(kind) ?? 0) >= (BUILDINGS[kind]!.limit ?? Infinity)} />)}</div>
+    <Tabs label={text.t("build.label")} tabs={categoriesOf(model).map((category) => ({ id: category, label: text.t(`category.${category}`), icon: categoryIcon(category) }))} value={buildCategory.value} onChange={(category) => { buildCategory.value = category; }}>
+      <Reserved command={Command.build} kind={kinds[0]!}><div class="sod-items">{kinds.map((kind) => <Card key={kind} kind={kind} me={me} full={(built.get(kind) ?? 0) >= (BUILDINGS[kind]!.limit ?? Infinity)} />)}</div></Reserved>
     </Tabs>
   );
 }

@@ -1,7 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import type { Overlay, Pick, WorldRenderer } from "../game/contract";
 import { UNITS } from "../generated/data";
-import { Formation } from "../generated/interface";
+import { Command, Formation } from "../generated/interface";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
 import { edgePush, exitOf, type Point } from "./edges";
@@ -147,7 +147,7 @@ export class InputController {
     this.#lastGroup = { time: now, index };
   }
 
-  #commanded(): number[] { return this.o.model.spectating ? [] : [...this.o.model.selection.peek().units]; }
+  #commanded(): number[] { return this.o.model.spectating || !this.o.model.may(Command.move) ? [] : [...this.o.model.selection.peek().units]; }
 
   readonly #down = (event: PointerEvent): void => {
     if (!this.enabled) return;

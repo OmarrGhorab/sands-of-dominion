@@ -6,6 +6,9 @@ Newest first. The number links to the pull request.
 
 - Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
 - Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
+- Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
+  button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
+  alone until the other one returns.
 - The view of the classic castle games: a match starts close to the castle, seen corner-on, and the camera stays close. Nothing turns
   it by accident any more: turning with Q, E and the middle mouse button is a setting, and the middle button moves the land instead.
 - The camera moves as soon as the pointer comes near the edge of the screen, and goes on when it slips out of the window.

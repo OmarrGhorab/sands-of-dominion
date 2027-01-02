@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { Command, Reject } from "../src/generated/interface";
 
 /** Two players, each in a browser of their own, and the real server: `server/scripts/play-test.sh` starts it. */
 test.skip(!process.env["SOD_SERVER"], "needs the server");
@@ -74,6 +75,54 @@ test("two players meet, play, pause, chat, and watch the match again", async ({ 
   await host.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 10, undefined, { timeout: 60_000 });
   await host.getByRole("slider", { name: "Moment of the match" }).press("End");
   await expect(host.getByRole("dialog", { name: "The match is over" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("two players share a castle against the computer", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  const salma = `Salma${suffix}`, tariq = `Tariq${suffix}`;
+  const [general, vizier] = await Promise.all([arrive(browser, salma, errors), arrive(browser, tariq, errors)]);
+  const order = (page: Page, words: number[]) => page.evaluate((command) => window.sod.match.send(command), words);
+  const army = (page: Page) => page.evaluate(() => window.sod.hud.model.ownArmy().map(({ id }) => id).sort((a, b) => a - b));
+  const playing = (page: Page) => page.waitForFunction(() => (window.sod?.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 90_000 });
+
+  await button(general, "Open a castle for two").click();
+  await expect(general.locator(".sod-seats .is-second")).toBeVisible();
+  await vizier.getByPlaceholder("Code").fill(await general.locator(".sod-code").innerText());
+  await vizier.keyboard.press("Enter");
+  await expect(general.locator(".sod-seats .is-second")).toContainText(tariq);
+  await button(vizier, "I'm ready").click();
+  await button(general, "Start match").click();
+  await Promise.all([playing(general), playing(vizier)]);
+
+  await expect(general.locator(".sod-rulers")).toContainText(`${tariq} is the vizier`);
+  await expect(vizier.locator(".sod-rulers")).toContainText(`${salma} is the general`);
+  const soldiers = await army(general);
+  expect(soldiers.length).toBeGreaterThan(0);
+  expect(await army(vizier)).toEqual(soldiers);
+  const hold = [Command.hold, 0, 0, 0, 0, soldiers.length, ...soldiers], tax = [Command.setTax, 1, 0, 0, 0, 0];
+  expect(await Promise.all([order(general, hold), order(vizier, hold), order(general, tax), order(vizier, tax)])).toEqual([Reject.ok, Reject.otherOffice, Reject.otherOffice, Reject.ok]);
+  await expect.poll(() => general.evaluate(() => window.sod.hud.model.me()?.tax)).toBe(1);
+
+  // Whoever is left alone decides everything, until the other one returns.
+  await vizier.reload();
+  await expect(general.locator(".sod-rulers")).toContainText(`${tariq} is away`);
+  expect(await order(general, [Command.setTax, 2, 0, 0, 0, 0])).toBe(Reject.ok);
+  await button(vizier, "Return to match").click({ timeout: 60_000 });
+  await playing(vizier);
+  await expect(general.locator(".sod-rulers")).toContainText("You are the general");
+  expect(await order(general, tax)).toBe(Reject.otherOffice);
+
+  await general.keyboard.press("Escape");
+  await button(general, `Leave the castle to ${tariq}`).click();
+  await general.getByRole("dialog").last().getByRole("button", { name: `Leave the castle to ${tariq}`, exact: true }).click();
+  await expect(vizier.locator(".sod-rulers")).toContainText(`${salma} has left you the castle`);
+  expect(await order(vizier, hold)).toBe(Reject.ok);
+  await vizier.keyboard.press("Escape");
+  await button(vizier, "Surrender").click();
+  await vizier.getByRole("dialog").last().getByRole("button", { name: "Surrender", exact: true }).click();
+  await expect(vizier.getByRole("dialog", { name: "Defeat" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

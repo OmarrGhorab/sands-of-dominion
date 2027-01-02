@@ -41,6 +41,15 @@
 .sod-goal.is-last { border-color: var(--sod-danger-text); }
 .sod-goal.is-last .sod-icon { color: var(--sod-danger-text); }
 .sod-goal small { color: var(--sod-text-second); white-space: nowrap; }
+/* A castle with two rulers. */
+.sod-rulers { display: grid; gap: 0.2em; inline-size: 15em; padding: 0.45em 0.7em; }
+.sod-rulers > span { display: flex; align-items: center; gap: 0.5em; line-height: 1.2; overflow-wrap: anywhere; }
+.sod-rulers > :first-child { font-weight: 700; }
+.sod-rulers .sod-icon { flex: none; inline-size: 1.5em; block-size: 1.5em; }
+.sod-theirs { display: flex; align-items: center; gap: 0.5em; color: var(--sod-text-second); }
+.sod-theirs .sod-icon { flex: none; inline-size: 1.6em; block-size: 1.6em; }
+.sod-reserved { display: grid; gap: 0.6em; }
+.sod-reserved > [inert] { opacity: 0.45; }
 .sod-hint { inline-size: 23em; padding: 0.8em 1em; }
 .sod-hint header { display: flex; align-items: center; gap: 0.5em; margin-block-end: 0.4em; color: var(--sod-action); }
 .sod-hint header small { margin-inline-start: auto; color: var(--sod-text-second); }
