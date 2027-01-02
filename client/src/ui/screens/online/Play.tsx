@@ -1,10 +1,12 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { BY_FORCE } from "../../../game/ends";
 import { EXPERIENCE, RANKED } from "../../../generated/progression";
 import type { Account, OnlineApi, Queue } from "../../../network/contract";
 import type { Week } from "../../../network/online/messages";
 import { Button, Icon, ProgressBar } from "../../components";
 import { useText } from "../../context";
+import { defaultSetup } from "../skirmish";
 import { useAttempt } from "./errors";
 import { experienceText, LADDER_NAMES, LADDERS, MissionRow, RankBadge, type Ladder } from "./Honours";
 import { Problem, useLoaded } from "./shared";
@@ -42,6 +44,26 @@ function Missions({ week: { missions, renews } }: { week: Week }): JSX.Element {
   );
 }
 
+/** Opens a castle for two against one lord of the computer. Everything can still be changed in the room. */
+function ShareCard({ online, account }: { online: OnlineApi; account: Account }): JSX.Element {
+  const text = useText();
+  const { busy, problem, attempt } = useAttempt();
+  const open = (): void => void attempt(async () => {
+    const { map, size, startGoods, mechanics, opponents: [lord] } = defaultSetup();
+    const { personality, difficulty } = lord!;
+    await online.createRoom({ name: text.t("room.defaultName", { name: account.name }), mode: "cooperative", map, size, seats: 2, isPrivate: true, startGoods, mechanics, ...BY_FORCE, spectators: true });
+    await online.setComputer(1, { personality, difficulty });
+    await online.shareCastle(true);
+  });
+  return (
+    <section class="sod-play-share">
+      <Icon name="building.keep" />
+      <div><h3>{text.t("castle.title")}</h3><p class="sod-second">{text.t("castle.info")}</p><Problem problem={problem} /></div>
+      <Button variant="primary" icon="friends" disabled={busy || !!online.queue.value} onClick={open}>{text.t("castle.found")}</Button>
+    </section>
+  );
+}
+
 /** Finding a match, with what there is to gain from it. */
 export function Play({ online, account }: { online: OnlineApi; account: Account }): JSX.Element {
   const text = useText();
@@ -65,6 +87,7 @@ export function Play({ online, account }: { online: OnlineApi; account: Account 
           );
         })}
         {week ? <Missions week={week} /> : <section class="sod-week"><Problem problem={weekProblem} /></section>}
+        <ShareCard online={online} account={account} />
       </div>
       {queue && <QueueBar queue={queue} onStop={() => void attempt(() => online.stopSearching())} />}
       <Problem problem={problem} />

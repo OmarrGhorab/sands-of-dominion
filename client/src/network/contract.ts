@@ -4,7 +4,7 @@ import type { Ends } from "../game/ends";
 import type { MapRules } from "../game/edit";
 import type { SaveDetails } from "../saves/envelope";
 import type { Recording } from "../simulation/protocol";
-import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Week } from "./online/messages";
+import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Week } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
@@ -45,7 +45,12 @@ export interface RoomSettings extends Ends {
   spectators: boolean;
 }
 export interface RoomSummary extends Omit<RoomSettings, keyof Ends | "mechanics"> { id: string; host: string; players: number; started: boolean }
-export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; look: Look; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
+export interface RoomPlayer { id: string; name: string; look: Look; rating: number; latency: number; ready: boolean }
+export interface RoomSeat {
+  seat: number; team: number; player?: RoomPlayer; computer?: { personality: number; difficulty: number };
+  /** This castle has a place for a second ruler, who has the other office. `office` is that of `player`. */
+  shared?: { office: Office; partner?: RoomPlayer };
+}
 export interface Room extends RoomSummary, RoomSettings { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
 
 export interface ChatMessage { id: string; from: string; /** Opens the writer's page. */ author?: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean; /** Only allies read it. */ allies?: boolean }
@@ -111,7 +116,13 @@ export interface OnlineApi {
   setTeam(seat: number, team: number): Promise<void>;
   /** Host only. `undefined` opens the seat for a player. */
   setComputer(seat: number, computer: { personality: number; difficulty: number } | undefined): Promise<void>;
-  kick(seat: number): Promise<void>;
+  kick(person: string): Promise<void>;
+  /** Moves to an open place, or to the open second one in somebody's castle. */
+  takeSeat(seat: number): Promise<void>;
+  /** Opens or closes the place for a second ruler in this player's own castle. */
+  shareCastle(shared: boolean): Promise<void>;
+  /** In the shared castle. The other ruler gets the other office. */
+  setOffice(office: Office): Promise<void>;
   /** Asks a friend into the current room. */
   invite(friend: string): Promise<void>;
   answerInvitation(invitation: Invitation, accept: boolean): Promise<void>;

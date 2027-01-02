@@ -124,7 +124,11 @@ missing: Array<Missing>,
 /**
  * People who share a castle and are not there. The other one holds both offices until they return.
  */
-away: Array<string>, };
+away: Array<string>, 
+/**
+ * Those of them who have left the castle to the other one for good.
+ */
+left: Array<string>, };
 
 export type Missing = { slot: number, seconds: number, };
 

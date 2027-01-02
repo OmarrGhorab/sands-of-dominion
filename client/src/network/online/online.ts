@@ -6,8 +6,9 @@ import { engineVersion } from "../../simulation/load";
 import type { Recorded, Recording } from "../../simulation/protocol";
 import {
   OnlineError, type Account, type ChatMessage, type CloudSaveRow, type ConnectionState, type Friend, type Invitation, type MatchRow, type OnlineApi, type Queue, type Room, type RoomMode,
-  type RoomSeat, type RoomSettings, type RoomSummary, type Settled, type SharedMapRow,
+  type RoomPlayer, type RoomSeat, type RoomSettings, type RoomSummary, type Settled, type SharedMapRow,
 } from "../contract";
+import { rulersOf } from "../rooms";
 import { Api, sha256 } from "./api";
 import { OnlineLink } from "./link";
 import type * as wire from "./messages";
@@ -110,10 +111,10 @@ export class Online implements OnlineApi {
   setComputer(seat: number, computer: { personality: number; difficulty: number } | undefined): Promise<void> {
     return this.#socket.request({ type: "set_slot", slot: seat, occupant: computer ? { kind: "computer", ...computer } : { kind: "open" } });
   }
-  async kick(seat: number): Promise<void> {
-    const occupant = this.#room?.slots[seat]?.occupant;
-    if (occupant?.kind === "human") await this.#socket.request({ type: "kick", user: occupant.user });
-  }
+  kick(person: string): Promise<void> { return this.#socket.request({ type: "kick", user: person }); }
+  takeSeat(seat: number): Promise<void> { return this.#socket.request({ type: "take_slot", slot: seat }); }
+  shareCastle(shared: boolean): Promise<void> { return this.#socket.request({ type: "share_castle", shared }); }
+  setOffice(office: wire.Office): Promise<void> { return this.#socket.request({ type: "set_office", office }); }
   invite(friend: string): Promise<void> { return this.#socket.request({ type: "invite", user: friend }); }
   async answerInvitation(invitation: Invitation, accept: boolean): Promise<void> {
     this.invitations.value = this.invitations.peek().filter((one) => one !== invitation);
@@ -346,19 +347,23 @@ export class Online implements OnlineApi {
 const accountOf = ({ id, name, guest, password, moderator, avatar, look, experience }: wire.Profile): Account => ({ id, name, guest, password, moderator, portrait: avatar, look, experience });
 
 function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
-  const seatList = slots.flatMap(({ occupant, team }, seat): RoomSeat[] => {
+  // The host is ready by starting.
+  const person = (one: wire.Occupant): RoomPlayer | undefined => (one.kind === "human" ? { id: one.user, name: one.name, look: one.look, rating: one.rating, latency: one.latency, ready: one.ready || one.user === host } : undefined);
+  const seatList = slots.flatMap(({ occupant, partner, office, team }, seat): RoomSeat[] => {
     switch (occupant.kind) {
       case "closed": return [];
-      case "open": return [{ seat, team, ready: false }];
-      case "computer": return [{ seat, team, ready: true, computer: { personality: occupant.personality, difficulty: occupant.difficulty } }];
-      // The host is ready by starting.
-      case "human": return [{ seat, team, ready: occupant.ready || occupant.user === host, player: { id: occupant.user, name: occupant.name, look: occupant.look, rating: occupant.rating, latency: occupant.latency } }];
+      case "open": return [{ seat, team }];
+      case "computer": return [{ seat, team, computer: { personality: occupant.personality, difficulty: occupant.difficulty } }];
+      case "human": {
+        const second = person(partner);
+        return [{ seat, team, player: person(occupant)!, ...(partner.kind !== "closed" && { shared: { office, ...(second && { partner: second }) } }) }];
+      }
     }
   });
   return {
     id: code, code, name: settings.name, mode: settings.style satisfies RoomMode, map: settings.map, size: settings.size, seats: seatList.length, isPrivate: !settings.public,
     startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, mechanics: settings.mechanics, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
-    host: seatList.find(({ player }) => player?.id === host)?.player?.name ?? "", players: seatList.filter(({ player, computer }) => player || computer).length,
+    host: seatList.flatMap(rulersOf).find(({ id }) => id === host)?.name ?? "", players: seatList.filter(({ player, computer }) => player || computer).length,
     started: playing !== null, seatList,
   };
 }
