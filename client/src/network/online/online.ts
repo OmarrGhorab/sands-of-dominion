@@ -99,8 +99,8 @@ export class Online implements OnlineApi {
       startGoods: room.start_scale, spectators: room.spectators, players: room.players, started: room.playing,
     }));
   }
-  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, land, riches, spectators }: RoomSettings): Promise<void> {
-    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, land, riches, spectators };
+  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, land, riches, mechanics, spectators }: RoomSettings): Promise<void> {
+    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, land, riches, mechanics, spectators };
     return this.#socket.request({ type: "create_room", settings, players: seats });
   }
   joinRoom(idOrCode: string): Promise<void> { return this.#socket.request({ type: "join_room", code: idOrCode, spectate: false }); }
@@ -362,7 +362,7 @@ function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
   });
   return {
     id: code, code, name: settings.name, mode: settings.style satisfies RoomMode, map: settings.map, size: settings.size, seats: seatList.length, isPrivate: !settings.public,
-    startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
+    startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, mechanics: settings.mechanics, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
     host: seatList.flatMap(rulersOf).find(({ id }) => id === host)?.name ?? "", players: seatList.filter(({ player, computer }) => player || computer).length,
     started: playing !== null, seatList,
   };

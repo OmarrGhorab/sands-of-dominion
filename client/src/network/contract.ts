@@ -40,9 +40,11 @@ export interface RoomSettings extends Ends {
   isPrivate: boolean;
   /** Percent of the normal start goods. */
   startGoods: number;
+  /** Bits of `Mechanic`. */
+  mechanics: number;
   spectators: boolean;
 }
-export interface RoomSummary extends Omit<RoomSettings, keyof Ends> { id: string; host: string; players: number; started: boolean }
+export interface RoomSummary extends Omit<RoomSettings, keyof Ends | "mechanics"> { id: string; host: string; players: number; started: boolean }
 export interface RoomPlayer { id: string; name: string; look: Look; rating: number; latency: number; ready: boolean }
 export interface RoomSeat {
   seat: number; team: number; player?: RoomPlayer; computer?: { personality: number; difficulty: number };

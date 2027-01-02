@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
+import { hasMechanic, type MechanicKey } from "../game/mechanics";
 import { officeOf, type OfficeName } from "../game/offices";
 import { records, type View } from "../game/view";
 import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
@@ -121,6 +122,9 @@ export class MatchModel {
   get day(): number { return this.view ? ViewHeaderRecord.day(this.view.words, 0) : 0; }
   get weather(): number { return this.view ? ViewHeaderRecord.weather(this.view.words, 0) : 0; }
   get seconds(): number { return (this.view?.tick ?? 0) / TICKS_PER_SECOND; }
+
+  /** Whether the match has one of the rules that a match may have or not. */
+  plays(key: MechanicKey): boolean { return this.view !== undefined && hasMechanic(ViewHeaderRecord.options(this.view.words, 0), key); }
 
   players(): PlayerInfo[] {
     const view = this.view;
