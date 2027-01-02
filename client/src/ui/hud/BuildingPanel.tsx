@@ -5,8 +5,8 @@ import { BuildingFlag, InspectRecord } from "../../generated/interface";
 import { FULL, has, type BuildingInfo, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, ProgressBar, ScrollArea, Segmented, Tooltip, UnitArt } from "../components";
-import { buildingIcon, goodIcon, type IconName } from "../icons";
+import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, OrderArt, ProgressBar, ScrollArea, Segmented, Tooltip, UnitArt } from "../components";
+import { buildingIcon, goodIcon } from "../icons";
 import { Row } from "./Stores";
 import { useHud, useMe } from "./context";
 import { RationControl, TaxControl } from "./Economy";
@@ -24,9 +24,9 @@ export function troubleOf(building: BuildingInfo): MessageKey | undefined {
 }
 /** Only defensive works have a stronger second level. */
 const upgradable = (def: BuildingDef): boolean => def.role === "tower" || def.role === "gate";
-const DOORS: Partial<Record<BuildingDef["role"], { panel: "trade" | "diplomacy" | "research" | "military"; label: MessageKey; icon: IconName }>> = {
-  market: { panel: "trade", label: "panel.trade", icon: "trade" }, trade: { panel: "trade", label: "panel.trade", icon: "trade" }, embassy: { panel: "diplomacy", label: "panel.diplomacy", icon: "diplomacy" },
-  school: { panel: "research", label: "panel.research", icon: "research" }, academy: { panel: "research", label: "panel.research", icon: "research" }, training: { panel: "military", label: "panel.military", icon: "army" },
+const DOORS: Partial<Record<BuildingDef["role"], { panel: "trade" | "diplomacy" | "research" | "military"; label: MessageKey }>> = {
+  market: { panel: "trade", label: "panel.trade" }, trade: { panel: "trade", label: "panel.trade" }, embassy: { panel: "diplomacy", label: "panel.diplomacy" },
+  school: { panel: "research", label: "panel.research" }, academy: { panel: "research", label: "panel.research" }, training: { panel: "military", label: "panel.military" },
 };
 
 function useInspect(building: number): Int32Array | undefined {
@@ -159,14 +159,14 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
           </div>
           <div class="sod-commands">
             <div class="sod-command-grid" role="group" aria-label={text.t("units.orders")}>
-              {door && <IconButton icon={door.icon} label={text.t(door.label)} onClick={() => { panel.value = door.panel; }} />}
-              {def.role === "gate" && <IconButton icon={open ? "lock" : "command.gate"} label={text.t(open ? "building.closeGate" : "building.openGate")} onClick={() => void orders.send(commands.toggleGate(id))} />}
-              {def.role === "oil" && <IconButton icon="command.oil" label={text.t("building.pourOil")} info={text.t("building.pourOil.info")} onClick={() => void orders.send(commands.pourOil(id))} />}
-              {def.workers && def.makes && <IconButton icon={paused ? "command.play" : "command.pause"} label={text.t(paused ? "building.resume" : "building.pause")} info={text.t("building.pause.info")} toggle active={paused} onClick={() => void orders.send(commands.setPaused(id, !paused))} />}
-              {def.trains && <IconButton icon="command.rally" label={text.t("building.rally")} info={text.t("building.rally.info")} toggle active={input.target.value?.order === "rally"} onClick={() => input.aim({ order: "rally", building: id })} />}
-              {upgradable(def) && !has(building.flags, BuildingFlag.upgraded) && <IconButton icon="command.upgrade" label={text.t("building.upgrade")} info={text.t("building.upgrade.info")} onClick={() => void orders.send(commands.upgrade(id))} />}
-              {building.hp < FULL && <IconButton icon="command.repair" label={text.t("building.repair")} info={text.t("building.repair.info")} onClick={() => void orders.send(commands.repair(id))} />}
-              {def.role !== "keep" && <IconButton icon="command.demolish" danger label={text.t("building.demolish")} info={text.t("building.demolish.info")} onClick={() => setConfirming(true)} />}
+              {door && <IconButton icon={<OrderArt order={door.panel} />} label={text.t(door.label)} onClick={() => { panel.value = door.panel; }} />}
+              {def.role === "gate" && <IconButton icon={<OrderArt order={open ? "closeGate" : "openGate"} />} label={text.t(open ? "building.closeGate" : "building.openGate")} onClick={() => void orders.send(commands.toggleGate(id))} />}
+              {def.role === "oil" && <IconButton icon={<OrderArt order="pourOil" />} label={text.t("building.pourOil")} info={text.t("building.pourOil.info")} onClick={() => void orders.send(commands.pourOil(id))} />}
+              {def.workers && def.makes && <IconButton icon={<OrderArt order={paused ? "resumeWork" : "pauseWork"} />} label={text.t(paused ? "building.resume" : "building.pause")} info={text.t("building.pause.info")} toggle active={paused} onClick={() => void orders.send(commands.setPaused(id, !paused))} />}
+              {def.trains && <IconButton icon={<OrderArt order="rally" />} label={text.t("building.rally")} info={text.t("building.rally.info")} toggle active={input.target.value?.order === "rally"} onClick={() => input.aim({ order: "rally", building: id })} />}
+              {upgradable(def) && !has(building.flags, BuildingFlag.upgraded) && <IconButton icon={<OrderArt order="upgrade" />} label={text.t("building.upgrade")} info={text.t("building.upgrade.info")} onClick={() => void orders.send(commands.upgrade(id))} />}
+              {building.hp < FULL && <IconButton icon={<OrderArt order="repair" />} label={text.t("building.repair")} info={text.t("building.repair.info")} onClick={() => void orders.send(commands.repair(id))} />}
+              {def.role !== "keep" && <IconButton icon={<OrderArt order="demolish" />} danger label={text.t("building.demolish")} info={text.t("building.demolish.info")} onClick={() => setConfirming(true)} />}
             </div>
           </div>
         </>
