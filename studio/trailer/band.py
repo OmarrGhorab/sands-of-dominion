@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile
+from scipy.ndimage import maximum_filter1d
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
 
 RATE = 48000
@@ -115,9 +116,7 @@ def master(sound: np.ndarray, loud: float = -14.0) -> np.ndarray:
     power = power[power > power.max() * 1e-4]
     gain = 10 ** ((loud + 1.5 - 10 * np.log10(power.mean())) / 20)
     sound = sound * gain
-    reach = int(0.004 * RATE)
-    peak = np.abs(sound).max(axis=1)
-    windows = np.lib.stride_tricks.sliding_window_view(np.pad(peak, (reach, reach)), 2 * reach + 1)[:, ::8].max(axis=1)
-    need = np.minimum(1, 0.82 / np.maximum(windows, 1e-6))
+    peak = maximum_filter1d(np.abs(sound).max(axis=1), int(0.008 * RATE))
+    need = np.minimum(1, 0.8 / np.maximum(peak, 1e-6))
     smooth = sosfilt(butter(1, 18, fs=RATE, output="sos"), need[::-1])[::-1]
     return (sound * np.minimum(smooth, need)[:, None]).astype("float32")

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, Matrix4, PlaneGeometry, SphereGeometry } from "three/webgpu";
+import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, PlaneGeometry, Vector2 } from "three/webgpu";
 import { BUILDINGS, UNITS, type BuildingKey, type UnitKey } from "../generated/data";
 import { ModelBuilder, type Model, type ModelInfo } from "./model";
 import type { MaterialName } from "./palette";
@@ -117,13 +117,29 @@ function propShape(key: string): Model {
   return shape.box("wood", [0.7, 0.7, 0.7], [0, 0, 0]).build();
 }
 
+/** Half the width of a full sack along its length, up to the cord around its neck and the frill behind it. */
+const SACK = [[0, 0], [0.15, 0.02], [0.25, 0.1], [0.28, 0.24], [0.26, 0.4], [0.18, 0.53], [0.07, 0.59], [0.06, 0.62], [0.11, 0.69], [0, 0.66]] as const;
+
+/** A sack that lies across a shoulder: flat, hanging down at both ends, and no two sides of it alike. */
+function sack(): BufferGeometry {
+  const made = new LatheGeometry(SACK.map(([wide, along]) => new Vector2(wide, along)), 16).rotateX(Math.PI / 2).translate(0, 0, -0.32);
+  const at = made.getAttribute("position");
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const lump = 1 + 0.07 * Math.sin(x * 17 + z * 9) + 0.06 * Math.sin(y * 21 - z * 13 + 1);
+    at.setXYZ(i, x * lump, y * 0.74 * lump - 1.1 * z * z, z);
+  }
+  made.computeVertexNormals();
+  return made;
+}
+
 /** What a villager has on the shoulder, per kind of load. */
 export function loadShape(load: "logs" | "blocks" | "sack" | "jar" | "gear"): Model {
   const shape = new Shape();
   const lengthwise = (x: number, y: number) => move(x, y, 0).multiply(new Matrix4().makeRotationX(Math.PI / 2));
   if (load === "logs") for (const [x, y] of [[-0.1, 0], [0.1, 0], [0, 0.17]] as const) shape.add(new CylinderGeometry(0.1, 0.1, 1.5, 7), "trunk", "", lengthwise(x, y + 0.1));
   else if (load === "blocks") shape.box("stone", [0.5, 0.32, 0.4], [0, 0, 0]);
-  else if (load === "sack") shape.add(new SphereGeometry(0.28, 8, 6), "cloth", "", move(0, 0.22, 0).scale({ x: 0.9, y: 0.8, z: 1.25 } as never));
+  else if (load === "sack") shape.add(sack(), "cloth", "", move(0, 0.24, 0));
   else if (load === "jar") shape.tube("plaster", [0.12, 0.22, 0.44], [0, 0, 0], 9).tube("stone_dark", [0.14, 0.1, 0.08], [0, 0.44, 0], 9);
   else shape.box("wood", [0.36, 0.3, 0.7], [0, 0, 0]).box("metal", [0.06, 0.06, 1], [0, 0.3, 0]);
   return shape.build();

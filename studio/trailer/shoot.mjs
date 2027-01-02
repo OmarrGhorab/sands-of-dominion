@@ -1,6 +1,6 @@
 /**
  * Films shots of `client/dev/film/shots.ts`, one frame at a time, on a clock of its own. Needs `npm run dev` in `client/`.
- * Usage: node studio/trailer/shoot.mjs <shot> <folder> [--from 0] [--to seconds] [--step 1] [--rate 24] [--size 1920x1080] [--plain]
+ * Usage: node studio/trailer/shoot.mjs <shot> <folder> [--from 0] [--to seconds] [--step 1] [--rate 24] [--size 1920x1080] [--scale 1] [--plain]
  *        ... --listen writes sounds.json instead: what can be heard, when, how far away and on which side.
  * Writes one picture per frame; `--step 24` draws every 24th for a quick look.
  */
@@ -16,7 +16,7 @@ const [width, height] = option("size", "1920x1080").split("x").map(Number);
 mkdirSync(folder, { recursive: true });
 
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width, height } });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(option("scale", 1)) });
 page.on("console", (message) => { if (message.type() === "error" || message.type() === "warning") console.error(message.text().slice(0, 400)); });
 page.on("pageerror", (error) => console.error(String(error)));
 await page.addInitScript(() => {
@@ -31,7 +31,7 @@ await page.addInitScript(() => {
   window.advance = (milliseconds) => { window.clock.now += milliseconds; const calls = waiting; waiting = []; for (const call of calls) call(window.clock.now); };
 });
 const plain = rest.includes("--plain") ? "&plain" : "";
-await page.goto(`${process.env.CLIENT ?? "http://localhost:5173"}/dev/film/index.html?shot=${shot}${plain}`);
+await page.goto(`${process.env.CLIENT ?? "http://localhost:5173"}/dev/film/${option("page", "index")}.html?shot=${shot}${plain}`);
 await page.waitForSelector("body[data-ready]", { state: "attached", timeout: 120_000 });
 const begun = Date.now();
 /** Figures and models are only fetched once somebody needs them, so the clock creeps until everything is there. */

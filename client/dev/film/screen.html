@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Film of the match screen</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+      #world, #interface { position: absolute; inset: 0; }
+      #interface { pointer-events: none; }
+      #hand { display: none; position: absolute; left: 0; top: 0; width: 26px; height: 34px; z-index: 99; pointer-events: none; filter: drop-shadow(1px 2px 2px rgb(0 0 0 / 0.55)); }
+    </style>
+  </head>
+  <body>
+    <div id="world"></div>
+    <div id="interface"></div>
+    <svg id="hand" viewBox="0 0 26 34"><path d="M2 2v25l6.3-5.6 4.1 9.6 4.3-1.9-4.1-9.3 8.6-.6z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round" /></svg>
+    <script type="module" src="./screen.ts"></script>
+  </body>
+</html>

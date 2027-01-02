@@ -28,7 +28,7 @@ interface Soul {
 interface House { id: number; kind: number; owner: number; rotation: number; flags: number; x: number; y: number; hp: number; progress: number; fire: number; work: number; workers: number; stock: number; good: number }
 interface Shot { id: number; kind: number; owner: number; start: number; ticks: number; from: [number, number, number]; to: [number, number, number] }
 
-export type Scenario = "settlement" | "siege" | "stress" | "fog" | "parade";
+export type Scenario = "settlement" | "siege" | "stress" | "fog" | "parade" | "bare";
 
 export class Fixture {
   readonly terrain: Uint8Array;
@@ -39,10 +39,10 @@ export class Fixture {
   readonly buildings: House[] = [];
   weather = 0;
   season = 0;
-  private shots: Shot[] = [];
+  shots: Shot[] = [];
   private events: number[][] = [];
   private changed = new Set<number>();
-  private ids = 1;
+  ids = 1;
   private first = true;
 
   constructor(readonly scenario: Scenario, readonly size = 128) {
@@ -51,6 +51,7 @@ export class Fixture {
     this.feature = new Uint8Array(size * size);
     this.amount = new Uint8Array(size * size);
     if (scenario === "parade") this.parade();
+    else if (scenario === "bare") this.terrain.fill(Terrain.sand);
     else {
       this.land();
       this.settlement();
@@ -109,7 +110,7 @@ export class Fixture {
 
   // Map ------------------------------------------------------------------------------------------------------------------
 
-  private paint(x: number, y: number, terrain: number): void {
+  paint(x: number, y: number, terrain: number): void {
     if (x >= 0 && y >= 0 && x < this.size && y < this.size) this.terrain[y * this.size + x] = terrain;
   }
 
@@ -173,7 +174,7 @@ export class Fixture {
 
   // Buildings -------------------------------------------------------------------------------------------------------------
 
-  private build(key: BuildingKey, x: number, y: number, rotation = 0, over: Partial<House> = {}): House {
+  build(key: BuildingKey, x: number, y: number, rotation = 0, over: Partial<House> = {}): House {
     const kind = BUILDINGS.findIndex((def) => def.key === key);
     const made = { id: this.ids++, kind, owner: 0, rotation, flags: BuildingFlag.connected, x, y, hp: 255, progress: 255, fire: 0, work: 120, workers: 2, stock: 30, good: 1, ...over };
     this.buildings.push(made);
@@ -216,7 +217,7 @@ export class Fixture {
 
   // People ----------------------------------------------------------------------------------------------------------------
 
-  private unit(key: UnitKey, x: number, y: number, over: Partial<Soul> = {}): Soul {
+  unit(key: UnitKey, x: number, y: number, over: Partial<Soul> = {}): Soul {
     const kind = UNITS.findIndex((def) => def.key === key);
     const made = { id: this.ids++, kind, owner: 0, anim: Anim.idle as number, flags: 0, x: x * U, y: y * U, lift: 0, facing: 64, carrying: 0, hp: 255, morale: 200, ...over };
     this.units.push(made);
@@ -307,7 +308,7 @@ export class Fixture {
 
   // Siege -----------------------------------------------------------------------------------------------------------------
 
-  private event(tick: number, kind: number, x: number, y: number, a = 0, b = 0): void {
+  event(tick: number, kind: number, x: number, y: number, a = 0, b = 0): void {
     this.events.push([tick, kind | (a << 16), Math.round(x), Math.round(y), b]);
   }
 

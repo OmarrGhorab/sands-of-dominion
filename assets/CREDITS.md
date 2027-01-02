@@ -25,6 +25,16 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
 
+## Trailers
+
+Made by `studio/trailer` and not part of the game itself.
+
+| What | Used for | Source and license |
+| --- | --- | --- |
+| VSCO 2 Community Edition | Strings and brass of the music | Versilian Studios, CC0 |
+| Versilian Community Sample Library | Drums, cymbals, gong, lute and flute of the music | Versilian Studios, CC0 |
+| VoxCPM2 | The voice of the narrator, made by a computer from a description in words | OpenBMB, Apache-2.0 |
+
 ## Made for the game
 
 | What | Where |

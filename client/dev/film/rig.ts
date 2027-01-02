@@ -10,6 +10,8 @@ export class FilmRig extends Rig {
   /** Metres around the focus that the one shadow map covers. */
   shadowReach = 60;
   path: (seconds: number) => Pose = () => ({ eye: [0, 10, 0], look: [10, 0, 10], fov: 40 });
+  /** How restless the hand is that holds the camera: 1 is somebody who runs beside the soldiers. */
+  shake = 0;
   /** Seconds into the shot. Below zero the world warms up. */
   time = 0;
   heightAt: (x: number, z: number) => number = () => 0;
@@ -42,6 +44,13 @@ export class FilmRig extends Rig {
     lens.position.set(eye[0], eye[1] + this.heightAt(eye[0], eye[2]), eye[2]);
     const aim = new Vector3(look[0], look[1] + this.heightAt(look[0], look[2]), look[2]);
     lens.lookAt(aim);
+    if (this.shake) {
+      const t = this.time;
+      const sway = (a: number, b: number, c: number): number => (Math.sin(t * a) + Math.sin(t * b + 1) * 0.6 + Math.sin(t * c + 2) * 0.3) * this.shake * 0.004 * (fov / 40);
+      lens.rotateX(sway(5.1, 11.3, 23));
+      lens.rotateY(sway(4.3, 9.7, 19));
+      lens.rotateZ(sway(3.1, 7.9, 13) * 0.6);
+    }
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld(true);
     this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse), lens.coordinateSystem);
