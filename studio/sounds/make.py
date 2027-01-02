@@ -66,6 +66,13 @@ def soft(x, rise, fall):
     return x
 
 
+def leveled(x, level):
+    """As loud as wanted where it is loudest, as an ear would average it. Peaks that would not fit are rounded off."""
+    long = int(0.4 * RATE)
+    power = np.convolve(np.pad(x, (0, max(0, long - len(x)))) ** 2, np.ones(long) / long, "valid").max()
+    return 0.9 * np.tanh(x * 10 ** (level / 20) / np.sqrt(power) / 0.9)
+
+
 def save(name, x, bitrate):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-ac", "1", "-c:a", "libmp3lame", "-b:a", bitrate, "-map_metadata", "-1", str(OUT / f"{name}.mp3")], input=x.astype(np.float32).tobytes(), check=True)
 
@@ -148,7 +155,7 @@ def main():
             # One that had to be cut short fades out, the others have died away by themselves.
             whole = not even and len(take) < (how["longest"] - 0.05) * RATE
             take = soft(take, 2400 if even else 48, min(len(take) // 2, 2400 if whole else 14400))
-            save(f"{name}-{i + 1}", take * 0.85 / abs(take).max(), "96k")
+            save(f"{name}-{i + 1}", leveled(take, how["level"]), "96k")
         flag = "" if len(takes) == how["takes"] else f"  <-- wanted {how['takes']}"
         print(f"{name}: {', '.join(f'{len(take) / RATE:.2f}' for take in takes)}{flag}", flush=True)
 

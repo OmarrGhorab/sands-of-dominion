@@ -1,6 +1,6 @@
 import type { CameraRig } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
-import { Anim, BuildingFlag, EventKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
+import { Anim, BuildingFlag, EventKind, ProjectileKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
 import type { AudioEngine, Sound } from "./engine";
 import { directSpeech } from "./heralds";
@@ -8,10 +8,17 @@ import type { Mood } from "./music";
 
 const EVENT_SOUNDS: Partial<Record<number, Sound>> = {
   [EventKind.buildingPlaced]: "place", [EventKind.buildingCompleted]: "complete", [EventKind.buildingDestroyed]: "collapse", [EventKind.wallBreached]: "collapse",
-  [EventKind.fireStarted]: "ignite", [EventKind.impact]: "boulder", [EventKind.unitDied]: "cry",
+  [EventKind.fireStarted]: "ignite", [EventKind.unitDied]: "cry",
 };
+/** What struck, as an impact names it: a building torn down by its owner, a blow by hand against one, or a projectile. Plain arrows and bolts, which have the first two numbers, are not reported. */
+const IMPACTS: Partial<Record<number, Sound>> = { 0: "collapse", 1: "pick", [ProjectileKind.fireArrow]: "arrowHit", [ProjectileKind.boulder]: "boulder", [ProjectileKind.oil]: "ignite" };
 /** What work sounds like, by what stands nearby. Everybody else hammers. */
 const TOOLS: Partial<Record<string, Sound>> = { lumber_camp: "chop", stone_quarry: "pick", iron_mine: "pick" };
+/** The sound of an event, if it has one. Engines of war end without a cry: in that event the lowest byte of `a` is the kind. */
+export function soundOf({ kind, a }: GameEvent): Sound | undefined {
+  if (kind === EventKind.unitDied && UNITS[a & 255]?.class === "siege") return undefined;
+  return kind === EventKind.impact ? IMPACTS[a] : EVENT_SOUNDS[kind];
+}
 const CALM_AFTER = 18_000;
 const HEARING = 22;
 
@@ -30,10 +37,9 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
 
   const onEvents = (events: readonly GameEvent[]): void => {
     for (const event of events) {
-      const sound = EVENT_SOUNDS[event.kind];
-      // Engines of war end without a cry. In this event the lowest byte of `a` is the kind.
-      if (event.kind === EventKind.unitDied && UNITS[event.a & 255]?.class === "siege") continue;
-      if (sound) audio.playAt(sound, event.x / UNITS_PER_TILE, event.y / UNITS_PER_TILE);
+      const sound = soundOf(event);
+      // A crowd at a wall strikes it many times a second.
+      if (sound && (sound !== "pick" || Math.random() < 0.15)) audio.playAt(sound, event.x / UNITS_PER_TILE, event.y / UNITS_PER_TILE);
       if ((event.kind === EventKind.underAttack || event.kind === EventKind.wallBreached) && event.player === model.viewer) lastFight = performance.now();
     }
   };

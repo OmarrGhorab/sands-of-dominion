@@ -8,7 +8,7 @@ import type { LocalMatch } from "../src/simulation/local";
  * The first playable demonstration, driven like a player drives it: mouse, keys and the game's own buttons. `window.sod`
  * only tells where things are on screen and how the world answered.
  */
-declare global { interface Window { sod: { match: LocalMatch; world: World; hud: { model: MatchModel } } } }
+declare global { interface Window { sod: { match: LocalMatch; world: World; hud: { model: MatchModel } }; sound?: AudioContext } }
 
 const TILE = 1024;
 
@@ -87,10 +87,12 @@ test("the camera moves, zooms and turns", async ({ page }) => {
 test("soldiers are boxed, ordered and march, and say so", async ({ page }) => {
   const said: string[] = [];
   page.on("response", (answer) => { const line = /\/voices\/\w+\.(\w+)\.\d\.mp3$/.exec(answer.url())?.[1]; if (line && answer.ok()) said.push(line); });
+  await page.addInitScript(() => { window.AudioContext = class extends AudioContext { constructor(options?: AudioContextOptions) { super(options); window.sound = this; } }; });
   await open(page);
   await ready(page);
-  // Sound starts with the first click, which is in the menu for a player.
+  // Sound starts with the first click, which is in the menu for a player. A slow machine needs seconds for it, and until then nobody speaks.
   await page.mouse.click(640, 200);
+  await page.waitForFunction(() => window.sound?.state === "running", undefined, { timeout: 60_000 });
   const spears = (await army(page)).filter((unit) => unit.y > 85 * TILE && unit.y < 89 * TILE);
   await look(page, 56, 86);
   const points = await Promise.all(spears.map((unit) => screen(page, unit.x, unit.y)));

@@ -3,12 +3,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
-import { Controller, EventKind, NEUTRAL } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL, ProjectileKind } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
 import { HINTS } from "../ui/hud/hints";
-import { moodFor } from "./director";
+import { moodFor, soundOf } from "./director";
 import { newsOf } from "./heralds";
 import { pickTrack, PROGRAMS } from "./music";
 import { files, TAKES, type Recorded } from "./samples";
@@ -132,6 +132,19 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.playerDefeated, 3, 0), 0, players)).toBeUndefined();
     expect(newsOf(event(EventKind.diplomacyOffer, 0, 1), 0, players)).toBe("scorpion.offer");
     expect(newsOf(event(EventKind.diplomacyOffer, 0, 3), 0, players)).toBe("narrator.offer");
+  });
+});
+
+describe("the sound of an event", () => {
+  const event = (kind: number, a: number): GameEvent => ({ tick: 0, kind, player: 0, a, b: 0, x: 0, y: 0 });
+  it("tells a boulder from a blow by hand", () => {
+    expect(soundOf(event(EventKind.impact, ProjectileKind.boulder))).toBe("boulder");
+    expect(soundOf(event(EventKind.impact, 1))).toBe("pick");
+    expect(soundOf(event(EventKind.impact, 0))).toBe("collapse");
+  });
+  it("lets people cry out, but not engines", () => {
+    expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "archer")))).toBe("cry");
+    expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "catapult")))).toBeUndefined();
   });
 });
 
