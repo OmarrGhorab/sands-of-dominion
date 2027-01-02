@@ -8,21 +8,21 @@ const TECHNOLOGY_PICTURES: Record<TechnologyKey, string> = {
 const CATEGORY_PICTURES: Record<Category, string> = {
   castle: "buildings/great_tower", industry: "buildings/blacksmith", farming: "goods/wheat", town: "buildings/house", military: "orders/military", siege: "buildings/trebuchet",
 };
+/** Made for the menus and named after what they stand for, by `studio/characters/entries.py`. */
+const MENU_PICTURES = [
+  "accessibility", "alliance", "bag", "campaign", "chat", "controls", "credits", "crown", "eye", "graphics", "heart", "history", "hourglass", "load", "maps", "online", "restart", "save",
+  "settings", "sound", "stamina", "surrender", "trophy",
+] as const;
+/** Pictures that stand for something else as well. */
 const OTHER_PICTURES = {
   "unit.medic": "units/medic", "unit.caravan": "units/caravan",
-  army: "orders/military", casualties: "goods/casualties", diplomacy: "orders/diplomacy", food: "goods/food", guard: "orders/guard", happiness: "goods/happiness", jobs: "goods/jobs",
-  objectives: "orders/rally", population: "goods/population", research: "orders/research", storage: "buildings/warehouse", trade: "orders/trade",
-  worker: "goods/population",
-} as const;
-
-/** What the main menu offers, on its buttons and above what they open. */
-const MENU_PICTURES = {
-  continue: "menu/resume", skirmish: "goods/swords", campaign: "menu/campaign", online: "menu/online", maps: "menu/maps", showcase: "buildings/keep", tutorial: "orders/research",
-  load: "menu/load", settings: "menu/settings", credits: "menu/credits",
+  army: "orders/military", casualties: "goods/casualties", demolish: "orders/demolish", diplomacy: "orders/diplomacy", food: "goods/food", friends: "goods/population", guard: "orders/guard",
+  happiness: "goods/happiness", jobs: "goods/jobs", leave: "orders/openGate", morale: "orders/rally", objectives: "orders/rally", paused: "orders/pauseWork", population: "goods/population",
+  research: "orders/research", showcase: "buildings/keep", skirmish: "goods/swords", storage: "buildings/warehouse", trade: "orders/trade", tutorial: "orders/research", worker: "goods/population",
 } as const;
 
 export type IconName =
-  | `building.${BuildingKey}` | `good.${GoodKey}` | `technology.${TechnologyKey}` | `category.${Category}` | `menu.${keyof typeof MENU_PICTURES}` | keyof typeof OTHER_PICTURES
+  | `building.${BuildingKey}` | `good.${GoodKey}` | `technology.${TechnologyKey}` | `category.${Category}` | (typeof MENU_PICTURES)[number] | keyof typeof OTHER_PICTURES
   | `command.${keyof typeof COMMAND_ICONS}` | keyof typeof SYSTEM_ICONS;
 
 const prefixed = (prefix: string, icons: Record<string, string>): [string, string][] => Object.entries(icons).map(([key, art]) => [`${prefix}.${key}`, art]);
@@ -30,7 +30,7 @@ const prefixed = (prefix: string, icons: Record<string, string>): [string, strin
 /** What could stand on a table is a picture, made from models by `studio/characters`. Files in `client/public`, without their ending. */
 export const PICTURES: Partial<Record<IconName, string>> = Object.fromEntries([
   ...BUILDINGS.map(({ key }) => [`building.${key}`, `buildings/${key}`]), ...GOODS.map(({ key }) => [`good.${key}`, `goods/${key}`]),
-  ...prefixed("technology", TECHNOLOGY_PICTURES), ...prefixed("category", CATEGORY_PICTURES), ...prefixed("menu", MENU_PICTURES), ...Object.entries(OTHER_PICTURES),
+  ...prefixed("technology", TECHNOLOGY_PICTURES), ...prefixed("category", CATEGORY_PICTURES), ...MENU_PICTURES.map((key) => [key, `menu/${key}`]), ...Object.entries(OTHER_PICTURES),
 ]);
 
 /** Signs, such as arrows and check marks, are drawn in the color of the text around them. */

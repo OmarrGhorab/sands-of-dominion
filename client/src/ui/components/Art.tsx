@@ -3,7 +3,7 @@ import { useCallback, useId } from "preact/hooks";
 import { PERSONALITIES, UNITS, type PersonalityKey } from "../../generated/data";
 import { Formation } from "../../generated/interface";
 import { emblem, NEUTRAL_COLOR, PLAYER_COLORS, PLAYER_COLORS_COLORBLIND, SEAT_DEVICES } from "../art/heraldry";
-import { cloth, medal } from "../art/honours";
+import { cloth } from "../art/honours";
 import { BANNERS } from "../../generated/progression";
 import type { Rank } from "../../network/progress";
 import { useServices } from "../context";
@@ -41,9 +41,10 @@ export function OrderArt({ order }: { order: (typeof ORDER_PICTURES)[number] }):
   return <img class="sod-order" src={`/orders/${order}.webp`} alt="" width={192} height={192} decoding="async" draggable={false} />;
 }
 
-/** The medal of a rank. Without a rank yet, its empty place. */
+/** The medal of a rank, made by `studio/characters/medals.py`. Without a rank yet, its empty place. */
 export function Medal({ rank }: { rank: Rank | undefined }): JSX.Element {
-  return <svg class="sod-medal" viewBox="0 0 120 140" aria-hidden="true" dangerouslySetInnerHTML={{ __html: rank ? medal(rank.tier, rank.division) : `<circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="10 9"/>` }} />;
+  if (rank) return <img class="sod-medal" src={`/medals/${rank.tier}${rank.division ? `-${rank.division}` : ""}.webp`} alt="" decoding="async" draggable={false} />;
+  return <svg class="sod-medal" viewBox="0 0 120 140" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="10 9" /></svg>;
 }
 
 /** A player's banner, by its number in the profile. */

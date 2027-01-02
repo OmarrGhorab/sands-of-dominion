@@ -1,12 +1,7 @@
-import {
-  arrow, bow, box, coin, crescent, cut, disc, flame, hammer, hole, holeDisc, horse, line, place, ring, sabre, soft, softDisc, softLine, solid,
-  spear,
-} from "./parts";
+import { coin, cut, disc, flame, hole, holeDisc, line, place, ring, sabre, soft, softLine, solid } from "./parts";
 
 const check = line("M7 25L18 37L41 10", 6);
 export const COMMAND_ICONS = {
-  stop: solid("M15 21V9a3.5 3.5 0 0 1 7 0V5a3.5 3.5 0 0 1 7 0V8a3.5 3.5 0 0 1 7 0V31C36 40 31 45 25 45C19 45 16 42 13 37L6 26C5 22 9 20 12 23L15 27Z") + cut("M22 9V21M29 9V21", 1.6),
-  demolish: soft("M3 45V31L14 27L19 36L28 30L45 38V45Z") + place(hammer, 27, 17, 0.85, -38) + solid("M7 24l5-4l4 5l-5 3Z") + line("M6 9l5 5M15 5l2 7", 2.6),
   rally: line("M14 46V3", 3.4) + solid("M15 4H42L34 13L42 22H15Z") + soft("M4 44H24V47H4Z"),
   pause: solid("M10 6H20V42H10ZM28 6H38V42H28Z"),
   play: solid("M11 4L42 24L11 44Z"),
@@ -14,9 +9,6 @@ export const COMMAND_ICONS = {
 } as const;
 
 export const SYSTEM_ICONS = {
-  bag: line("M17 12V9A7 7 0 0 1 31 9V12", 3.4) + solid("M14 12H34C39 12 41 16 41 21V45H7V21C7 16 9 12 14 12Z") + cut("M7 27H41", 2.4) + hole(box(15, 31, 18, 9)) + solid(box(17, 33, 14, 5)) + solid("M21 23H27V31H21Z") + cut("M21 31H27", 1.6),
-  hourglass: solid("M8 3H40V8H8ZM8 40H40V45H8Z") + line("M12 8C12 18 21 20 21 24S12 30 12 40M36 8C36 18 27 20 27 24S36 30 36 40", 2.6) + solid("M16 14H32C30 19 25 20 24 23C23 20 18 19 16 14ZM24 28C27 32 32 33 33 40H15C16 33 21 32 24 28Z"),
-  menu: solid("M20 2H28L29.5 8L35 10.500L40.5 7L45 13L41.5 18L43 23L47 24V30L41 31L38.5 36L41 41L36 46L30.5 42.500L28 46H20L18 42L12.5 45L7 40L9.5 35L7 30L1 28.500V21L7 19.500L9 14L6 8.500L12 3.500L17 7Z") + holeDisc(24, 24.5, 10) + ring(24, 24.5, 6, 2.4),
   lock: solid("M8 21H40V45H8Z") + line("M14 21V14A10 10 0 0 1 34 14V21", 4.4) + holeDisc(24, 31, 3.6) + cut("M24 32V39", 3),
   check, cross: line("M10 10L38 38M38 10L10 38", 6),
   missing: ring(24, 24, 19, 4) + line("M16 16L32 32M32 16L16 32", 4),
@@ -25,41 +17,15 @@ export const SYSTEM_ICONS = {
   alarm: solid("M24 5C33 9 33 20 37 33H11C15 20 15 9 24 5Z") + solid("M8 35H40V39H8Z") + disc(24, 42, 3.4) + softLine("M7 12C3 17 3 24 5 29M41 12C45 17 45 24 43 29", 3),
   info: disc(24, 24, 20) + holeDisc(24, 14, 3.2) + cut("M24 22V36", 5.4),
   coin: coin(24, 24, 19),
-  scales: line("M24 6V42M8 13H40", 3) + solid("M14 41H34V46H14Z") + disc(24, 6, 3.4) + softLine("M10 13L4 29M10 13L16 29M38 13L32 29M38 13L44 29", 1.8) + solid("M2 29H18C17 35 14 37 10 37S3 35 2 29ZM30 29H46C45 35 42 37 38 37S31 35 30 29Z"),
-  save: solid("M6 6H35L42 13V42H6Z") + hole(box(14, 6, 18, 12)) + solid(box(25, 8, 4, 8)) + hole(box(12, 25, 24, 17)) + softLine("M16 30H32M16 36H28", 2.4),
   saveFile: soft("M6 30H14V40H34V30H42V46H6Z") + line("M24 4V28", 5) + solid("M12 20H36L24 34Z"),
-  load: solid("M4 10H18L22 15H43V21H4Z") + soft("M4 23H47L41 42H4Z") + line("M24 26V36", 3) + solid("M17 32L24 40L31 32Z"),
-  settings: line("M4 12H44M4 24H44M4 36H44", 3) + disc(32, 12, 5.4) + disc(14, 24, 5.4) + disc(28, 36, 5.4),
-  graphics: solid("M3 7H45V37H3Z") + hole(box(7, 11, 34, 22)) + solid("M7 33L18 19L26 27L32 22L41 33Z") + disc(34, 16, 2.8) + soft("M16 40H32V44H16Z"),
-  sound: solid("M4 17H13L26 6V42L13 31H4Z") + line("M32 16C36 20 36 28 32 32", 3.4) + softLine("M38 10C46 18 46 30 38 38", 3.4),
-  mute: solid("M4 17H13L26 6V42L13 31H4Z") + line("M33 18L45 30M45 18L33 30", 3.8),
-  controls: solid("M3 12H45V38H3Z") + cut("M9 19h4M17 19h4M25 19h4M33 19h6M9 25h6M19 25h4M27 25h4M35 25h4M14 32h20", 3),
-  accessibility: disc(24, 8, 5.4) + line("M7 18C18 21 30 21 41 18M24 20V29M24 29L15 45M24 29L33 45", 5),
+  openFile: solid("M4 10H18L22 15H43V21H4Z") + soft("M4 23H47L41 42H4Z") + line("M24 26V36", 3) + solid("M17 32L24 40L31 32Z"),
   language: ring(24, 24, 20, 3) + softLine("M24 4C12 14 12 34 24 44M24 4C36 14 36 34 24 44", 2.6) + line("M4 24H44M8 13H40M8 35H40", 2.2),
   back: solid("M20 6V16H44V32H20V42L3 24Z"),
   next: line("M16 6L34 24L16 42", 6),
   up: line("M6 32L24 14L42 32", 6),
   plus: line("M24 7V41M7 24H41", 6),
   minus: line("M7 24H41", 6),
-  eye: solid("M2 24C12 9 36 9 46 24C36 39 12 39 2 24Z") + holeDisc(24, 24, 9) + disc(24, 24, 5),
-  crown: solid("M4 38V12L14 22L24 6L34 22L44 12V38Z") + cut("M4 32H44", 2) + holeDisc(24, 26, 2.6) + solid("M4 40H44V45H4Z"),
   skull: solid("M24 4C36 4 43 12 43 22C43 29 39 33 35 35V44H13V35C9 33 5 29 5 22C5 12 12 4 24 4Z") + holeDisc(16, 22, 4.6) + holeDisc(32, 22, 4.6) + hole("M24 27L27 33H21Z") + cut("M20 38v6M28 38v6", 2),
-  heart: solid("M24 43C10 33 4 25 4 17C4 6 18 3 24 13C30 3 44 6 44 17C44 25 38 33 24 43Z"),
-  morale: line("M12 46V3", 3.4) + solid("M13 5C22 1 30 11 42 6V25C30 30 22 20 13 24Z"),
-  stamina: solid("M28 2L8 27H21L18 46L40 19H26Z"),
-  archer: place(bow, 18, 24, 1.15) + place(arrow, 26, 24, 1, 90),
-  chat: solid("M4 6H44V33H23L12 44V33H4Z") + cut("M12 15H36M12 23H28", 2.6),
-  friends: softDisc(32, 16, 7) + soft("M20 42C20 30 25 26 32 26S46 30 46 42Z") + disc(17, 15, 8) + solid("M2 43C2 31 8 26 17 26S32 31 32 43Z"),
-  trophy: solid("M12 4H36V16C36 26 31 30 24 30S12 26 12 16Z") + line("M12 9H4C4 18 8 21 13 21M36 9H44C44 18 40 21 35 21", 3) + solid("M21 30H27V38H21ZM13 38H35V45H13Z"),
-  history: ring(25, 25, 18, 3.6) + line("M25 14V26L33 31", 3.6) + solid("M2 12L16 10L9 23Z"),
   link: line("M4 30H12M36 30H44", 3) + soft("M12 22H20V38H12ZM28 22H36V38H28Z") + line("M22 12L26 6M14 14L9 9M34 14L39 9", 3),
-  tutorial: solid("M14 4H42V36H14C8 36 8 44 14 44H42V46H12C4 46 4 38 6 34V12C6 7 9 4 14 4Z") + cut("M19 12H36M19 19H36M19 26H30", 2.2),
-  online: disc(9, 37, 6) + disc(39, 37, 6) + disc(24, 10, 7) + softLine("M21 16L12 32M27 16L36 32M15 38H33", 3),
-  credits: solid("M30 3L45 18L22 41L6 43L8 27Z") + cut("M10 40L26 22", 2) + cut("M25 8L40 23", 1.6),
-  moon: crescent(24, 24, 20),
-  spread: line("M6 42L42 6M6 24V42H24M24 6H42V24", 3.6),
-  rider: horse(),
-  foot: place(spear, 24, 24, 1.05) + softLine("M10 44V16M38 44V16", 3),
   send: solid("M3 6L46 24L3 42L10 26L28 24L10 22Z"),
-  sort: line("M8 12H40M8 24H30M8 36H20", 4),
 } as const;

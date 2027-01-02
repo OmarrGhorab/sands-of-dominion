@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Controller } from "../generated/interface";
+import { TIERS } from "../generated/progression";
 import { ORDER_PICTURES } from "./components/Art";
 import { placeNear } from "./components/overlay";
 import { rove } from "./components/roving";
@@ -34,6 +35,9 @@ describe("pictures", () => {
     for (const folder of ["buildings", "goods"]) expect(files(folder)).toEqual(shown.filter((path) => path.startsWith(`${folder}/`)).sort());
     expect(files("menu")).toEqual([...shown.filter((path) => path.startsWith("menu/")), "menu/view"].sort());
     for (const folder of ["orders", "units"]) expect(files(folder)).toEqual(expect.arrayContaining(shown.filter((path) => path.startsWith(`${folder}/`))));
+  });
+  it("of medals are all there, and none is left over", () => {
+    expect(files("medals")).toEqual(TIERS.flatMap(({ key, divisions }) => (divisions > 1 ? Array.from({ length: divisions }, (_, i) => `medals/${key}-${i + 1}`) : [`medals/${key}`])).sort());
   });
   it("never share a name with a sign", () => {
     expect(Object.keys(PICTURES).filter((name) => name in ICONS)).toEqual([]);

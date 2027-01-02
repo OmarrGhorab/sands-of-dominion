@@ -1,35 +1,7 @@
-import type { BannerKey, TierKey } from "../../generated/progression";
-import { engraved, shade, type Device } from "./heraldry";
+import type { BannerKey } from "../../generated/progression";
+import { engraved, type Device } from "./heraldry";
 
-/** What players earn: the medals of the ranks and the banners they ride under. Each differs in device and shape of its
- * pattern as well as in colour. */
-interface Medal { metal: string; field: string; device: Device; /** Points of the star behind the disc, 0 for a plain rim. */ points: number }
-
-const MEDALS: Record<TierKey, Medal> = {
-  bronze: { metal: "#B0743E", field: "#4A2C18", device: "gate", points: 0 },
-  silver: { metal: "#C3C7C9", field: "#3A4248", device: "horse", points: 0 },
-  gold: { metal: "#E2B04A", field: "#5A3A12", device: "sabres", points: 8 },
-  emerald: { metal: "#DDBB66", field: "#17573D", device: "palm", points: 8 },
-  emir: { metal: "#F0CE85", field: "#7A1F2B", device: "falcon", points: 12 },
-  sultan: { metal: "#FFE3A0", field: "#33205A", device: "iron_regent", points: 16 },
-};
-
-const at = (angle: number, radius: number): string => `${(60 + Math.sin(angle) * radius).toFixed(1)} ${(60 - Math.cos(angle) * radius).toFixed(1)}`;
-
-/** Returns the content of a 120 x 140 SVG. Division 3 has one stone below the disc and division 1 has three. */
-export function medal(tier: TierKey, division: number): string {
-  const { metal, field, device, points } = MEDALS[tier];
-  const dark = shade(metal, -0.45);
-  const star = Array.from({ length: points * 2 }, (_, i) => at((i * Math.PI) / points, i % 2 ? 47 : 58)).join("L");
-  const stones = division ? 4 - division : 0;
-  const stone = (i: number): string => { const x = 60 + (i - (stones - 1) / 2) * 24; return `<path d="M${x} 114l9 11-9 11-9-11Z" fill="${metal}" stroke="${dark}" stroke-width="2"/><path d="M${x} 114l9 11h-9Z" fill="#fff" opacity=".35"/>`; };
-  return (points ? `<path d="M${star}Z" fill="${metal}" stroke="${dark}" stroke-width="2" stroke-linejoin="round"/>` : "")
-    + `<circle cx="60" cy="60" r="${points ? 46 : 54}" fill="${metal}" stroke="${dark}" stroke-width="2"/><circle cx="60" cy="60" r="${points ? 40 : 46}" fill="${field}" stroke="${dark}" stroke-width="2"/>`
-    + `<path d="M60 ${points ? 20 : 14}A${points ? 40 : 46} ${points ? 40 : 46} 0 0 0 ${points ? 20 : 14} 60" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>`
-    + engraved(device, metal, field, points ? "translate(32 32) scale(.56)" : "translate(27 27) scale(.66)")
-    + Array.from({ length: stones }, (_, i) => stone(i)).join("");
-}
-
+/** The banners players earn and ride under. Each differs in device and shape of its pattern as well as in colour. */
 interface Cloth { field: string; second: string; metal: string; device: Device; pattern: keyof typeof PATTERNS }
 
 const repeat = (count: number, draw: (i: number) => string): string => Array.from({ length: count }, (_, i) => draw(i)).join("");

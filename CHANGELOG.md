@@ -16,6 +16,9 @@ Newest first. The number links to the pull request.
   building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
 - Behind the main menu stands a fortress at sunset with a caravan before its gate, rendered from the game's own models, and its
   buttons show pictures in 3D: an hourglass, a map, a globe, a chest, gears.
+- So do the pause menu, the results, the settings, the places to play together, relations between realms, the strength of
+  soldiers and the buttons of the inventory and the menu in a match: a chest, a crown, a cup, a spyglass, a white flag.
+- The medals of the ranks are struck in metal and enamel, with stones for the division.
 - Fixed: on a low screen, such as a phone on its side, the last buttons of the main menu could not be reached.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.

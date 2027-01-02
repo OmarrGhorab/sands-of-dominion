@@ -84,14 +84,19 @@ around it.
 Everything else that could stand on a table is a picture too, wherever it is named: buildings (`client/public/buildings`) are the
 models of the world photographed in the same light, walls as a stretch of three tiles, fields with their crop. Goods
 (`client/public/goods`) are seen at 25 pixels in lists and prices, so each is one heap of few, stout things. Technologies and
-groups borrow the picture of what they are about. `Icon` decides by name: `PICTURES` in `client/src/ui/icons` lists what is a
-picture, and only signs such as arrows, check marks, warnings and the marks on the small map are drawn flat, in the color of the
-text around them.
+groups borrow the picture of what they are about. What no building, good or order can say has a picture of its own in
+`client/public/menu`: a chest to save and load, a key for the controls, a spyglass to watch, a sundial for what is past. `Icon`
+decides by name: `PICTURES` in `client/src/ui/icons` lists what is a picture. Flat and in the color of the text around them are
+only the signs that are no things, such as arrows, check marks and warnings, those that work like the buttons of a player (play,
+pause, send, open a file), and the marks on the small map, where a picture would be a speck.
+
+The medals of the ranks (`client/public/medals`) differ in their device and in the points of their star as well as in metal, and
+the stones below tell the division. Shields and banners are coats of arms in the colors of whoever bears them, so the game
+draws them itself.
 
 The main menu shows the game before it is played: a fortress in the last light and a caravan on its way to the gate, all of it
 models and figures of the game (`client/public/menu/view.webp`). The title and the buttons stand on the side where there is only
-sand, and the picture is mirrored with them in Arabic, so nothing in it may be written. What its buttons do that no building or
-good can say, has a picture of its own beside it.
+sand, and the picture is mirrored with them in Arabic, so nothing in it may be written.
 
 ## How assets are made
 
@@ -110,13 +115,13 @@ flowchart LR
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
     face --> rulers[rulers.py: portraits of the rulers]
-    bake --> orders[orders.py, goods.py, entries.py, things.py: pictures of orders, goods and the menu]
+    bake --> orders[orders.py, goods.py, entries.py, medals.py, things.py: pictures of orders, goods, menus and ranks]
     photos[buildings.py, menu.py: pictures of buildings and the view behind the menu]
   end
   bake --> figures[client/public/figures]
   headshot --> units[client/public/units]
   rulers --> portraits[client/public/rulers]
-  orders --> buttons[client/public/orders, goods, menu]
+  orders --> buttons[client/public/orders, goods, menu, medals]
   glb --> photos
   photos --> cards[client/public/buildings, menu]
   glb --> renderer[client/src/renderer]

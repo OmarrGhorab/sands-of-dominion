@@ -43,7 +43,7 @@ function OwnMaps({ store, online, onPlay, onEdit }: MapsProps): JSX.Element {
                 <Button size="small" onClick={() => onEdit(map.id)}>{text.t("maps.edit")}</Button>
                 {online?.account.value && !online.account.value.guest && <IconButton size="small" icon={shared.has(map.id) ? "check" : "online"} disabled={busy || shared.has(map.id)} label={text.t(shared.has(map.id) ? "maps.isShared" : "maps.share")} onClick={() => share(map)} />}
                 <IconButton size="small" icon="saveFile" label={text.t("saves.export")} onClick={() => void attempt(async () => download(map.name, "sodmap", await store.export(map.id)))} />
-                <IconButton size="small" icon="command.demolish" danger label={text.t("saves.delete")} onClick={() => setDeleting(map.id)} />
+                <IconButton size="small" icon="demolish" danger label={text.t("saves.delete")} onClick={() => setDeleting(map.id)} />
               </>}
             </div>
           </li>
@@ -51,7 +51,7 @@ function OwnMaps({ store, online, onPlay, onEdit }: MapsProps): JSX.Element {
       </ul>
       {/* The browser's file chooser can only be opened by a file input. It stays hidden and the button drives it. */}
       <input ref={picker} type="file" accept=".sodmap" hidden onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void attempt(async () => store.import(new Uint8Array(await file.arrayBuffer()))); }} />
-      <Button icon="load" onClick={() => picker.current?.click()}>{text.t("maps.import")}</Button>
+      <Button icon="openFile" onClick={() => picker.current?.click()}>{text.t("maps.import")}</Button>
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function MapsScreen(props: MapsProps): JSX.Element {
   const [page, setPage] = useState<"own" | "shared">("own");
   const { online, onNew, onBack } = props;
   return (
-    <Dialog size="large" icon="menu.maps" title={text.t("main.maps")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="plus" onClick={onNew}>{text.t("maps.new")}</Button></>}>
+    <Dialog size="large" icon="maps" title={text.t("main.maps")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="plus" onClick={onNew}>{text.t("maps.new")}</Button></>}>
       {online ? <Tabs label={text.t("main.maps")} tabs={[{ id: "own", label: text.t("maps.own") }, { id: "shared", label: text.t("maps.shared") }]} value={page} onChange={setPage}>{page === "own" ? <OwnMaps {...props} /> : <SharedMaps {...props} online={online} />}</Tabs> : <OwnMaps {...props} />}
     </Dialog>
   );

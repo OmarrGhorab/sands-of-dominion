@@ -151,6 +151,22 @@ test("shows the fortress behind the menu, and a picture on every button", async 
   await expect.poll(() => pictures.evaluateAll((all) => all.length > 6 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
 });
 
+test("shows pictures on the pause menu, the settings and the places to play together", async ({ page, open, text }) => {
+  const shown = async (place: string, most: number): Promise<void> => {
+    await expect(page.locator(`${place} .sod-icon:not(.sod-picture)`)).toHaveCount(0);
+    await expect.poll(() => page.locator(`${place} .sod-picture`).evaluateAll((all) => all.filter((one) => (one as HTMLImageElement).naturalWidth > 0).length)).toBe(most);
+  };
+  await open("screen=hud");
+  await page.keyboard.press("Escape");
+  await shown(".sod-menu-list", 6);
+  await open("screen=settings");
+  await shown(".sod-tablist", 5);
+  await open("screen=online&signedin");
+  await shown(".sod-tablist", 5);
+  await page.getByRole("tab", { name: text.t("board.title") }).click();
+  await expect.poll(() => page.locator("img.sod-medal").evaluateAll((all) => all.length > 0 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+});
+
 test("reaches the last button of the menu on a phone on its side", async ({ page, open, text }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await open("screen=main");

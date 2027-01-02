@@ -68,7 +68,7 @@ export function Day(): JSX.Element {
   return (
     <Tooltip side="bottom" content={() => <><h3>{text.t("time.title")}</h3><Row label={text.t("time.played")} value={text.duration(model.seconds)} /><Row label={text.t("time.weather")} value={text.t(WEATHER[model.weather & 3]!)} /></>}>
       <div class="sod-day" tabIndex={0} role="note">
-        <Icon name={clock?.paused.value ? "command.pause" : "hourglass"} /><span>{text.t("time.day", { day: model.day, season: text.t(SEASONS[model.season & 3]!) })}</span>
+        <Icon name={clock?.paused.value ? "paused" : "hourglass"} /><span>{text.t("time.day", { day: model.day, season: text.t(SEASONS[model.season & 3]!) })}</span>
         {speed > 1 && <b dir="ltr">{speed}×</b>}
       </div>
     </Tooltip>
