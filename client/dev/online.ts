@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../src/game/contract";
+import { BY_FORCE } from "../src/game/ends";
 import type { Recording } from "../src/simulation/protocol";
 import type { Look, MatchInfo, MatchState, Mode, PlayerPage } from "../src/network/online/messages";
 import { OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type OnlineApi, type Queue, type Room, type RoomSettings, type RoomSummary } from "../src/network/contract";
@@ -42,7 +43,7 @@ export class FixtureOnline implements OnlineApi {
 
   async rooms(): Promise<readonly RoomSummary[]> { return this.#rooms; }
   async createRoom(settings: RoomSettings): Promise<void> { this.#enter({ ...settings, id: "mine", host: this.#name, players: 1, started: false }, "me"); }
-  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, reckoning: found.mode === "free_for_all", players: found.players + 1 }, "host"); }
+  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, ...BY_FORCE, reckoning: found.mode === "free_for_all", players: found.players + 1 }, "host"); }
   async leaveRoom(): Promise<void> { this.room.value = undefined; this.chat.value = []; }
   async setReady(ready: boolean): Promise<void> { this.#seats((seat) => (seat.player?.id === "me" ? { ...seat, ready } : seat)); }
   async setTeam(seat: number, team: number): Promise<void> { this.#seats((one) => (one.seat === seat ? { ...one, team } : one)); }

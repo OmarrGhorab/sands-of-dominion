@@ -260,7 +260,15 @@ start_scale: number, no_fog: boolean,
 /**
  * Every few days the weakest realm falls, and nobody makes peace.
  */
-reckoning: boolean, spectators: boolean, };
+reckoning: boolean, 
+/**
+ * Most of the free villages and towers, held for some days, win.
+ */
+land: boolean, 
+/**
+ * So does enough gold.
+ */
+riches: boolean, spectators: boolean, };
 
 export type RoomSummary = { code: string, name: string, host: string, style: Style, map: number, size: number, start_scale: number, players: number, slots: number, spectators: boolean, 
 /**

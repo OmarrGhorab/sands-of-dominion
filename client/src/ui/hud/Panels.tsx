@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BUILDINGS, PERSONALITIES, RAIDS, TECHNOLOGIES, UNITS, type TechnologyDef } from "../../generated/data";
+import { TERMS } from "../../game/ends";
 import { Controller, Diplomacy, Relation } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { FULL, isNomad, type PlayerInfo } from "../../input/model";
@@ -8,7 +9,6 @@ import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, CostList, Emblem, Icon, IconButton, missing, Portrait, ProgressBar, ScrollArea, Segmented, Tabs, Tooltip, UnitArt } from "../components";
 import { technologyIcon, type IconName } from "../icons";
-import { RECKONING } from "../screens/skirmish";
 import { Build } from "./BuildMenu";
 import { Recruits } from "./BuildingPanel";
 import { Goods, People, Trade } from "./Economy";
@@ -89,7 +89,7 @@ function Neighbours({ me }: { me: PlayerInfo }): JSX.Element {
   if (model.reckoning !== undefined) {
     return (
       <>
-        <p>{text.t("reckoning.info", RECKONING)}</p>
+        <p>{text.t("reckoning.info", TERMS.reckoning)}</p>
         <ol class="sod-neighbours is-ranking">{model.standings().map(({ player, place }) => <Neighbour key={player.id} player={player} me={me} gift={gift} place={place} />)}</ol>
       </>
     );
@@ -136,6 +136,8 @@ function Research({ me }: { me: PlayerInfo }): JSX.Element {
   );
 }
 
+export const CLAIM_ICONS = { land: "building.watchtower", riches: "good.gold" } as const;
+
 /** The mission's goals, or one line per living enemy in a skirmish. */
 export function useObjectives(): readonly Objective[] {
   const { model, objectives, localization: text, nameOf } = useHud();
@@ -144,10 +146,23 @@ export function useObjectives(): readonly Objective[] {
   return model.players().filter((player) => me && player.team !== me.team).map((player) => ({ id: String(player.id), text: isNomad(player) ? text.t("objective.raids", { n: player.score, limit: RAIDS.waves }) : text.t("objective.defeat", { name: nameOf(player) }), done: !player.alive }));
 }
 function Goals(): JSX.Element {
-  const { localization: text } = useHud();
-  const goals = useObjectives();
-  if (!goals.length) return <p class="sod-empty">{text.t("objective.none")}</p>;
-  return <ul class="sod-goals">{goals.map((goal) => <li key={goal.id} class={goal.failed ? "is-failed" : goal.done ? "is-done" : ""}><span class="sod-checkbox-box"><Icon name={goal.failed ? "cross" : goal.done ? "check" : "objectives"} /></span><span>{goal.text}{goal.optional && <small>{text.t("objective.optional")}</small>}</span></li>)}</ul>;
+  const { model, localization: text, nameOf } = useHud();
+  const goals = useObjectives(), claims = model.claims();
+  if (!goals.length && !claims.length) return <p class="sod-empty">{text.t("objective.none")}</p>;
+  const list = <ul class="sod-goals">{goals.map((goal) => <li key={goal.id} class={goal.failed ? "is-failed" : goal.done ? "is-done" : ""}><span class="sod-checkbox-box"><Icon name={goal.failed ? "cross" : goal.done ? "check" : "objectives"} /></span><span>{goal.text}{goal.optional && <small>{text.t("objective.optional")}</small>}</span></li>)}</ul>;
+  if (!claims.length) return list;
+  return (
+    <>
+      {list}
+      <h3>{text.t("claim.ways")}</h3>
+      <ul class="sod-goals">
+        {claims.map(({ way, needed, held, team, seconds }) => {
+          const holder = model.players().find((player) => player.alive && player.team === team);
+          return <li key={way}><span class="sod-checkbox-box"><Icon name={CLAIM_ICONS[way]} /></span><span>{text.t(`claim.${way}`, { needed, count: TERMS[way].count })}<small>{holder ? text.t("claim.soon", { name: nameOf(holder), time: text.duration(seconds!) }) : text.t("resource.of", { have: held, limit: needed })}</small></span></li>;
+        })}
+      </ul>
+    </>
+  );
 }
 
 const SECTIONS: readonly { id: PanelName; label: MessageKey; icon: IconName }[] = [

@@ -66,6 +66,9 @@ export const ar: Record<MessageKey, Message> = {
 
   "panel.build": "البناء", "panel.goods": "البضائع", "panel.people": "الأهالي", "panel.trade": "السوق", "panel.military": "الجيش", "panel.diplomacy": "الدبلوماسية", "panel.research": "الأبحاث", "panel.objectives": "الأهداف", "panel.standings": "الترتيب",
   "reckoning.title": "التصفية", "reckoning.info": "ابتداءً من اليوم {day} تسقط أضعف مملكة كل {count} أيام حتى تبقى واحدة، ولا صلح بين الحكّام.",
+  "land.title": "النصر بالأرض", "land.info": { one: "من يسيطر على معظم القرى والأبراج الحرّة لمدة يوم يفوز.", two: "من يسيطر على معظم القرى والأبراج الحرّة لمدة يومين يفوز.", few: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} أيام يفوز.", many: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} يومًا يفوز.", other: "من يسيطر على معظم القرى والأبراج الحرّة لمدة {count} يوم يفوز." },
+  "riches.title": "النصر بالذهب", "riches.info": { one: "من يحتفظ بـ {gold} قطعة ذهب لمدة يوم يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", two: "من يحتفظ بـ {gold} قطعة ذهب لمدة يومين يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", few: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} أيام يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", many: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} يومًا يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه.", other: "من يحتفظ بـ {gold} قطعة ذهب لمدة {count} يوم يفوز. ويحتاج الفريق إلى هذا القدر عن كل حاكم فيه." },
+  "claim.ways": "طرق أخرى للفوز", "claim.land": { one: "سيطر على {needed} من القرى والأبراج الحرّة لمدة يوم", two: "سيطر على {needed} من القرى والأبراج الحرّة لمدة يومين", few: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} أيام", many: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} يومًا", other: "سيطر على {needed} من القرى والأبراج الحرّة لمدة {count} يوم" }, "claim.riches": { one: "احتفظ بـ {needed} قطعة ذهب لمدة يوم", two: "احتفظ بـ {needed} قطعة ذهب لمدة يومين", few: "احتفظ بـ {needed} قطعة ذهب لمدة {count} أيام", many: "احتفظ بـ {needed} قطعة ذهب لمدة {count} يومًا", other: "احتفظ بـ {needed} قطعة ذهب لمدة {count} يوم" }, "claim.soon": "{name}: النصر بعد {time}",
   "standing.place": "المركز {place} من {count}", "standing.next": "تسقط أضعف مملكة بعد {time}", "standing.weakest": "أنت الأضعف، وتسقط بعد {time}", "standing.conquests": "ممالك أسقطها", "standing.column": "المركز",
   "economy.idle": "لا تعمل الآن",
   "store.treasury": "بيت المال", "store.warehouse": "المستودعات", "store.granary": "مخازن الطعام", "store.cistern": "الصهاريج", "store.armory": "مخازن السلاح",
@@ -99,6 +102,7 @@ export const ar: Record<MessageKey, Message> = {
   "event.villagerLeft": "الأهالي يرحلون", "event.villagerLeft.info": "افتح صفحة الأهالي لمعرفة السبب",
   "event.trade": "تمّت الصفقة: {name}، {count}", "event.caravan": "وصلت قافلة", "event.village": "سيطرنا على قرية", "event.research": "اكتمل البحث: {name}",
   "event.offer": "وصل مبعوث", "event.offer.info": "افتح الدبلوماسية للرد عليه", "event.relation": "تغيّرت العلاقات", "event.defeated": "سقطت مملكة {name}", "event.broken": "سقطت مملكة {name} على يد {other}", "event.struck": "كانت مملكة {name} الأضعف فسقطت", "event.reckoning": "التصفية غدًا", "event.reckoning.info": "ستسقط أضعف مملكة", "event.season": "حلّ {name}",
+  "event.land": "{name}: معظم الأرض، والنصر بعد {time}", "event.land.over": "لم يعد أحد يسيطر على معظم الأرض", "event.riches": "{name}: ذهب يكفي، والنصر بعد {time}", "event.riches.over": "لم يعد لدى أحد ذهب يكفي للفوز",
   "event.drought": "جفاف", "event.drought.info": "يقلّ عطاء الآبار والمزارع حتى يهطل المطر",
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",
@@ -125,6 +129,7 @@ export const ar: Record<MessageKey, Message> = {
   "menu.title": "القائمة", "menu.paused": "اللعبة متوقفة", "menu.resume": "متابعة", "menu.save": "حفظ اللعبة", "menu.load": "تحميل لعبة", "menu.settings": "الإعدادات", "menu.restart": "البدء من جديد", "menu.restart.info": "ستخسر كل ما جرى منذ آخر حفظ.", "menu.surrender": "الاستسلام", "menu.surrender.info": "ستخسر المباراة، ويمكنك متابعة المشاهدة.", "menu.quit": "مغادرة المباراة", "menu.quit.info": "سيضيع كل ما لم تحفظه.",
   "results.victory": "النصر", "results.victory.info": "سقطت آخر رايات العدو، والرمال لك.", "results.defeat": "الهزيمة", "results.defeat.info": "سقط حصنك، والصحراء تذكر من ينهض من جديد.", "results.over": "انتهت المباراة", "results.over.info": "لم يبقَ إلا طرف واحد.",
   "results.goals": "تحقّقت كل الأهداف، والمملكة لك.", "results.player": "الحاكم", "results.place": "أنهيت المباراة في المركز {place} من {count}.", "results.table": "جدول النتائج", "results.watch": "ألقِ نظرة", "results.leave": "القائمة الرئيسية",
+  "results.claim.won": "فزت دون أن تُسقط آخر حصن.", "results.claim.lost": "ما زال حصنك قائمًا، لكن طرفًا آخر فاز بالأرض أو بالذهب.",
   "spectate.watching": "تشاهد", "spectate.hint": "حدّد وحدة أو مبنى لتطّلع عليه.",
   "chat.title": "المحادثة", "chat.write": "اكتب رسالة", "chat.send": "إرسال",
 

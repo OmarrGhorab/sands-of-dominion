@@ -310,6 +310,82 @@ test "the besieger takes the spoils even if the ruler gives up first" {
     assert w.players[0].conquests == 1
 }
 
+// ── Winning without a siege ────────────────────────────────────────────────────────────────────
+/// Gives the n-th place that counts as land to somebody.
+priv fn World.grant(mut w: World, n: u64, owner: i32) { let b = w.find_building(w.outposts[n]); w.buildings[ix(b)].owner = owner }
+priv fn World.heard(w: World, kind: i32) -> i32 { let n: i32 = 0; for e in w.cache.happenings { if e.kind == kind { n += 1 } }; n }
+
+test "whoever holds most places for three days wins, and everybody hears of it" {
+    let w = contest([0, 1, 2], MODE_LAND)
+    assert w.outposts.len() == 3 && w.land_needed() == 2
+    w.grant(0, 0)
+    w.run(2)
+    assert w.claims[0].team == 255
+    w.grant(1, 0)
+    w.run(2)
+    assert w.claims[0].team == 0 && w.claims[0].until > w.tick + (LAND_DAYS * 60 - 5) * SECOND && w.heard(EVENTKIND_CLAIM) == 1
+    // One place lost ends the claim, and the days start again.
+    w.grant(1, 1)
+    w.run(2)
+    assert w.claims[0].team == 255 && w.heard(EVENTKIND_CLAIM) == 2
+    w.grant(1, 0)
+    w.goods[ix(2 * GOODS + GOLD)] = 50000
+    w.run(LAND_DAYS * 60 - 2)
+    // A last warning came a day before.
+    assert w.winner == 255 && w.heard(EVENTKIND_CLAIM) == 4
+    w.run(5)
+    assert w.winner == 0 && w.places() == [1, 3, 2]
+}
+
+test "a village that counts as land can be taken from its owner" {
+    for mode in [0i32, MODE_LAND] {
+        let config: [i32; 16] = [160, 3, 0, MAPKIND_DESERT, 2, 100, 1, mode, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
+        let .Some(w) = move World.create(config) else { assert false; return }
+        let square: i32 = -1
+        for id in w.outposts { let b = w.find_building(id); if w.buildings[ix(b)].kind == B_PUBLIC_SQUARE { square = b } }
+        assert square >= 0
+        w.buildings[ix(square)].owner = 1
+        let t = w.open_tile(w.buildings[ix(square)].x - 1, w.buildings[ix(square)].y - 1, 4, 0, MODE_FOOT)
+        let _ = w.spawn(U_SPEARMAN, 0, at(t % w.size), at(t / w.size))
+        w.run(15)
+        assert w.buildings[ix(square)].owner == if mode == 0 { 1 } else { 0 }
+    }
+}
+
+test "gold wins too, and a side needs it for each ruler who started in it" {
+    let w = contest([0, 0, 1], MODE_RICHES)
+    w.goods[ix(GOLD)] = RICHES_GOLD + 500
+    w.run(2)
+    assert w.claims[1].team == 255 && w.riches_needed(0) == 2 * RICHES_GOLD
+    w.goods[ix(GOODS + GOLD)] = RICHES_GOLD
+    w.run(2)
+    assert w.claims[1].team == 0
+    // A friend who falls makes it no cheaper, and his gold is gone.
+    assert w.ask(1, COMMAND_SURRENDER, 0, 0, 0, 0) == REJECT_OK
+    w.run(2)
+    assert w.claims[1].team == 255
+    w.goods[ix(GOLD)] = 3 * RICHES_GOLD
+    w.goods[ix(2 * GOODS + GOLD)] = 3 * RICHES_GOLD
+    w.run(2)
+    // Both have enough now. The first to get there keeps the claim.
+    assert w.claims[1].team == 0
+    w.run(RICHES_DAYS * 60)
+    assert w.winner == 0 && w.places() == [1, 1, 2]
+}
+
+test "a lord marches on the places of a side that is about to win, and makes no peace with it" {
+    let w = ruled(54, 2)
+    w.claims[0].open = true
+    let b = w.raise(B_WATCHTOWER, 1, 34, 20, 0, true)
+    w.buildings[ix(b)].seen = EVERYONE
+    w.outposts = [w.building_id(b)]
+    w.men(U_SPEARMAN, 0, 10, 12, 12)
+    w.run(2)
+    assert w.claims[0].team == 1
+    w.run(90)
+    assert w.buildings[ix(b)].owner == 0 && w.claims[0].team == 0
+}
+
 test "offers that meet make peace, and peace stops the fighting" {
     let w = arena(12)
     assert w.ask(0, COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_PEACE, 0, 0) == REJECT_OK
@@ -380,6 +456,14 @@ test "both lords of a duel open a mine in the first days, on whichever side thei
         for _ in 0..3 * DAY { w.step() }
         assert w.count(0, B_IRON_MINE) > 0 && w.count(1, B_IRON_MINE) > 0
     }
+}
+
+test "a lord with a full purse hires no more soldiers than his people can carry" (seed: u64) {
+    let config: Vec<i32> = [128, seed.to_i32(), 0, MAPKIND_RIVER_VALLEY, 4, 200, 0, 0]
+    for team in 0..4i32 { for word in [CONTROLLER_COMPUTER, team, 4, 3] { config.push(word) } }
+    let .Some(w) = move World.create(config) else { assert false; return }
+    w.run(5 * DAY / SECOND)
+    for p in 0..4i32 { let q = w.players[ix(p)]; assert q.army <= q.population + 20; assert q.population > 16 }
 }
 
 test "in a duel both halves of the map are alike" (seed: u64) {

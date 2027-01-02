@@ -256,8 +256,10 @@ pub fn set_connected(room: &mut Room, user: Uuid, value: bool) {
     }
 }
 
-/// The bit of the mode word that turns the reckoning on.
+/// The bits of the mode word that decide how a match can end besides the fall of every other keep.
 const MODE_RECKONING: i32 = 2;
+const MODE_LAND: i32 = 4;
+const MODE_RICHES: i32 = 8;
 
 /// Words for `sod_world_new`.
 fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
@@ -271,7 +273,15 @@ fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
         players.len() as i32,
         scale,
         settings.no_fog.into(),
-        if settings.reckoning { MODE_RECKONING } else { 0 },
+        [
+            (settings.reckoning, MODE_RECKONING),
+            (settings.land, MODE_LAND),
+            (settings.riches, MODE_RICHES),
+        ]
+        .into_iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, bit)| bit)
+        .sum(),
     ];
     for player in players {
         let control = if player.user.is_some() {
@@ -389,6 +399,8 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
         no_fog: false,
         // Without friends and with an end in sight, a place is earned and not arranged.
         reckoning: mode == Mode::FreeForAll,
+        land: false,
+        riches: false,
         spectators: true,
     };
     Setup {
@@ -441,6 +453,8 @@ pub mod tests {
             start_scale: 100,
             no_fog: false,
             reckoning: false,
+            land: false,
+            riches: false,
             spectators: true,
         }
     }
@@ -549,6 +563,19 @@ pub mod tests {
         let ten = setup(Mode::FreeForAll, 10);
         assert_eq!((ten.info.size, ten.config[4], ten.config[7]), (320, 10, MODE_RECKONING));
         assert_eq!(setup(Mode::OneVsOne, 2).config[7], 0);
+    }
+
+    #[test]
+    fn a_host_opens_more_ways_to_win() {
+        let config = world_config(
+            &RoomSettings {
+                land: true,
+                riches: true,
+                ..settings()
+            },
+            &[],
+        );
+        assert_eq!(config[7], MODE_LAND + MODE_RICHES);
     }
 
     #[test]

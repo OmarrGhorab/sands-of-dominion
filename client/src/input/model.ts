@@ -61,6 +61,9 @@ function readBuilding(words: Int32Array, at: number): BuildingInfo {
   };
 }
 
+/** A way to win besides the fall of every other keep. `team` holds enough for it now and wins after `seconds` more. */
+export interface Claim { way: "land" | "riches"; needed: number; held: number; team?: number; seconds?: number }
+
 /**
  * What the interface knows about a running match: the newest view, the map assembled from tile changes, and the
  * player's own selection. Components read `frame` to refresh five times a second instead of on all twenty views.
@@ -117,6 +120,16 @@ export class MatchModel {
   get reckoning(): number | undefined {
     const at = this.view ? ViewHeaderRecord.reckoning(this.view.words, 0) : 0;
     return at > 0 ? Math.max(0, at / TICKS_PER_SECOND - this.seconds) : undefined;
+  }
+  /** How near this side is to winning without a siege, and who is about to. Only the ways that are open in this match. */
+  claims(): Claim[] {
+    if (!this.view) return [];
+    const { words } = this.view, h = ViewHeaderRecord;
+    const all = [
+      { way: "land", needed: h.landNeeded(words, 0), held: h.landHeld(words, 0), team: h.landTeam(words, 0), until: h.landUntil(words, 0) },
+      { way: "riches", needed: h.richesNeeded(words, 0), held: h.richesHeld(words, 0), team: h.richesTeam(words, 0), until: h.richesUntil(words, 0) },
+    ] as const;
+    return all.filter(({ needed }) => needed > 0).map(({ team, until, ...rest }) => ({ ...rest, ...(team !== NO_TEAM && { team, seconds: Math.max(0, until / TICKS_PER_SECOND - this.seconds) }) }));
   }
   /** Everybody in the order in which they would finish if the match ended now. Members of a side share its place. */
   standings(): { player: PlayerInfo; place: number }[] {

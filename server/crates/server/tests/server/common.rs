@@ -211,6 +211,8 @@ pub fn settings() -> RoomSettings {
         start_scale: 20,
         no_fog: false,
         reckoning: false,
+        land: false,
+        riches: false,
         spectators: true,
     }
 }

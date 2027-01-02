@@ -1132,4 +1132,7 @@ pub const VETERAN_EXPERIENCE: [i32; 4] = [0, 120, 320, 700]
 pub const RECKONING_FIRST_DAY: i32 = 12
 pub const RECKONING_EVERY_DAYS: i32 = 3
 pub const SPOILS_PERCENT: i32 = 50
+pub const LAND_DAYS: i32 = 3
+pub const RICHES_GOLD: i32 = 6000
+pub const RICHES_DAYS: i32 = 2
 pub const CONQUEST_SCORE: i32 = 500

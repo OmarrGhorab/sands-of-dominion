@@ -250,6 +250,7 @@ priv fn World.connect(mut w: World, ax: i32, ay: i32, bx: i32, by: i32) {
 /// Watchtowers and small villages that belong to nobody until soldiers take them.
 pub fn World.place_neutrals(mut w: World, players: i32) {
     if w.map == MAPKIND_SHOWCASE { return }
+    let found: Vec<i32> = []
     // One between each two neighbours, so that no start is better than another.
     let n = max(2, players)
     for i in 0..n {
@@ -257,16 +258,26 @@ pub fn World.place_neutrals(mut w: World, players: i32) {
         let x = w.size / 2 + cosine(a) * w.size * 26 / 100 / 1024
         let y = w.size / 2 + cosine(a - 64) * w.size * 26 / 100 / 1024
         // By its middle: a tower one tile nearer to one of them falls to him every time.
-        let _ = w.place_free(B_WATCHTOWER, NEUTRAL, x - BUILDING[ix(B_WATCHTOWER)].w / 2, y - BUILDING[ix(B_WATCHTOWER)].h / 2, 0, 8)
+        found.push(w.place_free(B_WATCHTOWER, NEUTRAL, x - BUILDING[ix(B_WATCHTOWER)].w / 2, y - BUILDING[ix(B_WATCHTOWER)].h / 2, 0, 20))
         if w.size >= 160 {
             let vx = w.size / 2 + cosine(a + 20) * w.size * 40 / 100 / 1024
             let vy = w.size / 2 + cosine(a - 44) * w.size * 40 / 100 / 1024
-            if w.place_free(B_PUBLIC_SQUARE, NEUTRAL, vx, vy, 0, 6) >= 0 {
-                let _ = w.place_free(B_HOUSE, NEUTRAL, vx - 4, vy - 2, 0, 3)
-                let _ = w.place_free(B_HOUSE, NEUTRAL, vx + 4, vy + 1, 1, 3)
-                let _ = w.place_free(B_HOUSE, NEUTRAL, vx, vy + 5, 2, 3)
-                let _ = w.place_free(B_WELL, NEUTRAL, vx + 1, vy - 4, 0, 3)
+            let square = w.place_free(B_PUBLIC_SQUARE, NEUTRAL, vx, vy, 0, 20)
+            if square >= 0 {
+                found.push(square)
+                // Around where the square came to lie, which may be some way from where it was wanted.
+                let at = w.buildings[ix(square)]
+                let _ = w.place_free(B_HOUSE, NEUTRAL, at.x - 4, at.y - 2, 0, 3)
+                let _ = w.place_free(B_HOUSE, NEUTRAL, at.x + 4, at.y + 1, 1, 3)
+                let _ = w.place_free(B_HOUSE, NEUTRAL, at.x, at.y + 5, 2, 3)
+                let _ = w.place_free(B_WELL, NEUTRAL, at.x + 1, at.y - 4, 0, 3)
             }
         }
+    }
+    for s in found {
+        if s < 0 { continue }
+        w.outposts.push(w.building_id(s))
+        // What decides the match is no secret.
+        if w.claims[ix(WAY_LAND)].open { w.buildings[ix(s)].seen = EVERYONE; for p in 0..MAX_PLAYERS { w.remembered[ix(s * MAX_PLAYERS + p)] = w.building_word3(s) } }
     }
 }

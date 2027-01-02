@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from "@preact/signals";
 import type { GameLink } from "../game/contract";
+import type { Ends } from "../game/ends";
 import type { MapRules } from "../game/edit";
 import type { Recording } from "../simulation/protocol";
 import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, PlayerPage, PlayerResult, Reward, Week } from "./online/messages";
@@ -17,7 +18,7 @@ export interface Account { id: string; name: string; guest: boolean; /** An inde
 export type ConnectionState = "offline" | "connecting" | "online" | "reconnecting" | "lost";
 
 export type RoomMode = "duel" | "teams" | "free_for_all" | "cooperative";
-export interface RoomSettings {
+export interface RoomSettings extends Ends {
   name: string;
   mode: RoomMode;
   /** `MapKind`. */
@@ -27,11 +28,9 @@ export interface RoomSettings {
   isPrivate: boolean;
   /** Percent of the normal start goods. */
   startGoods: number;
-  /** Every few days the weakest realm falls, and nobody makes peace. */
-  reckoning: boolean;
   spectators: boolean;
 }
-export interface RoomSummary extends Omit<RoomSettings, "reckoning"> { id: string; host: string; players: number; started: boolean }
+export interface RoomSummary extends Omit<RoomSettings, keyof Ends> { id: string; host: string; players: number; started: boolean }
 export interface RoomSeat { seat: number; team: number; ready: boolean; player?: { id: string; name: string; look: Look; rating: number; latency: number }; computer?: { personality: number; difficulty: number } }
 export interface Room extends RoomSummary, RoomSettings { code: string; seed: string; hostId: string; seatList: readonly RoomSeat[] }
 
