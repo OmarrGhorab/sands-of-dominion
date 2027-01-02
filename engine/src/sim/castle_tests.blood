@@ -1,0 +1,107 @@
+namespace sod.sim
+
+/// Two people on flat ground, neither with a keep yet.
+priv fn field(seed: i32, rival: i32) -> World {
+    let config: [i32; 16] = [64, seed, 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT | MODE_SIEGE, CONTROLLER_HUMAN, 0, 0, 0, rival, 1, 4, 3]
+    let .Some(w) = move World.create(config) else { return field(seed, rival) }
+    for t in 0..w.terrain.len() { w.terrain[t] = 0; w.height[t] = 2; w.feature[t] = 0; w.amount[t] = 0 }
+    w
+}
+priv fn World.put(mut w: World, op: i32, a: i32, x: i32, y: i32, c: i32) -> i32 {
+    let words: [i32; 6] = [COMMAND_EDIT, op, a, x | (y << 16), c, 0]
+    w.command(0, words)
+}
+/// A keep behind a short wall with a gate, all of player 0.
+priv fn World.fort(mut w: World) {
+    assert w.put(EDIT_BUILDING, B_KEEP, 10, 29, 0) == REJECT_OK
+    for y in 26..38i32 { if y < 30 || y > 32 { assert w.put(EDIT_BUILDING, B_SANDSTONE_WALL, 22, y, 0) == REJECT_OK } }
+    assert w.put(EDIT_BUILDING, B_GATEHOUSE | (1 << 16), 21, 30, 0) == REJECT_OK
+}
+priv fn World.go(mut w: World) { let words: [i32; 6] = [COMMAND_EDIT, EDIT_PLAY, 0, 0, 0, 0]; assert w.command(0, words) == REJECT_OK }
+priv fn World.pass(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+
+test "a siege begins with nothing, and an army stands until its last soldier falls" {
+    let w = field(1, CONTROLLER_HUMAN)
+    for b in w.buildings { assert !b.live }
+    for u in w.units { assert !u.live }
+    w.fort()
+    assert w.put(EDIT_UNITS, U_SPEARMAN | (1 << 8) | (3 << 16), 50, 32, 0) == REJECT_OK
+    w.go()
+    w.pass(3)
+    assert w.winner == 255 && w.host(1) && !w.host(0) && w.players[1].start_x == 50
+    // It can fall back to its camp, and nobody makes peace.
+    let words: [i32; 7] = [COMMAND_RETREAT, 0, 0, 0, 0, 1, w.unit_id(0)]
+    assert w.command(1, words) == REJECT_OK
+    let offer: [i32; 6] = [COMMAND_DIPLOMACY, 1, DIPLOMACY_OFFER_PEACE, 0, 0, 0]
+    assert w.command(0, offer) == REJECT_NOT_AVAILABLE
+    for s in 0..3i32 { w.remove_unit(s) }
+    w.pass(1)
+    assert w.winner == 0 && !w.players[1].alive
+}
+
+test "a fallen castle stays as it is, under the flag of whoever took it" {
+    let w = field(2, CONTROLLER_HUMAN)
+    w.fort()
+    assert w.put(EDIT_UNITS, U_SPEARMAN | (1 << 8) | (3 << 16), 50, 32, 0) == REJECT_OK
+    w.go()
+    let wall = w.building_at(w.tile(22, 26))
+    w.hurt_building(wall, 450, 1)
+    w.hurt_building(w.building_at(w.tile(22, 27)), 9999, 1)
+    w.hurt_building(w.find_building(w.players[0].keep), 99999, 1)
+    w.pass(1)
+    assert w.winner == 1 && w.players[1].conquests == 1
+    assert w.buildings[ix(wall)].live && w.buildings[ix(wall)].owner == 1 && w.buildings[ix(wall)].hp == 450
+    assert w.building_at(w.tile(22, 27)) < 0 && w.count(1, B_GATEHOUSE) == 1 && w.count(0, B_SANDSTONE_WALL) == 0
+}
+
+test "a castle goes from one world into the next with its damage" {
+    let w = field(3, CONTROLLER_HUMAN)
+    w.fort()
+    assert w.put(EDIT_BUILDING, B_ROUND_TOWER, 30, 30, 1 << 8) == REJECT_OK
+    assert w.put(EDIT_BUILDING, B_SANDSTONE_WALL, 40, 40, 1 << 8) == REJECT_NOT_AVAILABLE
+    assert w.put(EDIT_BUILDING, B_SANDSTONE_WALL, 40, 40, 101) == REJECT_NOT_AVAILABLE
+    // Men on walls stand where they were put, or nowhere.
+    assert w.put(EDIT_UNITS, U_ARCHER | (1 << 16), 31, 31, 1) == REJECT_OK
+    assert w.put(EDIT_UNITS, U_ARCHER | (1 << 16), 40, 31, 1) == REJECT_BLOCKED_TERRAIN
+    assert w.put(EDIT_UNITS, U_CATAPULT | (1 << 16), 31, 31, 1) == REJECT_BLOCKED_TERRAIN
+    w.go()
+    let tower = w.building_at(w.tile(31, 31))
+    assert w.buildings[ix(tower)].max_hp == BUILDING[ix(B_ROUND_TOWER)].hp * 3 / 2
+    w.hurt_building(tower, w.buildings[ix(tower)].max_hp / 2, NEUTRAL)
+    w.hurt_building(w.building_at(w.tile(22, 26)), 9999, NEUTRAL)
+    let out = Vec.filled<i32>(w.castle_bound(), 0)
+    let n = w.write_castle(0, mut out)
+    assert n > 0 && out[CASTLEHEADER_BUILDINGS] == 11 && out[CASTLEHEADER_UNITS] == 1 && out[CASTLEHEADER_X] == 13 | (32 << 16)
+    let short = Vec.filled<i32>(n - 1, 0)
+    assert w.write_castle(0, mut short) == 0
+    // A forest and a seam of iron have grown where it stood.
+    let next = field(4, CONTROLLER_HUMAN)
+    for t in 0..next.terrain.len() { next.feature[t] = FEATURE_IRON.to_u8(); next.amount[t] = 9 }
+    let o = CASTLEHEADER_WORDS
+    for _ in 0..out[CASTLEHEADER_BUILDINGS] {
+        let b = out[o]
+        let at = out[o + 1]
+        assert next.put(EDIT_BUILDING, (b & 255) | (1 << 8) | (((b >> 8) & 3) << 16), at & 0xffff, at >> 16, ((b >> 16) & 255) | ((b >> 24) << 8) | (1 << 9)) == REJECT_OK
+        o += CASTLEBUILDING_WORDS
+    }
+    assert next.put(EDIT_BUILDING, B_SANDSTONE_WALL, 22, 28, 1 << 9) == REJECT_OCCUPIED
+    let again = Vec.filled<i32>(next.castle_bound(), 0)
+    let m = next.write_castle(1, mut again)
+    for i in CASTLEHEADER_WORDS..m { assert again[i] == out[i] }
+    assert m == n - CASTLEUNIT_WORDS
+}
+
+test "the army of a computer lord breaks into a castle and takes it" {
+    let w = field(5, CONTROLLER_COMPUTER)
+    w.fort()
+    assert w.put(EDIT_UNITS, U_SPEARMAN | (4 << 16), 15, 24, 0) == REJECT_OK
+    assert w.put(EDIT_UNITS, U_SWORDSMAN | (1 << 8) | (16 << 16), 52, 32, 0) == REJECT_OK
+    assert w.put(EDIT_UNITS, U_CATAPULT | (1 << 8) | (2 << 16), 56, 32, 0) == REJECT_OK
+    w.go()
+    w.pass(40)
+    // It gathers before it comes.
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == 1 { assert w.units[ix(s)].x > 44 * TILE } }
+    let seconds: i32 = 0
+    while w.winner == 255 && seconds < 900 { w.pass(10); seconds += 10 }
+    assert w.winner == 1 && w.count(1, B_SANDSTONE_WALL) > 0
+}

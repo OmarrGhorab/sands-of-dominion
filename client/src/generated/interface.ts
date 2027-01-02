@@ -7,7 +7,7 @@ export const NEUTRAL = 255;
 export const TICKS_PER_SECOND = 20;
 
 /** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
-export const Mode = {"edit":1,"reckoning":2,"land":4,"riches":8} as const;
+export const Mode = {"edit":1,"reckoning":2,"land":4,"riches":8,"siege":1024} as const;
 export const Mechanic = {} as const;
 
 export const Terrain = { sand: 0, dune: 1, grass: 2, fertile: 3, rock: 4, cliff: 5, shallow: 6, water: 7, deep: 8, road: 9 } as const;
@@ -223,4 +223,42 @@ export const InspectRecord = {
   stock(data: Int32Array, at: number): Int32Array { return data.subarray(at + 16, at + 37); },
   garrison(data: Int32Array, at: number): number { return data[at + 37]!; },
   status(data: Int32Array, at: number): number { return data[at + 38]!; },
+} as const;
+
+export const CastleHeaderRecord = {
+  words: 30,
+  size(data: Int32Array, at: number): number { return data[at + 0]!; },
+  map(data: Int32Array, at: number): number { return data[at + 1]!; },
+  tick(data: Int32Array, at: number): number { return data[at + 2]!; },
+  winnerTeam(data: Int32Array, at: number): number { return data[at + 3]!; },
+  player(data: Int32Array, at: number): number { return data[at + 4]! & 255; },
+  team(data: Int32Array, at: number): number { return (data[at + 4]! >>> 8) & 255; },
+  alive(data: Int32Array, at: number): number { return (data[at + 4]! >>> 16) & 255; },
+  hasKeep(data: Int32Array, at: number): number { return (data[at + 4]! >>> 24); },
+  x(data: Int32Array, at: number): number { return data[at + 5]! & 65535; },
+  y(data: Int32Array, at: number): number { return (data[at + 5]! >>> 16); },
+  people(data: Int32Array, at: number): number { return data[at + 6]!; },
+  buildings(data: Int32Array, at: number): number { return data[at + 7]!; },
+  units(data: Int32Array, at: number): number { return data[at + 8]!; },
+  goods(data: Int32Array, at: number): Int32Array { return data.subarray(at + 9, at + 30); },
+} as const;
+
+export const CastleBuildingRecord = {
+  words: 2,
+  kind(data: Int32Array, at: number): number { return data[at + 0]! & 255; },
+  rotation(data: Int32Array, at: number): number { return (data[at + 0]! >>> 8) & 255; },
+  health(data: Int32Array, at: number): number { return (data[at + 0]! >>> 16) & 255; },
+  level(data: Int32Array, at: number): number { return (data[at + 0]! >>> 24); },
+  x(data: Int32Array, at: number): number { return data[at + 1]! & 65535; },
+  y(data: Int32Array, at: number): number { return (data[at + 1]! >>> 16); },
+} as const;
+
+export const CastleUnitRecord = {
+  words: 2,
+  kind(data: Int32Array, at: number): number { return data[at + 0]! & 255; },
+  health(data: Int32Array, at: number): number { return (data[at + 0]! >>> 8) & 255; },
+  level(data: Int32Array, at: number): number { return (data[at + 0]! >>> 16) & 255; },
+  onWall(data: Int32Array, at: number): number { return (data[at + 0]! >>> 24); },
+  x(data: Int32Array, at: number): number { return data[at + 1]! & 65535; },
+  y(data: Int32Array, at: number): number { return (data[at + 1]! >>> 16); },
 } as const;

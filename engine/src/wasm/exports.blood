@@ -53,6 +53,19 @@ pub fn sod_check_build(world: u64, player: u32, kind: u32, x: u32, y: u32, rotat
     }.unwrap_or(sod.sim.REJECT_UNKNOWN_COMMAND.to_u32())
 }
 
+/// Words that always fit `sod_castle`.
+@export("sod_castle_bound")
+pub fn sod_castle_bound(world: u64) -> u32 { std.hot.try_with_box<sod.sim.World, u32>(world) { w => w.castle_bound().to_u32() }.unwrap_or(0) }
+
+/// One player's castle and soldiers as they stand, for another world.
+@export("sod_castle")
+pub fn sod_castle(world: u64, player: u32, mut out: [i32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<sod.sim.World>(world) else { return 0 }
+    let n = w.write_castle(player.to_i32(), mut out)
+    std.hot.box_put(world, move w)
+    n.to_u32()
+}
+
 /// Prepares a save and returns its length in bytes.
 @export("sod_save")
 pub fn sod_save(world: u64) -> u32 {
@@ -95,6 +108,8 @@ pub fn root(flag: u32) -> u32 {
         let _ = sod_view(world, 0, true, mut words)
         let _ = sod_inspect(world, 0, 0, mut words)
         let _ = sod_check_build(world, 0, 0, 0, 0, 0)
+        let _ = sod_castle_bound(world)
+        let _ = sod_castle(world, 0, mut words)
         let _ = sod_save(world)
         let _ = sod_save_read(world, mut bytes)
         let _ = sod_checksum(world)

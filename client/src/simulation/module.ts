@@ -14,6 +14,8 @@ interface Exports {
   sod_view(world: bigint, viewer: number, allTiles: number, out: number, length: number): number;
   sod_inspect(world: bigint, viewer: number, building: number, out: number, length: number): number;
   sod_check_build(world: bigint, player: number, kind: number, x: number, y: number, rotation: number): number;
+  sod_castle_bound(world: bigint): number;
+  sod_castle(world: bigint, player: number, out: number, length: number): number;
   sod_save(world: bigint): number;
   sod_save_read(world: bigint, out: number, length: number): number;
   sod_load(bytes: number, length: number): bigint;
@@ -85,6 +87,15 @@ export class Simulation {
 
   checkBuild(player: number, kind: number, x: number, y: number, rotation: number): number {
     return this.#sim.sod_check_build(this.#world, player, kind, x, y, rotation);
+  }
+
+  /** A `CastleHeader` and what it counts: one player's buildings and soldiers, for the next world. */
+  castle(player: number): Int32Array<ArrayBuffer> {
+    const bound = this.#sim.sod_castle_bound(this.#world);
+    const at = this.#room(bound * 4);
+    const count = this.#sim.sod_castle(this.#world, player, at, bound);
+    if (count === 0) throw new Error("The simulation returned no castle");
+    return new Int32Array(this.#sim.memory.buffer, at, count).slice() as Int32Array<ArrayBuffer>;
   }
 
   save(): Uint8Array<ArrayBuffer> {

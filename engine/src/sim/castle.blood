@@ -1,0 +1,209 @@
+/// Castles that outlive a match, and armies without one. With `MODE_SIEGE` nobody is given a keep: whoever gets one from
+/// the editor defends it, and everybody else is an army in the field. What is left afterwards is read with `write_castle`
+/// and put into the next world with ordinary `edit` commands.
+namespace sod.sim
+
+/// Last word of `EDIT_BUILDING`: health in percent (0 is whole), then these bits.
+priv const EDIT_UPGRADED: i32 = 1 << 8
+/// It stood here before, whatever lay under it then: only water, cliffs and other buildings are in its way.
+priv const EDIT_RESTORED: i32 = 1 << 9
+/// Last word of `EDIT_UNITS`: they stand on top of the structure on exactly this tile.
+priv const EDIT_ON_WALL: i32 = 1
+
+/// How long an army pitches its tents before a computer lord sends it on. The castle hears of it at the same time.
+priv const MUSTER: i32 = 45 * SECOND
+/// The longest that soldiers wait for their engines to open a wall.
+priv const BOMBARDMENT: i32 = 4 * 60 * SECOND
+/// Where they wait, in tiles from the keep: out of reach of its towers.
+priv const SIEGE_LINE: i32 = 27
+/// So many pieces of wall, or one gate or tower, make a breach.
+priv const BREACH: i32 = 3
+
+/// An army in the field. It stands until its last soldier falls, and lives on what it brought.
+pub fn World.host(w: World, p: i32) -> bool { w.siege && w.players[ix(p)].keep == 0 }
+
+priv fn World.soldiers(w: World, p: i32) -> i32 {
+    let n: i32 = 0
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p && w.is_soldier(s) { n += 1 } }
+    n
+}
+
+/// Whether a realm has lost what it stands on.
+pub fn World.broken(w: World, p: i32) -> bool {
+    if w.host(p) { !w.editing && w.soldiers(p) == 0 } else { w.find_building(w.players[ix(p)].keep) < 0 }
+}
+
+/// The castle stays as the fighting left it, under the flag of `victor` or else of any enemy who still stands.
+pub fn World.hand_over(mut w: World, p: i32, victor: i32) {
+    let heir = victor
+    for e in 0..MAX_PLAYERS { if heir >= MAX_PLAYERS && w.players[ix(e)].alive && w.hostile(p, e) { heir = e } }
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || b.owner != p { continue }
+        if !b.done { w.remove_building(s); continue }
+        w.buildings[ix(s)].owner = heir
+        w.buildings[ix(s)].seen |= bit(heir)
+        w.buildings[ix(s)].assigned = 0
+        w.buildings[ix(s)].present = 0
+        w.buildings[ix(s)].repairing = false
+        w.buildings[ix(s)].fire = 0
+        w.queues[ix(s)].clear()
+        w.route_changed(b.x, b.y, b.wide(), b.deep())
+    }
+}
+
+// ── Out of one world ───────────────────────────────────────────────────────────────────────────
+/// The castle and the soldiers of one player: a `CastleHeader`, its buildings in an order in which they can be put up
+/// again, then its soldiers. Returns the words written, or 0 if `out` is too small.
+pub fn World.write_castle(w: World, player: i32, mut out: [i32]) -> u64 {
+    if player < 0 || player >= MAX_PLAYERS { return 0 }
+    let o = Out { at: 0, limit: out.len() }
+    for _ in 0..CASTLEHEADER_WORDS { put(mut out, mut o, 0) }
+    let buildings: i32 = 0
+    // Fields may depend on canals.
+    for canals in [true, false] { for b in w.buildings {
+        if !b.live || !b.done || b.owner != player || (b.role() is .Canal) != canals { continue }
+        buildings += 1
+        put(mut out, mut o, pack(b.kind, b.rotation, clamp(b.hp * 100 / b.max_hp, 1, 100), b.level))
+        put(mut out, mut o, b.x | (b.y << 16))
+    } }
+    let units: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != player || !w.is_soldier(s) { continue }
+        units += 1
+        put(mut out, mut o, pack(u.kind, clamp(u.hp * 100 / UNIT[ix(u.kind)].hp, 1, 100), w.vigor[ix(s)].level, if u.top { 1 } else { 0 }))
+        put(mut out, mut o, (u.x >> 10) | ((u.y >> 10) << 16))
+    }
+    if o.at > out.len() { return 0 }
+    let q = w.players[ix(player)]
+    let keep = w.find_building(q.keep)
+    out[CASTLEHEADER_SIZE] = w.size
+    out[CASTLEHEADER_MAP] = w.map
+    out[CASTLEHEADER_TICK] = w.tick
+    out[CASTLEHEADER_WINNER_TEAM] = w.winner
+    out[CASTLEHEADER_PLAYER] = pack(player, q.team, if q.alive { 1 } else { 0 }, if keep >= 0 { 1 } else { 0 })
+    out[CASTLEHEADER_X] = q.start_x | (q.start_y << 16)
+    out[CASTLEHEADER_PEOPLE] = q.population
+    out[CASTLEHEADER_BUILDINGS] = buildings
+    out[CASTLEHEADER_UNITS] = units
+    for g in 0..GOODS { out[CASTLEHEADER_GOODS + ix(g)] = w.stock(player, g) }
+    o.at
+}
+
+/// `write_castle` never needs more words than this.
+pub fn World.castle_bound(w: World) -> u64 { CASTLEHEADER_WORDS + w.buildings.len() * CASTLEBUILDING_WORDS + w.units.len() * CASTLEUNIT_WORDS }
+
+// ── Into the next ──────────────────────────────────────────────────────────────────────────────
+/// Why a building can't be put back where it stood, or REJECT_OK.
+priv fn World.check_restored(w: World, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
+    let def = BUILDING[ix(kind)]
+    let wide = if rotation & 1 == 1 { def.h } else { def.w }
+    let deep = if rotation & 1 == 1 { def.w } else { def.h }
+    if x < 1 || y < 1 || x + wide >= w.size || y + deep >= w.size { return REJECT_OFF_MAP }
+    for ty in y..y + deep { for tx in x..x + wide {
+        let t = w.tile(tx, ty)
+        if w.building_at(t) >= 0 { return REJECT_OCCUPIED }
+        if terrain_cost(w.ground(t)) == 0 && !(kind == B_DRAWBRIDGE) { return REJECT_BLOCKED_TERRAIN }
+    } }
+    REJECT_OK
+}
+
+/// `EDIT_BUILDING`. `state` is its last word.
+pub fn World.put_building(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation: i32, state: i32) -> i32 {
+    let health = state & 255
+    if kind >= BUILDINGS || (owner >= MAX_PLAYERS && owner != NEUTRAL) || health > 100 || state < 0 || state >= EDIT_RESTORED * 2 { return REJECT_NOT_AVAILABLE }
+    let upgraded = state & EDIT_UPGRADED != 0
+    if upgraded && !(BUILDING[ix(kind)].role is .Tower | .Gate) { return REJECT_NOT_AVAILABLE }
+    let reason = if state & EDIT_RESTORED != 0 { w.check_restored(kind, x, y, rotation) } else { w.check_place(NEUTRAL, kind, x, y, rotation) }
+    if reason != REJECT_OK { return reason }
+    if kind == B_KEEP {
+        if owner == NEUTRAL { return REJECT_NOT_AVAILABLE }
+        // A player has one keep: placing it again moves it.
+        let old = w.find_building(w.players[ix(owner)].keep)
+        if old >= 0 { w.remove_building(old) }
+    }
+    let slot = w.raise(kind, owner, x, y, rotation, true)
+    if slot < 0 { return REJECT_LIMIT_REACHED }
+    if kind == B_KEEP { w.players[ix(owner)].keep = w.building_id(slot); w.players[ix(owner)].start_x = x + 3; w.players[ix(owner)].start_y = y + 3 }
+    let s = ix(slot)
+    if upgraded { w.buildings[s].level = 1; w.buildings[s].max_hp += BUILDING[ix(kind)].hp / 2; w.buildings[s].hp = w.buildings[s].max_hp }
+    if health > 0 { w.buildings[s].hp = max(1, w.buildings[s].max_hp * health / 100) }
+    REJECT_OK
+}
+
+/// `EDIT_UNITS`. `state` is its last word.
+pub fn World.put_units(mut w: World, kind: i32, owner: i32, x: i32, y: i32, count: i32, state: i32) -> i32 {
+    if kind >= UNITS || owner >= MAX_PLAYERS || !w.inside(x, y) || state < 0 || state > EDIT_ON_WALL { return REJECT_NOT_AVAILABLE }
+    let on_wall = state & EDIT_ON_WALL != 0
+    if on_wall && w.top_cost(w.tile(x, y), mode_of(kind)) == 0 { return REJECT_BLOCKED_TERRAIN }
+    // The camp of an army is where its first men stand.
+    if w.host(owner) && w.soldiers(owner) == 0 { w.players[ix(owner)].start_x = x; w.players[ix(owner)].start_y = y }
+    for i in 0..count {
+        let place = formation_place(FORMATION_SQUARE, i, count, 900)
+        let t = if on_wall { w.tile(x, y) } else { w.open_tile(x + place.0 / TILE, y + place.1 / TILE, 8, owner, mode_of(kind)) }
+        if t < 0 { return REJECT_BLOCKED_TERRAIN }
+        let s = w.spawn(kind, owner, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512)
+        if s < 0 { return REJECT_BLOCKED_TERRAIN }
+        if on_wall { w.units[ix(s)].top = true; w.orders[ix(s)].kind = ORDER_HOLD; w.orders[ix(s)].top = true }
+    }
+    REJECT_OK
+}
+
+// ── The army of a computer lord ────────────────────────────────────────────────────────────────
+/// First the engines open the walls while the soldiers wait out of reach, then everybody goes for the keep.
+pub fn World.besiege(mut w: World, p: i32) {
+    if w.tick < MUSTER { return }
+    let enemy = w.choose_enemy(p)
+    if enemy < 0 { return }
+    let m = ix(p)
+    if w.minds[m].enemy != enemy {
+        w.minds[m].enemy = enemy
+        w.minds[m].attacking = false
+        w.minds[m].attack_at = w.tick + BOMBARDMENT
+        w.minds[m].wall_step = w.defences(enemy)
+        w.tell(EVERYONE, EVENTKIND_RAID, p, 1, w.players[m].start_x * TILE, w.players[m].start_y * TILE, 1)
+    }
+    let engines: Vec<i32> = []
+    let men: Vec<i32> = []
+    let hitting = false
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != p || !w.is_soldier(s) || w.vigor[ix(s)].broken { continue }
+        let breaks = UNIT[ix(u.kind)].class is .Siege && UNIT[ix(u.kind)].damage > 0
+        if breaks { hitting = true }
+        if w.orders[ix(s)].kind != ORDER_IDLE || w.orders[ix(s)].foe != 0 { continue }
+        if breaks { engines.push(s) } else { men.push(s) }
+    }
+    w.charge_keep(p, enemy, engines)
+    if !w.minds[m].attacking && hitting && w.tick < w.minds[m].attack_at && w.defences(enemy) + BREACH > w.minds[m].wall_step { w.wait_outside(p, enemy, men); return }
+    if !w.minds[m].attacking {
+        w.minds[m].attacking = true
+        // Those on their way to the line turn to the keep as well.
+        for s in 0..w.units.len().to_i32() {
+            let u = w.units[ix(s)]
+            if u.live && u.owner == p && w.is_soldier(s) && !w.vigor[ix(s)].broken && !(UNIT[ix(u.kind)].class is .Siege) && w.orders[ix(s)].kind == ORDER_ATTACK_MOVE { men.push(s) }
+        }
+    }
+    w.charge_keep(p, enemy, men)
+}
+
+/// What a castle still has to hold an army up: a piece of wall counts one, a gate or a tower as much as a breach.
+priv fn World.defences(w: World, p: i32) -> i32 {
+    let n: i32 = 0
+    for b in w.buildings { if b.live && b.done && b.owner == p { n += match b.role() { .Wall => 1, .Gate | .Tower => BREACH, _ => 0 } } }
+    n
+}
+
+/// A line between the camp and the castle. Whoever already stands there stays.
+priv fn World.wait_outside(mut w: World, p: i32, enemy: i32, men: Vec<i32>) {
+    let q = w.players[ix(p)]
+    let e = w.players[ix(enemy)]
+    let far = max(1, length(q.start_x - e.start_x, q.start_y - e.start_y))
+    let reach = min(SIEGE_LINE, far)
+    let x = (e.start_x + (q.start_x - e.start_x) * reach / far) * TILE
+    let y = (e.start_y + (q.start_y - e.start_y) * reach / far) * TILE
+    let late: Vec<i32> = []
+    for s in men { if length(w.units[ix(s)].x - x, w.units[ix(s)].y - y) > 9 * TILE { late.push(s) } }
+    w.order_units(p, COMMAND_ATTACK_MOVE, x, y, FORMATION_LINE, late)
+}
