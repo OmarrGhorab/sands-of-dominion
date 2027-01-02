@@ -7,7 +7,7 @@ import type { PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import { chordLabel } from "../../input/bindings";
 import type { MessageKey } from "../../localization";
-import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, Panel, ScrollArea, Segmented, TextField, Toast } from "../components";
+import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, Panel, ScrollArea, Segmented, TextField, Toast } from "../components";
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
@@ -49,7 +49,7 @@ export function ModeBanner(): JSX.Element | null {
     );
   }
   if (!target) return null;
-  return <Panel class="sod-banner"><Icon name={`command.${target.order}`} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
+  return <Panel class="sod-banner">{target.order === "rally" ? <Icon name="command.rally" /> : <OrderArt order={target.order} />}<strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
 }
 
 export function OverlayLegend(): JSX.Element | null {

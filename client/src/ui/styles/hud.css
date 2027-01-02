@@ -162,10 +162,11 @@
 .sod-policy .sod-segments { inline-size: 100%; }
 .sod-policy p { margin-block-start: 0.3em; }
 .sod-commands { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.5em; padding-inline-start: 1.2em; border-inline-start: 1px solid var(--sod-line); }
-.sod-command-row { display: flex; gap: 0.4em; }
+.sod-command-row { display: flex; gap: 0.35em; }
 .sod-commands:not(:has(button)) { display: none; }
-.sod-command-row + .sod-command-row { justify-content: space-between; gap: 0.2em; }
-.sod-command-row .sod-icon-button:not(.sod-small) { inline-size: 3.5em; block-size: 3.5em; }
+.sod-command-row + .sod-command-row { justify-content: space-between; gap: 0.25em; }
+.sod-command-row .sod-icon-button { inline-size: 4.25em; block-size: 4.25em; }
+.sod-command-row .sod-icon-button.sod-small { inline-size: 3.6em; block-size: 3.6em; }
 .sod-command-grid { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 0.45em; }
 .sod-command-grid .sod-icon-button { inline-size: 3.5em; block-size: 3.5em; }
 .sod-unit-cards { flex: 1; }
@@ -179,6 +180,7 @@
 /* Over the bottom edge: what the next click does, and what is selected. */
 .sod-banner, .sod-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em 0.9em; padding: 0.5em 1.1em; }
 .sod-banner > .sod-icon { inline-size: 2em; block-size: 2em; color: var(--sod-highlight); }
+.sod-banner > .sod-order { inline-size: 2.6em; block-size: 2.6em; margin-block: -0.3em; }
 .sod-banner .is-bad { display: inline-flex; align-items: center; gap: 0.35em; }
 .sod-banner .is-bad .sod-icon { inline-size: 1.1em; block-size: 1.1em; }
 .sod-legend > .sod-icon { color: var(--sod-highlight); }
