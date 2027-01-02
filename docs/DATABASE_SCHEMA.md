@@ -26,6 +26,9 @@ erDiagram
   users ||--o{ saved_games : ""
   users ||--o{ maps : ""
   users ||--o{ reports : ""
+  users |o--o{ castles : ""
+  castles ||--o{ castle_attacks : ""
+  matches ||--o| castle_attacks : ""
 ```
 
 | Table | Holds |
@@ -43,6 +46,7 @@ erDiagram
 | `achievements`, `player_achievements` | Only the server gives achievements marked `online`. The client claims the others |
 | `campaign_progress` | Missions won, with the best time |
 | `saved_games`, `maps` | Describe files in the object storage, with size and SHA-256 |
+| `castles`, `castle_attacks` | Castles to break with their plan, trial and score, those of the lords without an owner; each attack with its army and how it ended. The score is worked out again from the attacks after each ([0116](decisions/0116-a-score-nobody-can-write.md)) |
 | `reports`, `moderation_actions` | Reports with the chat the server saw itself; the audit log, which outlives the accounts it names |
 
 **Object storage** (`STORAGE_URL`) holds `saves/`, `maps/`, `replays/` and checkpoints.
@@ -53,5 +57,5 @@ costs nothing else.
 **Memory of the server process**: rooms, parties, the queue, presence and chat. That is why the schema has no tables for
 them ([0040](decisions/0040-one-server-process.md)).
 
-**What goes away**: deleting an account removes everything of it, and its matches keep an empty `user_id`. Guests
+**What goes away**: deleting an account removes everything of it, and its matches keep an empty `user_id`. Its castles go too, with what others did there. Guests
 disappear 61 days after their last visit. Chat is stored only as part of a report.

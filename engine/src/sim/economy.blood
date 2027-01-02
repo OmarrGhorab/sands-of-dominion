@@ -110,7 +110,7 @@ priv fn World.feed(mut w: World, player: i32) {
     let q = w.players[p]
     let mouths = q.population + q.army
     w.players[p].food_owed += mouths * FOOD_PER_VILLAGER_PER_DAY_PERCENT * RATION_FOOD_PERCENT[ix(q.ration)] / 100
-    w.players[p].water_owed += mouths * WATER_PER_VILLAGER_PER_DAY_PERCENT
+    w.players[p].water_owed += mouths * WATER_PER_VILLAGER_PER_DAY_PERCENT * w.thirst() / 100
     while w.players[p].food_owed >= PART {
         w.players[p].food_owed -= PART
         // From the fullest shelf, so that variety lasts.
@@ -229,9 +229,12 @@ pub fn World.arrive(mut w: World, player: i32, kind: i32, building: i32) -> i32 
 }
 
 // ── Market ─────────────────────────────────────────────────────────────────────────────────────
+/// Gold for ten units between merchants.
+pub fn World.price_of(w: World, good: i32) -> i32 { GOOD_PRICE[ix(good)] * w.price[ix(good)] * w.dearth(good) / 10000 }
+
 /// Gold for ten units, after the merchants' share.
 pub fn World.quote(w: World, good: i32, buying: bool) -> i32 {
-    let base = GOOD_PRICE[ix(good)] * w.price[ix(good)] / 100
+    let base = w.price_of(good)
     max(1, if buying { base * (100 + MARKET_SPREAD_PERCENT / 2) / 100 + 1 } else { base * (100 - MARKET_SPREAD_PERCENT / 2) / 100 })
 }
 
@@ -314,6 +317,7 @@ pub fn World.step_weather(mut w: World) {
         w.season = season
         w.tell(EVERYONE, EVENTKIND_SEASON_CHANGED, NEUTRAL, season, 0, 0, 0)
     }
+    if w.plays(MODE_WEATHER) { w.turn_sky(season); return }
     if w.tick < w.weather_until { return }
     if w.weather != WEATHER_CLEAR {
         w.weather = WEATHER_CLEAR

@@ -11,7 +11,11 @@ export const en = {
   seconds: { one: "{count} second", other: "{count} seconds" },
 
   "season.spring": "Spring", "season.summer": "Summer", "season.autumn": "Autumn", "season.winter": "Winter",
-  "weather.clear": "Clear sky", "weather.rain": "Rain", "weather.sandstorm": "Sandstorm", "weather.drought": "Drought",
+  "weather.clear": "Clear sky", "weather.rain": "Rain", "weather.sandstorm": "Sandstorm", "weather.drought": "Drought", "weather.soon": "{name} in {time}", "weather.left": "{name}, {time} left",
+  "weather.rain.info": "No fire can start, and burning houses go out. Oil stays cold, and burning arrows arrive as plain ones. Fields and wells give more.",
+  "weather.sandstorm.info": "Eyes reach {percent} % as far, even from a tower. Arrows fly short and wide. An army stays hidden until it stands before the wall.",
+  "weather.drought.info": "Fields and wells give {percent} %, unless a canal waters them. People drink twice as much, merchants ask more for food and water, and fire spreads fast.",
+  "mechanic.weather.title": "Weather as a weapon", "mechanic.weather.info": "Sandstorms hide armies, rain puts out fire, and droughts empty the stores. Everybody is warned a day ahead.",
   "time.title": "Time", "time.day": "Day {day}, {season}", "time.played": "Time played", "time.weather": "Weather", "time.dusk": "Night falls in", "time.dawn": "Night ends in", "time.night.info": "In the dark nobody sees far. Torches light the way, and show from afar where you are.",
   "speed.label": "Game speed", "speed.pause": "Pause time", "speed.resume": "Resume time", "speed.times": "Speed ×{speed}",
 
@@ -106,6 +110,9 @@ export const en = {
   "event.land": "{name}: most of the land, victory in {time}", "event.land.over": "Nobody holds most of the land any more", "event.riches": "{name}: gold enough, victory in {time}", "event.riches.over": "Nobody has the gold to win any more",
   "event.nightfall": "Night is falling", "event.nightfall.info": "Nobody sees far now. Look for torches", "event.daybreak": "The sun is rising",
   "event.drought": "Drought", "event.drought.info": "Wells and farms give less until it rains",
+  "event.weather.sandstorm.soon": "Nobody will see who marches in it. Gather your army, or close the gates", "event.weather.sandstorm.now": "Nobody sees farther than a few steps",
+  "event.weather.rain.soon": "It will put out every fire, yours and theirs", "event.weather.rain.now": "No fire can start until it stops",
+  "event.weather.drought.soon": "Fill the stores with water and food, and lead canals to the fields", "event.weather.drought.now": "Dry fields give little, and dry wood burns fast",
 
   "reject.ok": "Ready to build", "reject.unknown": "That isn't possible.", "reject.notYours": "That isn't yours.", "reject.noTarget": "There is nothing there.", "reject.offMap": "Outside the map.", "reject.terrain": "Can't build on this ground.", "reject.occupied": "Something is in the way.", "reject.tooExpensive": "Not enough goods.",
   "reject.limit": "You already have as many as allowed.", "reject.fertile": "Needs fertile soil.", "reject.shore": "Needs a shore.", "reject.resource": "Nothing to gather nearby.", "reject.population": "No villager is free to enlist.", "reject.equipment": "The armory lacks equipment.", "reject.queue": "The training queue is full.",

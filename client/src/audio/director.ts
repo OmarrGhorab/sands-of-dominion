@@ -110,7 +110,10 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
     const weather = WEATHER[model.weather];
     audio.setBed("wind", 0.55 - closeness * 0.25);
     audio.setBed("rain", weather === "rain" ? 0.6 : 0);
-    audio.setBed("sandstorm", weather === "sandstorm" ? 0.7 : 0);
+    // It can be heard before it is here.
+    const { forecast } = model;
+    const approach = forecast && WEATHER[forecast.weather] === "sandstorm" ? Math.max(0, 1 - forecast.seconds / 25) * 0.4 : 0;
+    audio.setBed("sandstorm", weather === "sandstorm" ? 0.7 : approach);
     audio.setBed("water", sampled ? Math.min(0.8, (water / sampled) * 1.8) * closeness : 0);
     audio.setBed("birds", sampled && !fighting && weather !== "rain" && weather !== "sandstorm" ? Math.min(0.7, 0.15 + (green / sampled) * 1.2) * closeness : 0);
     audio.setBed("market", market * 0.7 * closeness);

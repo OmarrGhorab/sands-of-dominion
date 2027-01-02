@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
-import { Controller, EventKind, NEUTRAL, ProjectileKind } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL, ProjectileKind, WEATHER } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
 import type { Language } from "../localization";
 import { ar } from "../localization/ar";
@@ -126,6 +126,12 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 1), 0, players)).toBe("narrator.claim");
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
+  });
+  it("speaks of a drought when it is here", () => {
+    const drought = WEATHER.indexOf("drought");
+    expect(newsOf(event(EventKind.weather, NEUTRAL, drought), 0, players)).toBe("narrator.drought");
+    expect(newsOf({ ...event(EventKind.weather, NEUTRAL, drought), b: 1200 }, 0, players)).toBeUndefined();
+    expect(newsOf(event(EventKind.weather, NEUTRAL, WEATHER.indexOf("clear")), 0, players)).toBeUndefined();
   });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");
