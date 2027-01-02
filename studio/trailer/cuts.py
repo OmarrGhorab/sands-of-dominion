@@ -76,7 +76,7 @@ THRONES = Trailer(
     46.5, 1080,
     [Shot(0, "ten-land"), Shot(4, "ten-wall"), Shot(6, "ten-town"), Shot(7.5, "ten-bag", 0.4), Shot(9, "ten-formation", 0.05), Shot(13, "ten-raid"), Shot(15, "ten-village", 0.4), Shot(17, "ten-reckoning")]
     + [Shot(at, f"ten-fall-{left}") for at, left in zip(FALLS, range(9, 1, -1))]
-    + [Shot(30, "ten-armies"), Shot(32, "ten-charge-red"), Shot(33, "ten-charge-blue"), Shot(34, "ten-clash"), Shot(36, "black"), Shot(38, "ten-results", 0.1, (2.5, 0.12, 0.418, 0.34))]
+    + [Shot(30, "ten-armies"), Shot(32, "ten-charge-red"), Shot(33, "ten-charge-blue"), Shot(34, "ten-clash"), Shot(36, "black"), Shot(38, "ten-results", 0.1, (2.5, 0.12, 0.401, 0.34))]
     + [Shot(39.5 + 0.25 * i, f"medal-{name}") for i, name in enumerate(MEDALS)] + [Shot(42, "ten-last")],
     [
         Line(0.5, "ten1", "", ""), Line(4.15, "ten2", "", ""), Line(9.15, "ten3", "", ""), Line(13.15, "ten4", "", ""),
