@@ -80,7 +80,7 @@ describe("who speaks", () => {
   afterEach(() => void vi.useRealTimers());
 
   it("gives every unit a voice that can answer every order", () => {
-    for (const kind of UNITS.keys()) for (const manner of ["select", "move", "attack"] as const) expect(answers(voiceOf(kind), manner).length).toBeGreaterThan(1);
+    for (const [kind, def] of UNITS.entries()) for (const manner of ["select", "move", "attack"] as const) if (def.class !== "beast") expect(answers(voiceOf(kind)!, manner).length).toBeGreaterThan(1);
   });
   it("lets the captain speak for a group, else the most common voice", () => {
     expect(spokesman([unit("archer"), unit("archer"), unit("swordsman")])).toBe("archer");
@@ -167,9 +167,10 @@ describe("the sound of an event", () => {
     expect(soundOf(event(EventKind.impact, 1))).toBe("pick");
     expect(soundOf(event(EventKind.impact, 0))).toBe("collapse");
   });
-  it("lets people cry out, but not engines", () => {
+  it("lets people cry out and lions roar, but not engines", () => {
     expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "archer")))).toBe("cry");
-    expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "catapult")))).toBeUndefined();
+    for (const key of ["catapult", "gazelle"]) expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === key)))).toBeUndefined();
+    expect(soundOf(event(EventKind.unitDied, UNITS.findIndex((def) => def.key === "lion")))).toBe("lion");
   });
 });
 

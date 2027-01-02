@@ -103,6 +103,7 @@ export class Actor {
     const { anim, act } = track;
     if (act && clips[act]) return act;
     if (anim === Anim.die) return clips.die ? "die" : "idle";
+    if (anim === Anim.rest && clips.sit) return "sit";
     for (const name of ["attack", "shoot", "work", "repair"] as const) if (anim === BLOWS[name]) return clips[name] ? name : "idle";
     if (track.gait > 0.2 || track.speed > 0.3) {
       if (anim === Anim.carry && clips.carry) return "carry";

@@ -43,6 +43,18 @@ goods around it; what lies between the castles is what differs.
 - The market buys and sells everything. Each trade moves the price 4 percent and the price drifts back, so trading
   rescues a castle but does not replace a quarry.
 
+## Wild animals
+
+An option for any match, on by default and never in ranked. Each place with game feeds a herd of up to three gazelles. They graze,
+lie down, and run from whoever comes near, so a hunter has to get close enough for a throw. Each one costs its herd, and a herd
+comes back only where something of it is left: two lodges on one herd eat for a week and then starve.
+
+Between each two castles lives a pride of three lions. They hunt gazelles, and whoever walks past. When the herds are gone, or too
+far, they come for people without weapons from day 6 on, to one castle after the other. A wall keeps them out, six archers kill
+one, and there are 30 gold on its head. Armies that march past a den should know where it is: the small map shows lions in sight
+as triangles. At night animals need no torch and lose no pace, and a lion out of the dark strikes like any ambush.
+See [0131](decisions/0131-animals-that-matter.md).
+
 ## Castle
 
 Walls are places, not pictures. Soldiers walk on them, archers see and shoot farther from them, and stairs, gates and

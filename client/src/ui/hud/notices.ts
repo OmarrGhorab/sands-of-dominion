@@ -58,6 +58,8 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.villageCaptured]: { tone: "good", title: "event.village", detail: "event.jump", icon: "objectives", urgent: true, sound: "notify" },
   [EventKind.researchDone]: { tone: "good", title: "event.research", icon: (e) => technologyIcon(e.a), params: (e, text) => ({ name: text.technology(e.a) }), sound: "notify" },
   [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "horn", params: (e) => ({ n: e.a, limit: e.b }) },
+  [EventKind.lionsProwl]: { tone: "danger", title: "event.lions", detail: "event.jump", icon: "unit.lion", urgent: true, sound: "warning" },
+  [EventKind.lionSlain]: { tone: "good", title: "event.lionSlain", icon: "unit.lion", sound: "coin", params: (e) => ({ count: e.a }) },
   [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
   [EventKind.playerDefeated]: {

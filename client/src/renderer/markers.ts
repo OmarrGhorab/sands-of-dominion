@@ -75,7 +75,7 @@ export class Markers {
       const color = mine ? palette.own : friend ? palette.ally : palette.enemy;
       const grow = Math.max(1, rig.metresPerPixel * 9 / radius);
       if (chosen && track.gone < 0) mark(mine ? Mark.ring : friend ? Mark.double : Mark.dashed, track.x, track.y, track.z, radius * grow, radius * grow, 0, color, 1);
-      const broken = (track.flags & UnitFlag.broken) !== 0 || track.morale < MORALE_BROKEN;
+      const broken = def.class !== "beast" && ((track.flags & UnitFlag.broken) !== 0 || track.morale < MORALE_BROKEN);
       const hurt = track.hp < 255 && (track.hurt < BAR_SECONDS || chosen);
       if (track.gone < 0 && (chosen || hurt || broken)) {
         const share = track.hp / 255;

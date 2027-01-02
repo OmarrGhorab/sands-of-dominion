@@ -14,13 +14,14 @@ const OWN_VOICE: Partial<Record<string, Soldier>> = {
   militia: "recruit", spearman: "recruit", engineer: "engineer", infiltrator: "shadow", scout: "shadow",
   commander: "captain", mounted_commander: "captain", standard_bearer: "captain", royal_guard: "captain", medic: "villager",
 };
-const CLASS_VOICE: Record<(typeof UNITS)[number]["class"], Soldier> = { civilian: "villager", infantry: "guard", ranged: "archer", cavalry: "rider", support: "engineer", siege: "engineer" };
-export const voiceOf = (unit: number): Soldier => { const { key, class: group } = UNITS[unit]!; return OWN_VOICE[key] ?? CLASS_VOICE[group]; };
+const CLASS_VOICE: Partial<Record<(typeof UNITS)[number]["class"], Soldier>> = { civilian: "villager", infantry: "guard", ranged: "archer", cavalry: "rider", support: "engineer", siege: "engineer" };
+/** Nobody speaks for an animal. */
+export const voiceOf = (unit: number): Soldier | undefined => { const { key, class: group } = UNITS[unit]!; return OWN_VOICE[key] ?? CLASS_VOICE[group]; };
 
 /** Who answers for a group: a captain if there is one, else the most common voice. */
 export function spokesman(units: readonly number[]): Soldier | undefined {
   const count = new Map<Soldier, number>();
-  for (const unit of units) { const voice = voiceOf(unit); count.set(voice, (count.get(voice) ?? 0) + (voice === "captain" ? units.length : 1)); }
+  for (const unit of units) { const voice = voiceOf(unit); if (voice) count.set(voice, (count.get(voice) ?? 0) + (voice === "captain" ? units.length : 1)); }
   return [...count].reduce<[Soldier, number] | undefined>((most, one) => (most && most[1] >= one[1] ? most : one), undefined)?.[0];
 }
 const LINES = Object.keys(SPEECH) as SpeechId[];

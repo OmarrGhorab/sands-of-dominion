@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { isBeast, isPredator } from "../../game/beasts";
 import type { AerialPhoto, WorldRenderer } from "../../game/contract";
 import { BUILDINGS, UNITS } from "../../generated/data";
 import { Feature, Fog, Terrain, UNITS_PER_TILE } from "../../generated/interface";
@@ -104,11 +105,11 @@ export class MinimapPainter {
   #units(context: CanvasRenderingContext2D, scale: number, dot: number): void {
     const { model } = this;
     const owners = new Map<number, Path2D>();
-    for (const unit of model.units((kind) => UNITS[kind]!.class !== "civilian")) {
+    for (const unit of model.units((kind) => UNITS[kind]!.class !== "civilian" && (!isBeast(kind) || isPredator(kind)))) {
       let path = owners.get(unit.owner);
       if (!path) owners.set(unit.owner, (path = new Path2D()));
       const [x, y] = [unit.x * scale, unit.y * scale];
-      if (model.relationTo(unit.owner) === "enemy") { path.moveTo(x, y - 3.2 * dot); path.lineTo(x + 2.9 * dot, y + 2.2 * dot); path.lineTo(x - 2.9 * dot, y + 2.2 * dot); path.closePath(); } else { path.moveTo(x + 1.9 * dot, y); path.arc(x, y, 1.9 * dot, 0, Math.PI * 2); }
+      if (model.relationToUnit(unit) === "enemy") { path.moveTo(x, y - 3.2 * dot); path.lineTo(x + 2.9 * dot, y + 2.2 * dot); path.lineTo(x - 2.9 * dot, y + 2.2 * dot); path.closePath(); } else { path.moveTo(x + 1.9 * dot, y); path.arc(x, y, 1.9 * dot, 0, Math.PI * 2); }
     }
     context.lineJoin = "round";
     context.strokeStyle = "rgb(12 10 8 / .85)";

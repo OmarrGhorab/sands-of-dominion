@@ -1,14 +1,16 @@
 import { Color } from "three/webgpu";
 import { BUILDINGS, UNITS, type BuildingKey } from "../generated/data";
-import { Anim, Fog, PlayerRecord } from "../generated/interface";
+import { Anim, Fog, PlayerRecord, ViewHeaderRecord } from "../generated/interface";
+import { isBeast, isPredator } from "../game/beasts";
 import type { Bystander } from "../game/contract";
+import { hasMechanic } from "../game/mechanics";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
 import type { Buildings, Site } from "./buildings";
 import type { ClipName, FigureLibrary } from "./figure";
 import { FIGURE_SIZE, Figures } from "./figures";
 import { Flock } from "./flock";
-import { hash, METRES_PER_UNIT, TILE } from "./scale";
+import { ANIMAL_SIZES, hash, METRES_PER_UNIT, TILE } from "./scale";
 import type { Scenery } from "./scenery";
 import { between, go, Soul, stay, type Life, type Spot } from "./soul";
 import { Batches, type Stage } from "./stage";
@@ -19,8 +21,6 @@ import type { Track, Tracks } from "./tracks";
 /** Seconds from putting the head down to looking up again, as long as the movement takes. */
 const GRAZE = 9;
 const PECK = 3.6;
-/** Small animals are modelled two or three times as large as they are, for the sake of thin legs and feathers. */
-const SIZES: Record<string, number> = { goat: 0.5, gazelle: 0.5, sheep: 0.5, dog: 0.5, hen: 0.4, rooster: 0.43, dove: 0.27, crow: 0.4 };
 /** Who stands behind the fence of a building, and who in front of it. */
 const PENS: Partial<Record<BuildingKey, readonly (readonly [string, number])[]>> = { livestock_farm: [["cow", 1], ["sheep", 2]], stable: [["horse", 2]] };
 const HERDS: Partial<Record<BuildingKey, readonly (readonly [string, number])[]>> = {
@@ -125,7 +125,7 @@ export class Ambience implements Surroundings {
 
   danger(x: number, z: number, owner: number, metres: number): boolean {
     const side = this.friendly(owner);
-    return this.someone(x, z, metres, (track) => track.owner !== owner && this.friendly(track.owner) !== side && UNITS[track.kind]!.class !== "civilian" && UNITS[track.kind]!.class !== "support");
+    return this.someone(x, z, metres, ({ kind, owner: other }) => isBeast(kind) ? isPredator(kind) : other !== owner && this.friendly(other) !== side && UNITS[kind]!.class !== "civilian" && UNITS[kind]!.class !== "support");
   }
 
   night(): number { return this.stage.air.night.value; }
@@ -175,8 +175,9 @@ export class Ambience implements Surroundings {
     for (const animal of herd) this.show(animal, seconds);
   }
 
-  /** Gazelles stand where there is something to hunt, and get fewer as it is hunted. */
+  /** Gazelles stand where there is something to hunt, and get fewer as it is hunted. Where the rules know them they are units. */
   private wild(seconds: number): void {
+    if (this.view && hasMechanic(ViewHeaderRecord.options(this.view.words, 0), "wildlife")) return;
     const { ground, rig } = this.stage;
     for (const [tile, count] of this.scenery.game) {
       const [x, z] = [((tile % ground.size) + 0.5) * TILE, (Math.floor(tile / ground.size) + 0.5) * TILE];
@@ -193,7 +194,7 @@ export class Ambience implements Surroundings {
     const shy = key === "hen" || key === "rooster";
     const life = key === "dog" ? () => prowl(spot) : shy ? () => peck(spot) : () => graze(spot);
     const flight = (self: Soul) => (this.someone(self.x, self.z, SCARE, (track) => track.gait > 0.4) ? bolt(self) : undefined);
-    const soul = new Soul(key, hash(number, key.length), SIZES[key] ?? 1, ...spot(), life, shy ? flight : undefined);
+    const soul = new Soul(key, hash(number, key.length), ANIMAL_SIZES[key] ?? 1, ...spot(), life, shy ? flight : undefined);
     soul.fade = 1;
     return soul;
   }
@@ -219,7 +220,7 @@ export class Ambience implements Surroundings {
     for (const site of this.buildings.sites.values()) {
       if (!DOVES.has(BUILDINGS[site.kind]!.key) || site.progress < 255 || this.flocks.has(site.id) || !rig.sees(site.cx, site.cz, 20)) continue;
       const at = this.folk.door(site, 5.5, between(-3, 3));
-      if (this.streets.freeAt(at)) this.flocks.set(site.id, new Flock("dove", at, Math.round(7 * Math.min(1, settings.particles)), SIZES["dove"]!));
+      if (this.streets.freeAt(at)) this.flocks.set(site.id, new Flock("dove", at, Math.round(7 * Math.min(1, settings.particles)), ANIMAL_SIZES["dove"]!));
     }
     for (const [id, flock] of this.flocks) {
       if (flock.over || (id > 0 && !this.buildings.sites.has(id))) { this.flocks.delete(id); continue; }
@@ -233,9 +234,9 @@ export class Ambience implements Surroundings {
   /** Where several have fallen, crows gather. */
   private mourn(): void {
     for (const track of this.tracks.all.values()) {
-      if (track.anim !== Anim.die || track.gone < 0 || track.gone > 0.2 || hash(track.id, 2) > 0.34) continue;
+      if (track.anim !== Anim.die || isBeast(track.kind) || track.gone < 0 || track.gone > 0.2 || hash(track.id, 2) > 0.34) continue;
       const near = [...this.flocks.values()].some((flock) => flock.key === "crow" && Math.hypot(flock.at[0] - track.x, flock.at[1] - track.z) < 22);
-      if (!near && this.flocks.size < 24) this.flocks.set(-track.id, new Flock("crow", [track.x, track.z], 5, SIZES["crow"]!, MOURN));
+      if (!near && this.flocks.size < 24) this.flocks.set(-track.id, new Flock("crow", [track.x, track.z], 5, ANIMAL_SIZES["crow"]!, MOURN));
     }
   }
 

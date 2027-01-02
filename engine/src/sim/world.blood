@@ -147,6 +147,10 @@ pub struct World {
     /// Word 3 of the building record as each player last saw it.
     pub remembered: Vec<i32>
     pub shots: Vec<Shot>, pub ghosts: Vec<Ghost>, pub fields: Vec<Field>
+    /// Homes of wild animals, found in the first tick of a match that has them. See wildlife.blood.
+    pub wild: bool = false, pub pastures: Vec<Pasture> = [], pub dens: Vec<Den> = []
+    /// When lions last set out for the people of each player.
+    pub hunted: Vec<i32> = []
     pub cache: Cache
 }
 

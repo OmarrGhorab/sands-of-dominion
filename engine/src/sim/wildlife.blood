@@ -1,0 +1,421 @@
+/// Gazelles that graze, flee and can be hunted, and lions that hunt them and whoever comes too close. Only in matches with
+/// MODE_WILDLIFE. Animals are units that belong to nobody and take no orders; what they are about is in their `Job`:
+/// `tile` is the index of their home, `timer` the tick until which they go on, `rest` the tick of the last meal.
+namespace sod.sim
+
+/// Ticks between two thoughts of one animal.
+priv const MUSE: i32 = 8
+
+priv const AT_EASE: i32 = 0
+priv const FEEDING: i32 = 1
+priv const LYING: i32 = 2
+priv const FLEEING: i32 = 3
+priv const CHASING: i32 = 4
+
+/// How far gazelles and lions stray from home, in tiles.
+priv const PASTURE: i32 = 6
+priv const TERRITORY: i32 = 8
+/// Paces, in 1/1024 tile per tick. Only the last steps to a gazelle are faster than `RUN`.
+priv const STROLL: i32 = 42
+priv const STALK: i32 = 95
+priv const RUN: i32 = 165
+/// What lies within this many tiles of a start stays free of dens.
+priv const PEACEFUL: i32 = 27
+/// A lion without a meal for this long hunts gazelles, and after the second time it leaves its land to look for people.
+priv const HUNGRY: i32 = 50 * SECOND
+priv const STARVING: i32 = 3 * DAY
+/// How far a hunter throws, and how long he takes for it.
+priv const THROW: i32 = 5 * TILE
+priv const AIM: i32 = 24
+
+/// A place where gazelles live. They come from the `game` on its tile, which hunters use up. `full` is how much there was.
+@derive(Copy, std.Json)
+pub struct Pasture { pub tile: i32, pub full: i32, pub due: i32, pub grows: i32 }
+
+/// Where a pride of lions sleeps. `due` is the tick at which the next one joins it.
+@derive(Copy, std.Json)
+pub struct Den { pub x: i32, pub y: i32, pub due: i32, pub warned: i32 }
+
+/// May soldiers of `player` fight this unit? Enemies, and lions.
+@inline
+pub fn World.foes(w: World, player: i32, slot: i32) -> bool {
+    let v = w.units[ix(slot)]
+    w.hostile(player, v.owner) || (v.kind == U_LION && player < MAX_PLAYERS)
+}
+
+priv fn is_beast(kind: i32) -> bool { UNIT[ix(kind)].class is .Beast }
+
+// ── Homes ──────────────────────────────────────────────────────────────────────────────────────
+/// Finds the pastures and the dens once the land is there.
+priv fn World.settle_wild(mut w: World) {
+    w.wild = true
+    w.hunted = []
+    for _ in 0..MAX_PLAYERS { w.hunted.push(-w.rng.below(DAY)) }
+    for t in 0..w.feature.len().to_i32() {
+        if w.feature[ix(t)].to_i32() == FEATURE_GAME { w.pastures.push(Pasture { tile: t, full: w.amount[ix(t)].to_i32(), due: w.tick, grows: w.tick + HERD_REGROWTH_DAYS * DAY }) }
+    }
+    let realms: i32 = 0
+    for q in w.players { if q.controller != CONTROLLER_NONE { realms += 1 } }
+    // One between each two neighbours and as far from both, farther out than the towers.
+    let n = max(2, realms)
+    for i in 0..n {
+        let a = i * 256 / n + 256 / n / 2 + first_angle(w.map, n)
+        let t = w.open_tile(w.size / 2 + cosine(a) * w.size * 41 / 100 / 1024, w.size / 2 + cosine(a - 64) * w.size * 41 / 100 / 1024, 12, NEUTRAL, MODE_HEAVY)
+        if t < 0 { continue }
+        let x = t % w.size
+        let y = t / w.size
+        let calm = true
+        for q in w.players { if q.controller != CONTROLLER_NONE && length(x - q.start_x, y - q.start_y) < PEACEFUL { calm = false } }
+        if calm { w.dens.push(Den { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2, due: w.tick, warned: 0 }) }
+    }
+}
+
+/// How many gazelles one pasture feeds: on a land full of game, fewer on each.
+priv fn World.herd_size(w: World) -> i32 { clamp(MOST_GAZELLES / max(1, w.pastures.len().to_i32()), 1, HERD_SIZE) }
+
+/// Once a second: births, and lions that move into an empty den.
+pub fn World.step_wildlife(mut w: World) {
+    if !w.wild { w.settle_wild() }
+    let gazelles = Vec.filled<i32>(w.pastures.len(), 0)
+    let lions = Vec.filled<i32>(w.dens.len(), 0)
+    for s in 0..w.units.len() {
+        let u = w.units[s]
+        if !u.live || u.owner != NEUTRAL { continue }
+        if u.kind == U_GAZELLE { gazelles[ix(w.jobs[s].tile)] += 1 } else if u.kind == U_LION { lions[ix(w.jobs[s].tile)] += 1 }
+    }
+    let most = w.herd_size()
+    for i in 0..w.pastures.len() {
+        let p = w.pastures[i]
+        let left = w.amount[ix(p.tile)].to_i32()
+        // Hunted to the last, a herd never comes back. Otherwise it grows for as long as somebody leaves it some peace.
+        if w.feature[ix(p.tile)].to_i32() != FEATURE_GAME || left == 0 { continue }
+        if w.tick >= p.grows {
+            w.pastures[i].grows = w.tick + HERD_REGROWTH_DAYS * DAY
+            if left < p.full { w.set_feature(p.tile, FEATURE_GAME, min(p.full, left + 10)) }
+        }
+        if w.tick < p.due || gazelles[i] >= min(most, (left + 29) / 30) { continue }
+        let first = w.tick <= SECOND
+        w.pastures[i].due = if first { w.tick + 1 } else { w.tick + HERD_BIRTH_SECONDS * SECOND }
+        for _ in gazelles[i]..if first { min(most, (left + 29) / 30) } else { gazelles[i] + 1 } { w.born(U_GAZELLE, i.to_i32(), p.tile % w.size, p.tile / w.size) }
+    }
+    for i in 0..w.dens.len() {
+        let d = w.dens[i]
+        if lions[i] >= PRIDE_SIZE { w.dens[i].due = max(d.due, w.tick + PRIDE_RETURN_DAYS * DAY); continue }
+        if w.tick < d.due { continue }
+        let first = w.tick <= SECOND
+        for _ in lions[i]..if first { PRIDE_SIZE } else { lions[i] + 1 } { w.born(U_LION, i.to_i32(), d.x / TILE, d.y / TILE) }
+        w.dens[i].due = w.tick + PRIDE_RETURN_DAYS * DAY
+    }
+}
+
+priv fn World.born(mut w: World, kind: i32, home: i32, tx: i32, ty: i32) {
+    let t = w.open_tile(tx + w.rng.below(3) - 1, ty + w.rng.below(3) - 1, 3, NEUTRAL, MODE_HEAVY)
+    if t < 0 { return }
+    let s = w.spawn(kind, NEUTRAL, (t % w.size) * TILE + 200 + w.rng.below(600), (t / w.size) * TILE + 200 + w.rng.below(600))
+    if s < 0 { return }
+    w.units[ix(s)].facing = w.rng.below(256)
+    w.jobs[ix(s)] = Job { tile: home, timer: w.tick + w.rng.below(10 * SECOND), rest: w.tick - w.rng.below(HUNGRY), ..NO_JOB }
+}
+
+priv fn World.home_of(w: World, slot: i32) -> (i32, i32) {
+    let i = ix(w.jobs[ix(slot)].tile)
+    if w.units[ix(slot)].kind == U_LION { return (w.dens[i].x, w.dens[i].y) }
+    let t = w.pastures[i].tile
+    ((t % w.size) * TILE + TILE / 2, (t / w.size) * TILE + TILE / 2)
+}
+
+// ── Living ─────────────────────────────────────────────────────────────────────────────────────
+/// One animal for one tick.
+pub fn World.roam(mut w: World, slot: i32) {
+    let s = ix(slot)
+    if w.orders[s].cooldown > 0 { w.orders[s].cooldown -= 1 }
+    if w.orders[s].swing > 0 { w.orders[s].swing -= 1 }
+    if (w.tick + slot) % SECOND == 0 { w.hearten(slot) }
+    if !w.units[s].live { return }
+    let think = (w.tick + slot) % MUSE == 0
+    if w.units[s].kind == U_LION { w.hunt(slot, think) } else if think { w.graze(slot) }
+    if !w.units[s].live || w.orders[s].swing > 0 { return }
+    w.units[s].anim = if w.motion[s].going { ANIM_WALK } else { match w.jobs[s].state { FEEDING => ANIM_WORK, LYING => ANIM_REST, _ => ANIM_IDLE } }
+}
+
+priv fn World.become(mut w: World, slot: i32, state: i32, seconds: i32) {
+    w.jobs[ix(slot)].state = state
+    w.jobs[ix(slot)].timer = w.tick + seconds * SECOND
+}
+
+/// Straight to a point that is in plain sight. `pace` 0 is as fast as it can.
+priv fn World.dash(mut w: World, slot: i32, x: i32, y: i32, pace: i32) {
+    let run = w.motion[ix(slot)].run
+    w.motion[ix(slot)] = Motion { going: true, failed: false, field: -1, goal: w.tile_of(x, y), gx: x, gy: y, gtop: false, building: 0, has_way: true, wx: x, wy: y, wtop: false, pace, stuck: 0, run, form: 0, due: 0, face: -1 }
+}
+
+/// A walk to somewhere near home, or a few steps back towards it.
+priv fn World.wander(mut w: World, slot: i32, reach: i32) {
+    let u = w.units[ix(slot)]
+    let (hx, hy) = w.home_of(slot)
+    let x = clamp(hx + (w.rng.below(2 * reach + 1) - reach) * TILE, TILE, (w.size - 2) * TILE)
+    let y = clamp(hy + (w.rng.below(2 * reach + 1) - reach) * TILE, TILE, (w.size - 2) * TILE)
+    let d = length(x - u.x, y - u.y)
+    // Far from home, one leg of the way at a time.
+    if d > 9 * TILE { x = u.x + (x - u.x) * 9 / (d / TILE); y = u.y + (y - u.y) * 9 / (d / TILE) }
+    if w.clear_line(u.x, u.y, x, y, false, NEUTRAL, MODE_HEAVY) { w.dash(slot, x, y, STROLL) }
+}
+
+/// The nearest unit that `takes` accepts, or -1.
+priv fn World.nearest_to(w: World, x: i32, y: i32, reach: i32, wanted: i32) -> i32 {
+    let zones = (w.size + ZONE - 1) / ZONE
+    let best: i32 = -1
+    let best_d = reach + 1
+    for zy in max(0, (y - reach) >> 13)..min(zones, ((y + reach) >> 13) + 1) { for zx in max(0, (x - reach) >> 13)..min(zones, ((x + reach) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && !v.top && w.takes(wanted, v, o) { let d = length(v.x - x, v.y - y); if d < best_d { best_d = d; best = o } }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    best
+}
+
+priv const PEOPLE: i32 = 0
+priv const GAZELLES: i32 = 1
+/// Gazelles whose pasture still feeds somebody.
+priv const GAME: i32 = 2
+/// Plus a player: his people without weapons.
+priv const UNARMED: i32 = 3
+
+priv fn World.takes(w: World, what: i32, v: Unit, slot: i32) -> bool {
+    match what {
+        PEOPLE => v.owner < MAX_PLAYERS && !(UNIT[ix(v.kind)].class is .Siege)
+        GAZELLES => v.kind == U_GAZELLE
+        GAME => v.kind == U_GAZELLE && w.amount[ix(w.pastures[ix(w.jobs[ix(slot)].tile)].tile)].to_i32() > 0
+        _ => v.owner == what - UNARMED && UNIT[ix(v.kind)].class is .Civilian
+    }
+}
+
+// ── Gazelles ───────────────────────────────────────────────────────────────────────────────────
+/// From how far off a gazelle runs away from somebody, in position units. Peasants come and go all day.
+priv fn World.fear_of(w: World, v: Unit, slot: i32) -> i32 {
+    if v.kind == U_LION { return if w.jobs[ix(slot)].state == CHASING { 4 * TILE } else { 3 * TILE } }
+    if v.owner >= MAX_PLAYERS { return 0 }
+    if UNIT[ix(v.kind)].class is .Civilian { 3 * TILE } else { 6 * TILE }
+}
+
+priv fn World.graze(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let (threat, hurt) = (w.scare(slot), w.tick - w.vigor[s].hit_at < 2 * SECOND)
+    if threat >= 0 || (hurt && w.jobs[s].state != FLEEING) {
+        let away = if threat >= 0 { heading(u.x - w.units[ix(threat)].x, u.y - w.units[ix(threat)].y) } else { w.rng.below(256) }
+        if w.jobs[s].state == FLEEING && w.motion[s].going && turn_between(heading(w.motion[s].gx - u.x, w.motion[s].gy - u.y), away) < 64 { return }
+        w.flee(slot, away)
+        return
+    }
+    if w.motion[s].going { if w.motion[s].stuck > 2 { w.halt(slot) }; return }
+    if w.jobs[s].state == FLEEING { w.become(slot, AT_EASE, 1 + w.rng.below(3)); return }
+    if w.tick < w.jobs[s].timer { return }
+    let (hx, hy) = w.home_of(slot)
+    let roll = w.rng.below(10)
+    if roll < 3 || length(hx - u.x, hy - u.y) > PASTURE * TILE { w.become(slot, AT_EASE, 1); w.wander(slot, PASTURE / 2) }
+    else if roll < 8 { w.become(slot, FEEDING, 7 + w.rng.below(8)) }
+    else { w.become(slot, LYING, 12 + w.rng.below(20)) }
+}
+
+/// Whoever is too close for a gazelle, or -1.
+priv fn World.scare(w: World, slot: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let zones = (w.size + ZONE - 1) / ZONE
+    let best: i32 = -1
+    let least: i32 = 0
+    for zy in max(0, (u.y - 6 * TILE) >> 13)..min(zones, ((u.y + 6 * TILE) >> 13) + 1) { for zx in max(0, (u.x - 6 * TILE) >> 13)..min(zones, ((u.x + 6 * TILE) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && v.kind != U_GAZELLE { let close = w.fear_of(v, o) - length(v.x - u.x, v.y - u.y); if close > least { least = close; best = o } }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    best
+}
+
+/// Runs off in the free direction closest to `away`, rather back to its own pasture than far from it.
+priv fn World.flee(mut w: World, slot: i32, away: i32) {
+    let u = w.units[ix(slot)]
+    let (hx, hy) = w.home_of(slot)
+    let best = (u.x, u.y)
+    let least = std.i32.MAX
+    for k in 0..7i32 {
+        let a = away + (if k % 2 == 0 { 1 } else { -1 }) * ((k + 1) / 2) * 22
+        let x = u.x + cosine(a) * 7
+        let y = u.y + cosine(a - 64) * 7
+        if x < TILE || y < TILE || x >= (w.size - 1) * TILE || y >= (w.size - 1) * TILE || !w.clear_line(u.x, u.y, x, y, false, NEUTRAL, MODE_HEAVY) { continue }
+        let bad = k * TILE + max(0, length(hx - x, hy - y) - 2 * PASTURE * TILE)
+        if bad < least { least = bad; best = (x, y) }
+    }
+    w.become(slot, FLEEING, 3)
+    if least < std.i32.MAX { w.dash(slot, best.0, best.1, 0) }
+}
+
+// ── Lions ──────────────────────────────────────────────────────────────────────────────────────
+priv fn World.hunt(mut w: World, slot: i32, think: bool) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let foe = w.find_unit(w.orders[s].foe)
+    if foe >= 0 {
+        let v = w.units[ix(foe)]
+        let d = length(v.x - u.x, v.y - u.y)
+        let def = UNIT[ix(u.kind)]
+        if d <= def.range + def.radius + UNIT[ix(v.kind)].radius && !v.top {
+            if w.motion[s].going { w.halt(slot) }
+            if w.orders[s].cooldown == 0 { w.maul(slot, foe) } else if w.orders[s].swing == 0 { w.face(slot, v.x, v.y) }
+            return
+        }
+        if !think { return }
+        if v.top || w.tick > w.jobs[s].timer { w.orders[s].foe = 0; w.halt(slot); w.become(slot, AT_EASE, 6); return }
+        w.chase(slot, foe, d)
+        return
+    }
+    if !think { return }
+    if w.orders[s].foe != 0 { w.orders[s].foe = 0; w.halt(slot) }
+    // Whoever comes near, or has just struck it, comes before everything else.
+    let near = w.nearest_to(u.x, u.y, (if w.tick - w.vigor[s].hit_at < 4 * SECOND { 14 } else { 5 }) * TILE, PEOPLE)
+    if near >= 0 { w.pursue(slot, near, 12); return }
+    if w.motion[s].going { if w.motion[s].stuck > 20 { w.halt(slot) }; return }
+    if w.tick < w.jobs[s].timer { return }
+    let (hx, hy) = w.home_of(slot)
+    let hunger = w.tick - w.jobs[s].rest
+    if hunger > HUNGRY { let game = w.nearest_to(u.x, u.y, 18 * TILE, GAZELLES); if game >= 0 { w.pursue(slot, game, 20); return } }
+    if hunger > STARVING && w.day() >= PROWL_FIRST_DAY {
+        let prey = w.victim(u.x, u.y)
+        if prey >= 0 { w.hunted[ix(w.units[ix(prey)].owner)] = w.tick; w.pursue(slot, prey, 45); w.give_warning(slot, prey); return }
+    }
+    if length(hx - u.x, hy - u.y) > 2 * TERRITORY * TILE { w.become(slot, AT_EASE, 1); w.go_to(slot, hx, hy, false); w.motion[s].pace = STALK; return }
+    if w.rng.below(3) == 0 { w.become(slot, AT_EASE, 2); w.wander(slot, TERRITORY) } else { w.become(slot, LYING, 10 + w.rng.below(25)) }
+}
+
+/// Somebody without weapons for a starving lion, or -1. Of all realms in reach it is the turn of the one that lions have
+/// left in peace the longest: if they only took the nearest, they would always trouble the same one.
+priv fn World.victim(w: World, x: i32, y: i32) -> i32 {
+    let best: i32 = -1
+    let since = std.i32.MAX
+    for p in 0..MAX_PLAYERS {
+        if w.hunted[ix(p)] >= since { continue }
+        let prey = w.nearest_to(x, y, 48 * TILE, UNARMED + p)
+        if prey >= 0 { best = prey; since = w.hunted[ix(p)] }
+    }
+    best
+}
+
+priv fn World.pursue(mut w: World, slot: i32, prey: i32, seconds: i32) {
+    w.orders[ix(slot)].foe = w.unit_id(prey)
+    w.become(slot, CHASING, seconds)
+}
+
+priv fn World.chase(mut w: World, slot: i32, foe: i32, d: i32) {
+    let u = w.units[ix(slot)]
+    let v = w.units[ix(foe)]
+    // It is faster than a gazelle, but not for long, so it has to get close before it runs.
+    let pace = if v.kind != U_GAZELLE { RUN } else if d > 5 * TILE { STALK } else { 0 }
+    if d < 9 * TILE && w.clear_line(u.x, u.y, v.x, v.y, false, NEUTRAL, MODE_HEAVY) { w.dash(slot, v.x, v.y, pace); return }
+    let to = w.motion[ix(slot)]
+    if to.failed { w.motion[ix(slot)].failed = false; w.orders[ix(slot)].foe = 0; w.become(slot, AT_EASE, 10); return }
+    if to.going && length(to.gx - v.x, to.gy - v.y) < 4 * TILE { return }
+    let block = 4 * TILE
+    w.go_with(slot, v.x, v.y, false, v.x / block * block + block / 2, v.y / block * block + block / 2, pace)
+}
+
+priv fn World.maul(mut w: World, slot: i32, foe: i32) {
+    let s = ix(slot)
+    let u = w.units[s]
+    let v = w.units[ix(foe)]
+    let def = UNIT[ix(u.kind)]
+    w.face(slot, v.x, v.y)
+    w.orders[s].cooldown = def.cooldown + w.rng.below(4)
+    w.orders[s].swing = min(18, def.cooldown)
+    w.units[s].anim = ANIM_ATTACK
+    w.hurt_unit(foe, if v.kind == U_GAZELLE { v.hp } else { def.damage }, def.damage_kind, NEUTRAL, slot, false)
+    if w.units[ix(foe)].live && w.unit_id(foe) == w.orders[s].foe { return }
+    // A meal lasts for a while, whoever it was.
+    w.orders[s].foe = 0
+    w.jobs[s].rest = w.tick
+    w.become(slot, FEEDING, 8)
+}
+
+/// Tells a ruler that lions are on their way to somebody of his, once per hunt.
+priv fn World.give_warning(mut w: World, slot: i32, prey: i32) {
+    let i = ix(w.jobs[ix(slot)].tile)
+    if w.tick < w.dens[i].warned { return }
+    w.dens[i].warned = w.tick + DAY
+    let v = w.units[ix(prey)]
+    w.tell(bit(v.owner), EVENTKIND_LIONS_PROWL, v.owner, 0, v.x, v.y, 0)
+}
+
+// ── Hunters ────────────────────────────────────────────────────────────────────────────────────
+/// An animal fell. Every gazelle costs its herd, and whoever brings down a lion is paid for it.
+pub fn World.fall_wild(mut w: World, slot: i32, by: i32, attacker: i32) {
+    let u = w.units[ix(slot)]
+    if u.kind == U_LION {
+        if by < MAX_PLAYERS { w.earn(by, GOLD, LION_BOUNTY); w.tell(bit(by), EVENTKIND_LION_SLAIN, by, LION_BOUNTY, u.x, u.y, w.unit_id(slot)) }
+        return
+    }
+    let t = w.pastures[ix(w.jobs[ix(slot)].tile)].tile
+    let left = w.amount[ix(t)].to_i32()
+    let took = min(left, 10)
+    if attacker >= 0 && w.units[ix(attacker)].live && w.units[ix(attacker)].kind == U_VILLAGER {
+        let a = ix(attacker)
+        took = min(left, w.load_of(by, BUILDING[ix(B_HUNTING_LODGE)].batch))
+        if w.jobs[a].state == JOB_THROW {
+            w.jobs[a] = Job { state: JOB_BUTCHER, timer: BUILDING[ix(B_HUNTING_LODGE)].work_ticks / 2, good: took, tile: w.tile_of(u.x, u.y), ..w.jobs[a] }
+            w.go_to(attacker, u.x, u.y, false)
+        }
+    }
+    if w.feature[ix(t)].to_i32() == FEATURE_GAME { w.set_feature(t, FEATURE_GAME, left - took) }
+    let i = ix(w.jobs[ix(slot)].tile)
+    w.pastures[i].due = max(w.pastures[i].due, w.tick + HERD_BIRTH_SECONDS * SECOND)
+    w.pastures[i].grows = w.tick + HERD_REGROWTH_DAYS * DAY
+}
+
+/// Sends a hunter after the gazelle nearest to his lodge. False when none is about.
+pub fn World.stalk(mut w: World, slot: i32, place: i32) -> bool {
+    let b = w.buildings[ix(place)]
+    let prey = w.nearest_to(b.center_x(), b.center_y(), (gather_reach(FEATURE_GAME) + 8) * TILE, GAME)
+    if prey < 0 { return false }
+    w.jobs[ix(slot)].state = JOB_STALK
+    w.jobs[ix(slot)].timer = 40 * SECOND
+    w.jobs[ix(slot)].tile = w.unit_id(prey)
+    let v = w.units[ix(prey)]
+    w.go_to(slot, v.x, v.y, false)
+    true
+}
+
+/// A hunter behind a gazelle. False when he has to look for another.
+pub fn World.follow_game(mut w: World, slot: i32, dt: i32) -> bool {
+    let s = ix(slot)
+    let u = w.units[s]
+    let prey = w.find_unit(w.jobs[s].tile)
+    w.jobs[s].timer -= dt
+    if prey < 0 || w.jobs[s].timer <= 0 { return false }
+    let v = w.units[ix(prey)]
+    let d = length(v.x - u.x, v.y - u.y)
+    if d <= THROW && w.clear_shot(slot, prey) {
+        w.halt(slot)
+        w.face(slot, v.x, v.y)
+        w.units[s].anim = ANIM_SHOOT
+        w.jobs[s].state = JOB_THROW
+        let flight = max(3, d / 620)
+        w.jobs[s].timer = AIM + flight
+        let lead = w.lead_of(prey, flight)
+        w.next_shot = if w.next_shot >= 1000000000 { 1 } else { w.next_shot + 1 }
+        w.shots.push(Shot {
+            id: w.next_shot, kind: PROJECTILEKIND_JAVELIN, owner: u.owner, from_x: u.x, from_y: u.y, from_z: w.unit_z(slot) + 900, to_x: v.x + lead.0, to_y: v.y + lead.1, to_z: w.unit_z(prey) + 300
+            age: 0, flight, damage: 60, damage_kind: 1, splash: 0, target: w.unit_id(prey), vs_cavalry: 100, shooter: w.unit_id(slot)
+        })
+        return true
+    }
+    let to = w.motion[s]
+    if !to.going || length(to.gx - v.x, to.gy - v.y) > 3 * TILE {
+        let block = 4 * TILE
+        w.go_with(slot, v.x, v.y, false, v.x / block * block + block / 2, v.y / block * block + block / 2, 0)
+    }
+    true
+}

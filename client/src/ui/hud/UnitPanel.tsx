@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { isBeast } from "../../game/beasts";
 import { UNITS } from "../../generated/data";
 import { Command, Formation } from "../../generated/interface";
 import { chordLabel, type Action } from "../../input/bindings";
@@ -35,11 +36,12 @@ function UnitCard({ kind, units }: { kind: number; units: readonly UnitInfo[] })
 function UnitDetails({ unit }: { unit: UnitInfo }): JSX.Element {
   const { localization: text } = useHud();
   const def = UNITS[unit.kind]!;
-  const meters: [MessageKey, IconName, number][] = [["unit.health", "heart", unit.hp], ["unit.morale", "morale", unit.morale], ["unit.stamina", "stamina", unit.stamina]];
+  const beast = isBeast(unit.kind);
+  const meters: [MessageKey, IconName, number][] = [["unit.health", "heart", unit.hp], ...(beast ? [] : [["unit.morale", "morale", unit.morale], ["unit.stamina", "stamina", unit.stamina]] satisfies [MessageKey, IconName, number][])];
   return (
     <div class="sod-details is-unit">
       <span class="sod-details-icon"><UnitArt kind={unit.kind} /></span>
-      <div class="sod-details-head"><h3>{text.unit(unit.kind)}</h3><p class="sod-second">{text.t("unit.level", { level: unit.level + 1 })}</p></div>
+      <div class="sod-details-head"><h3>{text.unit(unit.kind)}</h3><p class="sod-second">{beast ? text.unitInfo(unit.kind) : text.t("unit.level", { level: unit.level + 1 })}</p></div>
       <div class="sod-meters">
         {meters.map(([label, icon, value]) => <div key={label} class="sod-meter"><Icon name={icon} /><span>{text.t(label)}</span><b class="sod-number">{text.number(Math.round((value / FULL) * 100))}</b><ProgressBar thin label={text.t(label)} value={value} max={FULL} tone={toneOf(value / FULL)} /></div>)}
       </div>

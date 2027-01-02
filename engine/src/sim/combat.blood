@@ -7,7 +7,7 @@ priv const THINK: i32 = 8
 priv const LEASH: i32 = 9
 pub const GROUND_KEEP_HEAL: i32 = 1
 
-pub fn World.is_soldier(w: World, slot: i32) -> bool { !(UNIT[ix(w.units[ix(slot)].kind)].class is .Civilian) }
+pub fn World.is_soldier(w: World, slot: i32) -> bool { !(UNIT[ix(w.units[ix(slot)].kind)].class is .Civilian | .Beast) }
 
 /// Height of a unit's feet in 1/1024 tile.
 pub fn World.unit_z(w: World, slot: i32) -> i32 {
@@ -167,7 +167,7 @@ priv fn World.look_about(mut w: World, slot: i32) {
 /// May soldiers of `player` shoot at this unit? It must be an enemy in sight.
 priv fn World.may_target(w: World, player: i32, slot: i32) -> bool {
     let v = w.units[ix(slot)]
-    v.live && w.hostile(player, v.owner) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
+    v.live && w.foes(player, slot) && w.sees(player, w.tile_of(v.x, v.y)) && !w.is_hidden(slot, player)
 }
 
 /// An infiltrator is invisible until it strikes or somebody comes within three tiles.
@@ -202,7 +202,7 @@ pub fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
             let v = w.units[ix(other)]
             if !v.live || v.owner == u.owner { continue }
             let d = length(v.x - u.x, v.y - u.y)
-            if d > reach || d < def.min_range || !w.hostile(u.owner, v.owner) { continue }
+            if d > reach || d < def.min_range || !w.foes(u.owner, other) { continue }
             let score = d
             if v.kind == U_VILLAGER || v.kind == U_CARAVAN { score += 5 * TILE }
             if v.top != u.top && def.projectile == NONE { score += 12 * TILE }
@@ -218,7 +218,7 @@ pub fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
 }
 
 /// Flat shots from the ground stop at tall structures. Boulders fly over them.
-priv fn World.clear_shot(w: World, slot: i32, other: i32) -> bool {
+pub fn World.clear_shot(w: World, slot: i32, other: i32) -> bool {
     let u = w.units[ix(slot)]
     let v = w.units[ix(other)]
     if u.top || v.top || UNIT[ix(u.kind)].projectile == PROJECTILEKIND_BOULDER { return true }
@@ -443,7 +443,7 @@ priv fn World.fall(mut w: World, slot: i32, by: i32, attacker: i32) {
     if u.owner < MAX_PLAYERS {
         if u.kind == U_VILLAGER { w.players[ix(u.owner)].casualties += 2 } else { w.players[ix(u.owner)].losses += 1 }
     }
-    if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
+    if UNIT[ix(u.kind)].class is .Beast { w.fall_wild(slot, by, attacker) } else if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
     if attacker >= 0 && w.units[ix(attacker)].live {
         let a = ix(attacker)
         w.vigor[a].xp += 20 + UNIT[ix(u.kind)].hp / 8
@@ -465,7 +465,7 @@ priv fn World.fall(mut w: World, slot: i32, by: i32, attacker: i32) {
 }
 
 /// Once a second: morale, stamina, burns and the nerve to stay.
-priv fn World.hearten(mut w: World, slot: i32) {
+pub fn World.hearten(mut w: World, slot: i32) {
     let s = ix(slot)
     let u = w.units[s]
     let def = UNIT[ix(u.kind)]
@@ -485,7 +485,7 @@ priv fn World.hearten(mut w: World, slot: i32) {
         w.hurt_unit(slot, 4, DamageKind.Fire, NEUTRAL, -1, false)
         if !w.units[s].live { return }
     }
-    if def.class is .Siege | .Civilian { return }
+    if def.class is .Siege | .Civilian | .Beast { return }
     let m = w.vigor[s].morale
     if !v.broken && m < MORALE_BREAK && !u.top && def.aura == 0 { w.vigor[s].broken = true; w.orders[s].foe = 0; w.orders[s].wall = 0; w.later[s].clear(); w.run_home(slot) }
     else if v.broken && m >= 50 { w.vigor[s].broken = false; w.order_done(slot) }
@@ -611,7 +611,7 @@ priv fn kind_index(k: DamageKind) -> i32 { match k { .Blunt => 0, .Pierce => 1, 
 priv fn kind_from(i: i32) -> DamageKind { match i { 0 => .Blunt, 1 => .Pierce, 2 => .Slash, 3 => .Fire, _ => .Siege } }
 
 /// Where a walking target will be when the missile lands.
-priv fn World.lead_of(w: World, target: i32, ticks: i32) -> (i32, i32) {
+pub fn World.lead_of(w: World, target: i32, ticks: i32) -> (i32, i32) {
     let t = w.find_unit(target)
     if t < 0 || !w.motion[ix(t)].going || !w.motion[ix(t)].has_way { return (0, 0) }
     let u = w.units[ix(t)]
@@ -673,7 +673,7 @@ pub fn World.splash_units(mut w: World, x: i32, y: i32, radius: i32, damage: i32
             let u = w.units[ix(o)]
             let who = o
             o = w.cache.tile_next[ix(o)]
-            if !u.live || (by != NEUTRAL && !w.hostile(by, u.owner)) { continue }
+            if !u.live || (by != NEUTRAL && !w.foes(by, who)) { continue }
             let d = length(u.x - x, u.y - y)
             if d > radius { continue }
             if kind == DamageKind.Fire { w.units[ix(who)].burning = 5 }

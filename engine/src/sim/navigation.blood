@@ -91,7 +91,7 @@ pub fn mode_of(kind: i32) -> i32 {
     let def = UNIT[ix(kind)]
     match def.class {
         .Civilian => if kind == U_CARAVAN { MODE_HEAVY } else { MODE_CIVIL }
-        .Cavalry | .Siege => MODE_HEAVY
+        .Cavalry | .Siege | .Beast => MODE_HEAVY
         _ => if def.climbs { MODE_CLIMB } else { MODE_FOOT }
     }
 }

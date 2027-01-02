@@ -127,8 +127,25 @@ Spearmen and swordsmen give the most for their gold and the fewest ways to use i
 rider, and lose to archers or militia. Scouts, mounted archers and fire archers are paid for what they see, where they can be
 and what they burn. Nothing here measures that.
 
+## Wild animals
+
+`balance.mjs mirror 8 45 --with wildlife`: every temper against itself on eight worlds, 45 days, hard lords.
+
+| | decided | first seat | last seat |
+| --- | --- | --- | --- |
+| with animals | 22 of 48 | 10 | 12 |
+| without | 25 of 48 | 16 | 9 |
+| with animals, nights and weather | 23 of 48 | 13 | 10 |
+| with nights and weather | 27 of 48 | 15 | 12 |
+
+Lodges bring home as much as they did: 102 meat with animals and 75 without in the first 13 days of one lodge with one
+hunter on the oasis map, from a store of 40.
+
 ## Lessons
 
+- **Whoever is visited has to be somebody else next time.** Lions first went to the nearest people. Both prides of a land then
+  troubled the same castle for twenty days, and it won: lions bring gold, 50 a head at that time. Of 60 duels the first seat won 30 and
+  the last one 8, against 20 and 23 without animals. Now the castles take turns, and a lion is worth 30.
 - **Look at the days before the deaths.** Who wins says little about why. Comparing people, gold, arms and houses of both seats
   on days 1 to 9 showed in a minute what sixty whole matches did not: see [decision 0065](decisions/0065-even-starts.md).
 - **People before soldiers.** A hard lord with a full purse hired 50 soldiers while 12 people lived in his castle, and was still

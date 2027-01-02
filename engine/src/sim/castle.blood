@@ -134,7 +134,7 @@ pub fn World.put_building(mut w: World, kind: i32, owner: i32, x: i32, y: i32, r
 
 /// `EDIT_UNITS`. `state` is its last word.
 pub fn World.put_units(mut w: World, kind: i32, owner: i32, x: i32, y: i32, count: i32, state: i32) -> i32 {
-    if kind >= UNITS || owner >= MAX_PLAYERS || !w.inside(x, y) || state < 0 || state > EDIT_ON_WALL { return REJECT_NOT_AVAILABLE }
+    if kind >= UNITS || UNIT[ix(kind)].class is .Beast || owner >= MAX_PLAYERS || !w.inside(x, y) || state < 0 || state > EDIT_ON_WALL { return REJECT_NOT_AVAILABLE }
     let on_wall = state & EDIT_ON_WALL != 0
     if on_wall && w.top_cost(w.tile(x, y), mode_of(kind)) == 0 { return REJECT_BLOCKED_TERRAIN }
     // The camp of an army is where its first men stand.

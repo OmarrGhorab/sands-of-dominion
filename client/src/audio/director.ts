@@ -1,4 +1,5 @@
 import type { WorldRenderer } from "../game/contract";
+import { isPredator } from "../game/beasts";
 import { BUILDINGS, UNITS } from "../generated/data";
 import { Anim, BuildingFlag, EventKind, ProjectileKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
@@ -9,15 +10,19 @@ import { cries } from "./town";
 
 const EVENT_SOUNDS: Partial<Record<number, Sound>> = {
   [EventKind.buildingPlaced]: "place", [EventKind.buildingCompleted]: "complete", [EventKind.buildingDestroyed]: "collapse", [EventKind.wallBreached]: "collapse",
-  [EventKind.fireStarted]: "ignite", [EventKind.unitDied]: "cry",
+  [EventKind.fireStarted]: "ignite", [EventKind.unitDied]: "cry", [EventKind.lionsProwl]: "lion",
 };
 /** What struck, as an impact names it: a building torn down by its owner, a blow by hand against one, or a projectile. Plain arrows and bolts, which have the first two numbers, are not reported. */
 const IMPACTS: Partial<Record<number, Sound>> = { 0: "collapse", 1: "pick", [ProjectileKind.fireArrow]: "arrowHit", [ProjectileKind.boulder]: "boulder", [ProjectileKind.oil]: "ignite" };
 /** What work sounds like, by what stands nearby. Everybody else hammers. */
 const TOOLS: Partial<Record<string, Sound>> = { lumber_camp: "chop", stone_quarry: "pick", iron_mine: "pick" };
-/** The sound of an event, if it has one. Engines of war end without a cry: in that event the lowest byte of `a` is the kind. */
+/** The sound of an event, if it has one. Engines of war and gazelles end without a cry, a lion roars once more: in that event the lowest byte of `a` is the kind. */
 export function soundOf({ kind, a }: GameEvent): Sound | undefined {
-  if (kind === EventKind.unitDied && UNITS[a & 255]?.class === "siege") return undefined;
+  if (kind === EventKind.unitDied) {
+    const dead = UNITS[a & 255];
+    if (dead?.key === "lion") return "lion";
+    if (dead?.class === "siege" || dead?.class === "beast") return undefined;
+  }
   return kind === EventKind.impact ? IMPACTS[a] : EVENT_SOUNDS[kind];
 }
 const CALM_AFTER = 18_000;
@@ -63,6 +68,10 @@ export function directAudio(audio: AudioEngine, model: MatchModel, world: Pick<W
       const def = UNITS[unit.kind]!;
       if (def.class !== "civilian" && model.relationTo(unit.owner) === "enemy") enemies++;
       if (!near(ux, uy)) continue;
+      if (def.class === "beast") {
+        if (isPredator(unit.kind) && Math.random() < (unit.anim === Anim.attack ? 0.06 : 0.004)) audio.playAt("lion", ux, uy);
+        continue;
+      }
       if (unit.anim === Anim.attack) {
         fighting++;
         if (Math.random() < 0.05) audio.playAt(Math.random() < 0.7 ? "swordClash" : "shieldHit", ux, uy);

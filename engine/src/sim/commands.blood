@@ -26,7 +26,7 @@ pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_ATTACK_UNIT | COMMAND_FOLLOW => {
             let t = w.find_unit(a)
             if t < 0 || !w.sees(player, w.tile_of(w.units[ix(t)].x, w.units[ix(t)].y)) { return REJECT_NO_SUCH_TARGET }
-            if kind == COMMAND_ATTACK_UNIT && !w.hostile(player, w.units[ix(t)].owner) { return REJECT_NO_SUCH_TARGET }
+            if kind == COMMAND_ATTACK_UNIT && !w.foes(player, t) { return REJECT_NO_SUCH_TARGET }
             w.each(units, if kind == COMMAND_FOLLOW { ORDER_FOLLOW } else { ORDER_ATTACK_UNIT }, 0, 0, a, d)
         }
         COMMAND_ATTACK_BUILDING => {

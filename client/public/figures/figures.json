@@ -8,9 +8,6 @@
   "dog": {"triangles":[4200,1260,356],"bytes":401684},
   "dog_b": {"triangles":[4200,1260,356],"bytes":398978},
   "camel": {"triangles":[4200,1260,356],"bytes":473422},
-  "gazelle": {"triangles":[4200,1260,356],"bytes":433036},
-  "lion": {"triangles":[4200,1260,356],"bytes":414104},
-  "lion_b": {"triangles":[4200,1260,356],"bytes":386676},
   "hen": {"triangles":[1500,450,126],"bytes":148340},
   "rooster": {"triangles":[1500,450,126],"bytes":140576},
   "dove": {"triangles":[1500,450,126],"bytes":140230},
@@ -23,8 +20,8 @@
   "merchant": {"triangles":[5199,1559,441],"bytes":527142},
   "musician": {"triangles":[5544,1662,512],"bytes":550140},
   "juggler": {"triangles":[5200,1559,441],"bytes":536154},
-  "villager": {"triangles":[5400,1620,458],"bytes":567388},
-  "villager_b": {"triangles":[5400,1619,457],"bytes":558352},
+  "villager": {"triangles":[5400,1620,458],"bytes":591060},
+  "villager_b": {"triangles":[5400,1619,457],"bytes":582024},
   "militia": {"triangles":[5719,1715,485],"bytes":456940},
   "militia_b": {"triangles":[5720,1715,485],"bytes":468248},
   "spearman": {"triangles":[5980,1794,520],"bytes":587750},
@@ -63,5 +60,8 @@
   "infiltrator": {"triangles":[5720,1715,486],"bytes":435290},
   "standard_bearer": {"triangles":[5720,1715,485],"bytes":532658},
   "commander": {"triangles":[5719,1715,484],"bytes":464972},
-  "caravan": {"triangles":[9520,2856,810],"bytes":739906}
+  "caravan": {"triangles":[9520,2856,810],"bytes":739906},
+  "gazelle": {"triangles":[4200,1260,356],"bytes":433036},
+  "lion": {"triangles":[4200,1260,356],"bytes":414104},
+  "lion_b": {"triangles":[4200,1260,356],"bytes":386676}
 }

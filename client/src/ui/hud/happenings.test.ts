@@ -52,6 +52,15 @@ test("a fight stays for a breath after the last blow, under the same name", () =
   expect(marks()).toEqual([]);
 });
 
+test("a lion at its meal is no fight, but lions on their way to people are an alarm", () => {
+  const { unit, pass, tell, marks } = world();
+  unit(20, 20, 3, Anim.attack, "lion");
+  pass(0);
+  expect(marks()).toEqual([]);
+  tell(EventKind.lionsProwl, 30, 30);
+  expect(marks()).toMatchObject([{ alarm: true, tone: "danger", title: "event.lions" }]);
+});
+
 test("soldiers on the march and working villagers are no fight", () => {
   const { unit, pass, marks } = world();
   unit(20, 20, 2, Anim.walk);
