@@ -8,6 +8,8 @@ Newest first. The number links to the pull request.
   Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
   away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and
   computer rulers come at night. Under the map stands the sun or the moon, and how long it stays there.
+- Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
+- Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.
