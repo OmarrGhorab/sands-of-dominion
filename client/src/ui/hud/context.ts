@@ -76,6 +76,9 @@ export interface Hud extends HudOptions {
   menu: Signal<"closed" | "pause" | "save" | "load" | "settings">;
   showPerformance: Signal<boolean>;
   buildCategory: Signal<BuildCategory>;
+  /** The hint of the tutorial that is shown, and where the camera stood at the first. They outlast an open bag. */
+  hintStep: Signal<number>;
+  home?: { x: number; y: number };
   saveGame(name: string, id?: string): Promise<void>;
   /** Opens the bag where it was closed last, or closes it. */
   toggleBag(): void;

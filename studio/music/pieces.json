@@ -1,0 +1,16 @@
+{
+  "$comment": "Every piece of music, by what it should sound like. `level` is its loudness in LUFS.",
+  "pieces": {
+    "title": { "prompt": "Epic cinematic Middle Eastern orchestral theme, film score, solo oud opening, haunting ney flute melody, deep frame drums, warm strings and low brass rising to a majestic climax, medieval desert kingdom, instrumental", "seconds": 110, "bpm": 84, "key": "D minor", "level": -17 },
+    "peace-1": { "prompt": "Calm acoustic Arabic music, solo oud with a gentle ney flute, soft riq and frame drum, peaceful desert oasis at dawn, warm, intimate, spacious, medieval, instrumental", "seconds": 120, "bpm": 70, "key": "D minor", "level": -20 },
+    "peace-2": { "prompt": "Warm and light medieval Arabic music, qanun and oud duet, soft darbuka and riq rhythm, old bazaar in the morning, cheerful, graceful, acoustic, instrumental", "seconds": 120, "bpm": 94, "key": "G major", "level": -20 },
+    "peace-3": { "prompt": "Slow contemplative Middle Eastern music, bowed kamancheh solo over soft strings and a low drone, sparse oud, evening over the dunes, nostalgic, spacious, instrumental", "seconds": 120, "bpm": 60, "key": "A minor", "level": -20 },
+    "tension-1": { "prompt": "Dark suspenseful film score, low string drone, slow deep frame drum pulses, sparse eerie ney flute, distant danger in the desert at night, minimal, ominous, instrumental", "seconds": 90, "bpm": 72, "key": "D minor", "level": -20 },
+    "tension-2": { "prompt": "Suspenseful orchestral score, quiet pulsing low strings ostinato, ticking riq, muted frame drums, short oud motif in hijaz scale, an army approaches, building unease, instrumental", "seconds": 90, "bpm": 88, "key": "E minor", "level": -20 },
+    "battle-1": { "prompt": "Epic battle music, thunderous war drums, davul and taiko, driving darbuka rhythm, aggressive staccato low strings, bold brass, Middle Eastern hijaz melody, medieval siege, intense, heroic, film score, instrumental", "seconds": 110, "bpm": 138, "key": "D minor", "level": -17 },
+    "battle-2": { "prompt": "Intense cinematic war music, pounding tribal drums, fast string ostinato, zurna and oud riffs, low brass hits, cavalry charge across the desert, relentless, epic orchestral, instrumental", "seconds": 110, "bpm": 150, "key": "C minor", "level": -17 },
+    "battle-3": { "prompt": "Dark heavy siege music, slow massive war drums, deep choir-like strings, low brass, grinding cellos, desperate defense of a castle, Middle Eastern orchestral, epic, instrumental", "seconds": 110, "bpm": 112, "key": "E minor", "level": -17 },
+    "victory": { "prompt": "Triumphant Middle Eastern orchestral fanfare, bright brass, celebratory frame drums and darbuka, soaring strings, proud and joyful, short victory theme, instrumental", "seconds": 30, "bpm": 110, "key": "D major", "level": -17 },
+    "defeat": { "prompt": "Mournful lament, solo ney flute and low strings, slow single drum beats, a fallen kingdom, sorrowful and dignified, sparse, Middle Eastern, instrumental", "seconds": 35, "bpm": 56, "key": "D minor", "level": -19 }
+  }
+}

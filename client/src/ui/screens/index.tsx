@@ -73,14 +73,17 @@ function Main({ options, go }: { options: MenuOptions; go: (screen: Screen) => v
 }
 
 function Campaign({ options, onBack }: { options: MenuOptions; onBack: () => void }): JSX.Element {
-  const { localization: text, missions = [], saves, onMission } = options;
+  const { localization: text, missions = [], saves, onMission, audio } = options;
   const [done, setDone] = useState<ReadonlyMap<string, number | undefined>>(new Map());
   const open = (mission: Mission): boolean => (mission.requires ?? []).every((id) => done.has(id));
   const [chosen, setChosen] = useState(missions[0]?.id);
-  useEffect(() => { void saves.campaignProgress().then((progress) => { setDone(progress); setChosen(missions.find((mission) => !progress.has(mission.id))?.id ?? missions[0]?.id); }, () => undefined); }, [saves]);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { void saves.campaignProgress().then((progress) => { setDone(progress); setChosen(missions.find((mission) => !progress.has(mission.id))?.id ?? missions[0]?.id); }, () => undefined).then(() => setLoaded(true)); }, [saves]);
   const language = text.language.value;
   const mission = missions.find((one) => one.id === chosen);
   const best = mission && done.get(mission.id);
+  // Not before the progress has loaded, or the first briefing would begin each time and break off.
+  useEffect(() => { if (loaded && chosen) audio.speaker.tell(`briefing.${chosen}`); return () => audio.speaker.endStory(); }, [loaded, chosen]);
   return (
     <Dialog size="large" icon="campaign" title={text.t("campaign.title")} onClose={onBack} footer={<><Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon="command.play" disabled={!mission || !open(mission)} onClick={() => mission && onMission?.(mission.id)}>{text.t("campaign.start")}</Button></>}>
       <div class="sod-campaign">
@@ -129,6 +132,6 @@ function MenuRoot({ options, screen }: { options: MenuOptions; screen: Signal<Sc
 
 /** The main menu and every screen behind it. Returns the function that removes it. */
 export function createMenu(root: HTMLElement, options: MenuOptions, first: Screen = "main"): () => void {
-  options.audio.setMood("peace");
+  options.audio.setMood("title");
   return mount(root, options, <MenuRoot options={options} screen={signal(first)} />);
 }

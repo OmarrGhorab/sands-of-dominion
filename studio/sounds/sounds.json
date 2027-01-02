@@ -1,0 +1,35 @@
+{
+  "$comment": "What each sound of the world is made from. The model makes 30 seconds for each of `seeds`, 1 if there are none. `takes` are cut from them at the hits, none longer than `longest` seconds, or in `even` stretches where there are no hits, or `from` one second on. `floor` is the lowest pitch kept, in Hz. `level` is how loud the loudest 0.4 seconds are, in dB, and for a bed, which is one recording that loops, all of it.",
+  "hits": {
+    "swordClash": { "prompt": "Two knights fight with steel swords, sharp metallic clangs of blade on blade, one strike after another.", "takes": 7, "level": -18, "longest": 0.9, "floor": 100 },
+    "shieldHit": { "prompt": "A sword strikes a wooden shield again and again, heavy dull wooden thuds, one blow after another.", "takes": 5, "level": -20, "longest": 0.6, "floor": 60 },
+    "arrow": { "prompt": "An archer shoots arrows from a longbow one after another, the string twangs and each arrow whooshes away.", "takes": 6, "level": -21, "longest": 0.8, "floor": 80 },
+    "arrowHit": { "prompt": "Arrows hit a wooden target one after another, short dry thunks.", "takes": 5, "level": -23, "longest": 0.5, "floor": 60 },
+    "cry": { "prompt": "Soldiers cry out in pain as they are struck down in battle, short screams and grunts of different men, one after another.", "takes": 6, "level": -18, "longest": 1.3, "floor": 90 },
+    "boulder": { "prompt": "Huge boulders crash into a stone castle wall one after another, deep impacts with rubble falling.", "takes": 3, "level": -17, "longest": 2.6, "floor": 110 },
+    "catapult": { "prompt": "A wooden catapult is fired, ropes creak and the heavy arm slams with a loud thump, again and again.", "takes": 3, "level": -18, "longest": 2.4, "floor": 70 },
+    "collapse": { "prompt": "A stone tower collapses with a deep rumble, heavy blocks and rubble crash down, then another tower falls.", "takes": 2, "level": -14, "longest": 4.5, "floor": 60 },
+    "ignite": { "prompt": "Fire flares up with a sudden whoosh and crackles, again and again.", "takes": 2, "level": -17, "longest": 2.0, "floor": 90 },
+    "horn": { "prompt": "A deep medieval war horn is blown long and low, with pauses, echoing over a valley.", "takes": 2, "level": -12, "longest": 4, "floor": 60 },
+    "hooves": { "prompt": "A horse gallops on dry sand, steady clear hoofbeats.", "takes": 4, "level": -22, "longest": 1.8, "floor": 50, "even": true },
+    "march": { "prompt": "A column of armored soldiers marches in step on gravel, boots and clinking armor.", "takes": 3, "level": -22, "longest": 2.6, "floor": 60, "even": true },
+    "hammer": { "prompt": "A blacksmith strikes an anvil with a hammer, ringing metal blows, one after another.", "takes": 5, "level": -20, "longest": 0.8, "floor": 100 },
+    "chop": { "prompt": "An axe chops into a tree trunk, solid wood chops, one after another.", "takes": 5, "level": -22, "longest": 0.6, "floor": 60 },
+    "pick": { "prompt": "A pickaxe strikes rock in a quarry, sharp hits with small stones falling, one after another.", "takes": 5, "level": -24, "longest": 0.7, "floor": 80 },
+    "neigh": { "prompt": "A horse neighs loudly, again and again, with pauses.", "takes": 3, "level": -18, "longest": 2.0, "floor": 150 },
+    "camel": { "prompt": "A camel groans and grunts, again and again, with pauses.", "takes": 2, "level": -20, "longest": 1.8, "floor": 80 },
+    "gate": { "prompt": "A heavy wooden castle gate is raised on iron chains, chains rattle and wood creaks.", "takes": 1, "level": -18, "longest": 3.5, "floor": 50, "even": true },
+    "bell": { "prompt": "A large bronze alarm bell in a castle tower rings loudly, stroke after stroke.", "takes": 1, "level": -12, "longest": 3.5, "floor": 100, "from": 9.85 },
+    "cheer": { "prompt": "A medieval army cheers and shouts in victory.", "takes": 1, "level": -15, "longest": 5.0, "floor": 100, "even": true }
+  },
+  "beds": {
+    "battle": { "prompt": "Medieval battle heard from a hill, hundreds of soldiers shouting and fighting, swords and shields clashing.", "level": -24, "floor": 60 },
+    "wind": { "prompt": "Soft desert wind blowing over dunes, gentle steady gusts.", "level": -32, "floor": 130 },
+    "sandstorm": { "prompt": "A strong desert sandstorm, howling wind and blowing sand.", "level": -26, "floor": 90 },
+    "rain": { "prompt": "Steady rain falling on dry ground and roofs.", "level": -28, "floor": 80 },
+    "water": { "prompt": "A calm river flowing over stones, gentle continuous water.", "level": -28, "floor": 80 },
+    "market": { "prompt": "A busy old oriental bazaar, a crowd of people murmuring and bargaining, footsteps, pots clinking.", "level": -28, "floor": 100 },
+    "birds": { "prompt": "A few birds singing in an oasis with palm trees on a quiet morning.", "level": -32, "floor": 400 },
+    "fire": { "prompt": "A large fire burning, steady crackling and low roar of flames.", "level": -26, "floor": 130 }
+  }
+}

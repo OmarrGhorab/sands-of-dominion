@@ -55,9 +55,11 @@ The worst tick of any scene is under half of the 25 ms target, on a machine slow
 
 ## Measured: download
 
-A browser with empty storage on 2027-01-02, medium quality, files as they lie on the disk: 2.0 MB for the main menu, 7.0 MB once a
-skirmish has begun. Code, engine and styles are 2.2 MB of both, or 0.64 MB after gzip. The whole game, which is fetched in the
-background to play without a network, is 36 MB in 495 files. Soldiers a match does not show are loaded when they first appear.
+A browser with empty storage on 2027-01-02, medium quality, files as they lie on the disk: 2.0 MB for the main menu and 13 MB once a
+skirmish has begun, of which code, engine and styles are 1.5 MB and 2.2 MB. Sound loads after the first click, without holding anything
+up: the music of the moment and the sounds near the camera add 1.5 MB in the menu and about 2.5 MB in the first seconds of a skirmish.
+The whole game, which is fetched in the background to play without a network, is 59 MB in 745 files, 21 MB of it music, voices and
+sounds. Soldiers a match does not show are loaded when they first appear.
 
 ## Measured: network
 

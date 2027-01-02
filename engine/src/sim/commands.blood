@@ -345,7 +345,7 @@ priv fn World.manage(mut w: World, player: i32, kind: i32, id: i32, b: i32, c: i
             if w.tick - t.hit_at < 5 * SECOND { return REJECT_UNDER_ATTACK }
             let def = BUILDING[ix(t.kind)]
             for g in 0..GOODS { w.add_stock(player, g, def.cost[ix(g)] * REFUND_PERCENT / 100 * t.hp / t.max_hp) }
-            w.tell(bit(player), EVENTKIND_IMPACT, player, 2, t.center_x(), t.center_y(), 0)
+            w.tell(bit(player), EVENTKIND_IMPACT, player, 0, t.center_x(), t.center_y(), 0)
             w.remove_building(slot)
             REJECT_OK
         }

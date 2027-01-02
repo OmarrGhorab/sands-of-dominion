@@ -113,7 +113,7 @@ export function SettingsView(): JSX.Element {
       </>}
       {page === "audio" && <>
         <Toggle label={text.t("settings.mute")} checked={value.muted} onChange={(muted) => settings.update({ muted })} />
-        {VOLUMES.map((name) => <Slider key={name} label={text.t(`volume.${name}`)} value={value.volumes[name]} min={0} max={1} step={0.05} format={(level) => text.percent(Math.round(level * 100))} onChange={(level) => { settings.update({ volumes: { ...value.volumes, [name]: level } }); if (name === "effects") audio.play("hammer"); else if (name === "voice") audio.play("order"); }} />)}
+        {VOLUMES.map((name) => <Slider key={name} label={text.t(`volume.${name}`)} value={value.volumes[name]} min={0} max={1} step={0.05} format={(level) => text.percent(Math.round(level * 100))} onChange={(level) => { settings.update({ volumes: { ...value.volumes, [name]: level } }); if (name === "effects") audio.play("hammer"); else if (name === "voice") audio.speaker.tell("guard.select.1"); }} />)}
       </>}
       {page === "controls" && <Controls />}
       {page === "accessibility" && <>
