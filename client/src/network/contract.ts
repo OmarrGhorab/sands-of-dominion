@@ -4,7 +4,7 @@ import type { Ends } from "../game/ends";
 import type { MapRules } from "../game/edit";
 import type { SaveDetails } from "../saves/envelope";
 import type { Recording } from "../simulation/protocol";
-import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Week } from "./online/messages";
+import type { Call, Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Spot, Week } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
@@ -133,6 +133,11 @@ export interface OnlineApi {
   reconnect(): Promise<void>;
   /** Everybody has to agree before the match pauses or goes on. */
   votePause(pause: boolean): Promise<void>;
+
+  /** Tells the other ruler of a shared castle something, perhaps about a place. */
+  call(call: Call, spot?: Spot): Promise<void>;
+  /** Called with what the other ruler tells. Returns the unsubscribe function. */
+  onCall(listener: (call: Call, spot?: Spot) => void): () => void;
 
   sendChat(text: string, allies?: boolean): Promise<void>;
   friends(): Promise<readonly Friend[]>;

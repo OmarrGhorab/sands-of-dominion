@@ -10,6 +10,11 @@ export type AddFriend = { name: string, };
 export type ApiError = { code: ErrorCode, message: string, };
 
 /**
+ * What one ruler of a shared castle tells the other with one click. Each reads it in their own language.
+ */
+export type Call = "look" | "defend" | "attack" | "soldiers" | "gold" | "weapons" | "people" | "yes" | "no";
+
+/**
  * `best_ticks` is missing for victories from before times were kept.
  */
 export type CampaignMission = { mission: string, best_ticks: number | null, };
@@ -18,7 +23,7 @@ export type ChangePassword = { current: string, new: string, };
 
 export type Channel = "lobby" | "room" | "team" | "match";
 
-export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "share_castle", shared: boolean, } | { "type": "set_office", office: Office, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
+export type ClientMessage = { "type": "hello", protocol: number, abi: number, token: string, } | { "type": "create_room", settings: RoomSettings, players: number, } | { "type": "join_room", code: string, spectate: boolean, } | { "type": "leave_room" } | { "type": "update_room", settings: RoomSettings, } | { "type": "set_slot", slot: number, occupant: Occupant, } | { "type": "take_slot", slot: number, } | { "type": "set_banner", slot: number, team: number, color: number, } | { "type": "share_castle", shared: boolean, } | { "type": "set_office", office: Office, } | { "type": "ready", ready: boolean, } | { "type": "kick", user: string, } | { "type": "start" } | { "type": "invite", user: string, } | { "type": "chat", channel: Channel, text: string, } | { "type": "call", call: Call, spot: Spot | null, } | { "type": "join_queue", mode: Mode, ranked: boolean, } | { "type": "leave_queue" } | { "type": "join_match", id: string, } | { "type": "resign" } | { "type": "leave_match" } | { "type": "vote_pause", pause: boolean, };
 
 /**
  * The save itself is uploaded and downloaded as bytes.
@@ -329,7 +334,7 @@ request: number | null, code: ErrorCode,
 /**
  * For developers. Players see a text chosen by `code`.
  */
-message: string, } | { "type": "room", room: Room, } | { "type": "room_left", reason: LeftReason, } | { "type": "invitation", from: Person, code: string, room: string, } | { "type": "chat", channel: Channel, from: Person, text: string, } | { "type": "presence", user: string, presence: Presence, } | { "type": "friends_changed" } | { "type": "queue", mode: Mode, ranked: boolean, waiting: number, 
+message: string, } | { "type": "room", room: Room, } | { "type": "room_left", reason: LeftReason, } | { "type": "invitation", from: Person, code: string, room: string, } | { "type": "chat", channel: Channel, from: Person, text: string, } | { "type": "call", call: Call, spot: Spot | null, } | { "type": "presence", user: string, presence: Presence, } | { "type": "friends_changed" } | { "type": "queue", mode: Mode, ranked: boolean, waiting: number, 
 /**
  * People in this queue, you included.
  */
@@ -367,6 +372,11 @@ partner: Occupant,
  * Of the person in `occupant`. Means nothing unless the castle is shared.
  */
 office: Office, team: number, color: number, };
+
+/**
+ * A place in the world, in simulation units.
+ */
+export type Spot = { x: number, y: number, };
 
 export type Statistics = { matches: number, victories: number, defeats: number, draws: number, kills: number, losses: number, buildings_lost: number, seconds_played: number, };
 

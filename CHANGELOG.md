@@ -6,7 +6,7 @@ Newest first. The number links to the pull request.
 
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
-  alone until the other one returns.
+  alone until the other one returns. Buttons below the map call for gold, soldiers or a look at a place, each in the reader's language.
 - The rules for "Siege my castle": one castle and one army, each bought from a purse, and a garrison that keeps the castle alone.
   Every man has a post and a duty: hold it, meet intruders, or ride at siege engines. Four lords' castles to break. The
   screens and the links follow.

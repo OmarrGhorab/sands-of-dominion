@@ -87,6 +87,10 @@ once there is none left; `take_slot` moves there at any time. `set_office` choos
 server adds the office to every command. `match_state.away` names whoever of a pair is not there, and `left` who of them never returns; the other one may then give every order.
 `resign` leaves the castle to the partner, and the realm surrenders with the last one ([0125](decisions/0125-two-rulers-one-castle.md)).
 
+`call` tells the partner something with one click, such as `gold` or `defend`, and may point at a `spot` in simulation units. Only the
+partner gets it, while both are in the match; otherwise the answer is `not_found`. It counts toward the same limit as chat. The client
+chooses the words, so each of the two reads them in their own language.
+
 ## Finding and finishing a match
 
 `join_queue` names a mode and whether it is ranked. The server answers with `queue` now and whenever something changes: how many

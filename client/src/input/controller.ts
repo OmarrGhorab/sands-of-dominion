@@ -2,6 +2,7 @@ import { effect, signal } from "@preact/signals";
 import type { Overlay, Pick, WorldRenderer } from "../game/contract";
 import { UNITS } from "../generated/data";
 import { Command, Formation } from "../generated/interface";
+import type { Call } from "../network/online/messages";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
 import { edgePush, exitOf, type Point } from "./edges";
@@ -10,7 +11,7 @@ import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
 
 /** An order that waits for a click on the map. */
-export type Target = { order: "attackMove" | "patrol" | "guard" } | { order: "rally"; building: number };
+export type Target = { order: "attackMove" | "patrol" | "guard" } | { order: "rally"; building: number } | { order: "call"; call: Call };
 interface Pinch { distance: number; angle: number; x: number; y: number }
 export interface ScreenRect { left: number; top: number; right: number; bottom: number }
 
@@ -35,6 +36,8 @@ interface Options {
   actions: Partial<Record<Action, () => void>>;
   /** Closes an open information window. Returns false when none is open. */
   closeWindow: () => boolean;
+  /** A place was chosen for a call to the other ruler, if there is one. */
+  called?: (call: Call, place: Pick) => void;
   /** Feedback for an accepted click, before the engine answers. */
   ordered: (kind: "select" | "move" | "attack") => void;
 }
@@ -279,6 +282,7 @@ export class InputController {
     const target = this.target.peek()!;
     const units = this.#commanded();
     const flags = queue ? QUEUE : 0;
+    if (target.order === "call") { this.o.called?.(target.call, pick); this.target.value = undefined; return; }
     if (target.order === "rally") this.#give(pick, commands.setRally(target.building, pick.x, pick.y), "move");
     else if (target.order === "attackMove") this.#give(pick, commands.attackMove(units, pick.x, pick.y, this.formation.peek(), flags), "attack");
     else if (target.order === "patrol") this.#give(pick, commands.patrol(units, pick.x, pick.y, this.formation.peek(), flags), "move");

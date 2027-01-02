@@ -96,6 +96,8 @@ Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rule
 | General | Soldiers, recruiting, gates, oil, and all that is built for castle, military and siege |
 
 What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.
+The buttons below the map tell the other ruler what is needed with one click: gold, weapons or people for the general, soldiers, a
+defense or an attack for the vizier. Calls about a place mark it on both maps.
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
 

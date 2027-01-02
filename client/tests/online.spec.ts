@@ -105,6 +105,14 @@ test("two players share a castle against the computer", async ({ browser }) => {
   expect(await Promise.all([order(general, hold), order(vizier, hold), order(general, tax), order(vizier, tax)])).toEqual([Reject.ok, Reject.otherOffice, Reject.otherOffice, Reject.ok]);
   await expect.poll(() => general.evaluate(() => window.sod.hud.model.me()?.tax)).toBe(1);
 
+  await button(general, "I need gold").click();
+  await expect(vizier.locator(".sod-toasts")).toContainText(`${salma}: I need gold`);
+  await button(vizier, "Defend this place").click();
+  await vizier.mouse.click(640, 300);
+  await expect(general.locator(".sod-toasts")).toContainText(`${tariq}: Defend this place`);
+  const marked = (page: Page) => page.evaluate(() => window.sod.hud.model.view && document.querySelectorAll(".sod-mark").length);
+  await expect.poll(() => marked(general)).toBe(1);
+
   // Whoever is left alone decides everything, until the other one returns.
   await vizier.reload();
   await expect(general.locator(".sod-rulers")).toContainText(`${tariq} is away`);

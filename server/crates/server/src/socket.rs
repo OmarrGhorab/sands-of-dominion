@@ -297,8 +297,13 @@ async fn answer(app: &Arc<App>, user: &User, message: ClientMessage) -> Result<(
             app.hub.join_queue(user.id, mode, ranked, rating.rating)
         }
         message => {
-            if matches!(message, ClientMessage::CreateRoom { .. } | ClientMessage::Start) {
-                app.limiter.take(&CREATE, user.id).await?;
+            let limit = match message {
+                ClientMessage::CreateRoom { .. } | ClientMessage::Start => Some(&CREATE),
+                ClientMessage::Call { .. } => Some(&CHAT),
+                _ => None,
+            };
+            if let Some(limit) = limit {
+                app.limiter.take(limit, user.id).await?;
             }
             let Some(setup) = app.hub.handle(user.id, message)? else {
                 return Ok(());

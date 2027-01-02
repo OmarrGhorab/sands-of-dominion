@@ -3,6 +3,7 @@
 pub const ABI_VERSION: u32 = 5;
 pub const TICKS_PER_SECOND: u32 = 20;
 pub const MAX_PLAYERS: usize = 10;
+pub const UNITS_PER_TILE: u32 = 1024;
 
 pub mod command {
     pub const NONE: i32 = 0;

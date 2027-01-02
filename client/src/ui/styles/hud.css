@@ -46,6 +46,8 @@
 .sod-rulers > span { display: flex; align-items: center; gap: 0.5em; line-height: 1.2; overflow-wrap: anywhere; }
 .sod-rulers > :first-child { font-weight: 700; }
 .sod-rulers .sod-icon { flex: none; inline-size: 1.5em; block-size: 1.5em; }
+.sod-calls { display: flex; justify-content: space-between; margin-block-start: 0.3em; }
+.sod-calls .sod-icon-button { inline-size: 2.15em; block-size: 2.15em; }
 .sod-theirs { display: flex; align-items: center; gap: 0.5em; color: var(--sod-text-second); }
 .sod-theirs .sod-icon { flex: none; inline-size: 1.6em; block-size: 1.6em; }
 .sod-reserved { display: grid; gap: 0.6em; }
