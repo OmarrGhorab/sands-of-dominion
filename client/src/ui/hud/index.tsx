@@ -26,6 +26,7 @@ import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, 
 import { MatchStatus } from "./MatchStatus";
 import { Rulers } from "./Offices";
 import { Bag } from "./Panels";
+import { Sky } from "./Sky";
 import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
 import { UnitPanel } from "./UnitPanel";
@@ -44,7 +45,7 @@ function Selection(): JSX.Element | null {
 
 function WorldMap(): JSX.Element {
   const { model, renderer, happenings, input } = useHud();
-  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={usePlayerColor()} marks={happenings.list.value} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /></Panel>;
+  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={usePlayerColor()} marks={happenings.list.value} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /><Sky /></Panel>;
 }
 
 /** Arrows along the edge of the screen to alarms outside of it. */

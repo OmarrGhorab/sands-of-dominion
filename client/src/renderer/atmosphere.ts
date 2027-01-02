@@ -29,6 +29,8 @@ export class Atmosphere {
   /** 1 for the ground to show green, less in a dry season. */
   readonly lushness = uniform(1);
   readonly wetness = uniform(0);
+  /** 1 while flying sand hides everything nobody is near to. */
+  readonly dust = uniform(0);
   /** 1 while the map is photographed from above: no clouds, haze or fog of war, and no overlay on the ground. */
   readonly aloft = uniform(0);
   /** 0 by day, 1 when the last light is gone. */
@@ -104,9 +106,11 @@ export class Atmosphere {
   /** Turns a color of the day into the same place at night, by the moon and whatever burns near it. */
   darken(color: Node<"vec3">): Node<"vec3"> {
     const fire = texture(this.fires.texture, positionWorld.xz.sub(this.firesAt.xy).mul(this.firesAt.z)).r;
-    const ink = dot(color, vec3(0.3, 0.55, 0.15));
-    const moonlit = mix(vec3(ink), color, 0.4).mul(vec3(...MOON));
-    return mix(color, moonlit.add(color.mul(vec3(...FIRE)).mul(fire)), this.night) as unknown as Node<"vec3">;
+    return mix(color, this.moonlit(color).add(color.mul(vec3(...FIRE)).mul(fire)), this.night) as unknown as Node<"vec3">;
+  }
+
+  private moonlit(color: Node<"vec3">): Node<"vec3"> {
+    return mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.4).mul(vec3(...MOON)) as unknown as Node<"vec3">;
   }
 
   /** The last step of every lit material. */
@@ -138,7 +142,12 @@ export class Atmosphere {
     const memory = mix(vec3(ink), color, 0.8).mul(mix(vec3(0.76, 0.75, 0.7), vec3(0.82), this.night));
     const unknown = mix(vec3(ink), color, 0.7).mul(mix(vec3(0.57, 0.57, 0.53), vec3(0.72), this.night));
     const known = mix(unknown, memory, smoothstep(0.06, 0.44, sight));
-    return mix(known, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
+    // In a storm that blinds people, sand drives over whatever they can't see.
+    const drift = positionWorld.xz.mul(0.02).sub(vec2(this.time.mul(0.2), this.time.mul(0.09)));
+    const swirl = this.layer(drift, Layer.cloud).rg.dot(vec2(0.55, 0.45));
+    const sand = this.haze.mul(swirl.mul(0.55).add(0.42)) as unknown as Node<"vec3">;
+    const buried = mix(known, mix(sand, this.moonlit(sand), this.night), this.dust.mul(swirl.mul(0.5).add(0.5))) as unknown as Node<"vec3">;
+    return mix(buried, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
   }
 
   dispose(): void {

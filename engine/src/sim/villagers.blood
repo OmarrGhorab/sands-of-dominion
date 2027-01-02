@@ -306,11 +306,11 @@ priv fn World.work(mut w: World, slot: i32, place: i32, dt: i32) {
     let pace = w.pace_of(slot, dt)
     if b.role() is .Farm {
         pace = pace * (100 + w.technology(u.owner, E_FARM_OUTPUT)) / 100
-        if w.weather == WEATHER_RAIN { pace = pace * 125 / 100 } else if w.weather == WEATHER_DROUGHT && !def.shore { pace = pace / 2 }
+        pace = pace * w.harvest(b) / 100
         if w.season == SEASON_WINTER && !def.shore { pace = pace * 70 / 100 }
         pace = max(1, pace)
     }
-    if b.role() is .Water && w.weather == WEATHER_DROUGHT { pace = max(1, pace / 2) }
+    if b.role() is .Water { pace = max(1, pace * w.harvest(b) / 100) }
     w.jobs[s].timer -= pace
     w.buildings[ix(place)].timer = w.jobs[s].timer
     if w.jobs[s].timer > 0 { return }

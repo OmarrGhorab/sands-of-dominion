@@ -8,7 +8,7 @@ import type { Stage } from "./stage";
 const Kind = { clear: 0, rain: 1, sandstorm: 2, drought: 3 } as const;
 const STREAKS = 2600;
 
-interface Mood { grade: string; haze: string; hazeAmount: number; clouds: number; lush: number; wet: number; wind: number; streaks: number }
+interface Mood { grade: string; haze: string; hazeAmount: number; clouds: number; lush: number; wet: number; wind: number; streaks: number; dust: number }
 const SEASONS: Record<number, Partial<Mood>> = {
   [Season.spring]: {},
   [Season.summer]: { grade: "#FFF8EA", lush: 0.82, clouds: 0.08 },
@@ -21,7 +21,27 @@ const WEATHERS: Record<number, Partial<Mood>> = {
   [Kind.sandstorm]: { grade: "#EFCB9A", haze: "#D9A868", hazeAmount: 0.72, clouds: 0.3, wind: 2.8, streaks: 1 },
   [Kind.drought]: { grade: "#FFEFD2", lush: 0.45, hazeAmount: 0.4 },
 };
-const CALM: Mood = { grade: "#FFFFFF", haze: "#F0C98E", hazeAmount: 0.13, clouds: 0.15, lush: 1, wet: 0, wind: 1, streaks: 0 };
+/** A storm people can hide in looks the part: thicker, and land out of sight is gone. */
+const BLINDING: Partial<Mood> = { hazeAmount: 0.82, dust: 1 };
+const CALM: Mood = { grade: "#FFFFFF", haze: "#F0C98E", hazeAmount: 0.13, clouds: 0.15, lush: 1, wet: 0, wind: 1, streaks: 0, dust: 0 };
+/** So many seconds ahead the sky shows what is coming, and this much of it by the time it is here. */
+const OMEN_SECONDS = 30;
+const OMEN_SHARE = 0.5;
+/** What comes next, and in how many seconds. */
+export interface Omen { weather: number; seconds: number }
+
+/** How the land looks. `blinding` is for matches in which a sandstorm hides armies. */
+export function moodOf(season: number, weather: number, blinding: boolean, omen?: Omen): Mood {
+  const of = (kind: number): Mood => ({ ...CALM, ...SEASONS[season], ...WEATHERS[kind], ...(blinding && kind === Kind.sandstorm && BLINDING) });
+  const now = of(weather);
+  const near = omen && weather === Kind.clear ? Math.max(0, 1 - omen.seconds / OMEN_SECONDS) * OMEN_SHARE : 0;
+  if (!near) return now;
+  // Light, haze and wind turn first. Drops, grains and blindness come with the weather itself.
+  const then = of(omen!.weather);
+  const toward = (key: "hazeAmount" | "clouds" | "lush" | "wind") => now[key] + (then[key] - now[key]) * near;
+  const tint = (key: "grade" | "haze") => `#${new Color(now[key]).lerp(new Color(then[key]), near).getHexString()}`;
+  return { ...now, grade: tint("grade"), haze: tint("haze"), hazeAmount: toward("hazeAmount"), clouds: toward("clouds"), lush: toward("lush"), wind: toward("wind") };
+}
 
 /** Turns season and weather into light, haze, wind, rain and flying sand, and eases between them. */
 export class Weather {
@@ -51,8 +71,8 @@ export class Weather {
     stage.scene.add(this.streaks);
   }
 
-  set(season: number, weather: number): void {
-    this.goal = { ...CALM, ...SEASONS[season], ...WEATHERS[weather] };
+  set(season: number, weather: number, blinding: boolean, omen?: Omen): void {
+    this.goal = moodOf(season, weather, blinding, omen);
     this.kind = weather;
     if (weather === Kind.rain || weather === Kind.sandstorm) this.sandy.value = weather === Kind.sandstorm ? 1 : 0;
   }
@@ -69,6 +89,7 @@ export class Weather {
     toward(air.clouds, this.goal.clouds);
     toward(air.lushness, this.goal.lush);
     toward(air.wetness, this.goal.wet);
+    toward(air.dust, this.goal.dust);
     toward(air.wind, this.goal.wind * (settings.reducedMotion ? 0.35 : 1));
     toward(this.strength, this.goal.streaks * (settings.reducedMotion ? 0.3 : 1));
     this.streaks.visible = this.strength.value > 0.02;

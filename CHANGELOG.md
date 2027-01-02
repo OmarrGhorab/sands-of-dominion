@@ -8,6 +8,10 @@ Newest first. The number links to the pull request.
   Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
   away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and
   computer rulers come at night. Under the map stands the sun or the moon, and how long it stays there.
+- Weather is a weapon. A sandstorm blinds everybody, so an army arrives unseen. Rain puts out every fire and keeps the oil cold.
+  A drought dries out fields and wells, makes people thirsty and food dear, and lets fires run. Everybody is warned a day ahead,
+  by a message, by a countdown beside the map and by the sky itself. Rulers of the computer march with a storm and store water
+  before a drought. It can be switched off for each match, and ranked matches go without.
 - Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
 - Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
