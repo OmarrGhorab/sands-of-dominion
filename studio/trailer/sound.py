@@ -108,6 +108,20 @@ def noise(seconds, low, high, seed=1):
     return (made / made.std() * 0.12).astype("float32")
 
 
+def fire(start, end, level, fade=0.5, begin=0.0):
+    """The recording is the roar of a large fire. Beside a small one it is the wood that is heard, and how it snaps."""
+    bed("fire", start, end, level * 0.55, fade, begin)
+    own = np.random.default_rng(int(start * 10) + 3)
+    wood = np.zeros(int((end - start) * RATE))
+    for at in own.uniform(0, max(0.1, end - start - 0.1), int(18 * (end - start))):
+        # Mostly ticks, now and then a knot that bursts.
+        loud = min(0.9, own.lognormal(-2.3, 0.85))
+        length = int((0.006 + 0.05 * loud) * RATE)
+        wood[int(at * RATE):][:length] += loud * own.normal(0, 1, length) * np.exp(-np.linspace(0, 6, length))
+    wood = sosfilt(butter(2, [700, 9000], "band", fs=RATE, output="sos"), wood)
+    lie(wood.astype("float32"), start, end, level, fade, 0, False)
+
+
 def sweep(at, seconds=0.7, level=0.5, pan=(-0.6, 0.6), low=300, high=2600):
     """Air that rushes past and is gone when the picture changes at `at`."""
     length = int(seconds * RATE)
@@ -196,7 +210,7 @@ def stone():
         sweep(at, 0.45, 0.5)
     bed(wind, 60, 75, 0.55, 1.5, 4)
     bed("birds", 65.5, 75, 0.3, 2)
-    bed("fire", 60, 66.3, 0.3, 1.2)
+    fire(60, 66.3, 0.3, 1.2)
     bed("cheer", 66.1, 71.5, 0.16, 2)
 
 
@@ -231,17 +245,17 @@ def thrones():
     put("cry", 33.1, 0.5, 0.3)
     sweep(42, 1.4, 0.9)
     bed("wind", 42, 46.5, 0.5, 0.8, 12)
-    bed("fire", 42, 46.5, 0.35, 0.8)
+    fire(42, 46.5, 0.35, 0.8)
 
 
 def night():
     crickets(0, 36.6, 1.0)
     crickets(53.6, 57.3, 0.5)
     bed("wind", 0, 39.6, 0.22, 2)
-    bed("fire", 0, 10.1, 0.5, 1)
-    bed("fire", 10, 17.2, 0.25, 0.4, 11)
-    bed("fire", 17.2, 22, 0.3, 0.3, 4)
-    bed("fire", 29.1, 32.1, 0.9, 0.1, 15)
+    fire(0, 10.1, 0.5, 1)
+    fire(10, 17.2, 0.25, 0.4, 11)
+    fire(17.2, 22, 0.3, 0.3, 4)
+    fire(29.1, 32.1, 0.9, 0.1, 15)
     put("ignite", 29.05, 0.9, -0.2, 0.3)
     bed("march", 32, 39.3, 0.28, 2)
     for at in np.arange(32.4, 39.4, 0.8):
@@ -254,9 +268,9 @@ def night():
     for _ in range(60):
         put("arrowHit", rng.uniform(42.5, 44.9), 0.25, rng.uniform(-0.9, 0.9), 0.3)
     bed("battle", 42.2, 51.4, 0.55, 0.15)
-    bed("fire", 42.2, 51.4, 0.5, 0.15)
+    fire(42.2, 51.4, 0.5, 0.15)
     bed("wind", 53, 62, 0.4, 1.2, 8)
-    bed("fire", 53.4, 57.4, 0.22, 0.6)
+    fire(53.4, 57.4, 0.22, 0.6)
 
 
 {"stone": stone, "thrones": thrones, "night": night}[args.trailer]()
