@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import type { AudioEngine, Sound } from "../../audio/engine";
 import { weatherKey } from "../../game/weather";
 import { BUILDINGS } from "../../generated/data";
-import { EventKind, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
+import { Diplomacy, EventKind, NEUTRAL, Saying, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
 import type { Localization, MessageKey } from "../../localization";
 import type { ToastTone } from "../components/Toast";
@@ -56,7 +56,11 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.villageCaptured]: { tone: "good", title: "event.village", detail: "event.jump", icon: "objectives", urgent: true, sound: "notify" },
   [EventKind.researchDone]: { tone: "good", title: "event.research", icon: (e) => technologyIcon(e.a), params: (e, text) => ({ name: text.technology(e.a) }), sound: "notify" },
   [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "horn", params: (e) => ({ n: e.a, limit: e.b }) },
-  [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
+  // A plea for mercy has a card of its own.
+  [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify", skip: (e) => e.b === Diplomacy.begMercy },
+  [EventKind.betrayal]: { tone: "warning", title: "event.betrayal", icon: "warning", everyone: true, sound: "warning", params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }) },
+  // The ruler says it aloud. Only the end of a treaty also matters to somebody who was not listening.
+  [EventKind.saying]: { tone: "warning", title: "event.notice", icon: "hourglass", sound: "warning", params: (e, _, name) => ({ name: name(e.a) }), skip: (e) => e.b !== Saying.warn },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
   [EventKind.playerDefeated]: {
     tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "casualties", everyone: true, sound: "notify",

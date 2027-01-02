@@ -203,6 +203,9 @@ priv fn World.put_player(w: World, mut out: [i32], mut o: Out, p: i32, viewer: i
     for i in 0..13 { put(mut out, mut o, if open { more[i] } else if i == 7 { -1 } else { 0 }) }
     put(mut out, mut o, q.place)
     put(mut out, mut o, q.conquests)
+    let plea: (i32, i32) = if known && viewer != p { w.plea_of(p, viewer) } else { (0, 0) }
+    put(mut out, mut o, if known { w.memory_of(p, viewer) } else { 0 })
+    put(mut out, mut o, min(65535, plea.0) | (min(255, plea.1) << 16) | (if known && w.may_beg(viewer, p) { 1 << 24 } else { 0 }))
 }
 
 /// Details of an own building. Returns 0 for anybody else's.
@@ -254,6 +257,7 @@ priv fn World.sane(w: World) -> bool {
         && w.buildings.len() <= ix(MAX_BUILDINGS) && w.queues.len() == w.buildings.len() && w.remembered.len() == w.buildings.len() * p
         && w.players.len() == p && w.minds.len() == p && w.goods.len() == p * ix(GOODS) && w.income.len() == p * ix(GOODS) && w.flow.len() == p * ix(GOODS)
         && w.price.len() == ix(GOODS) && w.relation.len() == p * p && w.offer.len() == p * p && w.happy.len() == p * 10 && w.fields.len() <= 400 && w.goals.len() <= 16 && w.claims.len() == 2 && w.outposts.len() <= 64
+        && (w.grudges.feelings.len() == 0 || (w.grudges.feelings.len() == p * p && w.grudges.quiet.len() == p))
 }
 
 /// Hash of the state that decides the future.
@@ -277,7 +281,7 @@ pub fn World.checksum(w: World) -> u64 {
     for f in w.amount { h = mix(h, f.to_u64()) }
     for c in w.claims { if c.open { h = mix(h, (c.until.to_u64() << 32) | c.team.to_u64()) } }
     if w.plays(MODE_WEATHER) { h = mix(h, (w.weather_until.to_u64() << 32) | w.weather_next.to_u64()) }
-    h
+    w.mix_grudges(h)
 }
 
 pub fn World.prepare_save(mut w: World) -> u64 {

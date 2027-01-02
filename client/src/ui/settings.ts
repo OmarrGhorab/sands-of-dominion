@@ -3,6 +3,7 @@ import { TILT } from "../game/contract";
 import type { Quality } from "../game/quality";
 import { restoreBindings, type Bindings, type BindingPreset } from "../input/bindings";
 import type { Language } from "../localization";
+import type { Memories } from "../rivals/memory";
 
 export const VOLUMES = ["master", "music", "effects", "ambience", "voice", "interface"] as const;
 export type Volume = (typeof VOLUMES)[number];
@@ -34,10 +35,12 @@ export interface Settings {
   bindings: Bindings;
   autosave: boolean;
   hints: boolean;
+  /** What the rulers remember. Kept here because it belongs to the player, on every device. */
+  rivals: Memories;
 }
 
 /** What belongs to the player and not to the screen, the speakers or the graphics card in front of them. */
-export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "cameraAngle", "freeCamera", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
+export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "cameraAngle", "freeCamera", "preset", "bindings", "autosave", "hints", "rivals"] as const satisfies readonly (keyof Settings)[];
 export type PersonalSettings = Pick<Settings, (typeof PERSONAL)[number]>;
 
 const KEY = "sod.settings";
@@ -49,7 +52,7 @@ export function defaultSettings(): Settings {
   return {
     language: arabic ? "ar" : "en", palette: "amber", textScale: 1, colorblind: false, reducedMotion: still, subtitles: false, quality: "auto",
     volumes: { master: 0.8, music: 0.6, effects: 0.8, ambience: 0.7, voice: 0.8, interface: 0.7 }, muted: false,
-    edgeScroll: true, cameraSpeed: 1, cameraAngle: TILT.usual, freeCamera: false, preset: "explorer", bindings: restoreBindings({}, "explorer"), autosave: true, hints: true,
+    edgeScroll: true, cameraSpeed: 1, cameraAngle: TILT.usual, freeCamera: false, preset: "explorer", bindings: restoreBindings({}, "explorer"), autosave: true, hints: true, rivals: {},
   };
 }
 

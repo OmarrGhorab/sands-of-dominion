@@ -72,10 +72,10 @@ priv fn World.rule(mut w: World, p: i32) {
     if !w.develop(p, keep) { w.fortify(p, keep) }
     w.raise_army(p)
     w.command_army(p, keep)
-    w.talk(p)
+    if w.bears_grudges() { w.parley(p) } else { w.talk(p) }
 }
 
-priv fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+pub fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
     let words: [i32; 6] = [kind, a, b, c, d, 0]
     w.command(p, words)
 }
@@ -456,7 +456,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let attacking = w.minds[ix(p)].attacking
     // Raiders: a few riders against something far from its keep. Where there are nights everybody tries it, with men on foot too.
     let nights = w.plays(MODE_NIGHTS)
-    if !attacking && (me.raids || nights) && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at && (!nights || w.raid_hour()) {
+    if !attacking && (me.raids || nights || w.seeks_revenge(p)) && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at && (!nights || w.raid_hour()) {
         let riders: Vec<i32> = []
         let most = if nights { ix(min(if me.raids { 12 } else { 8 }, home.len().to_i32() / 2)) } else { 6 }
         for s in home { let def = UNIT[ix(w.units[ix(s)].kind)]; if riders.len() < most && (def.speed > 110 || (nights && def.class is .Infantry | .Ranged)) { riders.push(s) } }
@@ -482,7 +482,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     // When the treasury can't feed more soldiers, waiting for a larger army only helps the other side.
     if w.stock(p, GOLD) < q.upkeep + 80 { size = clamp(size * 3 / 5, 12, 24) }
     let chance = (urgent && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
-    let start = me.first_attack_day + (100 - skill) / 15
+    let start = me.first_attack_day + (100 - skill) / 15 - w.haste(p, enemy)
     let e = w.players[ix(enemy)]
     // Nobody on the walls sees an army that comes with a sandstorm. A clever lord marches with fewer men then, and a ready one waits for it.
     let march = length(e.start_x * TILE - kx, e.start_y * TILE - ky) / MARCH
@@ -495,6 +495,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     w.minds[ix(p)].attacking = true
     w.minds[ix(p)].wave += 1
     w.minds[ix(p)].attack_at = w.tick + 4 * DAY
+    w.announce_march(p, enemy)
     // The careful ones leave a garrison.
     let stay = home.len() * ix(caution) / 400
     let army: Vec<i32> = []
@@ -613,7 +614,7 @@ priv fn World.raid_target(w: World, p: i32) -> i32 {
         let b = w.buildings[ix(s)]
         if !b.live || b.owner >= MAX_PLAYERS || b.seen & w.allies(p) == 0 || !w.hostile(p, b.owner) || BUILDING[ix(b.kind)].workers == 0 { continue }
         let e = w.players[ix(b.owner)]
-        let score = length(b.x - e.start_x, b.y - e.start_y) + 1
+        let score = (length(b.x - e.start_x, b.y - e.start_y) + 1) * (if w.loathes(p, b.owner) { 3 } else { 1 })
         if score > best_score { best_score = score; best = s }
     }
     best
@@ -630,6 +631,7 @@ pub fn World.choose_enemy(w: World, p: i32) -> i32 {
         let known: i32 = 0
         for b in w.buildings { if b.live && b.owner == e && b.seen & bit(p) != 0 && b.role() is .Tower | .Gate { known += 1 } }
         let score = length(o.start_x - me.start_x, o.start_y - me.start_y) + known * 6
+        score -= w.spite(p, e)
         // Whoever is about to win comes first.
         if w.claims_victory(e) { score -= 4 * w.size }
         if score < best_score { best_score = score; best = e }

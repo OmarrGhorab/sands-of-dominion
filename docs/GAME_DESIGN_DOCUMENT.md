@@ -97,6 +97,24 @@ They play by the rules of people: the same commands, the same fog, the same pric
 they decide. The two gentlest levels get less income, 70 and 85 percent, and the top two more, 110 and 130 percent. The game says
 so here.
 
+### Grudges
+
+Rulers remember the player from match to match, unless the option is off. Each has a feeling between sworn enemy and friend, and one
+deed they will not forget. Both are shown next to their name before the match, in the diplomacy tab and in the results.
+
+| What you do | What it does |
+|---|---|
+| Break their keep | They come back hating you, the proud ones most |
+| Spare a ruler who begs | Half of their gold, peace, a tithe every day, and gratitude in the next match |
+| Refuse | They curse you and fight to the last man, without fleeing |
+| Break a treaty | They never forget it, and the others trust you less |
+| Send gold, keep peace | The feeling warms slowly |
+
+Who hates you marches sooner and passes nearer enemies to reach you. Who likes you takes peace and offers alliance. When you are weak or
+under attack, a partner may turn on you: the falcon, the architect and the regent warn you a day before, the others don't. Besieged
+yourself, you can beg as well. Every match lets a quarter of the anger cool, and "Forget the past" clears it all
+([0080](decisions/0080-rulers-remember.md)).
+
 ## Ways to play
 
 | Mode | Ends when |

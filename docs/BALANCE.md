@@ -12,6 +12,7 @@ tables on any machine.
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
 | Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | Does a rule that can be switched on favor somebody? | `balance.mjs duel 4 60 --with weather` | 12 minutes |
+| What does a grudge do to the one it is about? | `balance.mjs grudge 3 45` | 10 minutes |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 | Which lords' castles fall, to whom and when? | `siege.mjs` | 10 seconds, also in CI |
@@ -94,6 +95,22 @@ smallest: 2 won, 9 open, 1 lost. Skill decides how quickly and how carefully a l
 
 Two maps only. One match was decided, on day 45. Most lords wait for the others to move. The Reckoning exists for matches
 like these.
+
+### Grudges
+
+A steward (the regent's temper, hard) keeps the seat of a person for 45 days against three hard rulers, on three worlds with each
+half of the six. Nobody answers their pleas. In the last three rows the rulers bring the same feeling along, as strong as it can get.
+
+| What the rulers feel | won | open | lost |
+| --- | --- | --- | --- |
+| The option is off | 0 | 4 | 2 |
+| Strangers | 0 | 4 | 2 |
+| Hatred | 0 | 2 | 4 |
+| Trust | 1 | 5 | 0 |
+
+Hatred makes a match harder, and that is the point: whoever won without mercy meets somebody who wants it back. It must not decide
+the match. In the first version everybody who hated the player marched on them at once, and the steward fell in all six matches.
+Now only one at a time takes revenge.
 
 ### Soldiers for the same gold
 

@@ -25,7 +25,19 @@
     "greet": "confident, taunting a rival",
     "offer": "measured, making an offer",
     "fall": "defeated, bitter and exhausted",
-    "triumph": "victorious and contemptuous"
+    "triumph": "victorious and contemptuous",
+    "march": "cold and certain, announcing an attack",
+    "taunt": "mocking, amused by a rival's loss",
+    "gloat": "mocking, amused by a rival's loss",
+    "vow": "angry, swearing revenge",
+    "beg": "desperate and out of breath, pleading for mercy",
+    "thanks": "relieved, humbled and sincere",
+    "curse": "furious and desperate, a last defiance",
+    "warn": "grave and formal, giving notice",
+    "betray": "smooth and cold, without regret",
+    "wounded": "hurt and outraged",
+    "scorn": "contemptuous, refusing",
+    "mercy": "lofty, sparing a beaten rival"
   },
   "quiet": { "shadow.attack": "a tense whisper", "shadow.select": "whispering", "shadow.move": "whispering", "archer.attack": "a sharp, urgent command", "villager.select": "friendly", "villager.move": "friendly and willing" },
   "alarms": ["narrator.underAttack", "narrator.wallBreached", "narrator.fire", "narrator.raid", "narrator.claim"]

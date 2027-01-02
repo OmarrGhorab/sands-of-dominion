@@ -19,6 +19,7 @@ flowchart BT
 | Same results everywhere | `engine/tests/checksums.json` | `node tools/testing/checksums.mjs` | Any change of a rule, wanted or not. `--write` pins new results and belongs in the same commit as the rule |
 | Missions | `tools/testing/missions.mjs` | by itself, needs `build/sod.wasm` | A mission, the tutorial or survival that cannot be won any more. A computer steward plays them to the end |
 | Castles to break | `tools/testing/siege.mjs` | by itself, needs `build/sod.wasm` | A castle of a lord that breaks the rules for castles, the easiest not falling, the hardest always falling |
+| Grudges | `tools/testing/story.mjs` | by hand | Rulers who talk too much or too little, or whose memory makes no difference. Prints what they say and do over several matches |
 | Balance | `tools/testing/balance.mjs` | by hand | A lord, a seat or a soldier that wins too often. Results are in [BALANCE](BALANCE.md) |
 | Generated contract | `shared/schemas`, `data` | `node tools/code-generation/generate.mjs --check` | Blood, TypeScript and Rust reading different layouts |
 | Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |

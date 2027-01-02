@@ -3,7 +3,7 @@ import type { GameLink } from "../src/game/contract";
 import { View } from "../src/game/view";
 import { BUILDINGS, GOODS, TECHNOLOGIES, UNITS, type BuildingKey, type GoodKey, type UnitKey } from "../src/generated/data";
 import {
-  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  ABI_VERSION, Anim, BuildingFlag, BuildingRecord, Command, Controller, Deed, Diplomacy, EventKind, EventRecord, Feature, Fog, InspectRecord, MAX_PLAYERS, NEUTRAL, PlayerRecord, Reject, Relation, Season, Terrain, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../src/generated/interface";
 import { ALL_MECHANICS } from "../src/game/mechanics";
 import { FULL } from "../src/input/model";
@@ -28,16 +28,21 @@ interface Unit { id: number; kind: number; owner: number; x: number; y: number; 
 interface Building { id: number; kind: number; owner: number; x: number; y: number; rotation: number; hp: number; progress: number; workers: number; flags: number; fire: number; stock: number; good: number; work: number; queue: number[]; queueProgress: number; rally: [number, number] }
 interface Event { kind: number; player: number; a: number; b: number; x: number; y: number }
 
-function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number; place?: number; conquests?: number }): number[] {
+function playerWords(p: { id: number; team: number; controller: number; alive?: boolean; personality?: number; relation?: number; offer?: number; score: number; goods?: number[]; population?: number; army?: number; happiness?: number; kills?: number; losses?: number; place?: number; conquests?: number; memory?: number; ransom?: number; pleaSeconds?: number; mayBeg?: boolean }): number[] {
   return [
     p.id | (p.team << 8) | (p.controller << 16) | ((p.alive ?? true ? 1 : 0) << 24), (p.personality ?? 0) | ((p.relation ?? 0) << 8) | ((p.offer ?? 0) << 16) | (1 << 24), p.score,
     ...(p.goods ?? goods({})), ...goods({ gold: 12, wood: 6, stone: 9, iron: -1, water: 3, wheat: 8, flour: 2, bread: 6, meat: -2, fruit: 1, cheese: -1 }), ...GOODS.map(({ price }) => price),
-    1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0, p.place ?? 0, p.conquests ?? 0,
+    1600, 1000, 800, 400, p.population ?? 0, 160, 6, 74, p.army ?? 0, 62, p.happiness ?? 60, -4, 6, 9, 5, 4, 12, -3, 2, -6, 3, 2, 2, 9, 81, 64, 90, 0b101, -1, 0, p.kills ?? 0, p.losses ?? 0, 2, 0, p.place ?? 0, p.conquests ?? 0, p.memory ?? 0, (p.ransom ?? 0) | ((p.pleaSeconds ?? 0) << 16) | (p.mayBeg ? 1 << 24 : 0),
   ];
 }
 
+/** What a ruler remembers, as the engine packs it. */
+export const memoryWord = (regard: number, deed: Deed, falls = 0, triumphs = 0): number => (regard + 101) | (deed << 8) | (falls << 16) | (triumphs << 24);
+
+/** The place a realm finished in. From this word on everything is known to everybody. */
+const PLACE = PlayerRecord.words - 4;
 /** What the engine tells about a realm that is neither one's own nor an ally's: who it is, its score, and where it finished. */
-const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= words.length - 2 ? word : 0));
+const veiled = (words: readonly number[]): number[] => words.map((word, i) => (i === 1 ? word & 0xffffff : i < 3 || i >= PLACE ? word : 0));
 
 export class FixtureMatch implements GameLink, MatchClock {
   readonly speed = signal(1);
@@ -63,13 +68,13 @@ export class FixtureMatch implements GameLink, MatchClock {
   constructor(private readonly viewer: number = ME, private readonly reckoning = false) {
     this.#players = [
       playerWords({ id: 0, team: 0, controller: Controller.human, score: 4820, population: 148, army: 50, happiness: 72, kills: 64, losses: 21, goods: goods({ gold: 2450, wood: 820, stone: 1310, iron: 8, water: 410, wheat: 120, flour: 34, bread: 310, meat: 90, fruit: 140, fish: 0, cheese: 100, swords: 14, spears: 32, bows: 25, crossbows: 4, shields: 12, leather_armor: 6, metal_armor: 9, horses: 5 }) }),
-      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48 }),
-      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14 }),
-      playerWords({ id: 3, team: 3, controller: Controller.computer, personality: 5, relation: Relation.ceasefire, alive: false, score: 1220, kills: 12, losses: 33 }),
+      playerWords({ id: 1, team: 1, controller: Controller.computer, personality: 3, relation: Relation.war, score: 5140, population: 171, army: 72, kills: 31, losses: 48, memory: memoryWord(-70, Deed.refused, 2, 1) }),
+      playerWords({ id: 2, team: 2, controller: Controller.computer, personality: 2, relation: Relation.peace, offer: Diplomacy.offerAlliance, score: 3975, population: 126, army: 28, kills: 9, losses: 14, memory: memoryWord(35, Deed.helped) }),
+      playerWords({ id: 3, team: 3, controller: Controller.computer, personality: 5, relation: Relation.ceasefire, alive: false, score: 1220, kills: 12, losses: 33, memory: memoryWord(-45, Deed.crushed, 1) }),
     ];
     if (reckoning) {
       for (let id = 4; id < MAX_PLAYERS; id++) this.#players.push(playerWords({ id, team: id, controller: Controller.computer, personality: id % 7, relation: Relation.war, score: 6100 - id * 370, kills: id * 5, losses: id * 7, ...(id === 8 ? { alive: false, place: 9, conquests: 1 } : { conquests: id === 4 ? 2 : 0 }) }));
-      Object.assign(this.#players[3]!, { [PlayerRecord.words - 2]: 10 });
+      Object.assign(this.#players[3]!, { [PLACE]: 10 });
     }
     if (viewer === ME) this.#players = this.#players.map((words, id) => (id === ME ? words : veiled(words)));
     this.#layGround();
@@ -105,7 +110,7 @@ export class FixtureMatch implements GameLink, MatchClock {
   fall(place: number): void {
     const me = this.#players[ME]!;
     me[0]! &= 0xffffff;
-    me[PlayerRecord.words - 2] = place;
+    me[PLACE] = place;
     this.#publish();
   }
 
@@ -174,10 +179,17 @@ export class FixtureMatch implements GameLink, MatchClock {
     return Reject.ok;
   }
 
+  /** A ruler begs for mercy, as after a gate has fallen. */
+  plead(ruler: number, gold: number, seconds: number): void {
+    const player = this.#players[ruler]!;
+    player[1] = (player[1]! & 0xff00ffff) | (Diplomacy.begMercy << 16);
+    player[PlayerRecord.words - 1] = gold | (seconds << 16);
+    this.raise(EventKind.diplomacyOffer, 0, 0, ruler, Diplomacy.begMercy);
+  }
   #negotiate(other: number, action: number): void {
     const player = this.#players[other]!;
     const offered = (player[1]! >> 16) & 255;
-    const relation = action === Diplomacy.declareWar ? Relation.war : action === Diplomacy.accept ? offered : (player[1]! >> 8) & 255;
+    const relation = action === Diplomacy.declareWar ? Relation.war : action === Diplomacy.accept ? (offered === Diplomacy.begMercy ? Relation.peace : offered) : (player[1]! >> 8) & 255;
     if (action !== Diplomacy.sendTribute) player[1] = (player[1]! & 0xff0000ff) | (relation << 8);
     this.raise(EventKind.diplomacyChanged, 48, 48, other);
   }

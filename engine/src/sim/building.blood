@@ -238,7 +238,7 @@ pub fn World.hurt_building(mut w: World, slot: i32, damage: i32, by: i32) {
     if b.owner < MAX_PLAYERS && w.tick - b.hit_at > 12 * SECOND { w.alarm(b.owner, b.center_x(), b.center_y()) }
     w.buildings[s].hit_at = w.tick
     w.buildings[s].hp -= damage
-    if b.kind == B_KEEP && b.owner < MAX_PLAYERS && by < MAX_PLAYERS { w.players[ix(b.owner)].besieger = by; w.players[ix(b.owner)].besieged_at = w.tick }
+    if b.kind == B_KEEP && b.owner < MAX_PLAYERS && by < MAX_PLAYERS { w.players[ix(b.owner)].besieger = by; w.players[ix(b.owner)].besieged_at = w.tick; w.storm(b.owner, by) }
     if w.buildings[s].hp > 0 { return }
     let x = b.center_x()
     let y = b.center_y()
@@ -246,6 +246,7 @@ pub fn World.hurt_building(mut w: World, slot: i32, damage: i32, by: i32) {
     if b.role() is .Wall | .Gate | .Tower && b.done && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_WALL_BREACHED, b.owner, b.kind, x, y, 0) }
     if b.owner < MAX_PLAYERS { w.players[ix(b.owner)].buildings_lost += 1 }
     if by < MAX_PLAYERS { w.players[ix(by)].kills += 1 }
+    w.raze(b.owner, by, b)
     w.remove_building(slot)
     // Falling masonry.
     if b.done && BUILDING[ix(b.kind)].height >= 5 * TILE { w.splash_units(x, y, TILE * 2, 40, DamageKind.Blunt, NEUTRAL) }

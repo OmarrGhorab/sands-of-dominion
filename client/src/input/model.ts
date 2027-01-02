@@ -29,6 +29,12 @@ export interface PlayerInfo {
   place: number;
   /** Realms this player brought down. */
   conquests: number;
+  /** What this ruler feels about the viewer, see `rivals/memory`. 0 in a match without grudges. */
+  memory: number;
+  /** A plea for mercy to the viewer: the gold that goes with it, and how long it still stands. */
+  ransom: number; pleaSeconds: number;
+  /** Whether the viewer may beg this ruler for mercy. */
+  mayBeg: boolean;
 }
 export interface UnitInfo { id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number }
 export interface BuildingInfo {
@@ -49,6 +55,7 @@ function readPlayer(words: Int32Array, at: number): PlayerInfo {
     health: r.health(words, at), security: r.security(words, at), productivity: r.productivity(words, at), technologies: r.technologies(words, at),
     researching: r.researching(words, at), researchProgress: r.researchProgress(words, at), kills: r.kills(words, at), losses: r.losses(words, at), buildingsLost: r.buildingsLost(words, at),
     place: r.place(words, at), conquests: r.conquests(words, at),
+    memory: r.memory(words, at), ransom: r.ransom(words, at), pleaSeconds: r.pleaSeconds(words, at), mayBeg: r.mayBeg(words, at) !== 0,
   };
 }
 function readUnit(words: Int32Array, at: number): UnitInfo {

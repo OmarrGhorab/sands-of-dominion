@@ -34,11 +34,11 @@ const army = (page: Page) => page.evaluate(() => window.sod.hud.model.units((kin
 const buildings = (page: Page, kind: number, owner = 0) => page.evaluate(([kind, owner]) => window.sod.hud.model.buildings((k, o) => k === kind && o === owner).map(({ id, x, y, progress }) => ({ id, x, y, progress })), [kind, owner] as const);
 const kindOf = (key: string) => BUILDINGS.findIndex((def) => def.key === key);
 
-async function open(page: Page, url = "/?play&sharpness=0.25"): Promise<string[]> {
+async function open(page: Page, url = "/?play&sharpness=0.25", settings = {}): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-  await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
+  await page.addInitScript((more) => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en", ...more })); }, settings);
   await page.goto(url);
   return errors;
 }
@@ -291,5 +291,35 @@ test("survival sets raiders against the castle", async ({ page }) => {
   await page.evaluate(() => window.sod.match.setSpeed(4));
   await expect(page.locator(".sod-toasts")).toContainText("Raid 1 of 10", { timeout: 90_000 });
   await expect(page.locator(".sod-goal")).toContainText("1 of 10");
+  expect(errors).toEqual([]);
+});
+
+test("a rival remembers the last match, and takes a gift to heart", async ({ page }) => {
+  // He fell twice and hates it, as the engine writes it down: regard -80, deed 1.
+  const errors = await open(page, "/?sharpness=0.1", { rivals: { falcon: (-80 + 101) | (1 << 8) | (2 << 16) } });
+  const setup = async (): Promise<void> => {
+    await page.getByRole("button", { name: "New skirmish", exact: true }).click();
+    await expect(page.locator(".sod-opponent")).toHaveCount(1);
+  };
+  await setup();
+  await expect(page.locator(".sod-opponent")).toContainText("Hates you");
+  await expect(page.locator(".sod-opponent")).toContainText("Won 2, lost 0");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await ready(page);
+  await expect(page.locator(".sod-speaker")).toContainText("You plucked my feathers last time.");
+  await page.keyboard.press("F3");
+  await page.locator(".sod-neighbour").getByRole("button", { name: "Send 100 gold" }).click();
+  await expect(page.locator(".sod-neighbour")).toContainText("Bears you a grudge");
+  await expect(page.locator(".sod-neighbour")).toContainText("You sent gold.");
+  // Whoever leaves within a minute has done nothing worth remembering.
+  await page.evaluate(() => window.sod.match.setSpeed(40));
+  await page.waitForFunction(() => window.sod.match.tick > 1300, undefined, { timeout: 60_000 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Leave match", exact: true }).click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Leave match", exact: true }).click();
+  await setup();
+  await expect(page.locator(".sod-opponent")).toContainText("You sent gold.");
+  await expect(page.locator(".sod-opponent")).toContainText("Won 2, lost 0");
   expect(errors).toEqual([]);
 });

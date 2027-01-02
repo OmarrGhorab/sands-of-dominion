@@ -418,6 +418,7 @@ pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold:
         DIPLOMACY_DECLARE_WAR => {
             if sworn { return REJECT_NOT_AVAILABLE }
             if now == RELATION_WAR { return REJECT_ALREADY_DONE }
+            w.break_faith(player, other, now)
             w.set_relation(player, other, RELATION_WAR)
             REJECT_OK
         }
@@ -426,7 +427,7 @@ pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold:
             if action == DIPLOMACY_OFFER_ALLIANCE && w.count(player, B_EMBASSY) == 0 { return REJECT_NEEDS_BUILDING }
             if w.offer[theirs] == action { return REJECT_ALREADY_DONE }
             // Two offers that meet are an agreement.
-            if w.offer[mine] == action { w.set_relation(player, other, action); return REJECT_OK }
+            if w.offer[mine] == action { w.keep_company(player, other); w.set_relation(player, other, action); return REJECT_OK }
             w.offer[theirs] = action
             w.tell(bit(other), EVENTKIND_DIPLOMACY_OFFER, other, player, 0, 0, action)
             REJECT_OK
@@ -434,14 +435,23 @@ pub fn World.diplomacy(mut w: World, player: i32, other: i32, action: i32, gold:
         DIPLOMACY_ACCEPT => {
             let offer = w.offer[mine]
             if offer == 0 { return REJECT_NO_SUCH_TARGET }
+            if offer == DIPLOMACY_BEG_MERCY { return w.spare(other, player) }
+            w.keep_company(player, other)
             w.set_relation(player, other, offer)
             REJECT_OK
         }
-        DIPLOMACY_REJECT => { if w.offer[mine] == 0 { return REJECT_NO_SUCH_TARGET }; w.offer[mine] = 0; REJECT_OK }
+        DIPLOMACY_REJECT => {
+            if w.offer[mine] == 0 { return REJECT_NO_SUCH_TARGET }
+            if w.offer[mine] == DIPLOMACY_BEG_MERCY { w.refuse(other, player) } else { w.rebuff(other, player) }
+            w.offer[mine] = 0
+            REJECT_OK
+        }
+        DIPLOMACY_BEG_MERCY => w.beg(player, other)
         DIPLOMACY_SEND_TRIBUTE => {
             if gold <= 0 || w.stock(player, GOLD) < gold { return REJECT_TOO_EXPENSIVE }
             w.add_stock(player, GOLD, -gold)
             w.add_stock(other, GOLD, gold)
+            w.be_grateful(other, player, gold)
             w.tell(bit(other) | bit(player), EVENTKIND_TRADE_DONE, other, GOLD, 0, 0, gold)
             REJECT_OK
         }
@@ -471,6 +481,7 @@ pub const EDIT_ERASE: i32 = 6
 pub const EDIT_RELATION: i32 = 7
 /// Only in a challenge: soldiers for the army, see `muster_army`.
 pub const EDIT_ARMY: i32 = 8
+pub const EDIT_MEMORY: i32 = 9
 
 /// Changes a world that was created for editing and has not started yet.
 priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
@@ -515,6 +526,7 @@ priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
             w.set_relation(a, b, c)
             REJECT_OK
         }
+        EDIT_MEMORY => w.put_memory(a, b)
         EDIT_PLAY => {
             let reason = if w.challenge { w.man_castle() } else { REJECT_OK }
             if reason != REJECT_OK { return reason }

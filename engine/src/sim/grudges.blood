@@ -1,0 +1,372 @@
+/// What the rulers feel about those they meet: grudges, treaties kept and broken, pleas for mercy, and the words for it.
+/// None of this happens in a match without MODE_GRUDGES. The numbers are in data/grudges.json.
+namespace sod.sim
+
+/// What one ruler feels about one other realm.
+@derive(Copy, std.Json)
+pub struct Feeling {
+    /// From -100, a sworn enemy, to 100, a friend.
+    pub regard: i32
+    /// The Deed remembered best, and whether it was done in this match.
+    pub deed: i32, pub fresh: bool
+    /// How often the other brought this ruler down and was brought down, over all matches.
+    pub falls: i32, pub triumphs: i32
+    /// When the other last broke through the walls or struck the keep.
+    pub stormed_at: i32
+    /// A plea for mercy: how long it stands and the gold that goes with it. Nothing else is asked for before `plea_after`.
+    pub plea_until: i32, pub plea_after: i32, pub ransom: i32
+    /// Spared once, and paying for it every day of peace.
+    pub owes: bool
+    /// The tick at which a treaty ends that this ruler has given notice of, or 0.
+    pub notice: i32
+    /// One bit for each Saying used lately.
+    pub said: i32
+}
+
+@derive(std.Json)
+pub struct Grudges {
+    /// MAX_PLAYERS squared, whose feeling first. Empty in a match without grudges.
+    pub feelings: Vec<Feeling>
+    /// Until when nobody taunts a player again.
+    pub quiet: Vec<i32>
+}
+
+/// In a remembered regard this is indifference, so that a whole word of 0 can mean "never met".
+priv const INDIFFERENT: i32 = 101
+priv const STRANGER: Feeling = Feeling { regard: 0, deed: DEED_NONE, fresh: false, falls: 0, triumphs: 0, stormed_at: -10 * DAY, plea_until: 0, plea_after: 0, ransom: 0, owes: false, notice: 0, said: 0 }
+/// A taunt now and then is fun, and one a minute is noise.
+priv const QUIET: i32 = 25 * SECOND
+
+@inline
+pub fn World.bears_grudges(w: World) -> bool { w.grudges.feelings.len() > 0 }
+@inline
+priv fn pair(who: i32, about: i32) -> u64 { ix(who * MAX_PLAYERS + about) }
+
+/// Whether somebody feels anything at all. People do that for themselves, and nomads only count what they carry away.
+priv fn World.has_heart(w: World, p: i32) -> bool { w.bears_grudges() && p < MAX_PLAYERS && w.players[ix(p)].controller == CONTROLLER_COMPUTER && !w.nomad(p) }
+
+pub fn World.regard(w: World, who: i32, about: i32) -> i32 { if w.has_heart(who) && about < MAX_PLAYERS { w.grudges.feelings[pair(who, about)].regard } else { 0 } }
+
+// ── From match to match ────────────────────────────────────────────────────────────────────────
+/// Takes up what the rulers remember of the first person in the match: one word for each player, as `memory_of` wrote it.
+pub fn World.recall_grudges(mut w: World, words: [i32]) {
+    w.grudges.quiet = Vec.filled<i32>(ix(MAX_PLAYERS), 0)
+    w.grudges.feelings = Vec.filled<Feeling>(ix(MAX_PLAYERS * MAX_PLAYERS), STRANGER)
+    for p in 0..words.len().to_i32() { w.remind(p, words[ix(p)]) }
+}
+
+priv fn World.remind(mut w: World, p: i32, word: i32) {
+    let person: i32 = 0
+    while person < MAX_PLAYERS && w.players[ix(person)].controller != CONTROLLER_HUMAN { person += 1 }
+    if word == 0 || person >= MAX_PLAYERS || !w.has_heart(p) { return }
+    // Time heals a part of everything.
+    let regard = ((word & 255) - INDIFFERENT) * GRUDGE_FADE_PERCENT / 100
+    w.grudges.feelings[pair(p, person)] = Feeling { regard, deed: (word >> 8) & 255, falls: (word >> 16) & 255, triumphs: (word >> 24) & 255, ..STRANGER }
+}
+
+/// `EDIT_MEMORY`: what every ruler of this name remembers. For a map that was made before anybody knew who would play it.
+pub fn World.put_memory(mut w: World, personality: i32, word: i32) -> i32 {
+    if !is_memory(word) { return REJECT_NOT_AVAILABLE }
+    for p in 0..MAX_PLAYERS { if w.players[ix(p)].personality == personality { w.remind(p, word) } }
+    REJECT_OK
+}
+
+pub fn is_memory(word: i32) -> bool { word == 0 || (word > 0 && word & 255 > 0 && word & 255 <= INDIFFERENT + 100 && (word >> 8) & 255 <= DEED_HELPED) }
+
+/// What a ruler will remember of somebody after this match.
+pub fn World.memory_of(w: World, who: i32, about: i32) -> i32 {
+    if !w.has_heart(who) || about >= MAX_PLAYERS || who == about { return 0 }
+    let f = w.grudges.feelings[pair(who, about)]
+    (f.regard + INDIFFERENT) | (f.deed << 8) | (min(99, f.falls) << 16) | (min(99, f.triumphs) << 24)
+}
+
+// ── Feelings ───────────────────────────────────────────────────────────────────────────────────
+/// What is remembered best. A broken word outlives a lost war, and a gift is forgotten first.
+priv fn weight_of(deed: i32) -> i32 { match deed { DEED_NONE => 0, DEED_HELPED => 1, DEED_CRUSHED | DEED_TRIUMPHED => 2, _ => 3 } }
+
+/// Something great happened between two realms. The proud take a wrong harder.
+priv fn World.feel(mut w: World, who: i32, about: i32, change: i32, deed: i32) {
+    if !w.has_heart(who) || about >= MAX_PLAYERS || w.players[ix(who)].team == w.players[ix(about)].team { return }
+    let f = w.grudges.feelings[pair(who, about)]
+    let felt = if change < 0 { change * TEMPER[ix(w.players[ix(who)].personality)].pride / 100 } else { change }
+    f.regard = clamp(f.regard + felt, -100, 100)
+    if deed != DEED_NONE && (!f.fresh || weight_of(deed) >= weight_of(f.deed)) { f.deed = deed; f.fresh = true }
+    w.grudges.feelings[pair(who, about)] = f
+}
+
+/// The small wounds of a war. They add up, but war alone makes no sworn enemies.
+priv fn World.chafe(mut w: World, who: i32, about: i32, by: i32) {
+    if !w.has_heart(who) || about >= MAX_PLAYERS || who == about { return }
+    let f = pair(who, about)
+    if w.grudges.feelings[f].regard > GRUDGE_WAR_FLOOR { w.grudges.feelings[f].regard = max(GRUDGE_WAR_FLOOR, w.grudges.feelings[f].regard - by) }
+}
+
+pub fn World.mourn(mut w: World, who: i32, killer: i32) { if w.bears_grudges() { w.chafe(who, killer, 1) } }
+
+/// `by` has struck `owner`'s keep, or broken a gate, a tower or a wall.
+pub fn World.storm(mut w: World, owner: i32, by: i32) { if w.bears_grudges() && owner < MAX_PLAYERS && by < MAX_PLAYERS && owner != by { w.grudges.feelings[pair(owner, by)].stormed_at = w.tick } }
+
+/// `by` has destroyed a building of `owner`.
+pub fn World.raze(mut w: World, owner: i32, by: i32, b: Building) {
+    if !w.bears_grudges() || owner >= MAX_PLAYERS || by >= MAX_PLAYERS || owner == by || !b.done { return }
+    if b.role() is .Wall | .Gate | .Tower {
+        w.storm(owner, by)
+        w.utter(by, owner, SAYING_GLOAT)
+        return
+    }
+    w.chafe(owner, by, 2)
+    w.utter(by, owner, SAYING_TAUNT)
+    w.utter(owner, by, SAYING_VOW)
+}
+
+/// The fall of a realm, before it is counted anywhere. Whoever was spared yields without bitterness.
+pub fn World.lay_low(mut w: World, fallen: i32, victor: i32) {
+    if !w.bears_grudges() || victor >= MAX_PLAYERS { return }
+    let f = pair(fallen, victor)
+    let yielded = w.grudges.feelings[f].fresh && w.grudges.feelings[f].deed == DEED_SPARED
+    if !yielded { w.feel(fallen, victor, GRUDGE_CRUSHED, DEED_CRUSHED) }
+    w.feel(victor, fallen, GRUDGE_TRIUMPHED, DEED_TRIUMPHED)
+    w.grudges.feelings[f].falls += 1
+    w.grudges.feelings[pair(victor, fallen)].triumphs += 1
+}
+
+/// How much nearer an enemy seems for being hated, in tiles, or farther for being liked. Only one at a time takes revenge:
+/// three who march together leave nobody a chance.
+pub fn World.spite(w: World, p: i32, enemy: i32) -> i32 {
+    let regard = w.regard(p, enemy)
+    if regard == 0 { return 0 }
+    for o in 0..MAX_PLAYERS { if regard < 0 && o != p && w.players[ix(o)].alive && w.minds[ix(o)].attacking && w.minds[ix(o)].enemy == enemy { return 0 } }
+    -regard * w.size / 200
+}
+
+/// How many days sooner hatred rides out. Only a skilled ruler can turn anger into speed.
+pub fn World.haste(w: World, p: i32, enemy: i32) -> i32 { max(0, -w.regard(p, enemy)) * DIFFICULTY[ix(w.players[ix(p)].difficulty)].skill / 3000 }
+
+/// Whether somebody has it coming: from this much hatred on even the patient send raiders.
+pub fn World.loathes(w: World, p: i32, enemy: i32) -> bool { w.regard(p, enemy) <= -40 }
+pub fn World.seeks_revenge(w: World, p: i32) -> bool {
+    if !w.bears_grudges() { return false }
+    for o in 0..MAX_PLAYERS { if w.players[ix(o)].alive && w.hostile(p, o) && w.loathes(p, o) { return true } }
+    false
+}
+
+/// An army sets out. The honorable say so.
+pub fn World.announce_march(mut w: World, p: i32, enemy: i32) { if w.has_heart(p) && w.rng.below(100) < TEMPER[ix(w.players[ix(p)].personality)].honor { w.utter(p, enemy, SAYING_MARCH) } }
+
+// ── Words ──────────────────────────────────────────────────────────────────────────────────────
+/// Lets a ruler say something to a person. Idle taunts wait for a quiet moment, and nobody repeats himself all day.
+priv fn World.utter(mut w: World, p: i32, to: i32, saying: i32) {
+    if !w.has_heart(p) || to >= MAX_PLAYERS || !w.players[ix(to)].alive || w.players[ix(to)].controller != CONTROLLER_HUMAN { return }
+    let f = pair(p, to)
+    if saying == SAYING_MARCH || saying == SAYING_TAUNT || saying == SAYING_GLOAT || saying == SAYING_VOW {
+        let mark: i32 = 1 << saying
+        if w.tick < w.grudges.quiet[ix(to)] || w.grudges.feelings[f].said & mark != 0 { return }
+        w.grudges.feelings[f].said |= mark
+    }
+    w.grudges.quiet[ix(to)] = w.tick + QUIET
+    w.tell(bit(to), EVENTKIND_SAYING, to, p, 0, 0, saying)
+}
+
+/// The ruler with the strongest memory of a person opens the match, or else the first enemy.
+priv fn World.greet(mut w: World, to: i32) {
+    let best: i32 = -1
+    let strongest: i32 = -1
+    for p in 0..MAX_PLAYERS {
+        if !w.players[ix(p)].alive || !w.has_heart(p) || !w.hostile(p, to) { continue }
+        let f = w.grudges.feelings[pair(p, to)]
+        let strength = if f.deed == DEED_NONE { 0 } else { 1 + f.regard.abs() + 5 * (f.falls + f.triumphs) }
+        if strength > strongest { strongest = strength; best = p }
+    }
+    if best >= 0 { w.utter(best, to, SAYING_GREET + w.grudges.feelings[pair(best, to)].deed) }
+}
+
+// ── Treaties ───────────────────────────────────────────────────────────────────────────────────
+/// `p` ends a treaty with `o`. Who was given notice has nothing to complain about.
+pub fn World.break_faith(mut w: World, p: i32, o: i32, was: i32) {
+    if !w.bears_grudges() { return }
+    let noticed = w.grudges.feelings[pair(p, o)].notice > 0 || w.grudges.feelings[pair(o, p)].notice > 0
+    w.grudges.feelings[pair(p, o)].notice = 0
+    w.grudges.feelings[pair(o, p)].notice = 0
+    w.grudges.feelings[pair(p, o)].owes = false
+    w.grudges.feelings[pair(o, p)].owes = false
+    if noticed { return }
+    w.feel(o, p, GRUDGE_BROKEN_WORD * was, DEED_BETRAYED)
+    w.feel(p, o, min(0, -30 - w.regard(p, o)), DEED_DECEIVED)
+    w.utter(p, o, SAYING_BETRAY)
+    w.utter(o, p, SAYING_WOUNDED)
+    w.tell(EVERYONE, EVENTKIND_BETRAYAL, p, o, 0, 0, was)
+    // Word gets around.
+    for other in 0..MAX_PLAYERS { if other != o && other != p { w.feel(other, p, GRUDGE_HEARSAY, DEED_NONE) } }
+}
+
+pub fn World.keep_company(mut w: World, a: i32, b: i32) {
+    if !w.bears_grudges() { return }
+    w.feel(a, b, GRUDGE_TREATY, DEED_NONE)
+    w.feel(b, a, GRUDGE_TREATY, DEED_NONE)
+}
+
+/// A gift of gold. The better the friendship, the less it can be bought.
+pub fn World.be_grateful(mut w: World, who: i32, giver: i32, gold: i32) {
+    if w.bears_grudges() { w.feel(who, giver, min(GRUDGE_GIFT_MOST, gold / (GRUDGE_GIFT_GOLD + max(0, w.regard(who, giver)) / 5)), if gold >= 100 { DEED_HELPED } else { DEED_NONE }) }
+}
+
+/// Whether only one side can still win and these two are the last.
+priv fn World.last_two(w: World) -> bool { w.goals.len() == 0 && w.sides_left() <= 2 }
+
+/// Whether somebody may ask a besieger for mercy. Where only one can win, a person who wants to end it can leave.
+pub fn World.may_beg(w: World, p: i32, o: i32) -> bool {
+    if !w.bears_grudges() || w.reckoning > 0 || w.siege || o >= MAX_PLAYERS || p == o || !w.players[ix(p)].alive || !w.players[ix(o)].alive || w.nomad(o) || !w.hostile(p, o) { return false }
+    let f = w.grudges.feelings[pair(p, o)]
+    w.tick >= f.plea_after && w.tick - f.stormed_at < GRUDGE_SIEGE_SECONDS * SECOND && (w.players[ix(p)].controller == CONTROLLER_COMPUTER || !w.last_two())
+}
+
+/// What `p` offers `o` for mercy and for how many more seconds, 0 and 0 if it asks for none.
+pub fn World.plea_of(w: World, p: i32, o: i32) -> (i32, i32) {
+    if !w.bears_grudges() || w.offer[pair(p, o)] != DIPLOMACY_BEG_MERCY { return (0, 0) }
+    let f = w.grudges.feelings[pair(p, o)]
+    (min(f.ransom, w.stock(p, GOLD)), max(1, (f.plea_until - w.tick + SECOND - 1) / SECOND))
+}
+
+pub fn World.beg(mut w: World, p: i32, o: i32) -> i32 {
+    if !w.may_beg(p, o) { return REJECT_NOT_AVAILABLE }
+    let f = pair(p, o)
+    w.offer[f] = DIPLOMACY_BEG_MERCY
+    w.grudges.feelings[f].ransom = w.stock(p, GOLD) * GRUDGE_RANSOM_PERCENT / 100
+    w.grudges.feelings[f].plea_until = w.tick + GRUDGE_PLEA_SECONDS * SECOND
+    w.grudges.feelings[f].plea_after = w.tick + 3 * DAY
+    w.tell(bit(o), EVENTKIND_DIPLOMACY_OFFER, o, p, 0, 0, DIPLOMACY_BEG_MERCY)
+    w.utter(p, o, SAYING_BEG)
+    REJECT_OK
+}
+
+/// `victor` lets `p` live: for gold and peace, or for the match if only one can win it.
+pub fn World.spare(mut w: World, p: i32, victor: i32) -> i32 {
+    let f = pair(p, victor)
+    let gold = w.plea_of(p, victor).0
+    w.grudges.feelings[f].plea_until = 0
+    w.add_stock(p, GOLD, -gold)
+    w.earn(victor, GOLD, gold)
+    w.feel(p, victor, GRUDGE_SPARED, DEED_SPARED)
+    w.utter(p, victor, SAYING_THANKS)
+    w.utter(victor, p, SAYING_MERCY)
+    w.offer[f] = 0
+    if w.last_two() {
+        w.players[ix(p)].besieger = victor
+        w.players[ix(p)].besieged_at = w.tick
+        w.defeat(p, false)
+        return REJECT_OK
+    }
+    w.set_relation(p, victor, RELATION_PEACE)
+    w.grudges.feelings[f].owes = true
+    REJECT_OK
+}
+
+/// A ruler who was turned down waits a day before he asks for anything again.
+pub fn World.rebuff(mut w: World, p: i32, o: i32) { if w.bears_grudges() { w.grudges.feelings[pair(p, o)].plea_after = w.tick + DAY } }
+
+/// No mercy, or no answer, which is the same. Men without hope fight to the last.
+pub fn World.refuse(mut w: World, p: i32, victor: i32) {
+    let f = pair(p, victor)
+    w.offer[f] = 0
+    w.grudges.feelings[f].plea_until = 0
+    w.grudges.feelings[f].plea_after = std.i32.MAX
+    w.feel(p, victor, GRUDGE_REFUSED, DEED_REFUSED)
+    w.utter(p, victor, SAYING_CURSE)
+    w.utter(victor, p, SAYING_SCORN)
+    for s in 0..w.units.len() { if w.units[s].live && w.units[s].owner == p { w.vigor[s].morale = 100; w.vigor[s].broken = false } }
+}
+
+/// Once a second.
+pub fn World.nurse_grudges(mut w: World) {
+    if !w.bears_grudges() || w.winner != 255 { return }
+    if w.tick / SECOND == 4 { for o in 0..MAX_PLAYERS { if w.players[ix(o)].controller == CONTROLLER_HUMAN { w.greet(o) } } }
+    let morning = w.tick % DAY < SECOND
+    for p in 0..MAX_PLAYERS { for o in 0..MAX_PLAYERS {
+        if p == o || !w.players[ix(p)].alive || !w.players[ix(o)].alive { continue }
+        let i = pair(p, o)
+        let f = w.grudges.feelings[i]
+        if f.plea_until > 0 && w.tick >= f.plea_until { if w.offer[i] == DIPLOMACY_BEG_MERCY { w.refuse(p, o) } else { w.grudges.feelings[i].plea_until = 0 } }
+        if !morning { continue }
+        if w.day() % 6 == 0 { w.grudges.feelings[i].said = 0 }
+        let relation = w.relation_of(p, o)
+        if relation < RELATION_PEACE || w.players[ix(p)].team == w.players[ix(o)].team { continue }
+        // Trust grows slowly, and only so far by itself.
+        if w.has_heart(p) && f.regard < GRUDGE_PEACE_CEILING { w.grudges.feelings[i].regard = min(GRUDGE_PEACE_CEILING, f.regard + relation - RELATION_CEASEFIRE) }
+        let tithe = w.stock(p, GOLD) * GRUDGE_TITHE_PERCENT / 100
+        if f.owes && tithe > 0 {
+            w.add_stock(p, GOLD, -tithe)
+            w.earn(o, GOLD, tithe)
+            w.tell(bit(o), EVENTKIND_TRADE_DONE, o, GOLD, 0, 0, tithe)
+        }
+    } }
+}
+
+/// How a ruler deals with the others when he remembers what they did. Takes the place of `talk`.
+pub fn World.parley(mut w: World, p: i32) {
+    if w.reckoning > 0 || w.siege { return }
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    let foes: i32 = 0
+    for o in 0..MAX_PLAYERS { if w.players[ix(o)].alive && w.hostile(p, o) { foes += 1 } }
+    // Unless a mission says otherwise only one side can win, so the last two don't make peace.
+    let to_the_end = w.goals.len() == 0
+    for o in 0..MAX_PLAYERS {
+        let other = w.players[ix(o)]
+        if o == p || !other.alive || w.nomad(o) || other.team == q.team { continue }
+        let offer = w.offer[pair(o, p)]
+        if w.claims_victory(o) {
+            if offer != 0 { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_REJECT, 0, 0) } else if !w.hostile(p, o) && w.rng.below(10) == 0 { w.part(p, o) }
+            continue
+        }
+        let regard = w.regard(p, o)
+        let weaker = other.army > q.army * 3 / 2 + 3
+        // Traders and the weaker side like peace; the aggressive only when they are losing. And nobody forgets.
+        let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) - me.aggression / 2 + regard / 2
+        let last = to_the_end && foes == 1 && w.hostile(p, o)
+        if offer == DIPLOMACY_BEG_MERCY {
+            let pity = 50 - me.aggression / 2 + me.trade / 4 + regard / 2 + w.plea_of(o, p).0 / 15
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, if pity >= 30 { DIPLOMACY_ACCEPT } else { DIPLOMACY_REJECT }, 0, 0)
+        } else if offer != 0 {
+            let needs = match offer { DIPLOMACY_OFFER_CEASEFIRE => 25, DIPLOMACY_OFFER_PEACE => 45, _ => 75 }
+            let yes = like >= needs && !last
+            if !yes && regard <= -25 { w.utter(p, o, SAYING_SCORN) }
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, if yes { DIPLOMACY_ACCEPT } else { DIPLOMACY_REJECT }, 0, 0)
+        } else if w.hostile(p, o) {
+            if w.may_beg(p, o) && q.army * 100 < other.army * TEMPER[ix(q.personality)].plead { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_BEG_MERCY, 0, 0) }
+            else if w.offer[pair(p, o)] == 0 && like >= 60 && !last && w.tick >= w.grudges.feelings[pair(p, o)].plea_after && w.rng.below(40) == 0 { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_OFFER_PEACE, 0, 0) }
+        } else if w.grudges.feelings[pair(p, o)].notice > 0 {
+            if w.tick >= w.grudges.feelings[pair(p, o)].notice { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_DECLARE_WAR, 0, 0) }
+        } else if (to_the_end && foes == 0 && w.rng.below(60) == 0) || (w.tempted(p, o) && w.rng.below(20) == 0) {
+            w.part(p, o)
+        } else if regard >= 50 && w.relation_of(p, o) < RELATION_ALLIED && w.count(p, B_EMBASSY) > 0 && w.rng.below(40) == 0 {
+            let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_OFFER_ALLIANCE, 0, 0)
+        }
+    }
+}
+
+/// Whether breaking a treaty looks worth it: the partner is weak or under attack, and the army is ready. Affection holds
+/// back only those who have some honor.
+priv fn World.tempted(w: World, p: i32, o: i32) -> bool {
+    let q = w.players[ix(p)]
+    let other = w.players[ix(o)]
+    if q.army < max(12, PERSONALITY[ix(q.personality)].attack_size * 2 / 3) { return false }
+    let honor = TEMPER[ix(q.personality)].honor
+    let regard = w.regard(p, o)
+    let pull = 100 - honor - (if regard > 0 { regard * honor / 100 } else { regard }) / 2
+    pull + (if other.army * 2 < q.army { 30 } else { 0 }) + (if other.warned_at > 0 && w.tick - other.warned_at < 30 * SECOND { 20 } else { 0 }) >= 110
+}
+
+/// Ends a treaty: with a day's notice, or with a knife.
+priv fn World.part(mut w: World, p: i32, o: i32) {
+    if TEMPER[ix(w.players[ix(p)].personality)].honor < GRUDGE_NOTICE_HONOR { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_DECLARE_WAR, 0, 0); return }
+    if w.grudges.feelings[pair(p, o)].notice > 0 { return }
+    w.grudges.feelings[pair(p, o)].notice = w.tick + DAY
+    w.utter(p, o, SAYING_WARN)
+}
+
+/// Mixes the feelings into the checksum.
+pub fn World.mix_grudges(w: World, h: u64) -> u64 {
+    let sum = h
+    for f in w.grudges.feelings { sum = mix(mix(sum, f.regard.to_u64()), (f.plea_until.to_u64() << 32) ^ f.notice.to_u64()) }
+    sum
+}

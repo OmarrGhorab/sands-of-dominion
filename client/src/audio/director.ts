@@ -31,7 +31,7 @@ export function moodFor(sinceFight: number, enemiesNear: number): Mood {
 }
 
 /** Listens to the match and decides what the camera would hear. Returns the function that stops it. */
-export function directAudio(audio: AudioEngine, model: MatchModel, world: Pick<WorldRenderer, "camera" | "bystanders">): () => void {
+export function directAudio(audio: AudioEngine, model: MatchModel, world: Pick<WorldRenderer, "camera" | "bystanders" | "loading">): () => void {
   const { camera } = world;
   /** Whether each gate stood open when last looked at. */
   const gates = new Map<number, boolean>();
@@ -132,7 +132,7 @@ export function directAudio(audio: AudioEngine, model: MatchModel, world: Pick<W
   };
 
   const stopEvents = model.onEvents(onEvents);
-  const stopSpeech = directSpeech(audio.speaker, model);
+  const stopSpeech = directSpeech(audio.speaker, model, () => world.loading);
   const timer = window.setInterval(listen, LISTEN_MS);
   return () => {
     over = true;
