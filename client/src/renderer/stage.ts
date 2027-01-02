@@ -2,6 +2,7 @@ import type { MeshStandardNodeMaterial, Scene } from "three/webgpu";
 import type { Detail } from "../game/quality";
 import type { Atmosphere } from "./atmosphere";
 import { Batch } from "./batch";
+import type { Firelight } from "./firelight";
 import type { Flames } from "./flames";
 import type { Ground } from "./ground";
 import type { ModelLibrary } from "./library";
@@ -17,6 +18,7 @@ export interface Stage {
   readonly rig: Rig;
   readonly library: ModelLibrary;
   readonly flames: Flames;
+  readonly firelight: Firelight;
   readonly unitSurface: MeshStandardNodeMaterial;
   readonly stillSurface: MeshStandardNodeMaterial;
   readonly ghostSurface: MeshStandardNodeMaterial;

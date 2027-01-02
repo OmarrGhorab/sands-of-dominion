@@ -1,6 +1,6 @@
 import { BUILDINGS, DIFFICULTIES, GOODS, PERSONALITIES, type BuildingKey, type GoodKey, type PersonalityKey } from "../generated/data.ts";
 import { begin } from "../game/edit.ts";
-import { Controller, MapKind } from "../generated/interface.ts";
+import { Controller, MapKind, Mode } from "../generated/interface.ts";
 import type { Start } from "../simulation/protocol.ts";
 
 type Text = Record<"en" | "ar", string>;
@@ -35,7 +35,6 @@ interface Plan {
   goals: readonly Goal[];
 }
 
-const MODE_EDIT = 1;
 const HUMAN_TEAM = 0;
 const RIVAL_TEAM = 1;
 
@@ -47,7 +46,7 @@ function mission(plan: Plan, before: string | undefined): Mission {
     ...(plan.speaker ? { speaker: plan.speaker } : {}), ...(before ? { requires: [before] } : {}),
     start: {
       config: [
-        plan.size, plan.seed, 0, plan.map, rivals.length + 1, plan.goods ?? 100, 0, MODE_EDIT,
+        plan.size, plan.seed, 0, plan.map, rivals.length + 1, plan.goods ?? 100, 0, Mode.edit,
         Controller.human, HUMAN_TEAM, 0, DIFFICULTIES.indexOf("normal"),
         ...rivals.flatMap((rival, i) => [Controller.computer, plan.feud ? RIVAL_TEAM + i : RIVAL_TEAM, PERSONALITIES.indexOf(rival.lord), DIFFICULTIES.indexOf(rival.difficulty)]),
       ],

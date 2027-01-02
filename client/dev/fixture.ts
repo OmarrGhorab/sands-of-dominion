@@ -38,6 +38,10 @@ export class Fixture {
   readonly units: Soul[] = [];
   readonly buildings: House[] = [];
   weather = 0;
+  /** From 0 to 255. Every soldier has a torch. */
+  night = 0;
+  /** The mode word, the weather to come and the tick it comes at. */
+  sky: [options: number, next: number, at: number] = [0, 0, 0];
   season = 0;
   shots: Shot[] = [];
   private events: number[][] = [];
@@ -73,12 +77,12 @@ export class Fixture {
       ViewHeaderRecord.words + this.units.length * UnitRecord.words + this.buildings.length * BuildingRecord.words + shots.length * ProjectileRecord.words
       + this.events.length * EventRecord.words + tiles.length * TileRecord.words + fog + 2 * PlayerRecord.words,
     );
-    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0]);
+    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, this.sky[0], this.night, this.night ? 1 : 0, this.sky[1], this.sky[2]]);
     let at: number = ViewHeaderRecord.words;
     const put = (...record: number[]) => { words.set(record, at); at += record.length; };
     for (const u of this.units) {
       const ground = this.height[Math.floor(u.y / U) * this.size + Math.floor(u.x / U)]! * 256;
-      put(u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, (ground + u.lift) | (u.facing << 16) | (u.carrying << 24), u.hp | (u.morale << 8) | (200 << 16) | (1 << 24));
+      put(u.id, u.kind | (u.owner << 8) | (u.anim << 16) | ((u.flags | (this.night && UNITS[u.kind]!.class !== "civilian" ? UnitFlag.torch : 0)) << 24), u.x, u.y, (ground + u.lift) | (u.facing << 16) | (u.carrying << 24), u.hp | (u.morale << 8) | (200 << 16) | (1 << 24));
     }
     for (const b of this.buildings) {
       const work = BUILDINGS[b.kind]!.role === "farm" ? b.work : b.work && (tick * 3 + b.id * 40) % 256;

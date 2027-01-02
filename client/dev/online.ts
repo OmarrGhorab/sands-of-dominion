@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../src/game/contract";
 import { BY_FORCE } from "../src/game/ends";
+import { ALL_MECHANICS } from "../src/game/mechanics";
 import type { Recording } from "../src/simulation/protocol";
 import type { Call, Look, MatchInfo, MatchState, Mode, Office, PlayerPage, Report, Sanction, SessionSummary, Spot } from "../src/network/online/messages";
 import { OnlineError, type Account, type ChatMessage, type CloudSaveRow, type ConnectionState, type Friend, type Invitation, type OnlineApi, type Queue, type Room, type RoomPlayer, type RoomSettings, type RoomSummary } from "../src/network/contract";
@@ -53,7 +54,7 @@ export class FixtureOnline implements OnlineApi {
 
   async rooms(): Promise<readonly RoomSummary[]> { return this.#rooms; }
   async createRoom(settings: RoomSettings): Promise<void> { this.#enter({ ...settings, id: "mine", host: this.#name, players: 1, started: false }, "me"); }
-  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, ...BY_FORCE, reckoning: found.mode === "free_for_all", players: found.players + 1 }, found.host); }
+  async joinRoom(idOrCode: string): Promise<void> { const found = this.#rooms.find(({ id }) => id === idOrCode); if (!found) throw new OnlineError("room_gone"); this.#enter({ ...found, mechanics: ALL_MECHANICS, ...BY_FORCE, reckoning: found.mode === "free_for_all", players: found.players + 1 }, found.host); }
   async leaveRoom(): Promise<void> { this.room.value = undefined; this.chat.value = []; }
   async setReady(ready: boolean): Promise<void> { this.#seats((seat) => (seat.player?.id === "me" ? { ...seat, player: { ...seat.player, ready } } : seat)); }
   async setTeam(seat: number, team: number): Promise<void> { this.#seats((one) => (one.seat === seat ? { ...one, team } : one)); }
@@ -65,7 +66,7 @@ export class FixtureOnline implements OnlineApi {
   async startMatch(): Promise<void> {
     const link = this.start(), castle = this.room.peek()?.seatList.find(({ shared }) => shared?.partner);
     const players = castle ? [{ slot: 0, user: "me", name: this.#name, look: LOOK, partner: castle.shared!.partner!, office: castle.shared!.office, team: 0, color: 0, personality: 0, difficulty: 0 }] : [];
-    for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players, spectators: true });
+    for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players, spectators: true, castle: null });
     this.matchState.value = { loading: false, paused: false, votes: [], votes_needed: 2, missing: [], away: [], left: [] };
   }
   /** The other ruler of this castle goes, perhaps for good, or returns. */

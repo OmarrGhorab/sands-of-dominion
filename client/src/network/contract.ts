@@ -4,7 +4,7 @@ import type { Ends } from "../game/ends";
 import type { MapRules } from "../game/edit";
 import type { SaveDetails } from "../saves/envelope";
 import type { Recording } from "../simulation/protocol";
-import type { Call, Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Spot, Week } from "./online/messages";
+import type { Call, Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Spot, Style, Week } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
@@ -29,7 +29,8 @@ export interface Account {
 }
 export type ConnectionState = "offline" | "connecting" | "online" | "reconnecting" | "lost";
 
-export type RoomMode = "duel" | "teams" | "free_for_all" | "cooperative";
+/** An attack on a castle needs no room. */
+export type RoomMode = Exclude<Style, "siege">;
 export interface RoomSettings extends Ends {
   name: string;
   mode: RoomMode;
@@ -40,9 +41,11 @@ export interface RoomSettings extends Ends {
   isPrivate: boolean;
   /** Percent of the normal start goods. */
   startGoods: number;
+  /** Bits of `Mechanic`. */
+  mechanics: number;
   spectators: boolean;
 }
-export interface RoomSummary extends Omit<RoomSettings, keyof Ends> { id: string; host: string; players: number; started: boolean }
+export interface RoomSummary extends Omit<RoomSettings, keyof Ends | "mechanics"> { id: string; host: string; players: number; started: boolean }
 export interface RoomPlayer { id: string; name: string; look: Look; rating: number; latency: number; ready: boolean }
 export interface RoomSeat {
   seat: number; team: number; player?: RoomPlayer; computer?: { personality: number; difficulty: number };
@@ -54,7 +57,7 @@ export interface Room extends RoomSummary, RoomSettings { code: string; seed: st
 export interface ChatMessage { id: string; from: string; /** Opens the writer's page. */ author?: string; text: string; at: number; /** Written by the server, such as a player leaving. */ system?: boolean; /** Only allies read it. */ allies?: boolean }
 export interface Invitation { from: string; code: string; room: string }
 export interface Friend { id: string; name: string; status: "offline" | "online" | "in_match"; /** A request waiting for an answer. */ pending?: "incoming" | "outgoing"; blocked?: boolean }
-export interface MatchRow { id: string; playedAt: number; map: number; mode: RoomMode; seconds: number; won: boolean; /** Empty when it was never decided. */ place: number | undefined; sides: number; ratingChange: number | undefined; experience: number; /** Lords and deleted accounts have no page. */ opponents: readonly { id: string | undefined; name: string }[]; hasReplay: boolean }
+export interface MatchRow { id: string; playedAt: number; map: number; mode: Style; /** What the castle is called, when the match was an attack on one. */ castle?: string; seconds: number; won: boolean; /** Empty when it was never decided. */ place: number | undefined; sides: number; ratingChange: number | undefined; experience: number; /** Lords and deleted accounts have no page. */ opponents: readonly { id: string | undefined; name: string }[]; hasReplay: boolean }
 /** Enough to open somebody's page. */
 export type Someone = Pick<Person, "id" | "name">;
 /** Waiting for a match. */

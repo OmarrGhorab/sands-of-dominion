@@ -1095,6 +1095,7 @@ pub const DIFFICULTY: [DifficultyDef; 6] = [
 ]
 
 // Siege my castle. A price of -1 is not for sale.
+pub const CHALLENGE_RULES: i32 = 1
 pub const CHALLENGE_SIZE: i32 = 96
 pub const CHALLENGE_YARD: i32 = 15
 pub const CHALLENGE_CAMP: i32 = 32
@@ -1155,3 +1156,37 @@ pub const LAND_DAYS: i32 = 3
 pub const RICHES_GOLD: i32 = 6000
 pub const RICHES_DAYS: i32 = 2
 pub const CONQUEST_SCORE: i32 = 500
+
+// Nights
+pub const NIGHT_FIRST_DAY: i32 = 4
+pub const NIGHT_EVERY_DAYS: i32 = 6
+pub const NIGHT_DAYS: i32 = 2
+pub const NIGHT_TWILIGHT_SECONDS: i32 = 15
+pub const NIGHT_SIGHT_PERCENT: i32 = 45
+pub const NIGHT_BEACON_PERCENT: i32 = 150
+pub const NIGHT_PACE_PERCENT: i32 = 85
+pub const NIGHT_AMBUSH_PERCENT: i32 = 150
+pub const NIGHT_AMBUSH_SHOCK: i32 = 12
+pub const NIGHT_TORCH_HEAT: i32 = 20
+pub const NIGHT_LIGHT_TORCH: i32 = 3
+pub const NIGHT_LIGHT_KEEP: i32 = 8
+pub const NIGHT_LIGHT_GATE: i32 = 6
+pub const NIGHT_LIGHT_TOWER: i32 = 6
+pub const NIGHT_LIGHT_BUILDING: i32 = 3
+pub const NIGHT_LIGHT_FIRE: i32 = 7
+pub const NIGHT_LIGHT_FLAME: i32 = 2
+
+// Weather
+pub const WEATHER_WARNING: i32 = 1200
+/// The shortest and the longest spell of each weather, in ticks.
+pub const WEATHER_SPELL: [[i32; 2]; 4] = [[1800, 3600], [1320, 1920], [1320, 1800], [3000, 4800]]
+/// Percent in each season.
+pub const WEATHER_CHANCE: [[i32; 4]; 4] = [[0, 0, 0, 0], [40, 0, 30, 60], [30, 35, 40, 15], [0, 50, 10, 0]]
+pub const STORM_SIGHT_PERCENT: i32 = 40
+pub const RAIN_QUENCH: i32 = 60
+pub const RAIN_WELL_PERCENT: i32 = 150
+pub const DROUGHT_YIELD_PERCENT: i32 = 25
+pub const DROUGHT_THIRST_PERCENT: i32 = 200
+pub const DROUGHT_TINDER: i32 = 4
+pub const DROUGHT_SPREAD_PERCENT: i32 = 18
+pub const DROUGHT_PRICE_PERCENT: i32 = 150

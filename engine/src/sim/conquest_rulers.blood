@@ -1,0 +1,119 @@
+/// How the lords play on the map of conquest.
+namespace sod.sim
+
+/// For so many turns nobody attacks the person.
+priv const GRACE: i32 = 2
+
+/// One lord's whole turn: accounts, repairs, recruits, one army gathered in one place, and at most one attack.
+pub fn Conquest.rule(mut c: Conquest, realm: i32) {
+    c.settle_accounts(realm, DIFFICULTY[ix(c.difficulty)].income_percent)
+    let base = c.choose_base(realm)
+    let _ = c.repair(realm, base)
+    for i in 0..REGIONS { if c.regions[ix(i)].owner == realm { let _ = c.repair(realm, i) } }
+    c.levy(realm, base)
+    c.gather(realm, base)
+    c.seek_battle(realm)
+}
+
+/// How much a lord wants a region: its trade, and what he has against its owner.
+priv fn Conquest.appeal(c: Conquest, realm: i32, at: i32) -> i32 { 50 + REGION[ix(at)].gold / 4 + c.realms[ix(realm)].ire[ix(c.regions[ix(at)].owner)] }
+
+/// The castle from which the next campaign starts: next to the easiest prize, and where the army already is.
+priv fn Conquest.choose_base(c: Conquest, realm: i32) -> i32 {
+    let base: i32 = 0
+    let best: i32 = -1
+    for i in 0..REGIONS {
+        if c.regions[ix(i)].owner != realm { continue }
+        if best < 0 { base = i; best = 0 }
+        for n in 0..REGIONS {
+            if !is_neighbour(i, n) || c.regions[ix(n)].owner == realm || (c.regions[ix(n)].owner == 0 && c.turn < GRACE) { continue }
+            let score = c.appeal(realm, n) * (1000 + c.regions[ix(i)].power()) / max(1, c.resistance(no_force(), n))
+            if score > best { best = score; base = i }
+        }
+    }
+    base
+}
+
+/// The strongest army next door.
+priv fn Conquest.threat(c: Conquest, at: i32, realm: i32) -> i32 {
+    let most: i32 = 0
+    for n in 0..REGIONS { if is_neighbour(at, n) && c.regions[ix(n)].owner != realm { most = max(most, c.regions[ix(n)].power()) } }
+    most
+}
+
+/// Recruits one at a time while the purse covers two turns of pay: two for the army, then one for the castle in most danger.
+priv fn Conquest.levy(mut c: Conquest, realm: i32, base: i32) {
+    let full = Vec.filled<bool>(ix(REGIONS), false)
+    for turn in 0..90i32 {
+        let at: i32 = if turn % 3 < 2 && !full[ix(base)] { base } else { -1 }
+        let worst: i32 = std.i32.MIN
+        for i in 0..REGIONS {
+            if at == base || c.regions[ix(i)].owner != realm || full[ix(i)] { continue }
+            let need = c.threat(i, realm) - c.regions[ix(i)].power()
+            if need > worst { worst = need; at = i }
+        }
+        if at < 0 { return }
+        let spare = c.realms[ix(realm)].gold - max(0, c.upkeep(realm) - c.income(realm).0) * 2
+        let kind = c.realms[ix(realm)].fancy(mut c.rng, c.regions[ix(at)])
+        // One engine for every ten soldiers.
+        let engines: i32 = 0
+        for k in 0..UNITS { if is_engine(k) { engines += c.regions[ix(at)].have(k) } }
+        if c.regions[ix(at)].men() > 9 + engines * 10 && c.regions[ix(at)].trains(U_CATAPULT) { kind = U_CATAPULT }
+        if spare < price_of(kind) { return }
+        if c.raise(realm, at, kind, 1) != REJECT_OK { full[ix(at)] = true }
+    }
+}
+
+/// The other castles send what they can spare towards the base.
+priv fn Conquest.gather(mut c: Conquest, realm: i32, base: i32) {
+    // Steps to the base through the lord's own land.
+    let steps = Vec.filled<i32>(ix(REGIONS), 99)
+    steps[ix(base)] = 0
+    for _ in 0..REGIONS { for a in 0..REGIONS { for b in 0..REGIONS {
+        if is_neighbour(a, b) && c.regions[ix(a)].owner == realm && c.regions[ix(b)].owner == realm && steps[ix(b)] + 1 < steps[ix(a)] { steps[ix(a)] = steps[ix(b)] + 1 }
+    } } }
+    for i in 0..REGIONS {
+        if i == base || steps[ix(i)] == 99 { continue }
+        let to: i32 = -1
+        for n in 0..REGIONS { if is_neighbour(i, n) && c.regions[ix(n)].owner == realm && steps[ix(n)] < steps[ix(i)] { to = n } }
+        let force = c.host_from(i, realm)
+        let room = CONQUEST_GARRISON_LIMIT - c.regions[ix(to)].men()
+        for k in 0..UNITS { force[ix(k)] = min(room, force[ix(k)]); room -= force[ix(k)] }
+        if men_of(force) > 0 { c.send(realm, i, to, move force) }
+    }
+}
+
+/// Attacks where the odds, the land and old scores make it worth most.
+priv fn Conquest.seek_battle(mut c: Conquest, realm: i32) {
+    let me = PERSONALITY[ix(c.realms[ix(realm)].personality)]
+    // Whoever can pay for the next army risks this one. Otherwise two full castles would watch each other forever.
+    let daring = min(60, c.realms[ix(realm)].gold / 40)
+    if !c.rng.chance(50 + me.aggression / 2) { return }
+    let best: i32 = std.i32.MIN
+    let from: i32 = -1
+    let to: i32 = -1
+    for i in 0..REGIONS {
+        if c.regions[ix(i)].owner != realm { continue }
+        let force = c.host_from(i, realm)
+        if men_of(force) < 8 { continue }
+        for n in 0..REGIONS {
+            let owner = c.regions[ix(n)].owner
+            if !is_neighbour(i, n) || owner == realm || (owner == 0 && (c.attacked || c.turn <= GRACE)) { continue }
+            let odds = c.odds(force, n)
+            // The careful want to be sure. Mild lords spare the person.
+            let needed = 150 - me.aggression / 3 - daring + if owner == 0 { 10 - DIFFICULTY[ix(c.difficulty)].skill / 4 } else { 0 }
+            if odds < needed { continue }
+            let value = min(odds - needed, 100) + c.appeal(realm, n) + c.rng.below(40)
+            if value > best { best = value; from = i; to = n }
+        }
+    }
+    if from >= 0 { c.send(realm, from, to, c.host_from(from, realm)) }
+}
+
+/// Who can leave a castle. Behind the front nearly everybody, otherwise some stay on the walls.
+priv fn Conquest.host_from(c: Conquest, at: i32, realm: i32) -> Vec<i32> {
+    let stay = if c.threat(at, realm) == 0 { 10 } else { 15 + PERSONALITY[ix(c.realms[ix(realm)].personality)].defense / 4 }
+    let force = no_force()
+    for k in 0..UNITS { force[ix(k)] = c.regions[ix(at)].ready[ix(k)] * (100 - stay) / 100 }
+    force
+}

@@ -1,0 +1,148 @@
+namespace sod.sim
+
+/// The arena in the middle of its first night, with fog and under a clear sky.
+priv fn night(seed: u64) -> World {
+    let w = arena(seed)
+    w.options = MODE_NIGHTS
+    w.no_fog = false
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    w.weather_until = 100 * DAY
+    w
+}
+/// Whether player 0 sees a unit in the next moment.
+priv fn World.spots(mut w: World, unit: i32) -> bool { w.run(1); let u = w.units[ix(unit)]; w.sees(0, w.tile_of(u.x, u.y)) }
+priv fn World.burning(w: World, slot: i32) -> bool { !w.buildings[ix(slot)].live || w.buildings[ix(slot)].fire > 0 }
+
+test "the sun sets every few days, and everybody is told" {
+    let w = arena(60)
+    w.options = MODE_NIGHTS
+    let dusk = (NIGHT_FIRST_DAY - 1) * DAY
+    assert w.gloom() == 0 && w.night_turn() == dusk
+    w.tick = dusk - 1
+    w.run(1)
+    assert w.heard(EVENTKIND_NIGHTFALL) == 1 && w.gloom() > 0 && !w.dark() && w.night_turn() == dusk + NIGHT_DAYS * DAY
+    w.run(NIGHT_TWILIGHT_SECONDS)
+    assert w.gloom() == 255 && w.dark()
+    w.run(NIGHT_DAYS * DAY / SECOND - NIGHT_TWILIGHT_SECONDS)
+    assert w.heard(EVENTKIND_DAYBREAK) == 1 && w.gloom() == 0 && w.night_turn() == dusk + NIGHT_EVERY_DAYS * DAY
+    w.options = 0
+    w.tick = dusk + 30 * SECOND
+    assert w.gloom() == 0 && w.night_turn() == 0
+}
+
+test "the dark hides an army, and its torches show it from afar" {
+    let w = night(61)
+    let guard = w.spawn(U_SPEARMAN, 0, at(30), at(30))
+    let near = w.spawn(U_SPEARMAN, 1, at(40), at(30))
+    let far = w.spawn(U_SPEARMAN, 1, at(30), at(44))
+    assert w.units[ix(near)].torch && !w.units[ix(w.spawn(U_SCOUT, 1, at(50), at(20)))].torch
+    for s in [guard, near, far] { assert w.ask_unit(w.units[ix(s)].owner, COMMAND_HOLD, 0, 0, 0, 0, s) == REJECT_OK }
+    // Ten tiles are too far to see by day, but not at night with a fire there.
+    assert w.spots(near) && !w.spots(far)
+    assert w.ask_unit(1, COMMAND_TORCHES, 0, 0, 0, 0, near) == REJECT_OK
+    assert !w.spots(near)
+    w.units[ix(near)].x = at(34)
+    assert w.spots(near)
+    w.units[ix(near)].x = at(36)
+    assert !w.spots(near)
+    // By day the same place is in plain sight.
+    w.tick = 2 * DAY
+    assert w.spots(near)
+}
+
+test "rain puts torches out" {
+    let w = night(62)
+    let _ = w.spawn(U_SPEARMAN, 0, at(30), at(30))
+    let man = w.spawn(U_SPEARMAN, 1, at(39), at(30))
+    assert w.ask_unit(1, COMMAND_HOLD, 0, 0, 0, 0, man) == REJECT_OK
+    assert w.spots(man)
+    w.weather = WEATHER_RAIN
+    assert !w.spots(man)
+}
+
+test "the fires of a castle show who comes close" {
+    let w = night(63)
+    let _ = w.raise(B_ROUND_TOWER, 0, 30, 30, 0, true)
+    let thief = w.spawn(U_INFILTRATOR, 1, at(45), at(31))
+    let man = w.spawn(U_SWORDSMAN, 1, at(41), at(31))
+    w.units[ix(man)].torch = false
+    for s in [thief, man] { assert w.ask_unit(1, COMMAND_HOLD, 0, 0, 0, 0, s) == REJECT_OK }
+    assert !w.spots(man)
+    w.units[ix(man)].x = at(36)
+    assert w.spots(man)
+}
+
+test "the first blow out of the dark hits harder" {
+    let w = night(64)
+    let lost: Vec<i32> = []
+    for torch in [true, false] {
+        let man = w.spawn(U_SWORDSMAN, 0, at(30), at(30))
+        let foe = w.spawn(U_MILITIA, 1, at(31), at(30))
+        w.units[ix(man)].torch = torch
+        w.units[ix(foe)].torch = false
+        w.light_up()
+        for _ in 0..2 { let hp = w.units[ix(foe)].hp; w.hurt_unit(foe, 20, DamageKind.Slash, 0, man, false); lost.push(hp - w.units[ix(foe)].hp) }
+        w.lights_out()
+        w.remove_unit(man)
+        w.remove_unit(foe)
+        w.step()
+    }
+    assert lost[0] == lost[1] && lost[2] > lost[0] && lost[3] == lost[0]
+}
+
+test "soldiers with torches set wood on fire, but only at night" {
+    for torch in [true, false] { for dark in [true, false] {
+        let w = night(65)
+        if !dark { w.tick = DAY }
+        let house = w.raise(B_HOUSE, 1, 30, 30, 0, true)
+        w.buildings[ix(house)].seen = 1
+        let man = w.spawn(U_SWORDSMAN, 0, at(29), at(31))
+        w.units[ix(man)].torch = torch
+        assert w.ask_unit(0, COMMAND_ATTACK_BUILDING, w.building_id(house), 0, 0, 0, man) == REJECT_OK
+        w.run(4)
+        assert w.burning(house) == (torch && dark)
+    } }
+}
+
+test "torches are for matches with nights" {
+    let w = arena(66)
+    let man = w.spawn(U_SPEARMAN, 0, at(30), at(30))
+    assert !w.units[ix(man)].torch
+    assert w.ask_unit(0, COMMAND_TORCHES, 1, 0, 0, 0, man) == REJECT_NOT_AVAILABLE
+}
+
+test "a lord's raiders come without torches, and light them to burn what they find" {
+    let w = night(67)
+    w.players[0].controller = CONTROLLER_COMPUTER
+    w.players[0].personality = 3
+    w.players[0].difficulty = 3
+    let camp = w.raise(B_LUMBER_CAMP, 1, 44, 30, 0, true)
+    w.buildings[ix(camp)].seen = 1
+    w.men(U_MILITIA, 0, 20, 12, 14)
+    let crept = false
+    let burned = false
+    for _ in 0..50i32 {
+        w.run(1)
+        if w.burning(camp) { burned = true }
+        for s in 0..w.units.len() { let u = w.units[s]; if u.live && u.owner == 0 && u.x > at(28) && u.x < at(36) { assert !u.torch; crept = true } }
+    }
+    assert crept && burned
+}
+
+test "a match that is loaded at night goes on like the original" (seed: u64) {
+    let config: [i32; 16] = [96, seed.to_i32(), 0, MAPKIND_DESERT, 2, 200, 0, MODE_NIGHTS, CONTROLLER_COMPUTER, 0, 3, 3, CONTROLLER_COMPUTER, 1, 0, 3]
+    let .Some(a) = move World.create(config) else { assert false; return }
+    for _ in 0..(NIGHT_FIRST_DAY - 1) * DAY + 20 * SECOND + seed.to_i32() % 20 { a.step() }
+    let .Some(b) = move World.load(std.bytes.of_str(std.json.encode(a))) else { assert false; return }
+    for _ in 0..NIGHT_DAYS * DAY { a.step(); b.step() }
+    assert a.checksum() == b.checksum()
+}
+
+test "a save from before there were nights still loads" {
+    let text = std.json.encode(arena(68))
+    let old = text.replace(",\"torch\":false", "").replace(",\"options\":1", "")
+    assert old.len() < text.len()
+    let .Some(w) = move World.load(std.bytes.of_str(old)) else { assert false; return }
+    w.run(1)
+    assert w.night_turn() == 0
+}

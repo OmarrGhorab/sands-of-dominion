@@ -15,7 +15,7 @@ flowchart BT
 
 | Layer | Where | Runs | Catches |
 |---|---|---|---|
-| Rules | `engine/src/sim/match_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
+| Rules | `engine/src/sim/*_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
 | Same results everywhere | `engine/tests/checksums.json` | `node tools/testing/checksums.mjs` | Any change of a rule, wanted or not. `--write` pins new results and belongs in the same commit as the rule |
 | Missions | `tools/testing/missions.mjs` | by itself, needs `build/sod.wasm` | A mission, the tutorial or survival that cannot be won any more. A computer steward plays them to the end |
 | Castles to break | `tools/testing/siege.mjs` | by itself, needs `build/sod.wasm` | A castle of a lord that breaks the rules for castles, the easiest not falling, the hardest always falling |
@@ -28,7 +28,7 @@ flowchart BT
 | Without a network | `client/tests/offline.spec.ts` | `npm run e2e` | After one match the game opens again and plays on another map with the network cut |
 | As one file | `client/tests/packed.spec.ts` | `npm run e2e` | The packed game opened from the disk: a match, its pictures, saving and loading |
 | Interface | `client/dev/interface.spec.ts` | `npm run e2e:interface` | Every window by mouse and keyboard, both languages, accessibility of every screen |
-| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
+| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh`, needs `build/sod.wasm` | Accounts, castles and their score, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
 | Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; ten players in one ranked match; two browsers in one match |
 | Speed | `tools/testing/benchmark.mjs` | by hand | Ticks over budget. Results go into [PERFORMANCE_BUDGET](PERFORMANCE_BUDGET.md) with the machine |
 

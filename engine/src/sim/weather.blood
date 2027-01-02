@@ -1,0 +1,67 @@
+/// Weather as a weapon. Without MODE_WEATHER every function here gives the numbers of an ordinary match.
+namespace sod.sim
+
+// ── What comes next ────────────────────────────────────────────────────────────────────────────
+/// The next weather is settled when a spell begins, and no spell is shorter than the warning.
+pub fn World.turn_sky(mut w: World, season: i32) {
+    let left = w.weather_until - w.tick
+    if left > 0 {
+        if left <= WEATHER_WARNING && left > WEATHER_WARNING - SECOND && w.weather_next != WEATHER_CLEAR { w.tell(EVERYONE, EVENTKIND_WEATHER, NEUTRAL, w.weather_next, 0, 0, left) }
+        return
+    }
+    if w.weather != w.weather_next { w.tell(EVERYONE, EVENTKIND_WEATHER, NEUTRAL, w.weather_next, 0, 0, 0) }
+    w.weather = w.weather_next
+    let spell = WEATHER_SPELL[ix(w.weather)]
+    w.weather_until = w.tick + spell[0] + w.rng.below(spell[1] - spell[0])
+    w.weather_next = WEATHER_CLEAR
+    if w.weather != WEATHER_CLEAR { return }
+    let roll = w.rng.below(100)
+    for kind in 0..WEATHER_CHANCE.len().to_i32() {
+        roll -= WEATHER_CHANCE[ix(kind)][ix(season)]
+        if roll < 0 { w.weather_next = kind; return }
+    }
+}
+
+/// The next weather and the tick when it begins, once the warning is out. Before that, and in ordinary matches, the tick is 0.
+pub fn World.forecast(w: World) -> (i32, i32) {
+    if w.plays(MODE_WEATHER) && w.weather_until - w.tick <= WEATHER_WARNING { (w.weather_next, w.weather_until) } else { (WEATHER_CLEAR, 0) }
+}
+
+/// Whether this weather reigns or is known to come.
+pub fn World.expects(w: World, weather: i32) -> bool { w.plays(MODE_WEATHER) && (w.weather == weather || w.forecast().0 == weather) }
+
+/// Whether somebody who leaves now and walks for `ticks` arrives in a sandstorm.
+pub fn World.cover_after(w: World, ticks: i32) -> bool {
+    if !w.plays(MODE_WEATHER) { return false }
+    let there = w.tick + ticks
+    if w.weather == WEATHER_SANDSTORM { there < w.weather_until } else { w.forecast().0 == WEATHER_SANDSTORM && there >= w.weather_until && there < w.weather_until + WEATHER_SPELL[ix(WEATHER_SANDSTORM)][0] }
+}
+
+// ── Rain ───────────────────────────────────────────────────────────────────────────────────────
+/// Whether nothing at all can be set on fire.
+pub fn World.no_flame(w: World) -> bool { w.plays(MODE_WEATHER) && w.too_wet() }
+
+/// How fast rain puts out a burning building.
+pub fn World.quench(w: World) -> i32 { if w.plays(MODE_WEATHER) { RAIN_QUENCH } else { 25 } }
+
+// ── Drought ────────────────────────────────────────────────────────────────────────────────────
+pub fn World.parched(w: World) -> bool { w.plays(MODE_WEATHER) && w.weather == WEATHER_DROUGHT }
+
+/// How much faster dry wood catches, and the chance that fire jumps to the next house.
+pub fn World.tinder(w: World) -> (i32, i32) { if w.parched() { (DROUGHT_TINDER, DROUGHT_SPREAD_PERCENT) } else { (0, FIRE_SPREAD_CHANCE_PERCENT) } }
+
+/// What people drink, in percent.
+pub fn World.thirst(w: World) -> i32 { if w.parched() { DROUGHT_THIRST_PERCENT } else { 100 } }
+
+/// What merchants ask for food and water, in percent of the price on the board.
+pub fn World.dearth(w: World, good: i32) -> i32 { if w.parched() && (good == WATER || GOOD_FOOD[ix(good)]) { DROUGHT_PRICE_PERCENT } else { 100 } }
+
+/// What the sky leaves of the work on a farm or at a well, in percent. Fish don't mind, and in a drought that lasts a canal
+/// keeps the fields and the wells beside it going.
+pub fn World.harvest(w: World, b: Building) -> i32 {
+    let farm = b.role() is .Farm
+    if w.weather == WEATHER_RAIN { return if farm { 125 } else if w.plays(MODE_WEATHER) { RAIN_WELL_PERCENT } else { 100 } }
+    if w.weather != WEATHER_DROUGHT || BUILDING[ix(b.kind)].shore { return 100 }
+    if !w.plays(MODE_WEATHER) { return 50 }
+    if w.cache.watered[ix(w.tile(b.x + b.wide() / 2, b.y + b.deep() / 2))] { 100 } else { DROUGHT_YIELD_PERCENT }
+}

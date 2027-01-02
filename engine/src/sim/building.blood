@@ -359,8 +359,9 @@ priv fn World.burn(mut w: World, slot: i32) {
     // People with water put fires out faster.
     let helped = b.owner < MAX_PLAYERS && w.stock(b.owner, WATER) > 0
     if helped && w.tick % (2 * SECOND) < SECOND { w.add_stock(b.owner, WATER, -1) }
-    w.buildings[s].fire = clamp(b.fire + (if wood { 6 } else { -14 }) - (if helped { 12 } else { 0 }) - (if wet { 25 } else { 0 }), 0, 255)
-    if wood && b.fire > 90 && w.rng.chance(FIRE_SPREAD_CHANCE_PERCENT) {
+    let dry = w.tinder()
+    w.buildings[s].fire = clamp(b.fire + (if wood { 6 + dry.0 } else { -14 }) - (if helped { 12 } else { 0 }) - (if wet { w.quench() } else { 0 }), 0, 255)
+    if wood && b.fire > 90 && w.rng.chance(dry.1) {
         let k = ix(w.rng.below(8))
         let n = w.tile(clamp(b.x + b.wide() / 2 + STEP_X[k] * (b.wide() / 2 + 1), 0, w.size - 1), clamp(b.y + b.deep() / 2 + STEP_Y[k] * (b.deep() / 2 + 1), 0, w.size - 1))
         let other = w.building_at(n)
@@ -372,7 +373,7 @@ priv fn World.burn(mut w: World, slot: i32) {
 pub fn World.ignite(mut w: World, slot: i32, heat: i32) {
     let s = ix(slot)
     let b = w.buildings[s]
-    if !b.live || BUILDING[ix(b.kind)].hp == 0 || BUILDING[ix(b.kind)].cost[ix(WOOD)] == 0 { return }
+    if !b.live || BUILDING[ix(b.kind)].hp == 0 || BUILDING[ix(b.kind)].cost[ix(WOOD)] == 0 || w.no_flame() { return }
     if b.fire == 0 && b.owner < MAX_PLAYERS { w.tell(bit(b.owner), EVENTKIND_FIRE_STARTED, b.owner, b.kind, b.center_x(), b.center_y(), 0) }
     w.buildings[s].fire = min(255, b.fire + heat)
 }

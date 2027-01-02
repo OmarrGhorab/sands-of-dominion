@@ -6,7 +6,7 @@ import type { Call } from "../network/online/messages";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
 import { edgePush, exitOf, type Point } from "./edges";
-import { middlemost, type MatchModel } from "./model";
+import { hasTorch, middlemost, type MatchModel } from "./model";
 import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
 
@@ -125,6 +125,11 @@ export class InputController {
   command(order: "hold" | "stop" | "retreat"): void {
     const units = this.#commanded();
     if (units.length) void this.o.orders.send(commands[order](units));
+  }
+  /** Lights all torches, or puts them out when everybody has one. */
+  switchTorches(): void {
+    const units = this.#commanded();
+    if (units.length && this.o.model.nightTurn !== undefined) void this.o.orders.send(commands.torches(units, !this.o.model.selectedUnits().every(hasTorch)));
   }
   /** Everybody gathers in formation around the middlemost of them. The middle itself may lie in a wall or a lake. */
   regroup(): void {
@@ -359,6 +364,7 @@ export class InputController {
       case "attackMove": case "patrol": case "guard": if (selected) this.aim({ order: action }); return;
       case "hold": case "stop": case "retreat": return this.command(action);
       case "regroup": return this.regroup();
+      case "torches": return this.switchTorches();
       case "rotateBuilding": return placement.rotate();
       case "selectArmy": { const army = model.ownArmy(); if (army.length) { model.select(army.map((unit) => unit.id)); this.o.ordered("select"); } return; }
       case "cycleSelection": {

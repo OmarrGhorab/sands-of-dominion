@@ -1,6 +1,6 @@
 //! One WebSocket: JSON for everything around matches, binary frames inside them.
 use crate::{
-    App, auth,
+    App, auth, castles,
     error::{ErrorCode, Failure, Result},
     extract::{ClientIp, User},
     game,
@@ -296,6 +296,11 @@ async fn answer(app: &Arc<App>, user: &User, message: ClientMessage) -> Result<(
             let rating = game::settlement::current_rating(&app.db, user.id, mode).await?;
             app.hub.join_queue(user.id, mode, ranked, rating.rating)
         }
+        ClientMessage::Besiege { castle, side, troops } => {
+            app.limiter.take(&CREATE, user.id).await?;
+            let person = app.hub.free_person(user.id)?;
+            launch(app, castles::besiege(app, person, &castle, side, troops).await?).await
+        }
         message => {
             let limit = match message {
                 ClientMessage::CreateRoom { .. } | ClientMessage::Start => Some(&CREATE),
@@ -305,18 +310,22 @@ async fn answer(app: &Arc<App>, user: &User, message: ClientMessage) -> Result<(
             if let Some(limit) = limit {
                 app.limiter.take(limit, user.id).await?;
             }
-            let Some(setup) = app.hub.handle(user.id, message)? else {
-                return Ok(());
-            };
-            if !app.hub.has_capacity(app.config.matches.max_matches) {
-                return Err(Failure::new(ErrorCode::ServerFull, "no room for another match right now"));
+            match app.hub.handle(user.id, message)? {
+                Some(setup) => launch(app, setup).await,
+                None => Ok(()),
             }
-            game::launch(app, setup)
-                .await
-                .map_err(|error| match error.downcast::<game::Refused>() {
-                    Ok(refused) => Failure::invalid(refused.to_string()),
-                    Err(error) => error.into(),
-                })
         }
     }
+}
+
+async fn launch(app: &Arc<App>, setup: game::Setup) -> Result<()> {
+    if !app.hub.has_capacity(app.config.matches.max_matches) {
+        return Err(Failure::new(ErrorCode::ServerFull, "no room for another match right now"));
+    }
+    game::launch(app, setup)
+        .await
+        .map_err(|error| match error.downcast::<game::Refused>() {
+            Ok(refused) => Failure::invalid(refused.to_string()),
+            Err(error) => error.into(),
+        })
 }

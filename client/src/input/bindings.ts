@@ -1,7 +1,7 @@
 /** Every remappable action, grouped as the settings screen shows them. */
 export const ACTION_GROUPS = {
   camera: ["cameraUp", "cameraDown", "cameraLeft", "cameraRight", "rotateLeft", "rotateRight", "zoomIn", "zoomOut", "jumpToEvent"],
-  army: ["attackMove", "patrol", "hold", "stop", "guard", "regroup", "retreat", "cycleSelection", "selectArmy"],
+  army: ["attackMove", "patrol", "hold", "stop", "guard", "regroup", "retreat", "torches", "cycleSelection", "selectArmy"],
   building: ["openBuild", "rotateBuilding", "demolish", "cycleOverlay"],
   panels: ["inventory", "economy", "military", "diplomacy", "research", "objectives", "performance"],
   game: ["menu", "showPlace", "pause", "slower", "faster", "quickSave", "quickLoad"],
@@ -16,7 +16,7 @@ export type BindingPreset = "explorer" | "commander";
 
 const SHARED = {
   rotateLeft: ["KeyQ"], rotateRight: ["KeyE"], zoomIn: ["PageUp"], zoomOut: ["PageDown"], jumpToEvent: ["Space"],
-  guard: ["KeyG"], regroup: ["KeyU"], retreat: ["KeyZ"], cycleSelection: ["KeyC"], selectArmy: ["Ctrl+KeyA"],
+  guard: ["KeyG"], regroup: ["KeyU"], retreat: ["KeyZ"], torches: ["KeyL"], cycleSelection: ["KeyC"], selectArmy: ["Ctrl+KeyA"],
   openBuild: ["KeyB"], rotateBuilding: ["KeyR"], demolish: ["Delete"], cycleOverlay: ["KeyV"],
   inventory: ["Tab", "KeyI"], economy: ["F1"], military: ["F2"], diplomacy: ["F3"], research: ["F4"], objectives: ["KeyO"], performance: ["Shift+F3"],
   menu: ["Escape"], showPlace: ["KeyM"], slower: ["Minus", "NumpadSubtract"], faster: ["Equal", "NumpadAdd"], quickSave: ["F5"], quickLoad: ["F9"],

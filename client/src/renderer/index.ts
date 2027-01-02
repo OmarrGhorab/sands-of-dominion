@@ -1,15 +1,17 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
+import { hasMechanic } from "../game/mechanics";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
 import { UNITS } from "../generated/data";
-import { PlayerRecord, Relation, ViewHeaderRecord } from "../generated/interface";
+import { PlayerRecord, Relation, TICKS_PER_SECOND, ViewHeaderRecord } from "../generated/interface";
 import { Aerial } from "./aerial";
 import { Ambience } from "./ambience";
 import { Atmosphere, SUN } from "./atmosphere";
 import { Buildings } from "./buildings";
 import { Debris } from "./debris";
 import { Particles } from "./effects";
+import { Firelight } from "./firelight";
 import { Flames } from "./flames";
 import { footDust } from "./emitters";
 import { Ground } from "./ground";
@@ -164,7 +166,13 @@ class GameRenderer implements World {
     }
     layers.projectiles.apply(view, arrival);
     layers.air.setFog(view, first);
-    layers.weather.set(ViewHeaderRecord.season(words, 0), ViewHeaderRecord.weather(words, 0));
+    const due = ViewHeaderRecord.weatherAt(words, 0);
+    layers.weather.set(
+      ViewHeaderRecord.season(words, 0), ViewHeaderRecord.weather(words, 0), hasMechanic(ViewHeaderRecord.options(words, 0), "weather"),
+      due ? { weather: ViewHeaderRecord.weatherNext(words, 0), seconds: (due - view.tick) / TICKS_PER_SECOND } : undefined,
+    );
+    layers.air.night.value = ViewHeaderRecord.night(words, 0) / 255;
+    layers.buildings.nights = ViewHeaderRecord.nightTurn(words, 0) > 0;
     layers.markers.viewer = view.viewer;
     let team = -1;
     const allies = new Set<number>();
@@ -333,7 +341,7 @@ class GameRenderer implements World {
 
   private openLayers(ground: Ground): Layers {
     const air = new Atmosphere(ground.size);
-    const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, flames: new Flames(this.scene, air), settings: this.settings, ...createSurfaces(air) };
+    const stage: Stage = { scene: this.scene, air, ground, rig: this.camera, library: this.library, flames: new Flames(this.scene, air), firelight: new Firelight(air, this.camera), settings: this.settings, ...createSurfaces(air) };
     const particles = new Particles(this.scene, air);
     particles.load().catch((error: unknown) => console.warn("Effect sheets did not load", error));
     stage.flames.load().catch((error: unknown) => console.warn("The flame sheet did not load", error));
@@ -360,7 +368,7 @@ class GameRenderer implements World {
     const { layers } = this;
     if (!layers) return;
     this.layers = undefined;
-    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.aerial, layers.stage.flames, layers.air]) layer.dispose();
+    for (const layer of [layers.landscape, layers.scenery, layers.buildings, layers.units, layers.particles, layers.debris, layers.projectiles, layers.markers, layers.weather, layers.ambience, layers.aerial, layers.stage.flames, layers.stage.firelight, layers.air]) layer.dispose();
     for (const surface of [layers.stage.unitSurface, layers.stage.stillSurface, layers.stage.ghostSurface]) surface.dispose();
   }
 
@@ -404,6 +412,7 @@ class GameRenderer implements World {
     if (camera.moved) { this.aimSun(camera.center, clamp(camera.reach * 1.06 + 6, 20, 190)); layers.landscape.cull((x, z, radius) => camera.sees(x, z, radius)); }
     this.tracks.advance(seconds, (x, z) => this.standAt(x, z));
     layers.stage.flames.begin();
+    layers.stage.firelight.begin();
     layers.buildings.update(seconds);
     layers.scenery.update();
     layers.ambience.update(seconds);
@@ -418,6 +427,7 @@ class GameRenderer implements World {
     this.overlayAge += seconds;
     if (this.overlay !== "none" && this.overlayAge > 1) this.paintOverlay();
 
+    if (air.night.value > 0) layers.stage.firelight.render(this.renderer);
     this.renderer.render(this.scene, camera.camera);
     this.drawn = true;
     if (!this.loading && layers.aerial.due(seconds)) this.photograph(layers, ground);

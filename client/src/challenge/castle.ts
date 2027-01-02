@@ -1,6 +1,6 @@
 import { Edit, edit } from "../game/edit.ts";
 import { ARMIES, CHALLENGE, LANDS, UNITS, type ArmyKey, type UnitKey } from "../generated/data.ts";
-import { Controller } from "../generated/interface.ts";
+import { Controller, Mode } from "../generated/interface.ts";
 
 /** A castle as it is saved and shared. Tiles count from the north-west corner of the yard. */
 export interface Castle {
@@ -16,8 +16,8 @@ export interface Army { side: number; troops: readonly (readonly [kind: number, 
 /** The seats of a challenge. */
 export const ARMY_SEAT = 0;
 export const CASTLE_SEAT = 1;
-/** Bits of the mode word: a world open for editing, and the challenge. */
-const MODE = 1 | 2048;
+/** A world open for editing, and the challenge. */
+const MODE = Mode.edit | Mode.challenge;
 
 /** World tile of the corner of the yard. */
 export const YARD_CORNER = CHALLENGE.size / 2 - CHALLENGE.yard;
@@ -37,11 +37,11 @@ export const castleEdits = ({ buildings, men }: Castle): number[][] => [...build
 export const armyEdits = ({ side, troops }: Army): number[][] => troops.map(([kind, count]) => edit(Edit.army, kind | (count << 16), side));
 
 const unit = (key: UnitKey): number => UNITS.findIndex((one) => one.key === key);
-/** An army from the list, drawn up with those who fight hand to hand in front. */
+/** An army from the list. */
 export function readyArmy(key: ArmyKey, side: number): Army {
   const { troops } = ARMIES.find((army) => army.key === key)!;
-  return { side, troops: marshal(Object.entries(troops).map(([name, count]) => [unit(name as UnitKey), count] as const)) };
+  return { side, troops: Object.entries(troops).map(([name, count]) => [unit(name as UnitKey), count] as const) };
 }
-/** The engine puts each kind behind the one before. */
+/** Those who fight hand to hand in front, because the engine puts each kind behind the one before. */
 export const marshal = (troops: Army["troops"]): Army["troops"] => [...troops].filter(([, count]) => count > 0).sort(([a], [b]) => rank(a) - rank(b) || a - b);
 const rank = (kind: number): number => { const { class: group, projectile } = UNITS[kind]!; return group === "siege" ? 3 : group === "support" ? 2 : projectile ? 1 : 0; };

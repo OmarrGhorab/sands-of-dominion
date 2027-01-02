@@ -1,3 +1,4 @@
+import { weatherKey } from "../game/weather";
 import { PERSONALITIES } from "../generated/data";
 import { Controller, EventKind, NEUTRAL } from "../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../input/model";
@@ -28,6 +29,7 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   if (event.kind === EventKind.playerDefeated) return event.player === viewer ? lineOf(ruler(event.a), "triumph") : lineOf(ruler(event.player), "fall");
   // A claim nobody holds any more is no longer worth a word.
   if (event.kind === EventKind.claim) return event.player === NEUTRAL ? undefined : ruler(event.player)?.team === ruler(viewer)?.team ? "narrator.claimOurs" : "narrator.claim";
+  if (event.kind === EventKind.weather) return event.b === 0 && weatherKey(event.a) === "drought" ? "narrator.drought" : undefined;
   if (TIDINGS[event.kind]) return TIDINGS[event.kind];
   if (event.player !== viewer) return undefined;
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];

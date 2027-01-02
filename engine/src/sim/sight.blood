@@ -5,9 +5,19 @@ namespace sod.sim
 priv const LEAST_SIGHT: i32 = 4
 
 /// How far eyes that reach `tiles` on a clear day see now. `high` is for the lookouts of a building, who stand above the
-/// dust of an ordinary storm.
+/// dust of an ordinary storm. Where weather decides battles, the dust swallows them too.
 pub fn World.eyes(w: World, tiles: i32, high: bool) -> i32 {
-    if w.weather == WEATHER_SANDSTORM && !high { max(LEAST_SIGHT, tiles * 7 / 10) } else { tiles }
+    let clear = w.through_air(tiles, high)
+    let gloom = w.gloom()
+    if gloom == 0 { clear } else { max(min(clear, LEAST_SIGHT), clear * (100 - (100 - NIGHT_SIGHT_PERCENT) * gloom / 255) / 100) }
+}
+
+/// From how far the same eyes see a fire, and what stands in its light, when it is dark around them.
+pub fn World.beacon(w: World, tiles: i32, high: bool) -> i32 { w.through_air(tiles, high) * (100 + (NIGHT_BEACON_PERCENT - 100) * w.gloom() / 255) / 100 }
+
+priv fn World.through_air(w: World, tiles: i32, high: bool) -> i32 {
+    if w.weather != WEATHER_SANDSTORM { return tiles }
+    if w.plays(MODE_WEATHER) { max(LEAST_SIGHT, tiles * STORM_SIGHT_PERCENT / 100) } else if high { tiles } else { max(LEAST_SIGHT, tiles * 7 / 10) }
 }
 
 /// Rain puts out whatever burns in the open.

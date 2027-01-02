@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { AudioEngine, Sound } from "../../audio/engine";
+import { weatherKey } from "../../game/weather";
 import { BUILDINGS } from "../../generated/data";
 import { EventKind, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
@@ -24,7 +25,7 @@ export interface Notice {
 interface Rule {
   tone: ToastTone;
   title: MessageKey | ((event: GameEvent) => MessageKey);
-  detail?: MessageKey;
+  detail?: MessageKey | ((event: GameEvent) => MessageKey | undefined);
   icon: IconName | ((event: GameEvent) => IconName);
   /** Values for `{name}` and friends. */
   params?: (event: GameEvent, text: Localization, name: (player: number) => string) => Record<string, string | number>;
@@ -32,7 +33,7 @@ interface Rule {
   urgent?: boolean;
   /** Shown whichever player the event belongs to. */
   everyone?: boolean;
-  sound?: Sound;
+  sound?: Sound | ((event: GameEvent) => Sound);
   skip?: (event: GameEvent) => boolean;
 }
 
@@ -70,6 +71,14 @@ const RULES: Partial<Record<number, Rule>> = {
     params: (e, text, name) => ({ name: name(e.player), time: text.duration(e.b / TICKS_PER_SECOND) }),
   },
   [EventKind.seasonChanged]: { tone: "info", title: "event.season", icon: "hourglass", params: (e, text) => ({ name: text.t((["season.spring", "season.summer", "season.autumn", "season.winter"] as const)[e.a & 3]!) }), everyone: true },
+  [EventKind.nightfall]: { tone: "info", title: "event.nightfall", detail: "event.nightfall.info", icon: "moon", everyone: true, sound: "notify" },
+  [EventKind.daybreak]: { tone: "info", title: "event.daybreak", icon: "sun", everyone: true, sound: "notify" },
+  // `a` is the weather and `b` the ticks until it comes. It is here when they are 0.
+  [EventKind.weather]: {
+    tone: "warning", everyone: true, sound: (e) => (e.a ? "warning" : "notify"), icon: (e) => { const key = weatherKey(e.a); return key === "clear" ? "eye" : key; },
+    title: (e) => (e.b ? "weather.soon" : `weather.${weatherKey(e.a)}`), params: (e, text) => ({ name: text.t(`weather.${weatherKey(e.a)}`), time: text.duration(e.b / TICKS_PER_SECOND) }),
+    detail: (e) => { const key = weatherKey(e.a); return key === "clear" ? undefined : `event.weather.${key}.${e.b ? "soon" : "now"}`; },
+  },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
 };
 
@@ -98,11 +107,12 @@ export class Notices {
     if (!rule || rule.skip?.(event) || (!rule.everyone && event.player !== this.model.viewer && !this.model.spectating)) return;
     const place = event.x || event.y ? { x: event.x, y: event.y } : undefined;
     const name = (id: number): string => { const player = this.model.players().find((one) => one.id === id); return player ? this.nameOf(player) : ""; };
+    const detail = typeof rule.detail === "function" ? rule.detail(event) : rule.detail;
     const fresh = this.add({
       group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, urgent: rule.urgent, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
-      title: () => this.text.t(typeof rule.title === "function" ? rule.title(event) : rule.title, rule.params?.(event, this.text, name)), detail: rule.detail && ((key) => () => this.text.t(key))(rule.detail),
+      title: () => this.text.t(typeof rule.title === "function" ? rule.title(event) : rule.title, rule.params?.(event, this.text, name)), detail: detail && (() => this.text.t(detail)),
     });
-    if (fresh && rule.sound) this.audio.play(rule.sound);
+    if (fresh && rule.sound) this.audio.play(typeof rule.sound === "function" ? rule.sound(event) : rule.sound);
   }
   refused(reason: Reject): void {
     this.audio.play("denied");
