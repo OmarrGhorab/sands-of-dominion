@@ -94,6 +94,7 @@ async fn play(options: Options) -> Result<Vec<Seen>> {
         reckoning: false,
         land: false,
         riches: false,
+        mechanics: 0,
         spectators: false,
     };
     let players = options.players;

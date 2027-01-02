@@ -3,8 +3,6 @@
 /// time it lasts. Everything is laid out with `edit` commands that are checked here, whoever made the castle.
 namespace sod.sim
 
-pub const MODE_CHALLENGE: i32 = 2048
-
 /// The seats of the two sides.
 pub const SEAT_ARMY: i32 = 0
 pub const SEAT_CASTLE: i32 = 1
