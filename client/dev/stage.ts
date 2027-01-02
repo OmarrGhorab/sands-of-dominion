@@ -35,10 +35,12 @@ export class Stage implements WorldRenderer {
       get x() { return stage.#x; }, get y() { return stage.#y; }, get zoom() { return stage.#zoom; }, get rotation() { return stage.#turn; },
       moveTo: (x, y) => { this.#x = x; this.#y = y; },
       pan: (dx, dy) => { const at = this.#ground(innerWidth / 2 + dx, innerHeight / 2 + dy); this.#x = at.x; this.#y = at.y; },
-      zoomBy: (factor, clientX = innerWidth / 2, clientY = innerHeight / 2) => { const before = this.#ground(clientX, clientY); this.#zoom = Math.max(0.4, Math.min(3, this.#zoom * factor)); const after = this.#ground(clientX, clientY); this.#x += before.x - after.x; this.#y += before.y - after.y; },
+      zoomBy: (factor, clientX = innerWidth / 2, clientY = innerHeight / 2) => { const before = this.#ground(clientX, clientY); this.#zoom = Math.max(this.camera.farthest, Math.min(3, this.#zoom * factor)); const after = this.#ground(clientX, clientY); this.#x += before.x - after.x; this.#y += before.y - after.y; },
       tilt: TILT.usual,
       rotateBy: (turns) => { this.#turn = (this.#turn + turns + 4) % 4; },
       turnBy: (turns) => { this.#turn = (this.#turn + turns + 4) % 4; },
+      straighten: () => { this.#turn = 0; },
+      farthest: 0.4,
     };
     const fit = (): void => { this.canvas.width = innerWidth; this.canvas.height = innerHeight; };
     addEventListener("resize", fit, { signal: this.#abort.signal });

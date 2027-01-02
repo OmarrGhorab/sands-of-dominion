@@ -1,7 +1,7 @@
 import { effect, signal, type Signal } from "@preact/signals";
 import { TILT } from "../game/contract";
 import type { Quality } from "../game/quality";
-import { defaultBindings, restoreBindings, type Bindings, type BindingPreset } from "../input/bindings";
+import { restoreBindings, type Bindings, type BindingPreset } from "../input/bindings";
 import type { Language } from "../localization";
 
 export const VOLUMES = ["master", "music", "effects", "ambience", "voice", "interface"] as const;
@@ -27,8 +27,9 @@ export interface Settings {
   /** 0.5 to 2. */
   cameraSpeed: number;
   /** Degrees above the horizon, within `TILT`. */
-  cameraTilt: number;
-  lockRotation: boolean;
+  cameraAngle: number;
+  /** Keys, the middle mouse button and two fingers may turn the land. */
+  freeCamera: boolean;
   preset: BindingPreset;
   bindings: Bindings;
   autosave: boolean;
@@ -36,7 +37,7 @@ export interface Settings {
 }
 
 /** What belongs to the player and not to the screen, the speakers or the graphics card in front of them. */
-export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "cameraTilt", "lockRotation", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
+export const PERSONAL = ["language", "palette", "colorblind", "reducedMotion", "subtitles", "edgeScroll", "cameraSpeed", "cameraAngle", "freeCamera", "preset", "bindings", "autosave", "hints"] as const satisfies readonly (keyof Settings)[];
 export type PersonalSettings = Pick<Settings, (typeof PERSONAL)[number]>;
 
 const KEY = "sod.settings";
@@ -48,7 +49,7 @@ export function defaultSettings(): Settings {
   return {
     language: arabic ? "ar" : "en", palette: "amber", textScale: 1, colorblind: false, reducedMotion: still, subtitles: false, quality: "auto",
     volumes: { master: 0.8, music: 0.6, effects: 0.8, ambience: 0.7, voice: 0.8, interface: 0.7 }, muted: false,
-    edgeScroll: true, cameraSpeed: 1, cameraTilt: TILT.usual, lockRotation: false, preset: "explorer", bindings: defaultBindings("explorer"), autosave: true, hints: true,
+    edgeScroll: true, cameraSpeed: 1, cameraAngle: TILT.usual, freeCamera: false, preset: "explorer", bindings: restoreBindings({}, "explorer"), autosave: true, hints: true,
   };
 }
 
@@ -70,7 +71,9 @@ export class SettingsStore {
     this.signal = signal({ ...base, ...saved, volumes: { ...base.volumes, ...saved.volumes }, bindings: restoreBindings(saved.bindings ?? {}, saved.preset ?? base.preset) });
     effect(() => {
       try {
-        storage?.setItem(KEY, JSON.stringify(this.signal.value));
+        // Only what the player changed, so that a better default reaches everybody who never touched it.
+        const changed = Object.entries(this.signal.value).filter(([key, value]) => key in base && JSON.stringify(value) !== JSON.stringify(base[key as keyof Settings]));
+        storage?.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
       } catch { /* Private windows may refuse storage; the settings then last for the visit. */ }
     });
   }

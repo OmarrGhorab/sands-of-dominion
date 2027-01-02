@@ -21,6 +21,8 @@ export class Ground {
   readonly amount: Uint8Array;
   /** Surface height and water level in metres, interleaved, `side` by `side`. */
   readonly surface: Float32Array<ArrayBuffer>;
+  /** Height in metres of the highest tile so far. */
+  highest = 0;
 
   constructor(size: number) {
     this.size = size;
@@ -44,6 +46,7 @@ export class Ground {
       if (terrain !== this.terrain[tile] || height !== this.height[tile]) reshaped.push(tile);
       this.terrain[tile] = terrain;
       this.height[tile] = height;
+      this.highest = Math.max(this.highest, height * HEIGHT_STEP);
       this.feature[tile] = TileRecord.feature(view.words, at);
       this.amount[tile] = TileRecord.amount(view.words, at);
       tiles.push(tile);

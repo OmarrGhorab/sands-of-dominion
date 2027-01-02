@@ -24,6 +24,12 @@ describe("settings", () => {
     expect(new SettingsStore(memory({ "sod.settings": '{"volumes":{"music":0}}' })).value.volumes).toMatchObject({ music: 0, master: 0.8 });
     expect(new SettingsStore(memory({ "sod.settings": "{oops" })).value.preset).toBe("explorer");
   });
+
+  it("saves only what the player changed, so that a new default reaches everybody else", () => {
+    const storage = memory();
+    new SettingsStore(storage).update({ edgeScroll: false });
+    expect(JSON.parse(storage.getItem("sod.settings")!)).toEqual({ edgeScroll: false });
+  });
 });
 describe("pictures", () => {
   const files = (folder: string): string[] => readdirSync(new URL(`../../public/${folder}`, import.meta.url)).map((file) => `${folder}/${file.replace(".webp", "")}`).sort();

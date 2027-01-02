@@ -4,6 +4,7 @@ import { UNITS } from "../generated/data";
 import { Formation } from "../generated/interface";
 import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
+import { edgePush, exitOf, type Point } from "./edges";
 import { middlemost, type MatchModel } from "./model";
 import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
@@ -16,7 +17,6 @@ export interface ScreenRect { left: number; top: number; right: number; bottom: 
 const DRAG_START = 6;
 const LONG_PRESS_MS = 420;
 const DOUBLE_MS = 320;
-const EDGE = 6;
 const KEY_PAN = 1100;
 /** The ground in front of the camera stays about under the pointer that turns it. */
 const PIXELS_PER_TURN = 420;
@@ -61,7 +61,7 @@ export class InputController {
   #longPress = 0;
   #lastTap = { time: 0, unit: -1 };
   #lastGroup = { time: 0, index: -1 };
-  #mouse: { x: number; y: number } | undefined;
+  #mouse: (Point & { dx: number; dy: number }) | undefined;
   #cycle = 0;
   #lastFrame = 0;
   #frame = 0;
@@ -80,8 +80,12 @@ export class InputController {
     addEventListener("keydown", this.#keyDown, on);
     addEventListener("keyup", this.#keyUp, on);
     addEventListener("blur", () => { this.#held.clear(); this.#mouse = undefined; }, on);
-    addEventListener("pointermove", (event: PointerEvent) => { this.#mouse = event.pointerType === "mouse" ? { x: event.clientX, y: event.clientY } : undefined; }, on);
-    document.documentElement.addEventListener("pointerleave", () => { this.#mouse = undefined; }, on);
+    addEventListener("pointermove", (event: PointerEvent) => {
+      const { clientX: x, clientY: y } = event;
+      this.#mouse = event.pointerType === "mouse" ? { x, y, dx: x - (this.#mouse?.x ?? x), dy: y - (this.#mouse?.y ?? y) } : undefined;
+    }, on);
+    // A quick hand jumps over the edge, into the bar of the browser or onto a second screen, and still means it.
+    document.documentElement.addEventListener("pointerleave", () => { if (this.#mouse) this.#mouse = { ...exitOf(this.#mouse, innerWidth, innerHeight), dx: 0, dy: 0 }; }, on);
     this.#stopSelection = effect(() => { const { units, building } = o.model.selection.value; o.renderer.setSelection(units, building); });
     this.#frame = requestAnimationFrame(this.#tick);
   }
@@ -153,7 +157,7 @@ export class InputController {
     if (event.pointerType === "touch" && this.#pointers.size === 2) return this.#startPinch();
     if (event.button === 1) {
       event.preventDefault();
-      if (this.o.settings.value.lockRotation) this.#panning = event.pointerId; else this.#turning = event.pointerId;
+      if (this.o.settings.value.freeCamera) this.#turning = event.pointerId; else this.#panning = event.pointerId;
       return;
     }
     if (event.button === 2) return this.#secondary(event.clientX, event.clientY, event.shiftKey);
@@ -199,7 +203,7 @@ export class InputController {
     this.#pointers.delete(event.pointerId);
     clearTimeout(this.#longPress);
     if (this.#panning === event.pointerId) { this.#panning = undefined; return; }
-    if (this.#turning === event.pointerId) { this.#turning = undefined; this.o.settings.update({ cameraTilt: Math.round(this.o.renderer.camera.tilt) }); return; }
+    if (this.#turning === event.pointerId) { this.#turning = undefined; this.o.settings.update({ cameraAngle: Math.round(this.o.renderer.camera.tilt) }); return; }
     if (this.#pinch) { if (this.#pointers.size === 0) this.#pinch = undefined; return; }
     const press = this.#press;
     if (!press || press.id !== event.pointerId) return;
@@ -283,7 +287,7 @@ export class InputController {
     if (!queue) this.target.value = undefined;
   }
 
-  #rotate(quarterTurns: number): void { if (!this.o.settings.value.lockRotation) this.o.renderer.camera.rotateBy(quarterTurns); }
+  #rotate(quarterTurns: number): void { if (this.o.settings.value.freeCamera) this.o.renderer.camera.rotateBy(quarterTurns); }
 
   #startPinch(): void {
     clearTimeout(this.#longPress);
@@ -304,7 +308,7 @@ export class InputController {
     camera.pan(last.x - next.x, last.y - next.y);
     const turned = Math.atan2(Math.sin(next.angle - last.angle), Math.cos(next.angle - last.angle));
     this.#twist += turned;
-    if (Math.abs(this.#twist) > TWIST_START && !this.o.settings.value.lockRotation) camera.turnBy(turned / (Math.PI / 2));
+    if (Math.abs(this.#twist) > TWIST_START && this.o.settings.value.freeCamera) camera.turnBy(turned / (Math.PI / 2));
     camera.zoomBy(next.distance / last.distance, next.x, next.y);
     this.#pinch = next;
   }
@@ -376,8 +380,9 @@ export class InputController {
     const settings = this.o.settings.value;
     const mouse = this.#mouse;
     if (settings.edgeScroll && this.edges && mouse && this.#panning === undefined && this.#turning === undefined && document.hasFocus()) {
-      if (mouse.x < EDGE) x -= 1; else if (mouse.x > innerWidth - EDGE) x += 1;
-      if (mouse.y < EDGE) y -= 1; else if (mouse.y > innerHeight - EDGE) y += 1;
+      const push = edgePush(mouse, innerWidth, innerHeight);
+      x += push.x;
+      y += push.y;
     }
     if (!x && !y) return;
     const speed = (KEY_PAN * settings.cameraSpeed * seconds) / Math.hypot(x, y);

@@ -1,6 +1,6 @@
 import {
   BufferGeometry, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshStandardNodeMaterial,
-  NearestFilter, RGBAFormat, RGFormat, UnsignedByteType, type Node, type Scene, BufferAttribute,
+  NearestFilter, MirroredRepeatWrapping, RGBAFormat, RGFormat, UnsignedByteType, type Node, type Scene, BufferAttribute,
 } from "three/webgpu";
 import {
   attribute, abs, clamp as clampNode, dot, float, Fn, fract, fwidth, int, ivec2, max, min, mix, normalize, positionWorld, pow, sin, smoothstep,
@@ -13,8 +13,8 @@ import { NO_WATER, SUBDIVISIONS, type Ground } from "./ground";
 import { clamp, TILE } from "./scale";
 
 const CHUNK = 16;
-/** Chunks of plain ground past the map's border, so that the world does not end in a cut. */
-const BORDER = 2;
+/** Chunks past the map's border, where the land goes on as its own mirror image: more than a player's screen can reach. */
+const BORDER = 4;
 
 type F = Node<"float">;
 type V2 = Node<"vec2">;
@@ -45,6 +45,7 @@ export class Landscape {
     const map = () => {
       const made = new DataTexture(new Uint8Array(size * size * 4), size, size, RGBAFormat, UnsignedByteType);
       made.minFilter = made.magFilter = LinearFilter;
+      made.wrapS = made.wrapT = MirroredRepeatWrapping;
       made.needsUpdate = true;
       return made;
     };
@@ -151,7 +152,7 @@ export class Landscape {
     for (let y = -BORDER; y < this.chunks + BORDER; y++) for (let x = -BORDER; x < this.chunks + BORDER; x++) {
       if (!visible((x + 0.5) * metres, (y + 0.5) * metres, metres * 0.75 + 4)) continue;
       land.setXY(lands++, x, y);
-      if (this.wet[clamp(y, 0, this.chunks - 1) * this.chunks + clamp(x, 0, this.chunks - 1)]) water.setXY(waters++, x, y);
+      if (this.wet[mirrored(y, this.chunks) * this.chunks + mirrored(x, this.chunks)]) water.setXY(waters++, x, y);
     }
     land.needsUpdate = water.needsUpdate = true;
     this.land.geometry.instanceCount = lands;
@@ -174,17 +175,16 @@ export class Landscape {
     const grid = attribute<"vec2">("chunk", "vec2").mul(CHUNK * SUBDIVISIONS).add(attribute<"vec3">("position", "vec3").xz) as unknown as V2;
     const last = this.ground.side - 1;
     const read = (dx: number, dy: number) => {
-      const at = clampNode(grid.add(vec2(dx, dy)), 0, last);
+      const at = abs(float(last).sub(abs(float(last).sub(abs(grid.add(vec2(dx, dy)))))));
       return textureLoad(this.surfaceMap, ivec2(int(at.x.add(0.5)), int(at.y.add(0.5)))).rg as unknown as V2;
     };
     return { grid, read };
   }
 
-  /** 1 on the map, falling to 0 past its border. */
+  /** 1 on the map and around it, falling to 0 where the last chunks end. */
   private inside(): F {
-    const metres = this.ground.size * TILE;
-    const past = max(max(positionWorld.x.negate(), positionWorld.x.sub(metres)), max(positionWorld.z.negate(), positionWorld.z.sub(metres)));
-    return smoothstep(26, 0, past) as unknown as F;
+    const end = BORDER * CHUNK * TILE;
+    return smoothstep(end, end * 0.7, this.air.past()) as unknown as F;
   }
 
   private landMaterial(): MeshStandardNodeMaterial {
@@ -308,6 +308,9 @@ export class Landscape {
     return material;
   }
 }
+
+/** The chunk, or its mirror image for one past the border. */
+const mirrored = (at: number, count: number): number => clamp(at < 0 ? -1 - at : at >= count ? 2 * count - 1 - at : at, 0, count - 1);
 
 function chunkGrid(): BufferGeometry {
   const n = CHUNK * SUBDIVISIONS;
