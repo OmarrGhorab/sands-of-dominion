@@ -491,7 +491,10 @@ pub mod tests {
                 size: 1024,
                 ..settings()
             },
-            RoomSettings { map: 6, ..settings() },
+            RoomSettings {
+                map: map_kind::SHOWCASE as u8,
+                ..settings()
+            },
             RoomSettings {
                 name: " ".into(),
                 ..settings()

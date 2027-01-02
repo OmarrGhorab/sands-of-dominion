@@ -5,6 +5,8 @@ namespace sod.sim
 
 /// Radius around a start that is flat and dry.
 priv const HOME: i32 = 15
+/// From one street of a ruined city to the next.
+priv const CITY_BLOCK: i32 = 8
 
 /// Where the other half of a duel has the same tile: left and right are swapped. A river between the two could then only run
 /// straight, so its valley is turned around the middle instead.
@@ -49,6 +51,8 @@ priv fn water_depth(seed: u64, size: i32, map: i32, duel: bool, x: i32, y: i32) 
         MAPKIND_RIVER_VALLEY => 5 - (x - size / 2 + sway + cosine(y * 256 / size - late) * size / 12 / 1024).abs()
         MAPKIND_COAST => (if duel { size - 1 - y } else { x }) - size * 80 / 100 + sway
         MAPKIND_PLAINS => 3 - (y - size / 2 + sway * 2 + cosine((if duel { x - size / 2 } else { x }) * 200 / size) * size / 10 / 1024).abs()
+        // Lakes wherever the noise rises high enough.
+        MAPKIND_FOREST => (terrain_noise(duel, false, seed + 13, size, map, x, y, 26) - 184) / 5
         MAPKIND_SHOWCASE => 7 - (x - size * 68 / 100 + sway + cosine(y * 200 / size) * size / 22 / 1024).abs()
         _ => -size
     }
@@ -58,8 +62,8 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
     let size = w.size
     let map = w.map
     let duel = players == 2 && map != MAPKIND_SHOWCASE
-    let green = match w.map { MAPKIND_PLAINS => 70, MAPKIND_RIVER_VALLEY => 30, MAPKIND_COAST => 30, MAPKIND_SHOWCASE => 0, MAPKIND_OASIS => 5, _ => -25 }
-    let crags = match w.map { MAPKIND_MOUNTAIN_PASS => 52, MAPKIND_DESERT => 26, MAPKIND_SHOWCASE => 0, MAPKIND_PLAINS => 8, _ => 18 }
+    let green = match w.map { MAPKIND_PLAINS => 70, MAPKIND_FOREST => 100, MAPKIND_RIVER_VALLEY => 30, MAPKIND_COAST => 30, MAPKIND_SHOWCASE => 0, MAPKIND_OASIS => 5, MAPKIND_RUINS => 0, _ => -25 }
+    let crags = match w.map { MAPKIND_MOUNTAIN_PASS => 52, MAPKIND_FOREST => 20, MAPKIND_DESERT => 26, MAPKIND_SHOWCASE => 0, MAPKIND_PLAINS => 8, _ => 18 }
     for y in 0..size { for x in 0..size {
         let t = w.tile(x, y)
         let home: i32 = size
@@ -69,7 +73,9 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         }
         let hill = terrain_noise(duel, false, seed + 1, size, map, x, y, 30) * 2 / 3 + terrain_noise(duel, false, seed + 2, size, map, x, y, 13) / 3
         let wet = water_depth(seed, size, map, duel, x, y)
-        if home <= HOME { wet = min(wet, home - HOME - 1) }
+        // Lakes come from everywhere, so they also leave room for the woods and the iron of a start.
+        let dry = if map == MAPKIND_FOREST { HOME + 9 } else { HOME }
+        if home <= dry { wet = min(wet, home - dry - 1) }
         let height = clamp((hill - 96) / 12, 0, 9)
         let terrain = TERRAIN_SAND
         if hill > 168 { terrain = TERRAIN_DUNE }
@@ -89,6 +95,12 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
             terrain = if crag > 12 { TERRAIN_CLIFF } else { TERRAIN_ROCK }
             height = if crag > 12 { min(12 + crag / 3, 24) } else { min(height + 1 + crag / 4, 10) }
         }
+        // An old city: a grid of streets, what is left of the houses along them, and cut stone to carry off.
+        let block = (x % CITY_BLOCK, y % CITY_BLOCK)
+        let city = map == MAPKIND_RUINS && home > HOME && terrain <= TERRAIN_GRASS && terrain_noise(duel, false, seed + 14, size, map, x, y, 24) > 146
+        let street = block.0 == 0 || block.1 == 0
+        // Sand lies over some of the paving.
+        if city { height = min(height, 2); if street && terrain_noise(duel, false, seed + 15, size, map, x, y, 5) > 100 { terrain = TERRAIN_ROAD } }
         if home <= HOME { height = 2; if terrain == TERRAIN_DUNE { terrain = TERRAIN_SAND } }
         else if home <= HOME + 5 && terrain != TERRAIN_CLIFF && wet <= -3 { height = (height * (home - HOME) + 2 * (HOME + 6 - home)) / 6 }
         w.terrain[ix(t)] = terrain.to_u8()
@@ -98,10 +110,13 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         let feature = FEATURE_NONE
         let amount: i32 = 0
         let grove = terrain_noise(duel, false, seed + 7, size, map, x, y, 10)
-        if home > HOME {
+        if city && !street {
+            let wall = block.0 == 1 || block.1 == 1 || block.0 == CITY_BLOCK - 1 || block.1 == CITY_BLOCK - 1
+            if wall && roll < 420 { feature = FEATURE_RUIN; amount = 1 } else if roll < 30 { feature = FEATURE_STONE; amount = 100 } else if roll > 950 { feature = FEATURE_BUSH; amount = 1 }
+        } else if home > HOME {
             match terrain {
                 TERRAIN_FERTILE => if roll < 30 + max(0, grove - 130) * 2 { feature = FEATURE_PALM; amount = 24 } else if roll > 975 { feature = FEATURE_BUSH; amount = 1 }
-                TERRAIN_GRASS => if roll < max(8, (grove - 140) * 4) { feature = if green > 20 { FEATURE_TREE } else { FEATURE_PALM }; amount = 30 } else if roll > 985 { feature = FEATURE_BUSH; amount = 1 } else if roll > 981 { feature = FEATURE_GAME; amount = 60 }
+                TERRAIN_GRASS => if roll < max(8, (grove - if map == MAPKIND_FOREST { 100 } else { 140 }) * 4) { feature = if green > 20 { FEATURE_TREE } else { FEATURE_PALM }; amount = 30 } else if roll > 985 { feature = FEATURE_BUSH; amount = 1 } else if roll > 981 { feature = FEATURE_GAME; amount = 60 }
                 TERRAIN_ROCK => if roll < 60 { feature = FEATURE_STONE; amount = 120 } else if roll < 78 { feature = FEATURE_IRON; amount = 90 }
                 TERRAIN_SAND => if roll < 4 { feature = FEATURE_BUSH; amount = 1 } else if roll < 5 + max(0, grove - 200) { feature = FEATURE_PALM; amount = 20 } else if roll == 999 { feature = FEATURE_RUIN; amount = 1 }
                 _ => {}

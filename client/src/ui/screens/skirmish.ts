@@ -16,8 +16,8 @@ export interface SkirmishSetup extends Ends {
   opponents: readonly Opponent[];
 }
 
-export const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains] as const;
-export const SIZES = [96, 128, 192, 256, 320] as const;
+export const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains, MapKind.forest, MapKind.ruins] as const;
+export const SIZES = [96, 128, 192, 256, 320, 512] as const;
 export const START_GOODS = [50, 100, 200, 400] as const;
 export const MAX_OPPONENTS = MAX_PLAYERS - 1;
 /** The smallest map on which that many castles do not stand in each other's fields. */

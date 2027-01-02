@@ -41,6 +41,8 @@ Newest first. The number links to the pull request.
   won or lost by luck.
 - Two more ways to win, as options for skirmishes and rooms: hold most of the free villages and towers for three days, or
   6,000 gold for two. Everybody hears who is about to win and how long is left. Free villages and towers now stand on every map.
+- Two more lands: a forest full of lakes and game, and a ruined city with paved streets and cut stone to carry off. Maps of
+  512 by 512 tiles for those who want to walk a while.
 - The camera turns and tilts with the middle mouse button or two twisting fingers. The settings have a viewing angle and a
   lock for the rotation.
 - Fixed: going from the pause menu to the settings and back lost the keyboard focus, so the next Escape did nothing.

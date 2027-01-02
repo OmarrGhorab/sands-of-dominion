@@ -134,8 +134,8 @@ export const en = {
   "chat.title": "Chat", "chat.write": "Write a message", "chat.send": "Send",
 
   "main.nav": "Main menu", "main.tagline": "Build. Trade. Endure.", "main.continue": "Continue", "main.skirmish": "New skirmish", "main.showcase": "The castle by the river", "main.campaign": "Campaign", "main.online": "Multiplayer", "main.tutorial": "Learn to play", "main.load": "Load game", "main.settings": "Settings", "main.credits": "Credits", "main.version": "Version {version}",
-  "map.oasis": "Oasis", "map.river": "River valley", "map.desert": "Open desert", "map.pass": "Mountain pass", "map.coast": "Coast", "map.plains": "Green plains", "map.showcase": "Showcase",
-  "size.small": "Small", "size.medium": "Medium", "size.large": "Large", "size.huge": "Huge", "size.giant": "Vast",
+  "map.oasis": "Oasis", "map.river": "River valley", "map.desert": "Open desert", "map.pass": "Mountain pass", "map.coast": "Coast", "map.plains": "Green plains", "map.forest": "Forest of lakes", "map.ruins": "Ruined city", "map.showcase": "Showcase",
+  "size.small": "Small", "size.medium": "Medium", "size.large": "Large", "size.huge": "Huge", "size.giant": "Vast", "size.endless": "Endless",
   "goods.50": "Few", "goods.100": "Normal", "goods.200": "Plenty", "goods.400": "Rich",
   "difficulty.beginner": "Beginner", "difficulty.easy": "Easy", "difficulty.normal": "Normal", "difficulty.hard": "Hard", "difficulty.expert": "Expert", "difficulty.legendary": "Legendary",
   "skirmish.title": "New skirmish", "skirmish.map": "Map", "skirmish.size": "Map size", "skirmish.goods": "Starting goods", "skirmish.goods.info": "{gold} gold, {wood} wood and {stone} stone to begin with.", "skirmish.seed": "Map seed", "skirmish.newSeed": "New seed", "skirmish.fog": "Fog of war", "skirmish.fog.info": "You only see what your people can see.",

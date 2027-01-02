@@ -134,8 +134,8 @@ export const ar: Record<MessageKey, Message> = {
   "chat.title": "المحادثة", "chat.write": "اكتب رسالة", "chat.send": "إرسال",
 
   "main.nav": "القائمة الرئيسية", "main.tagline": "ابنِ. تاجر. اصمد.", "main.continue": "متابعة", "main.skirmish": "معركة جديدة", "main.showcase": "القلعة على النهر", "main.campaign": "الحملة", "main.online": "اللعب الجماعي", "main.tutorial": "تعلّم اللعب", "main.load": "تحميل لعبة", "main.settings": "الإعدادات", "main.credits": "شكر وتقدير", "main.version": "الإصدار {version}",
-  "map.oasis": "واحة", "map.river": "وادي النهر", "map.desert": "صحراء مفتوحة", "map.pass": "ممر جبلي", "map.coast": "ساحل", "map.plains": "سهول خضراء", "map.showcase": "خريطة العرض",
-  "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة", "size.giant": "شاسعة",
+  "map.oasis": "واحة", "map.river": "وادي النهر", "map.desert": "صحراء مفتوحة", "map.pass": "ممر جبلي", "map.coast": "ساحل", "map.plains": "سهول خضراء", "map.forest": "غابة البحيرات", "map.ruins": "أطلال مدينة", "map.showcase": "خريطة العرض",
+  "size.small": "صغيرة", "size.medium": "متوسطة", "size.large": "كبيرة", "size.huge": "ضخمة", "size.giant": "شاسعة", "size.endless": "بلا حدود",
   "goods.50": "قليلة", "goods.100": "عادية", "goods.200": "وفيرة", "goods.400": "غنية",
   "difficulty.beginner": "مبتدئ", "difficulty.easy": "سهل", "difficulty.normal": "عادي", "difficulty.hard": "صعب", "difficulty.expert": "خبير", "difficulty.legendary": "أسطوري",
   "skirmish.title": "معركة جديدة", "skirmish.map": "الخريطة", "skirmish.size": "حجم الخريطة", "skirmish.goods": "بضائع البداية", "skirmish.goods.info": "الذهب {gold} والخشب {wood} والحجر {stone} في البداية.", "skirmish.seed": "بذرة الخريطة", "skirmish.newSeed": "بذرة جديدة", "skirmish.fog": "ضباب الحرب", "skirmish.fog.info": "لا ترى إلا ما يراه أهلك وجنودك.",
