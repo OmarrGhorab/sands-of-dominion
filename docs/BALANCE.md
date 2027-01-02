@@ -10,6 +10,7 @@ tables on any machine.
 | Is one seat better than the other? | the last line of the same run, or `balance.mjs mirror 8 45` | 6 minutes |
 | Does a higher difficulty win? | `balance.mjs ladder 2 45` | 6 minutes |
 | What happens when all six meet? | `balance.mjs free 2 45` | 5 minutes |
+| Do land and gold end matches sooner? | `balance.mjs duel 1 30 --ends land,riches` | 1 minute |
 | What is a soldier worth for its price? | `balance.mjs arms` | 10 seconds |
 | Can every mission be won? | `missions.mjs` | 1 minute, also in CI |
 
@@ -31,14 +32,14 @@ Rules of 2027-01-02, hard lords unless a row says otherwise. Cells read won, ope
 
 |  | falcon | architect | merchant | scorpion | iron_regent | sand_queen | all | won |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| falcon |  | 1-0-3 | 3-1-0 | 3-0-1 | 0-1-3 | 3-1-0 | 10-3-7 | 57 % |
-| architect | 3-0-1 |  | 2-1-1 | 0-3-1 | 1-1-2 | 1-2-1 | 7-7-6 | 53 % |
-| merchant | 0-1-3 | 1-1-2 |  | 1-1-2 | 0-3-1 | 2-0-2 | 4-6-10 | 35 % |
-| scorpion | 1-0-3 | 1-3-0 | 2-1-1 |  | 0-2-2 | 1-0-3 | 5-6-9 | 40 % |
-| iron_regent | 3-1-0 | 2-1-1 | 1-3-0 | 2-2-0 |  | 0-4-0 | 8-11-1 | 68 % |
-| sand_queen | 0-1-3 | 1-2-1 | 2-0-2 | 3-0-1 | 0-4-0 |  | 6-7-7 | 48 % |
+| falcon |  | 1-0-3 | 2-1-1 | 3-0-1 | 0-2-2 | 3-0-1 | 9-3-8 | 53 % |
+| architect | 3-0-1 |  | 2-1-1 | 1-2-1 | 2-1-1 | 1-2-1 | 9-6-5 | 60 % |
+| merchant | 1-1-2 | 1-1-2 |  | 3-0-1 | 0-3-1 | 2-0-2 | 7-5-8 | 48 % |
+| scorpion | 1-0-3 | 1-2-1 | 1-0-3 |  | 0-2-2 | 2-0-2 | 5-4-11 | 35 % |
+| iron_regent | 2-2-0 | 1-1-2 | 1-3-0 | 2-2-0 |  | 1-3-0 | 7-11-2 | 63 % |
+| sand_queen | 1-0-3 | 1-2-1 | 2-0-2 | 2-0-2 | 0-3-1 |  | 6-5-9 | 43 % |
 
-60 matches, 40 decided, half of those by day 34. First seat won 21, last seat 19.
+60 matches, 43 decided, half of those by day 35. First seat won 20, last seat 23.
 
 Before this round of work 43 of 60 were decided, the Merchant won 28 % and the Regent 75 %, and on maps that should have been
 even the first seat won 36 of 50.
@@ -49,31 +50,31 @@ Each temper against itself, one step better in one of the seats, then in the oth
 
 |  | easy over beginner | normal over easy | hard over normal | expert over hard | legendary over expert |
 | --- | --- | --- | --- | --- | --- |
-| falcon | 1-1-0 | 1-1-0 | 1-1-0 | 2-0-0 | 2-0-0 |
+| falcon | 1-1-0 | 1-1-0 | 1-0-1 | 1-1-0 | 2-0-0 |
 | architect | 2-0-0 | 0-2-0 | 1-1-0 | 0-2-0 | 0-2-0 |
 | merchant | 1-1-0 | 0-2-0 | 2-0-0 | 0-2-0 | 1-1-0 |
-| scorpion | 2-0-0 | 2-0-0 | 1-1-0 | 0-0-2 | 2-0-0 |
+| scorpion | 2-0-0 | 2-0-0 | 0-2-0 | 0-1-1 | 2-0-0 |
 | iron_regent | 1-1-0 | 0-2-0 | 0-2-0 | 0-2-0 | 1-1-0 |
 | sand_queen | 1-1-0 | 2-0-0 | 2-0-0 | 1-1-0 | 1-0-1 |
 
-60 matches, 33 decided, half of those by day 29. First seat won 18, last seat 15.
+60 matches, 31 decided, half of those by day 28. First seat won 18, last seat 13.
 
-The better lord won 30 times, lost 3 times, and 27 matches were still open on day 45. The step from hard to expert is the
-smallest: 3 won, 7 open, 2 lost. Skill decides how quickly and how carefully a lord acts, and two careful lords take long.
+The better lord won 28 times, lost 3 times, and 29 matches were still open on day 45. The step from hard to expert is the
+smallest: 2 won, 9 open, 1 lost. Skill decides how quickly and how carefully a lord acts, and two careful lords take long.
 
 ### All six at once
 
 |  | wins | mean place |
 | --- | --- | --- |
-| falcon | 0 | 5.5 |
-| architect | 0 | 1.0 |
-| merchant | 0 | 3.5 |
-| scorpion | 0 | 4.5 |
-| iron_regent | 0 | 3.5 |
-| sand_queen | 0 | 2.0 |
+| falcon | 0 | 6.0 |
+| architect | 0 | 1.5 |
+| merchant | 0 | 4.0 |
+| scorpion | 0 | 2.5 |
+| iron_regent | 0 | 3.0 |
+| sand_queen | 1 | 1.0 |
 
-Two maps only, and nobody had won by day 45. Aggressive tempers fall first when everybody is a neighbour. The Reckoning exists
-for matches like this one.
+Two maps only. One match was decided, on day 45. Most lords wait for the others to move. The Reckoning exists for matches
+like these.
 
 ### Soldiers for the same gold
 
@@ -111,6 +112,9 @@ and what they burn. Nothing here measures that.
 
 - **Look at the days before the deaths.** Who wins says little about why. Comparing people, gold, arms and houses of both seats
   on days 1 to 9 showed in a minute what sixty whole matches did not: see [decision 0065](decisions/0065-even-starts.md).
+- **People before soldiers.** A hard lord with a full purse hired 50 soldiers while 12 people lived in his castle, and was still
+  paying for them when easier lords had outgrown him. An army is now at most 12 larger than the number of people at home. It
+  showed in the last mission, which a hard steward won on its own map by luck and lost on most others.
 - **Waiting has to cost something.** Lords who wait for an army that their gold cannot feed never march, and the match never
   ends. They now go with what they can pay, and care less for safety every day until day 30.
 - **Horses need to arrive.** Arrows hurt a galloping horse half as much. Without that, riders lost to archers for the same gold,

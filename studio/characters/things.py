@@ -169,6 +169,11 @@ def turned(name, profile, material, flat=1.0, sides=56):
     return finish(mesh_object(name, verts, faces), material, 0)
 
 
+def hoop(radius, thick, material):
+    """A ring without a seam, lying flat around the origin."""
+    return turned("hoop", [(radius + math.cos(a) * thick, math.sin(a) * thick) for a in np.linspace(0, 2 * math.pi, 17)], material, sides=96)
+
+
 def slab(name, outline, deep, material, bevel=0.02):
     """A plate cut along an outline of (x, z), its face to the viewer."""
     n = len(outline)

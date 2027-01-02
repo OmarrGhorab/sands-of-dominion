@@ -98,7 +98,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
           <Beacons />
           <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
-          <div class="sod-end"><IconButton icon="menu" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
+          <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
           <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
           <div class="sod-pocket"><MatchChat /><BagButton /></div>
           <DragBox />
@@ -177,7 +177,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     });
   };
   const input = new InputController({
-    model, renderer, orders, placement, settings: () => settings.value, ordered,
+    model, renderer, orders, placement, settings, ordered,
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },
     actions: {
       economy: () => togglePanel("economy"), military: () => togglePanel("military"), diplomacy: () => togglePanel("diplomacy"), research: () => togglePanel("research"), objectives: () => togglePanel("objectives"),
@@ -215,7 +215,8 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       if (settings.value.autosave && saves && model.day >= savedDay + AUTOSAVE_DAYS && !model.spectating) { savedDay = model.day; void saveGame(text.t("saves.autoName", { day: model.day }), undefined, "auto"); }
     }),
     effect(() => {
-      const { quality, reducedMotion, colorblind } = settings.signal.value;
+      const { quality, reducedMotion, colorblind, cameraTilt } = settings.signal.value;
+      renderer.camera.tilt = cameraTilt;
       renderer.setQuality(quality);
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);

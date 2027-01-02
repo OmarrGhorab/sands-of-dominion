@@ -3,7 +3,7 @@ use axum::{
     Json, Router,
     routing::{get, post},
 };
-use protocol::api::{ApiError, Profile, ServerInfo, Session};
+use protocol::api::{Achievement, ApiError, Profile, ServerInfo, Session};
 use protocol::messages::ErrorCode;
 use reqwest::{RequestBuilder, Response, StatusCode, header};
 use serde_json::{Value, json};
@@ -37,6 +37,7 @@ async fn a_guest_can_become_an_account_and_sign_in_elsewhere() {
         .await
         .unwrap();
     assert_eq!((account.profile.id, account.profile.guest), (guest.profile.id, false));
+    assert!(account.profile.password && !guest.profile.password);
 
     assert_eq!(refused(register(details)).await, ErrorCode::NameTaken);
     let other = json!({ "name": "SALADIN", "email": "x@example.test", "password": "correct horse" });
@@ -283,11 +284,11 @@ async fn profiles_hide_the_email_and_settings_follow_the_player() {
 }
 
 #[tokio::test]
-async fn campaign_progress_keeps_the_best_result() {
+async fn campaign_progress_keeps_the_best_time() {
     let server = Server::start().await;
     let session = server.guest().await;
-    for (stars, ticks) in [(2, 9000), (1, 5000), (3, 12_000)] {
-        let body = json!({ "mission": "first_well", "stars": stars, "best_ticks": ticks });
+    for ticks in [None, Some(9000), Some(5000), Some(12_000), None] {
+        let body = json!({ "mission": "dry-well", "best_ticks": ticks });
         let request = server
             .http
             .put(server.at("/api/me/campaign"))
@@ -298,12 +299,23 @@ async fn campaign_progress_keeps_the_best_result() {
     let progress: Value = loadtest::get(&server.http, &server.at("/api/me/campaign"), &session.token)
         .await
         .unwrap();
-    assert_eq!(progress, json!([{ "mission": "first_well", "stars": 3, "best_ticks": 5000 }]));
+    assert_eq!(progress, json!([{ "mission": "dry-well", "best_ticks": 5000 }]));
     let claim = server
         .http
         .put(server.at("/api/me/achievements/online_first_victory"))
         .bearer_auth(&session.token);
     assert_eq!(refused(claim).await, ErrorCode::Forbidden);
+    let claim = server.http.put(server.at("/api/me/achievements/single_mission"));
+    assert!(claim.bearer_auth(&session.token).send().await.unwrap().status().is_success());
+    let all: Vec<Achievement> = loadtest::get(&server.http, &server.at("/api/me/achievements"), &session.token)
+        .await
+        .unwrap();
+    let earned: Vec<&str> = all
+        .iter()
+        .filter(|one| one.earned.is_some())
+        .map(|one| one.id.as_str())
+        .collect();
+    assert_eq!(earned, ["single_mission"]);
 }
 
 #[tokio::test]
@@ -388,5 +400,5 @@ async fn google_sign_in_is_hidden_without_keys_and_works_with_them() {
         players.push(refresh.send().await.unwrap().json::<Session>().await.unwrap().profile);
     }
     assert_eq!(players[0].id, players[1].id);
-    assert!(!players[0].guest);
+    assert!(!players[0].guest && !players[0].password);
 }

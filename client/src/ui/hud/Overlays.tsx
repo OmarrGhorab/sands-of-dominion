@@ -13,7 +13,7 @@ import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, P
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
-import { useObjectives } from "./Panels";
+import { CLAIM_ICONS, useObjectives } from "./Panels";
 import { useHud, useMe } from "./context";
 import { HINTS } from "./hints";
 import { rejectKey } from "./notices";
@@ -139,22 +139,23 @@ export function PauseMenu(): JSX.Element | null {
     return () => { if (!wasPaused.current) clock.setPaused(false); };
   }, [view === "closed"]);
   if (view === "closed") return null;
-  if (view === "settings") return <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
-  if ((view === "save" || view === "load") && saves) return <Dialog size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
+  // Each window has a key of its own. Without it one would turn into the next, and the focus would be lost on the way.
+  if (view === "settings") return <Dialog key={view} size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
+  if ((view === "save" || view === "load") && saves) return <Dialog key={view} size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
   if (confirm) {
     const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); } }[confirm];
-    return <Dialog size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
+    return <Dialog key={confirm} size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
   }
   return (
-    <Dialog size="small" icon="menu" title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
+    <Dialog key="menu" size="small" icon={clock ? "paused" : "settings"} title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
       <div class="sod-menu-list">
-        <Button size="large" variant="primary" icon="command.play" autoFocus onClick={close}>{text.t("menu.resume")}</Button>
+        <Button size="large" variant="primary" icon="hourglass" autoFocus onClick={close}>{text.t("menu.resume")}</Button>
         {saves && <><Button size="large" icon="save" onClick={() => { menu.value = "save"; }}>{text.t("menu.save")}</Button><Button size="large" icon="load" onClick={() => { menu.value = "load"; }}>{text.t("menu.load")}</Button></>}
         <Button size="large" icon="settings" onClick={() => { menu.value = "settings"; }}>{text.t("menu.settings")}</Button>
-        {onRestart && <Button size="large" icon="history" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
-        {online && !model.spectating && !online.matchState.value?.loading && <Button size="large" icon="command.pause" disabled={online.matchState.value?.votes.includes(model.viewer)} onClick={() => { void online.votePause(!online.matchState.peek()?.paused); close(); }}>{text.t(online.matchState.value?.paused ? "match.resume" : "match.pause")}</Button>}
-        {online && !model.spectating && <Button size="large" icon="command.rally" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>}
-        <Button size="large" icon="back" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
+        {onRestart && <Button size="large" icon="restart" onClick={() => setConfirm("restart")}>{text.t("menu.restart")}</Button>}
+        {online && !model.spectating && !online.matchState.value?.loading && <Button size="large" icon="paused" disabled={online.matchState.value?.votes.includes(model.viewer)} onClick={() => { void online.votePause(!online.matchState.peek()?.paused); close(); }}>{text.t(online.matchState.value?.paused ? "match.resume" : "match.pause")}</Button>}
+        {online && !model.spectating && <Button size="large" icon="surrender" onClick={() => setConfirm("surrender")}>{text.t("menu.surrender")}</Button>}
+        <Button size="large" icon="leave" onClick={() => setConfirm("quit")}>{text.t("menu.quit")}</Button>
       </div>
     </Dialog>
   );
@@ -183,11 +184,13 @@ export function Results(): JSX.Element | null {
   const standings = model.standings();
   const sides = sidesOf(standings);
   const many = sides > 2 && me.place > 0;
+  // Somebody won while enemies still stood, so by land or by gold.
+  const unbroken = decided && !objectives && new Set(standings.filter(({ player }) => player.alive).map(({ player }) => player.team)).size > 1;
   const allies = standings.some(({ player }) => player.alive && player.team === me.team && player.id !== me.id);
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
-    <Dialog size="large" icon={won || model.spectating ? "crown" : "skull"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="command.attack" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="command.attack" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
-      <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : `${title}.info`)}</p>
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
+      <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
       {settled ? <Rewards settled={settled} /> : online && !model.spectating && !result && <p class="sod-second" role="status">{text.t(allies ? "reward.allies" : "reward.wait")}</p>}
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
@@ -249,9 +252,16 @@ function Standing({ seconds }: { seconds: number }): JSX.Element | null {
 const sidesOf = (standings: readonly { player: PlayerInfo }[]): number => new Set(standings.map(({ player }) => player.team)).size;
 
 export function Goal(): JSX.Element | null {
-  const { panel, model, localization: text } = useHud();
+  const { panel, model, localization: text, nameOf } = useHud();
+  const me = useMe();
   const goals = useObjectives();
   const reckoning = model.reckoning;
+  // Whoever is about to win matters most.
+  const [claim] = model.winner === undefined ? model.claims().filter(({ team }) => team !== undefined).sort((a, b) => a.seconds! - b.seconds!) : [];
+  if (claim) {
+    const holder = model.players().find(({ alive, team }) => alive && team === claim.team);
+    return <button type="button" class={`sod-goal${claim.team === me?.team ? "" : " is-last"}`} onClick={() => { panel.value = "objectives"; }}><Icon name={CLAIM_ICONS[claim.way]} /><span>{text.t("claim.soon", { name: holder ? nameOf(holder) : "", time: text.duration(claim.seconds!) })}</span></button>;
+  }
   if (reckoning !== undefined && model.winner === undefined) return <Standing seconds={reckoning} />;
   const next = goals.find((goal) => !goal.done && !goal.failed);
   if (!next) return null;

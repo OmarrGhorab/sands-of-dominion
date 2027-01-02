@@ -2,7 +2,7 @@
 /// Everything in `World` except `cache` is saved and hashed.
 namespace sod.sim
 
-pub const SAVE_VERSION: i32 = 4
+pub const SAVE_VERSION: i32 = 5
 pub const SECOND: i32 = TICKS_PER_SECOND
 pub const DAY: i32 = SECONDS_PER_DAY * TICKS_PER_SECOND
 
@@ -98,6 +98,10 @@ pub struct Mind {
     pub raid_at: i32, pub scout_at: i32, pub defend_until: i32, pub wave: i32
 }
 
+/// A way to win other than by force. `team` is about to win by it and does so at tick `until`, 255 is nobody.
+@derive(Copy, std.Json)
+pub struct Claim { pub open: bool, pub team: i32, pub until: i32 }
+
 @derive(Copy, std.Json)
 pub struct Goal { pub kind: i32, pub what: i32, pub amount: i32 }
 
@@ -114,6 +118,8 @@ pub struct World {
     pub weather: i32, pub weather_until: i32, pub season: i32, pub winner: i32, pub next_shot: i32
     /// The tick at which the weakest side falls next, 0 in matches without the reckoning.
     pub reckoning: i32
+    /// One for each WAY. Then the ids of the free villages and towers that count as land.
+    pub claims: Vec<Claim>, pub outposts: Vec<i32>
     pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>
     /// Tables of GOODS per player.
     pub goods: Vec<i32>, pub income: Vec<i32>, pub flow: Vec<i32>

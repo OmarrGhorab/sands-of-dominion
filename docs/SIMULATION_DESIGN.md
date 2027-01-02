@@ -56,6 +56,8 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 |---|---|
 | 1 | A world for editing: it stands still and accepts `edit` commands until `play` |
 | 2 | The reckoning, see below |
+| 4 | Land wins, see below |
+| 8 | Gold wins, see below |
 
 ### Starts
 
@@ -63,6 +65,15 @@ Starts lie on a ring around the middle. Each has stone, iron, woods, fields and 
 directions, because people come and go south of a building. Two realms stand west and east of each other, and one half of the
 map is the other with left and right swapped; a river valley is turned around its middle. Every realm knows the land within
 24 tiles of its keep. See [the decision](decisions/0065-even-starts.md).
+
+### Land and gold
+
+With mode 4 the watchtowers and village squares that `place_neutrals` put down (`World.outposts`) decide the match: a side that
+holds more than half of those still standing for `land_days` wins. With mode 8 it is `riches_gold` for every ruler the side
+started with, for `riches_days`. `ViewHeader` says what a side needs, what the viewer's side holds, who is about to win (255 is
+nobody) and at which tick; `land_needed` or `riches_needed` is 0 where that way is closed. The event `claim` has the `Way` in
+`a` and the ticks left in `b`, and comes when a claim begins, one day before it wins, and with player 255 when it ends. Sides
+that still stand when somebody wins take their places by score. See [the decision](decisions/0066-land-and-gold.md).
 
 ### The reckoning
 

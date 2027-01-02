@@ -54,8 +54,10 @@ describe("save store", () => {
     expect(await reason(store.import(broken))).toBe("damaged");
     expect(await store.list()).toHaveLength(1);
   });
-  it("remembers finished missions", async () => {
+  it("remembers finished missions and the best time", async () => {
     await new SaveStore().completeMission("first");
-    expect(await new SaveStore().campaignProgress()).toEqual(["first"]);
+    for (const ticks of [9000, 7000, 8000]) await new SaveStore().completeMission("second", ticks);
+    await new SaveStore().completeMission("second");
+    expect([...(await new SaveStore().campaignProgress())]).toEqual([["first", undefined], ["second", 7000]]);
   });
 });

@@ -1,13 +1,14 @@
 import { batch, signal } from "@preact/signals";
 import type { GameLink } from "../../game/contract";
 import type { MapRules } from "../../game/edit";
+import type { SaveDetails } from "../../saves/envelope";
 import { engineVersion } from "../../simulation/load";
 import type { Recorded, Recording } from "../../simulation/protocol";
 import {
-  OnlineError, type Account, type ChatMessage, type ConnectionState, type Friend, type Invitation, type MatchRow, type OnlineApi, type Queue, type Room, type RoomMode,
+  OnlineError, type Account, type ChatMessage, type CloudSaveRow, type ConnectionState, type Friend, type Invitation, type MatchRow, type OnlineApi, type Queue, type Room, type RoomMode,
   type RoomSeat, type RoomSettings, type RoomSummary, type Settled, type SharedMapRow,
 } from "../contract";
-import { Api } from "./api";
+import { Api, sha256 } from "./api";
 import { OnlineLink } from "./link";
 import type * as wire from "./messages";
 import { Socket, type SocketState } from "./socket";
@@ -57,9 +58,9 @@ export class Online implements OnlineApi {
     });
   }
 
-  /** Continues the session of the last visit, if there is one. Call once at the start. */
+  /** Continues the session of the last visit, or the one Google has just opened. Call once at the start. */
   async resume(): Promise<void> {
-    if (!remembered()) return;
+    if (!cameFromGoogle() && !remembered()) return;
     try {
       await this.#enter(await this.api.refresh());
     } catch (error) {
@@ -79,6 +80,17 @@ export class Online implements OnlineApi {
     this.#forget();
     await this.api.signOut();
   }
+  async google(): Promise<string | undefined> { return (await this.api.info()).google ? this.api.googleUrl : undefined; }
+
+  async rename(name: string): Promise<void> { this.account.value = accountOf(await this.api.updateMe({ name })); }
+  changePassword(current: string, next: string): Promise<void> { return this.api.changePassword(current, next); }
+  devices(): Promise<readonly wire.SessionSummary[]> { return this.api.sessions(); }
+  signOutDevice(id: string): Promise<void> { return this.api.endSession(id); }
+  async deleteAccount(confirm: string): Promise<void> {
+    await this.api.deleteMe(confirm);
+    // There is nothing left to sign out of, but this also clears the cookie.
+    await this.signOut();
+  }
 
   async rooms(): Promise<readonly RoomSummary[]> {
     return (await this.api.rooms()).map((room) => ({
@@ -86,8 +98,8 @@ export class Online implements OnlineApi {
       startGoods: room.start_scale, spectators: room.spectators, players: room.players, started: room.playing,
     }));
   }
-  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, spectators }: RoomSettings): Promise<void> {
-    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, spectators };
+  createRoom({ name, mode, map, size, seats, isPrivate, startGoods, reckoning, land, riches, spectators }: RoomSettings): Promise<void> {
+    const settings: wire.RoomSettings = { name, style: mode, public: !isPrivate, map, size, seed: null, start_scale: startGoods, no_fog: false, reckoning, land, riches, spectators };
     return this.#socket.request({ type: "create_room", settings, players: seats });
   }
   joinRoom(idOrCode: string): Promise<void> { return this.#socket.request({ type: "join_room", code: idOrCode, spectate: false }); }
@@ -132,9 +144,9 @@ export class Online implements OnlineApi {
   }
 
   async friends(): Promise<readonly Friend[]> {
-    return (await this.api.friends()).filter(({ state }) => state !== "blocked").map(({ id, name, state, presence }) => ({
+    return (await this.api.friends()).map(({ id, name, state, presence }) => ({
       id, name, status: presence === "in_room" ? "online" : presence,
-      ...(state === "received" ? { pending: "incoming" } : state === "sent" ? { pending: "outgoing" } : {}),
+      ...(state === "received" ? { pending: "incoming" } : state === "sent" ? { pending: "outgoing" } : state === "blocked" ? { blocked: true } : {}),
     }));
   }
   addFriend(name: string): Promise<void> { return this.api.addFriend(name); }
@@ -145,6 +157,11 @@ export class Online implements OnlineApi {
     await this.api.addFriend(friend.name);
   }
   removeFriend(id: string): Promise<void> { return this.api.removeFriend(id); }
+  block(id: string, blocked: boolean): Promise<void> { return blocked ? this.api.block(id) : this.api.unblock(id); }
+  report(id: string, reason: wire.ReportReason, details: string): Promise<void> { return this.api.report(id, reason, details); }
+  reports(): Promise<readonly wire.Report[]> { return this.api.reports(); }
+  dismissReport(id: string): Promise<void> { return this.api.dismissReport(id); }
+  sanction(sanction: wire.Sanction): Promise<void> { return this.api.sanction(sanction); }
 
   leaderboard(mode: wire.Mode): Promise<wire.Leaderboard> { return this.api.leaderboard(mode); }
   player(id: string): Promise<wire.PlayerPage> { return this.api.player(id); }
@@ -160,12 +177,18 @@ export class Online implements OnlineApi {
       return {
         id: match.id, playedAt: match.ended, map: match.map, mode: match.style, seconds: Math.round(match.ticks / 20), won: match.outcome === "victory",
         place: match.place || undefined, sides: new Set(match.players.map((player) => player.team)).size, experience: match.experience,
-        ratingChange: match.rating ? match.rating.after - match.rating.before : undefined, opponents: match.players.filter((player) => player.team !== team).map(({ name }) => name),
+        ratingChange: match.rating ? match.rating.after - match.rating.before : undefined, opponents: match.players.filter((player) => player.team !== team).map(({ user, name }) => ({ id: user ?? undefined, name })),
         hasReplay: match.replay,
       };
     });
   }
 
+  async cloudSaves(): Promise<readonly CloudSaveRow[]> { return (await this.api.saves()).map(({ slot, details }) => ({ slot, details: details as SaveDetails })); }
+  async keepSave(file: Uint8Array<ArrayBuffer>, details: SaveDetails): Promise<void> { await this.api.uploadSave((await sha256(file)).slice(0, 32), file, details); }
+  fetchSave(slot: string): Promise<Uint8Array<ArrayBuffer>> { return this.api.downloadSave(slot); }
+  removeCloudSave(slot: string): Promise<void> { return this.api.deleteSave(slot); }
+
+  withdrawMap(id: string): Promise<void> { return this.api.deleteMap(id); }
   maps(search: string): Promise<readonly SharedMapRow[]> { return this.api.maps({ search }); }
   downloadMap(id: string): Promise<Uint8Array<ArrayBuffer>> { return this.api.downloadMap(id); }
   async shareMap(file: Uint8Array<ArrayBuffer>, { name, size, rules }: { name: string; size: number; rules?: MapRules }): Promise<void> {
@@ -204,7 +227,7 @@ export class Online implements OnlineApi {
       case "welcome": return this.#welcome(message);
       case "room": return this.#setRoom(message.room);
       case "room_left": return this.#setRoom(undefined);
-      case "chat": return this.#hear(message.from.name, message.text, message.channel === "team");
+      case "chat": return this.#hear(message.from, message.text, message.channel === "team");
       case "queue": this.queue.value = { mode: message.mode, ranked: message.ranked, players: message.players, needed: message.needed, since: Date.now() - message.waiting * 1000 }; return;
       case "queue_left": this.queue.value = undefined; return;
       case "match_found":
@@ -259,8 +282,8 @@ export class Online implements OnlineApi {
     if (account) this.account.value = { ...account, experience: reward.after };
   }
 
-  #hear(from: string, text: string, allies: boolean): void {
-    this.chat.value = [...this.chat.peek().slice(1 - CHAT_KEPT), { id: crypto.randomUUID(), from, text, at: Date.now(), ...(allies ? { allies } : {}) }];
+  #hear({ id: author, name: from }: wire.Person, text: string, allies: boolean): void {
+    this.chat.value = [...this.chat.peek().slice(1 - CHAT_KEPT), { id: crypto.randomUUID(), from, author, text, at: Date.now(), ...(allies ? { allies } : {}) }];
   }
 
   #open(info: wire.MatchInfo): void {
@@ -320,7 +343,7 @@ export class Online implements OnlineApi {
   }
 }
 
-const accountOf = ({ id, name, guest, avatar, look, experience }: wire.Profile): Account => ({ id, name, guest, portrait: avatar, look, experience });
+const accountOf = ({ id, name, guest, password, moderator, avatar, look, experience }: wire.Profile): Account => ({ id, name, guest, password, moderator, portrait: avatar, look, experience });
 
 function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
   const seatList = slots.flatMap(({ occupant, team }, seat): RoomSeat[] => {
@@ -334,10 +357,20 @@ function roomFor({ code, host, settings, slots, playing }: wire.Room): Room {
   });
   return {
     id: code, code, name: settings.name, mode: settings.style satisfies RoomMode, map: settings.map, size: settings.size, seats: seatList.length, isPrivate: !settings.public,
-    startGoods: settings.start_scale, reckoning: settings.reckoning, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
+    startGoods: settings.start_scale, reckoning: settings.reckoning, land: settings.land, riches: settings.riches, spectators: settings.spectators, seed: settings.seed === null ? "" : String(settings.seed), hostId: host,
     host: seatList.find(({ player }) => player?.id === host)?.player?.name ?? "", players: seatList.filter(({ player, computer }) => player || computer).length,
     started: playing !== null, seatList,
   };
+}
+
+/** The server sends the browser back with a word about the sign-in, which has no place in a bookmark. */
+function cameFromGoogle(): boolean {
+  const address = new URL(location.href);
+  const answer = address.searchParams.get("sign_in");
+  if (answer === null) return false;
+  address.searchParams.delete("sign_in");
+  history.replaceState(history.state, "", address);
+  return answer === "done";
 }
 
 function remembered(): boolean {

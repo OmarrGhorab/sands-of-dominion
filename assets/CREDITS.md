@@ -32,7 +32,8 @@ Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for 
 | Signs, emblems and map pictures, drawn as SVG paths | `client/src/ui/icons`, `client/src/ui/art` |
 | Pictures of orders and formations, modelled and drawn in Blender by `studio/characters/orders.py` and `things.py` | `client/public/orders` |
 | Pictures of goods, modelled and drawn in Blender by `studio/characters/goods.py`, and of buildings, photographed from the game's own models by `studio/characters/buildings.py` | `client/public/goods`, `client/public/buildings` |
-| The view behind the main menu, rendered from the game's own models and figures by `studio/characters/menu.py`, and the pictures on its buttons, by `entries.py` | `client/public/menu` |
+| The view behind the main menu, rendered from the game's own models and figures by `studio/characters/menu.py`, and the pictures on the buttons of menus, tabs and headings, by `entries.py` | `client/public/menu` |
+| Medals of the ranks, modelled and drawn in Blender by `studio/characters/medals.py` | `client/public/medals` |
 | App icon | `client/public/icons` |
 | Signals of the interface, synthesized when the game starts | `client/src/audio/synth.ts` |
 | Voices, sounds of the world and music, made with the models below by `studio/voices`, `studio/sounds` and `studio/music` | `client/public/voices`, `client/public/sounds`, `client/public/music` |

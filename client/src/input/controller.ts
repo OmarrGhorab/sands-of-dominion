@@ -2,14 +2,15 @@ import { effect, signal } from "@preact/signals";
 import type { Overlay, Pick, WorldRenderer } from "../game/contract";
 import { UNITS } from "../generated/data";
 import { Formation } from "../generated/interface";
-import type { Settings } from "../ui/settings";
+import type { SettingsStore } from "../ui/settings";
 import { actionFor, type Action } from "./bindings";
-import type { MatchModel } from "./model";
+import { middlemost, type MatchModel } from "./model";
 import { commands, QUEUE, smartOrder, type Orders } from "./orders";
 import type { PlacementController } from "./placement";
 
 /** An order that waits for a click on the map. */
 export type Target = { order: "attackMove" | "patrol" | "guard" } | { order: "rally"; building: number };
+interface Pinch { distance: number; angle: number; x: number; y: number }
 export interface ScreenRect { left: number; top: number; right: number; bottom: number }
 
 const DRAG_START = 6;
@@ -17,6 +18,11 @@ const LONG_PRESS_MS = 420;
 const DOUBLE_MS = 320;
 const EDGE = 6;
 const KEY_PAN = 1100;
+/** The ground in front of the camera stays about under the pointer that turns it. */
+const PIXELS_PER_TURN = 420;
+const DEGREES_PER_PIXEL = 0.15;
+/** How far two fingers twist, in radians, before it counts as more than a shaky pinch. */
+const TWIST_START = 0.25;
 const OVERLAYS: readonly Overlay[] = ["none", "fertility", "water", "happiness", "height", "defense"];
 
 interface Options {
@@ -24,7 +30,7 @@ interface Options {
   renderer: WorldRenderer;
   orders: Orders;
   placement: PlacementController;
-  settings: () => Settings;
+  settings: SettingsStore;
   /** Actions the interface handles, such as opening a panel. Camera and army actions are handled here. */
   actions: Partial<Record<Action, () => void>>;
   /** Closes an open information window. Returns false when none is open. */
@@ -49,7 +55,9 @@ export class InputController {
   readonly #abort = new AbortController();
   #press: { id: number; x: number; y: number; dragged: boolean; shift: boolean } | undefined;
   #panning: number | undefined;
-  #pinch: { distance: number; x: number; y: number } | undefined;
+  #turning: number | undefined;
+  #pinch: Pinch | undefined;
+  #twist = 0;
   #longPress = 0;
   #lastTap = { time: 0, unit: -1 };
   #lastGroup = { time: 0, index: -1 };
@@ -111,6 +119,12 @@ export class InputController {
     const units = this.#commanded();
     if (units.length) void this.o.orders.send(commands[order](units));
   }
+  /** Everybody gathers in formation around the middlemost of them. The middle itself may lie in a wall or a lake. */
+  regroup(): void {
+    const units = this.#commanded();
+    const middle = middlemost(this.o.model.selectedUnits());
+    if (units.length && middle) this.#give(middle, commands.move(units, middle.x, middle.y, this.formation.peek()), "move");
+  }
   setOverlay(overlay: Overlay): void {
     this.overlay.value = overlay;
     this.o.renderer.setOverlay(overlay);
@@ -137,7 +151,11 @@ export class InputController {
     this.o.renderer.canvas.setPointerCapture(event.pointerId);
     this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (event.pointerType === "touch" && this.#pointers.size === 2) return this.#startPinch();
-    if (event.button === 1) { event.preventDefault(); this.#panning = event.pointerId; return; }
+    if (event.button === 1) {
+      event.preventDefault();
+      if (this.o.settings.value.lockRotation) this.#panning = event.pointerId; else this.#turning = event.pointerId;
+      return;
+    }
     if (event.button === 2) return this.#secondary(event.clientX, event.clientY, event.shiftKey);
     if (event.button !== 0 || this.#pinch) return;
     this.#press = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false, shift: event.shiftKey };
@@ -158,6 +176,12 @@ export class InputController {
     if (last) this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.#pinch) return this.#movePinch();
     if (this.#panning === event.pointerId && last) { this.o.renderer.camera.pan(last.x - event.clientX, last.y - event.clientY); return; }
+    if (this.#turning === event.pointerId && last) {
+      const { camera } = this.o.renderer;
+      camera.turnBy((last.x - event.clientX) / PIXELS_PER_TURN);
+      camera.tilt += (event.clientY - last.y) * DEGREES_PER_PIXEL;
+      return;
+    }
     if (this.o.placement.active) {
       const pick = this.o.renderer.pick(event.clientX, event.clientY);
       if (pick) this.o.placement.hover(pick);
@@ -175,6 +199,7 @@ export class InputController {
     this.#pointers.delete(event.pointerId);
     clearTimeout(this.#longPress);
     if (this.#panning === event.pointerId) { this.#panning = undefined; return; }
+    if (this.#turning === event.pointerId) { this.#turning = undefined; this.o.settings.update({ cameraTilt: Math.round(this.o.renderer.camera.tilt) }); return; }
     if (this.#pinch) { if (this.#pointers.size === 0) this.#pinch = undefined; return; }
     const press = this.#press;
     if (!press || press.id !== event.pointerId) return;
@@ -193,7 +218,7 @@ export class InputController {
     this.#pointers.delete(event.pointerId);
     clearTimeout(this.#longPress);
     this.#press = undefined;
-    this.#panning = undefined;
+    this.#panning = this.#turning = undefined;
     this.dragBox.value = undefined;
     if (this.#pointers.size === 0) this.#pinch = undefined;
   };
@@ -258,22 +283,29 @@ export class InputController {
     if (!queue) this.target.value = undefined;
   }
 
+  #rotate(quarterTurns: number): void { if (!this.o.settings.value.lockRotation) this.o.renderer.camera.rotateBy(quarterTurns); }
+
   #startPinch(): void {
     clearTimeout(this.#longPress);
     this.#press = undefined;
     this.dragBox.value = undefined;
     this.#pinch = this.#pinchNow();
+    this.#twist = 0;
   }
-  #pinchNow(): { distance: number; x: number; y: number } {
+  #pinchNow(): Pinch {
     const [a, b] = [...this.#pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
-    return { distance: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return { distance: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), angle: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
   #movePinch(): void {
     if (this.#pointers.size < 2) return;
     const next = this.#pinchNow();
     const last = this.#pinch!;
-    this.o.renderer.camera.pan(last.x - next.x, last.y - next.y);
-    this.o.renderer.camera.zoomBy(next.distance / last.distance, next.x, next.y);
+    const { camera } = this.o.renderer;
+    camera.pan(last.x - next.x, last.y - next.y);
+    const turned = Math.atan2(Math.sin(next.angle - last.angle), Math.cos(next.angle - last.angle));
+    this.#twist += turned;
+    if (Math.abs(this.#twist) > TWIST_START && !this.o.settings.value.lockRotation) camera.turnBy(turned / (Math.PI / 2));
+    camera.zoomBy(next.distance / last.distance, next.x, next.y);
     this.#pinch = next;
   }
 
@@ -298,26 +330,27 @@ export class InputController {
       else if (!event.altKey && !event.repeat) this.recallGroup(index);
       return;
     }
-    const action = actionFor(this.o.settings().bindings, event);
+    const action = actionFor(this.o.settings.value.bindings, event);
     if (!action) return;
     event.preventDefault();
     if (action.startsWith("camera")) { this.#held.add(action); return; }
     if (!event.repeat || action === "zoomIn" || action === "zoomOut") this.run(action);
   };
   readonly #keyUp = (event: KeyboardEvent): void => {
-    for (const action of this.#held) if (this.o.settings().bindings[action].includes(event.code)) this.#held.delete(action);
+    for (const action of this.#held) if (this.o.settings.value.bindings[action].includes(event.code)) this.#held.delete(action);
   };
 
   run(action: Action): void {
     const { renderer, model, placement } = this.o;
     const selected = this.#commanded().length > 0;
     switch (action) {
-      case "rotateLeft": return renderer.camera.rotateBy(-1);
-      case "rotateRight": return renderer.camera.rotateBy(1);
+      case "rotateLeft": return this.#rotate(-1);
+      case "rotateRight": return this.#rotate(1);
       case "zoomIn": return renderer.camera.zoomBy(1.2);
       case "zoomOut": return renderer.camera.zoomBy(1 / 1.2);
       case "attackMove": case "patrol": case "guard": if (selected) this.aim({ order: action }); return;
       case "hold": case "stop": case "retreat": return this.command(action);
+      case "regroup": return this.regroup();
       case "rotateBuilding": return placement.rotate();
       case "selectArmy": { const army = model.ownArmy(); if (army.length) { model.select(army.map((unit) => unit.id)); this.o.ordered("select"); } return; }
       case "cycleSelection": {
@@ -340,9 +373,9 @@ export class InputController {
     if (!this.enabled) return;
     let x = (this.#held.has("cameraRight") ? 1 : 0) - (this.#held.has("cameraLeft") ? 1 : 0);
     let y = (this.#held.has("cameraDown") ? 1 : 0) - (this.#held.has("cameraUp") ? 1 : 0);
-    const settings = this.o.settings();
+    const settings = this.o.settings.value;
     const mouse = this.#mouse;
-    if (settings.edgeScroll && this.edges && mouse && this.#panning === undefined && document.hasFocus()) {
+    if (settings.edgeScroll && this.edges && mouse && this.#panning === undefined && this.#turning === undefined && document.hasFocus()) {
       if (mouse.x < EDGE) x -= 1; else if (mouse.x > innerWidth - EDGE) x += 1;
       if (mouse.y < EDGE) y -= 1; else if (mouse.y > innerHeight - EDGE) y += 1;
     }

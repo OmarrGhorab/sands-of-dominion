@@ -331,7 +331,7 @@ priv fn World.raise_army(mut w: World, p: i32) {
     // A lord whose best men come from the academy saves for it once the castle can hold.
     let academy = me.army[ix(U_MERCENARY)] + me.army[ix(U_INFILTRATOR)] > 0 && w.day() > me.first_attack_day && q.army >= 14 && q.population > 26 && w.count(p, B_MILITARY_ACADEMY) == 0
     let keep_back = q.upkeep + if academy { 40 + BUILDING[ix(B_MILITARY_ACADEMY)].cost[ix(GOLD)] } else { 40 }
-    if q.army >= most || q.population < 12 || w.stock(p, GOLD) < keep_back { return }
+    if q.army >= min(most, 12 + q.population) || q.population < 12 || w.stock(p, GOLD) < keep_back { return }
     // The kind that lags farthest behind its share.
     let have = Vec.filled<i32>(ix(UNITS), 0)
     for u in w.units { if u.live && u.owner == p { have[ix(u.kind)] += 1 } }
@@ -437,6 +437,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     if w.rng.below(3) == 0 && shooters.len() > 2 && skill >= 30 { w.man_towers(p, shooters) }
     w.scout(p, home)
     if w.minds[ix(p)].attacking { w.press_attack(p, away, kx, ky) } else { w.come_home(p, strays, kx, ky); w.seize(p, home, kx, ky) }
+    if w.retake(p, home, kx, ky) { return }
     let attacking = w.minds[ix(p)].attacking
     // Raiders: a few riders against something far from its keep.
     if !attacking && me.raids && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at {
@@ -455,6 +456,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     // A new wave joins the one that is still fighting.
     let enemy = if attacking { w.minds[ix(p)].enemy } else { w.choose_enemy(p) }
     if enemy < 0 { return }
+    let urgent = w.claims_victory(enemy)
     // Every wave that failed makes the next one bigger. An enemy who has just lost an army is
     // attacked at once, the more readily the less a lord thinks of defence. After thirty days nobody cares for safety.
     let caution = me.defense * max(0, 30 - w.day()) / 30
@@ -462,7 +464,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let n = home.len().to_i32()
     // When the treasury can't feed more soldiers, waiting for a larger army only helps the other side.
     if w.stock(p, GOLD) < q.upkeep + 80 { size = clamp(size * 3 / 5, 12, 24) }
-    let chance = skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
+    let chance = (urgent && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
     let start = me.first_attack_day + (100 - skill) / 15
     if w.day() < start || (!chance && (n < size || w.tick < w.minds[ix(p)].attack_at)) { return }
     w.minds[ix(p)].enemy = enemy
@@ -498,13 +500,13 @@ priv fn World.come_home(mut w: World, p: i32, strays: Vec<i32>, kx: i32, ky: i32
     w.order_units(p, COMMAND_MOVE, kx, ky + 6 * TILE, -1, done)
 }
 
-/// The nearest place within `reach` that belongs to nobody, as far as `p` knows, or -1.
+/// The nearest place within `reach` that belongs to nobody, or to an enemy if places decide the match, as far as `p` knows. Or -1.
 priv fn World.free_place(w: World, p: i32, x: i32, y: i32, reach: i32) -> i32 {
     let best: i32 = -1
     let best_d = reach
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
-        if !b.live || !b.done || b.owner != NEUTRAL || b.seen & w.allies(p) == 0 { continue }
+        if !b.live || !b.done || b.seen & w.allies(p) == 0 || !(b.owner == NEUTRAL || (w.hostile(p, b.owner) && w.counts_as_land(s))) { continue }
         let d = b.distance(x, y)
         if d < best_d { best_d = d; best = s }
     }
@@ -514,14 +516,25 @@ priv fn World.free_place(w: World, p: i32, x: i32, y: i32, reach: i32) -> i32 {
 /// Four men take a village or a watchtower that nobody holds. The more a lord likes to expand, the sooner and the farther.
 priv fn World.seize(mut w: World, p: i32, home: Vec<i32>, kx: i32, ky: i32) {
     let wish = PERSONALITY[ix(w.players[ix(p)].personality)].expansion
-    if home.len() < 6 || w.rng.below(400) >= wish { return }
-    let t = w.free_place(p, kx, ky, (20 + wish / 2) * TILE)
+    let land = w.claims[ix(WAY_LAND)].open
+    if home.len() < 6 || w.rng.below(if land { 100 } else { 400 }) >= wish { return }
+    let t = w.free_place(p, kx, ky, if land { 2 * w.size * TILE } else { (20 + wish / 2) * TILE })
     if t < 0 { return }
     let b = w.buildings[ix(t)]
     for s in 0..w.units.len() { if w.units[s].live && w.units[s].owner == p && w.orders[s].kind == ORDER_MOVE && b.distance(w.orders[s].x, w.orders[s].y) < 5 * TILE { return } }
     let men: Vec<i32> = []
     for s in home { if men.len() < 4 && w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 && !(UNIT[ix(w.units[ix(s)].kind)].class is .Siege) { men.push(s) } }
     w.order_units(p, COMMAND_MOVE, b.center_x(), b.center_y(), -1, men)
+}
+
+/// If a rival is about to win by land, everybody at home goes to take the nearest of its places.
+priv fn World.retake(mut w: World, p: i32, home: Vec<i32>, kx: i32, ky: i32) -> bool {
+    let c = w.claims[ix(WAY_LAND)]
+    if c.team == 255 || c.team == w.players[ix(p)].team || home.len() < 6 { return false }
+    let t = w.free_place(p, kx, ky, 2 * w.size * TILE)
+    if t < 0 { return false }
+    w.order_units(p, COMMAND_ATTACK_MOVE, w.buildings[ix(t)].center_x(), w.buildings[ix(t)].center_y(), -1, home)
+    true
 }
 
 /// Closest visible enemy near the castle, or -1.
@@ -594,6 +607,8 @@ priv fn World.choose_enemy(w: World, p: i32) -> i32 {
         let known: i32 = 0
         for b in w.buildings { if b.live && b.owner == e && b.seen & bit(p) != 0 && b.role() is .Tower | .Gate { known += 1 } }
         let score = length(o.start_x - me.start_x, o.start_y - me.start_y) + known * 6
+        // Whoever is about to win comes first.
+        if w.claims_victory(e) { score -= 4 * w.size }
         if score < best_score { best_score = score; best = e }
     }
     best
@@ -612,6 +627,11 @@ priv fn World.talk(mut w: World, p: i32) {
         if o == p || !w.players[ix(o)].alive || w.nomad(o) { continue }
         let offer = w.offer[ix(o * MAX_PLAYERS + p)]
         let other = w.players[ix(o)]
+        // No peace with a side that is about to win.
+        if other.team != q.team && w.claims_victory(o) {
+            if offer != 0 { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_REJECT, 0, 0) } else if !w.hostile(p, o) && w.rng.below(10) == 0 { let _ = w.say(p, COMMAND_DIPLOMACY, o, DIPLOMACY_DECLARE_WAR, 0, 0) }
+            continue
+        }
         // Traders and the weaker side like peace; the aggressive like it only when they are losing.
         let weaker = other.army > q.army * 3 / 2 + 3
         let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) - me.aggression / 2

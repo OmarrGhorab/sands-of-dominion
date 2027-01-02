@@ -1,12 +1,13 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { BALANCE, PERSONALITIES } from "../../generated/data";
+import { BY_FORCE, ENDS, TERMS, type Ends } from "../../game/ends";
 import { MAX_PLAYERS } from "../../generated/interface";
 import { mapScene } from "../art/maps";
 import { Button, Dialog, Emblem, IconButton, Portrait, Segmented, Select, TextField, Toggle } from "../components";
 import { useText } from "../context";
 import { DIFFICULTY_KEYS, MAP_KEYS, SIZE_KEYS } from "./names";
-import { defaultSetup, isRaider, isSurvival, MAPS, MAX_OPPONENTS, randomSeed, RECKONING, roomFor, SIZES, START_GOODS, type Opponent, type SkirmishSetup } from "./skirmish";
+import { defaultSetup, isRaider, isSurvival, MAPS, MAX_OPPONENTS, randomSeed, roomFor, SIZES, START_GOODS, type Opponent, type SkirmishSetup } from "./skirmish";
 
 const TEAMS = Array.from({ length: MAX_PLAYERS }, (_, team) => team);
 
@@ -21,6 +22,12 @@ export function MapPicker({ value, onChange }: { value: number; onChange: (map: 
       ))}
     </div>
   );
+}
+
+/** How the match can end besides the fall of every other keep. */
+export function EndPicker({ value, without, onChange }: { value: Ends; without?: keyof Ends | undefined; onChange: (patch: Partial<Ends>) => void }): JSX.Element {
+  const text = useText();
+  return <>{ENDS.filter((end) => end !== without).map((end) => <Toggle key={end} label={text.t(`${end}.title`)} info={text.t(`${end}.info`, TERMS[end])} checked={value[end]} onChange={(on) => onChange({ [end]: on })} />)}</>;
 }
 
 function OpponentRow({ one, seat, onChange, onRemove }: { one: Opponent; seat: number; onChange: (next: Opponent) => void; onRemove: () => void }): JSX.Element {
@@ -53,7 +60,7 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
     change({ size: Math.max(setup.size, roomFor(opponents.length + 2)), opponents: [...opponents, { personality: next, difficulty: opponents.at(-1)?.difficulty ?? 2, team: opponents.length + 1 }] });
   };
   return (
-    <Dialog size="large" icon={editor ? "menu.maps" : "menu.skirmish"} title={text.t(editor ? "maps.new" : "skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon={editor ? "next" : "army"} disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t(editor ? "maps.open" : "skirmish.start")}</Button></>}>
+    <Dialog size="large" icon={editor ? "maps" : "skirmish"} title={text.t(editor ? "maps.new" : "skirmish.title")} onClose={onBack} footer={<>{allied && <p class="sod-alert"><span>{text.t("skirmish.allAllied")}</span></p>}<Button onClick={onBack}>{text.t("back")}</Button><Button variant="primary" size="large" icon={editor ? "next" : "army"} disabled={allied} onClick={() => onStart({ ...setup, seed: setup.seed.trim() || randomSeed() })}>{text.t(editor ? "maps.open" : "skirmish.start")}</Button></>}>
       <div class="sod-setup is-skirmish">
         <section>
           <h3>{text.t("skirmish.map")}</h3>
@@ -63,11 +70,11 @@ export function SkirmishScreen({ onStart, onBack, editor }: { onStart: (setup: S
           <p class="sod-second">{text.t("skirmish.goods.info", { gold: (BALANCE.start_goods.gold * setup.startGoods) / 100, wood: (BALANCE.start_goods.wood * setup.startGoods) / 100, stone: (BALANCE.start_goods.stone * setup.startGoods) / 100 })}</p>
           <div class="sod-seed"><TextField label={text.t("skirmish.seed")} latin value={setup.seed} maxLength={24} onInput={(seed) => change({ seed })} /><Button onClick={() => change({ seed: randomSeed() })}>{text.t("skirmish.newSeed")}</Button></div>
           <Toggle label={text.t("skirmish.fog")} info={text.t("skirmish.fog.info")} checked={setup.fog} onChange={(fog) => change({ fog })} />
-          {!editor && !isSurvival(setup) && <Toggle label={text.t("reckoning.title")} info={text.t("reckoning.info", RECKONING)} checked={setup.reckoning} onChange={(reckoning) => change({ reckoning })} />}
+          {!editor && !isSurvival(setup) && <EndPicker value={setup} onChange={change} />}
         </section>
         <section>
           {!editor && <Segmented label={text.t("skirmish.kind")} value={isSurvival(setup) ? "survival" : "lords"} options={[{ value: "lords", label: text.t("skirmish.kind.lords") }, { value: "survival", label: text.t("skirmish.kind.survival") }]}
-            onChange={(kind) => change({ reckoning: false, opponents: kind === "lords" ? defaultSetup().opponents : [{ personality: PERSONALITIES.findIndex((_, id) => isRaider(id)), difficulty: opponents[0]?.difficulty ?? 2, team: setup.team + 1 }] })} />}
+            onChange={(kind) => change({ ...BY_FORCE, opponents: kind === "lords" ? defaultSetup().opponents : [{ personality: PERSONALITIES.findIndex((_, id) => isRaider(id)), difficulty: opponents[0]?.difficulty ?? 2, team: setup.team + 1 }] })} />}
           <h3>{text.t("skirmish.opponents")}<small class="sod-number">{text.t("resource.of", { have: opponents.length, limit: MAX_OPPONENTS })}</small></h3>
           <div class="sod-self"><Emblem seat={0} /><strong>{text.t("lord.player")}</strong><Select label={text.t("skirmish.team")} value={setup.team} options={TEAMS.map((team) => ({ value: team, label: text.number(team + 1) }))} onChange={(team) => change({ team })} /></div>
           <ul class="sod-opponents">{opponents.map((one, i) => <OpponentRow key={i} one={one} seat={i + 1} onChange={(next) => change({ opponents: opponents.map((old, j) => (j === i ? next : old)) })} onRemove={() => change({ opponents: opponents.filter((_, j) => j !== i) })} />)}</ul>

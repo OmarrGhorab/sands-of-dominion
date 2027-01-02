@@ -19,6 +19,22 @@ flowchart LR
 Happiness is the hinge. Above 50 people arrive, below 35 they leave. Taxes, rations, variety of food, crowding, water, work
 and recent deaths all move it, so a greedy ruler loses workers long before the walls fall.
 
+## Lands
+
+Eight kinds of maps, made from a seed in six sizes from 96 to 512 tiles a side. Every castle starts with the same ground and
+goods around it; what lies between the castles is what differs.
+
+| Land | What it asks |
+|---|---|
+| Oasis | Who holds the water in the middle |
+| River valley | Fords, and who guards them |
+| Open desert | Long roads and little wood |
+| Mountain pass | A ridge with a few gaps |
+| Coast | A back that nobody can attack, and fish |
+| Green plains | Fields everywhere, nowhere to hide |
+| Forest of lakes | Wood and game in plenty, winding ways between the water |
+| Ruined city | Paved streets that make armies fast, and cut stone that makes early walls |
+
 ## Economy
 
 - 21 goods, 56 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
@@ -65,12 +81,23 @@ so here.
 |---|---|
 | Skirmish, 1 to 9 lords, teams | One team has a keep left |
 | The Reckoning, an option for any match | The weakest has fallen often enough that one is left |
+| Land wins, an option | A side holds most of the free villages and towers for three days |
+| Gold wins, an option | A side holds 6,000 gold for each of its rulers for two days |
 | Survival | The last of ten waves is beaten, or the castle falls |
 | Campaign | The mission's goals are met |
 | Map editor | Never; play the map with its own goals |
 | Online: duel, teams, everyone for themselves, together against lords | One team is left |
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
+
+## Land and gold
+
+Both options give a match a second front. Everybody hears at once who is about to win and when, and again one day before, so
+there is always time to ride out and prevent it. Losing the majority for a moment, or spending the gold, starts the days again.
+A free village that decides the match can be taken from its owner like a watchtower, and everybody knows from the start where
+the places lie. Computer lords send men for them, march on whoever is about to win, and keep no peace with that side.
+
+Ceasefire, peace and alliance settle the land as well: nobody can take a place from a realm they are not at war with.
 
 ## The Reckoning
 

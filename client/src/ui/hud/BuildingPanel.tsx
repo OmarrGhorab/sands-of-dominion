@@ -172,7 +172,7 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
         </>
       )}
       {confirming && (
-        <Dialog size="small" icon="command.demolish" title={text.t("building.demolish.title", { name: text.building(building.kind) })} onClose={() => setConfirming(false)} footer={<><Button onClick={() => setConfirming(false)} autoFocus>{text.t("cancel")}</Button><Button variant="danger" icon="warning" onClick={() => { setConfirming(false); void orders.send(commands.demolish(id)); }}>{text.t("building.demolish")}</Button></>}>
+        <Dialog size="small" icon="demolish" title={text.t("building.demolish.title", { name: text.building(building.kind) })} onClose={() => setConfirming(false)} footer={<><Button onClick={() => setConfirming(false)} autoFocus>{text.t("cancel")}</Button><Button variant="danger" icon="warning" onClick={() => { setConfirming(false); void orders.send(commands.demolish(id)); }}>{text.t("building.demolish")}</Button></>}>
           <p>{text.t("building.demolish.info")}</p>
         </Dialog>
       )}

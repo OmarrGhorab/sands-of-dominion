@@ -1,4 +1,4 @@
-"""The pictures on the buttons of the main menu, where no building and no good says what the button does.
+"""The pictures on buttons, tabs and headings of the interface, where no order, building or good says what is meant.
 Usage: python entries.py <out folder> [<name>...] [--samples 96] [--size 96]"""
 import argparse
 import math
@@ -16,12 +16,12 @@ from buildings import dress, rough, stand
 from cloth import finish
 from headgear import ball, mesh_object
 from orders import picture
-from things import arc, block, coins, gilt, parchment, put, turned
+from things import arc, arrow, block, coins, gilt, hoop, parchment, put, slab, turned
 
 OAK = (0.26, 0.13, 0.05)
 
 
-def resume(w):
+def hourglass(w):
     """An hourglass: time runs on from where it stood."""
     oak, metal, sand = fabric.wood("oak", OAK), gilt(0.05), rough("grains", (0.9, 0.55, 0.16), (0.7, 0.36, 0.08), 30, 0.01)
     glass = fabric.plain("glass", (0.75, 0.9, 0.92), 0.03)
@@ -106,8 +106,8 @@ def maps(w):
     return dict(turn=-36, pitch=30)
 
 
-def load(w):
-    """The chest where past games are kept, and it is not empty."""
+def chest(w, turned_back):
+    """Where games are kept. Its lid stands `turned_back` degrees open."""
     oak, iron, metal = fabric.wood("oak", OAK), fabric.steel("iron", (0.2, 0.2, 0.22), 0.35, 0.3), gilt()
     wide, deep, high, wall = 1.2, 0.74, 0.5, 0.06
     for size, at in (((wide, wall, high), (0, -deep / 2, 0)), ((wide, wall, high), (0, deep / 2, 0)), ((wall, deep, high), (-wide / 2, 0, 0)), ((wall, deep, high), (wide / 2, 0, 0)), ((wide, deep, 0.28), (0, 0, 0))):
@@ -131,11 +131,24 @@ def load(w):
     for x in (-0.44, 0.44):
         ring = [(x, -math.cos(a) * (deep / 2 + 0.035), math.sin(a) * (deep / 2 + 0.035) * 0.8) for a in np.linspace(0, math.pi, 24)]
         top.append(finish(gear.sweep("hoop", ring, [0.05] * 24, 8), iron, 0))
-    put(put(top, (0, -deep / 2, 0)), (0, deep / 2, high + 0.02), (-98, 0, 0))
+    put(put(top, (0, -deep / 2, 0)), (0, deep / 2, high + 0.02), (-turned_back, 0, 0))
+
+
+def load(w):
+    """A chest thrown open, and it is not empty."""
+    chest(w, 98)
+    metal = gilt()
     for x, y, count in ((-0.36, -0.16, 5), (0.0, -0.18, 6), (0.36, -0.14, 5), (-0.2, 0.12, 6), (0.2, 0.12, 7)):
         put(coins(metal, 0, 0, count), (x, y, 0.27))
     put(coins(metal, 0, 0, 1), (0.16, -0.24, 0.5), (34, 12, 0))
     put(coins(metal, 0, 0, 1), (-0.24, -0.22, 0.5), (26, -20, 0))
+    return dict(turn=-28, pitch=24)
+
+
+def save(w):
+    """The same chest, shut, with its key in the lock."""
+    chest(w, 0)
+    put(key(w), (0, -0.66, 0.35), (90, 0, 0), 0.42)
     return dict(turn=-28, pitch=24)
 
 
@@ -186,7 +199,179 @@ def credits(w):
     return dict(turn=-12, pitch=12)
 
 
-ENTRIES = {made.__name__: made for made in (resume, campaign, online, maps, load, settings, credits)}
+def key(w):
+    """Its bow up, its bit down, its flat side to the viewer."""
+    metal = gilt(0.08)
+    parts = [finish(gear.sweep("bow", arc((x, 0, z), 0.16, 0, 360, steps=40), [0.05] * 41, 10), metal, 0) for x, z in ((-0.17, 0.5), (0.17, 0.5), (0, 0.76))]
+    parts += [finish(gear.sweep("shaft", [(0, 0, 0.42), (0, 0, 0.3), (0, 0, -0.72)], [0.09, 0.062, 0.062], 16), metal, 0), finish(gear.sweep("collar", [(0, 0, 0.22), (0, 0, 0.3)], [0.1, 0.1], 20), metal, 0)]
+    return parts + [block("bit", size, at, metal, 0.015) for size, at in (((0.3, 0.09, 0.1), (0.17, 0, -0.66)), ((0.22, 0.09, 0.1), (0.14, 0, -0.5)), ((0.3, 0.09, 0.1), (0.17, 0, -0.34)), ((0.08, 0.09, 0.4), (0.1, 0, -0.66)))]
+
+
+def controls(w):
+    put(key(w), turn=(0, 38, 0))
+    return dict(turn=-18, pitch=10)
+
+
+def restart(w):
+    """Around, and back to the beginning."""
+    arrow(arc((0, 0, 0), 0.5, 62, -222), 0.22, (0.56, 0.4), gilt(), 0.06, 0.07)
+    return dict(turn=-16, pitch=10)
+
+
+def surrender(w):
+    """A white flag."""
+    cloth = rough("linen", (0.86, 0.84, 0.79), (0.7, 0.67, 0.6), 5, 0.02)
+    finish(gear.sweep("staff", [(0, 0, -0.75), (0, 0, 0.72)], [0.045, 0.036], 14), w.pale, 0)
+    ball((0, 0, 0.76), 0.06, w.brass, 16)
+    across, down = np.linspace(0, 1, 40), np.linspace(0, 1, 24)
+    verts = [(0.03 + 1.0 * u, 0.17 * math.sin(u * 9 + v * 1.6) * u ** 0.5, 0.66 - 0.72 * v - 0.1 * u * (1 - v) + 0.05 * math.sin(u * 5) * u) for v in down for u in across]
+    finish(mesh_object("flag", verts, [(i * 40 + j, i * 40 + j + 1, (i + 1) * 40 + j + 1, (i + 1) * 40 + j) for i in range(23) for j in range(39)]), cloth, 0.012)
+    return dict(turn=-14, pitch=8)
+
+
+def crown(w):
+    metal, velvet, sides, points = gilt(0.06), rough("velvet", (0.4, 0.02, 0.018), (0.2, 0.008, 0.008), 6, 0.03), 160, 8
+    def top(a):
+        # Tall points, and small ones between them.
+        t = (a * points / (2 * math.pi)) % 1
+        return 0.3 + 0.34 * max(0, 1 - abs(t - 0.5) * 3.1) + 0.12 * max(0, 1 - min(t, 1 - t) * 5)
+    ring = [(math.sin(a), -math.cos(a), top(a)) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
+    verts = [(x * r, y * r, z) for r, low in ((0.46, True), (0.5, False)) for x, y, h in ring for z in ((0 if low else h),)]
+    finish(mesh_object("crown", verts, [(i, (i + 1) % sides, (i + 1) % sides + sides, i + sides) for i in range(sides)]), metal, 0.035, smooth=False)
+    for z, r in ((0.03, 0.475), (0.2, 0.49)):
+        finish(gear.sweep("band", arc((0, 0, z), r, 0, 360, up=(0, 1, 0), steps=72), [0.036] * 73, 10), metal, 0)
+    for k in range(points):
+        a = 2 * math.pi * (k + 0.5) / points
+        ball((math.sin(a) * 0.5, -math.cos(a) * 0.5, 0.67), 0.055, metal, 18)
+        put([ball((0, 0, 0), 0.062, w.ruby if k % 2 else fabric.plain("sapphire", (0.01, 0.07, 0.22), 0.07), 20)], (math.sin(a) * 0.5, -math.cos(a) * 0.5, 0.115))
+    turned("cap", [(0.44, 0.05), (0.45, 0.25), (0.4, 0.42), (0.25, 0.53), (0, 0.57)], velvet)
+    return dict(turn=-10, pitch=16)
+
+
+def trophy(w):
+    metal = gilt(0.08)
+    turned("cup", [(0, 0.3), (0.05, 0.3), (0.06, 0.42), (0.1, 0.5), (0.26, 0.6), (0.37, 0.78), (0.41, 1.02), (0.43, 1.2), (0.46, 1.23), (0.43, 1.26), (0.39, 1.22), (0.36, 1.0), (0.3, 0.78), (0, 0.66)], metal)
+    turned("foot", [(0, 0.16), (0.25, 0.16), (0.26, 0.2), (0.14, 0.26), (0.07, 0.34), (0.1, 0.39), (0.06, 0.44), (0, 0.44)], metal)
+    turned("stand", [(0, 0), (0.32, 0), (0.33, 0.03), (0.3, 0.15), (0, 0.16)], fabric.wood("oak", OAK))
+    for s in (-1, 1):
+        finish(gear.sweep("handle", [(s * x, 0, z) for x, z in ((0.4, 1.1), (0.56, 1.15), (0.68, 1.04), (0.65, 0.85), (0.5, 0.74), (0.33, 0.7))], [0.035, 0.045, 0.05, 0.048, 0.042, 0.035], 12), metal, 0)
+    put([ball((0, 0, 0), 0.085, w.ruby, 24)], (0, -0.4, 0.98))
+    return dict(turn=-12, pitch=12)
+
+
+def eye(w):
+    """A spyglass: whoever holds it only watches."""
+    metal, walnut = gilt(0.05), fabric.wood("walnut", (0.13, 0.045, 0.018))
+    parts = [turned("barrel", [(0.19, -0.62), (0.19, -0.05)], walnut), turned("middle", [(0.14, -0.05), (0.14, 0.38)], metal), turned("end", [(0.1, 0.38), (0.1, 0.74)], metal),
+             turned("glass", [(0, -0.64), (0.1, -0.645), (0.17, -0.63)], fabric.plain("glass", (0.04, 0.2, 0.26), 0.03))]
+    for z, r, wide in ((-0.64, 0.19, 0.045), (-0.52, 0.19, 0.025), (-0.06, 0.18, 0.04), (0.37, 0.135, 0.032), (0.74, 0.1, 0.04)):
+        parts.append(finish(gear.sweep("ring", arc((0, 0, z), r, 0, 360, up=(0, 1, 0), steps=48), [wide] * 49, 10), metal, 0))
+    put(parts, turn=(38, 0, 62))
+    return dict(turn=-24, pitch=14)
+
+
+def history(w):
+    """A sundial."""
+    metal = gilt(0.1)
+    turned("stone", [(0, 0), (0.62, 0), (0.64, 0.03), (0.64, 0.17), (0.6, 0.2), (0, 0.2)], rough("sandstone", (0.56, 0.37, 0.18), (0.38, 0.23, 0.1), 6, 0.03))
+    turned("dial", [(0, 0.2), (0.53, 0.2), (0.53, 0.235), (0, 0.235)], metal)
+    for k in range(12):
+        put([block("hour", (0.035 if k % 3 else 0.06, 0.12, 0.02), (0, 0.43, 0.235), w.cord, 0.004)], turn=(0, 0, 30 * k))
+    put([slab("gnomon", [(-0.34, 0), (0.24, 0), (0.24, 0.52)], 0.06, metal, 0.01)], (0, 0, 0.235), (0, 0, 90))
+    return dict(turn=-32, pitch=34)
+
+
+def graphics(w):
+    """A framed painting of the view behind the menu."""
+    wide, high, metal = 1.2, 0.8, gilt(0.12)
+    scene = bpy.data.images.load(str(Path(__file__).parents[2] / "client/public/menu/view.webp"))
+    m = fabric.Mix("painting")
+    shown = m.node("ShaderNodeTexImage", Vector=m.node("ShaderNodeTexCoord").outputs["UV"])
+    shown.image = scene
+    canvas = finish(mesh_object("canvas", [(-wide / 2, 0, -high / 2), (wide / 2, 0, -high / 2), (wide / 2, 0, high / 2), (-wide / 2, 0, high / 2)], [(0, 1, 2, 3)]), m.done(shown.outputs[0], 0.5), 0, smooth=False)
+    # The gate and the towers, without the empty side.
+    for loop, at in zip(canvas.data.uv_layers.new(name="UVMap").data, ((0.38, 0.26), (0.8, 0.26), (0.8, 0.8), (0.38, 0.8))):
+        loop.uv = at
+    for size, at in (((wide + 0.26, 0.12, 0.13), (0, 0, high / 2)), ((wide + 0.26, 0.12, 0.13), (0, 0, -high / 2 - 0.13)), ((0.13, 0.12, high), (-wide / 2 - 0.065, 0, -high / 2)), ((0.13, 0.12, high), (wide / 2 + 0.065, 0, -high / 2))):
+        block("frame", size, at, metal, 0.035)
+    return dict(turn=-18, pitch=8)
+
+
+def sound(w):
+    """A kettledrum and its sticks."""
+    hide, skin = gilt(0.16), rough("skin", (0.84, 0.72, 0.52), (0.68, 0.53, 0.34), 3, 0.01, shine=0.6)
+    turned("kettle", [(0, 0), (0.14, 0), (0.3, 0.1), (0.46, 0.34), (0.5, 0.6), (0.5, 0.64)], hide)
+    turned("head", [(0.52, 0.56), (0.525, 0.64), (0.5, 0.67), (0, 0.68)], skin)
+    finish(gear.sweep("hoop", arc((0, 0, 0.585), 0.525, 0, 360, up=(0, 1, 0), steps=64), [0.035] * 65, 10), w.team_cord, 0)
+    zigzag = [(math.sin(a) * r, -math.cos(a) * r, z) for k in range(24) for a, r, z in ((2 * math.pi * k / 24, 0.545 if k % 2 else 0.33, 0.57 if k % 2 else 0.1),)]
+    finish(gear.sweep("cord", [*zigzag, zigzag[0]], [0.018] * 25, 8), w.team_cord, 0)
+    for turn, x in ((62, -0.06), (118, 0.1)):
+        put([finish(gear.sweep("stick", [(0, 0, 0), (0.72, 0, 0)], [0.032, 0.026], 12), w.pale, 0), ball((0, 0, 0), 0.075, w.pale, 20)], (x, -0.02, 0.77), (0, -16, turn - 90))
+    return dict(turn=-12, pitch=28)
+
+
+def accessibility(w):
+    """Spectacles, as the master builder wears them."""
+    metal, glass = gilt(0.05), fabric.plain("glass", (0.6, 0.9, 1.0), 0.03)
+    glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.55
+    for s in (-1, 1):
+        finish(gear.sweep("rim", arc((s * 0.43, 0, 0), 0.31, 0, 360, steps=56), [0.065] * 57, 12), metal, 0)
+        put([turned("lens", [(0, 0.02), (0.15, 0.015), (0.29, 0)], glass)], (s * 0.43, 0, 0), (90, 0, 0))
+        finish(gear.sweep("arm", [(s * 0.74, 0, 0.06), (s * 0.79, 0.06, 0.07), (s * 0.79, 0.7, 0.07), (s * 0.78, 0.9, -0.08)], [0.034, 0.034, 0.028, 0.034], 10), metal, 0)
+    finish(gear.sweep("bridge", [(-0.14, 0, 0.1), (-0.07, -0.02, 0.19), (0.07, -0.02, 0.19), (0.14, 0, 0.1)], [0.042] * 4, 12), metal, 0)
+    return dict(turn=-26, pitch=22)
+
+
+def bag(w):
+    """The pack of a traveller: a satchel with a blanket rolled on top."""
+    hide, dark, metal = fabric.leather("hide", (0.17, 0.062, 0.02), 0.45, 0.0), fabric.leather("strap", (0.05, 0.02, 0.01), 0.45, 0.0), gilt(0.05)
+    block("body", (0.98, 0.5, 0.84), (0, 0, 0), hide, 0.16)
+    block("lid", (1.04, 0.58, 0.16), (0, -0.01, 0.72), hide, 0.07)
+    put([slab("flap", [(-0.5, 0.0), (-0.5, -0.24), (-0.3, -0.42), (0.3, -0.42), (0.5, -0.24), (0.5, 0.0)], 0.07, hide, 0.03)], (0, -0.28, 0.82), (-3, 0, 0))
+    block("pocket", (0.6, 0.16, 0.3), (0, -0.28, 0.06), hide, 0.06)
+    for x in (-0.3, 0.3):
+        block("band", (0.12, 0.05, 0.72), (x, -0.325, 0.16), dark, 0.015)
+        finish(gear.sweep("loop", [(x, 0.17 * math.sin(a), 1.02 - 0.17 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 33)], [0.042] * 33, 8), dark, 0)
+        put([block("bar", (0.2, 0.05, 0.05), (0, 0, z), metal, 0.014) for z in (0, 0.14)] + [block("side", (0.05, 0.05, 0.19), (s * 0.078, 0, 0), metal, 0.014) for s in (-1, 1)], (x, -0.36, 0.42))
+    finish(gear.sweep("blanket", [(x, 0, 1.02) for x in (-0.62, -0.6, -0.3, 0.3, 0.6, 0.62)], [0.13, 0.15, 0.15, 0.15, 0.15, 0.13], 32), w.team_plain, 0)
+    return dict(turn=-24, pitch=14)
+
+
+def heart(w):
+    """A ruby."""
+    rows, sides, verts = 16, 96, []
+    for p in np.linspace(-math.pi / 2, math.pi / 2, rows):
+        size = math.cos(p) ** 0.7
+        verts += [(0.034 * 16 * math.sin(a) ** 3 * size, 0.24 * math.sin(p), 0.034 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a) + 2.5) * size) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
+    finish(mesh_object("heart", verts, [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for i in range(rows - 1) for j in range(sides)]), fabric.plain("ruby", (0.5, 0.008, 0.016), 0.12), 0)
+    return dict(turn=-18, pitch=10)
+
+
+def stamina(w):
+    slab("bolt", [(0.1, 0.8), (-0.42, -0.1), (-0.06, -0.1), (-0.2, -0.8), (0.42, 0.16), (0.05, 0.16), (0.32, 0.8)], 0.22, gilt(0.06), 0.05)
+    return dict(turn=-20, pitch=8)
+
+
+def chat(w):
+    """A letter under seal."""
+    paper = parchment()
+    wide, high = 1.2, 0.82
+    block("letter", (wide, 0.07, high), (0, 0, -high / 2), paper, 0.012)
+    put([slab("flap", [(-wide / 2, 0), (wide / 2, 0), (0, -0.52)][::-1], 0.035, paper, 0.008)], (0, -0.05, high / 2), (-3, 0, 0))
+    for s in (-1, 1):
+        finish(gear.sweep("fold", [(s * wide / 2, -0.04, -high / 2), (s * 0.06, -0.045, -0.04)], [0.009, 0.009], 6), w.cord, 0)
+    put([turned("seal", [(0, 0.05), (0.1, 0.05), (0.115, 0.06), (0.14, 0.055), (0.165, 0.03), (0.155, 0.0)], fabric.plain("wax", (0.4, 0.014, 0.012), 0.3), 1.0, 40)], (0, -0.08, -0.08), (90, 0, 0), 1.25)
+    return dict(turn=-18, pitch=12)
+
+
+def alliance(w):
+    """Two rings, one through the other."""
+    for x, turn, metal in ((-0.26, 20, gilt(0.05)), (0.26, -70, fabric.steel("silver", (0.66, 0.67, 0.7), 0.16, 0.0, 0.05))):
+        put([hoop(0.43, 0.085, metal)], (x, 0, 0), (90, 0, turn))
+    return dict(turn=-8, pitch=24)
+
+
+ENTRIES = {made.__name__: made for made in (hourglass, campaign, online, maps, load, save, settings, credits, controls, restart, surrender, crown, trophy, eye, history, graphics, sound, accessibility, bag, heart, stamina, chat, alliance)}
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import type { AudioEngine, Sound } from "../../audio/engine";
 import { BUILDINGS } from "../../generated/data";
-import { EventKind, NEUTRAL, type Reject } from "../../generated/interface";
+import { EventKind, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
 import type { Localization, MessageKey } from "../../localization";
 import type { ToastTone } from "../components/Toast";
@@ -35,6 +35,7 @@ interface Rule {
 }
 
 // In building and technology events `a` is the kind; in trade `a` is the good and `b` the amount; in diplomacy `a` is the other player.
+// A claim to win without a siege has the way in `a` and the ticks left in `b`. It belongs to nobody when it has ended.
 // When a ruler falls `a` is the one who broke the keep, or NEUTRAL, and `b` is set if the reckoning took the realm.
 const building = (event: GameEvent, text: Localization): Record<string, string> => ({ name: BUILDINGS[event.a] ? text.building(event.a) : "" });
 const RULES: Partial<Record<number, Rule>> = {
@@ -57,10 +58,15 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
   [EventKind.playerDefeated]: {
-    tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "skull", everyone: true, sound: "notify",
+    tone: "info", title: (e) => (e.b ? "event.struck" : e.a === NEUTRAL ? "event.defeated" : "event.broken"), icon: "casualties", everyone: true, sound: "notify",
     params: (e, _, name) => ({ name: name(e.player), other: name(e.a) }),
   },
   [EventKind.reckoning]: { tone: "warning", title: "event.reckoning", detail: "event.reckoning.info", icon: "hourglass", everyone: true, sound: "bell" },
+  [EventKind.claim]: {
+    tone: "warning", icon: (e) => (e.a === Way.land ? "building.watchtower" : "good.gold"), everyone: true, sound: "bell",
+    title: (e) => (e.a === Way.land ? (e.player === NEUTRAL ? "event.land.over" : "event.land") : e.player === NEUTRAL ? "event.riches.over" : "event.riches"),
+    params: (e, text, name) => ({ name: name(e.player), time: text.duration(e.b / TICKS_PER_SECOND) }),
+  },
   [EventKind.seasonChanged]: { tone: "info", title: "event.season", icon: "hourglass", params: (e, text) => ({ name: text.t((["season.spring", "season.summer", "season.autumn", "season.winter"] as const)[e.a & 3]!) }), everyone: true },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
 };

@@ -50,7 +50,8 @@ async function ready(page: Page): Promise<void> {
 test("the camera moves, zooms and turns", async ({ page }) => {
   const errors = await open(page);
   await ready(page);
-  const camera = () => page.evaluate(() => { const { x, y, zoom, rotation } = window.sod.world.camera; return { x, y, zoom, rotation }; });
+  const camera = () => page.evaluate(() => { const { x, y, zoom, rotation, tilt } = window.sod.world.camera; return { x, y, zoom, rotation, tilt }; });
+  const middleDrag = async () => { await page.mouse.move(640, 300); await page.mouse.down({ button: "middle" }); await page.mouse.move(740, 360, { steps: 3 }); await page.mouse.up({ button: "middle" }); };
   const before = await camera();
   await page.keyboard.down("KeyD");
   await expect.poll(async () => { const now = await camera(); return Math.hypot(now.x - before.x, now.y - before.y); }).toBeGreaterThan(2 * TILE);
@@ -60,6 +61,26 @@ test("the camera moves, zooms and turns", async ({ page }) => {
   await expect.poll(async () => (await camera()).zoom).toBeLessThan(before.zoom * 0.95);
   await page.keyboard.press("KeyE");
   await expect.poll(async () => (await camera()).rotation).not.toBe(before.rotation);
+
+  const quarter = await camera();
+  await middleDrag();
+  const turned = await camera();
+  expect(Math.abs(turned.rotation - quarter.rotation)).toBeCloseTo(100 / 420, 2);
+  expect(turned.tilt).toBeCloseTo(before.tilt + 9, 1);
+
+  // With the rotation locked the same hand moves the land, and the keys turn nothing.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Controls" }).click();
+  await expect(page.getByRole("slider", { name: "Viewing angle" })).toHaveAttribute("aria-valuenow", String(Math.round(turned.tilt)));
+  await page.getByRole("switch", { name: "Lock rotation" }).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await middleDrag();
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => { const now = await camera(); return Math.hypot(now.x - turned.x, now.y - turned.y); }).toBeGreaterThan(TILE);
+  expect((await camera()).rotation).toBe(turned.rotation);
   expect(errors).toEqual([]);
 });
 

@@ -38,6 +38,7 @@ pub struct GoogleConfig {
 
 #[derive(Clone, Copy, Debug)]
 pub struct MatchConfig {
+    /// A ceiling below what the cores allow, for a machine with other work. See `Hub::has_capacity`.
     pub max_matches: usize,
     /// How long a player who lost the connection keeps the slot.
     pub grace: Duration,
@@ -54,7 +55,7 @@ pub struct MatchConfig {
 impl Default for MatchConfig {
     fn default() -> Self {
         Self {
-            max_matches: 100,
+            max_matches: usize::MAX,
             grace: Duration::from_secs(120),
             loading: Duration::from_secs(60),
             spectator_delay: Duration::from_secs(120),

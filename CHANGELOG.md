@@ -23,6 +23,9 @@ Newest first. The number links to the pull request.
   building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
 - Behind the main menu stands a fortress at sunset with a caravan before its gate, rendered from the game's own models, and its
   buttons show pictures in 3D: an hourglass, a map, a globe, a chest, gears.
+- So do the pause menu, the results, the settings, the places to play together, relations between realms, the strength of
+  soldiers and the buttons of the inventory and the menu in a match: a chest, a crown, a cup, a spyglass, a white flag.
+- The medals of the ranks are struck in metal and enamel, with stones for the division.
 - Fixed: on a low screen, such as a phone on its side, the last buttons of the main menu could not be reached.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
@@ -41,7 +44,29 @@ Newest first. The number links to the pull request.
 - Ways across the map are found about twice as fast.
 - Fixed: loud passages of the music could crackle at full volume.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
+- Lords with a full purse no longer hire fifty soldiers before anybody is there to feed them, and the last mission is no longer
+  won or lost by luck.
+- Two more ways to win, as options for skirmishes and rooms: hold most of the free villages and towers for three days, or
+  6,000 gold for two. Everybody hears who is about to win and how long is left. Free villages and towers now stand on every map.
+- Soldiers can regroup: U, or the button with the flag, gathers all who are selected around the one in the middle.
+- Achievements for playing alone: missions, skirmishes, survival and a legendary ruler. They show in the profile of the account,
+  and what was finished before signing in counts.
+- After the first match the game starts and plays without a network, and it can be installed like an app.
+- Two more lands: a forest full of lakes and game, and a ruined city with paved streets and cut stone to carry off. Maps of
+  512 by 512 tiles for those who want to walk a while.
+- The camera turns and tilts with the middle mouse button or two twisting fingers. The settings have a viewing angle and a
+  lock for the rotation.
+- Fixed: going from the pause menu to the settings and back lost the keyboard focus, so the next Escape did nothing.
 - Two more picture levels: Ultra, and Custom with sharpness, shadows, smoke, plants and full models set one by one.
+- A window for the account: change the name or password, see where you are signed in and sign other devices out, turn a guest
+  into an account that keeps everything, or delete it all. Signing in with Google appears where the server offers it.
+- Names in rooms, chat, rankings and past matches open that player's page, where you can befriend, block or report them.
+  Moderators get the reports and can mute or ban.
+- Finished missions with their best times, settings and, on request, saves follow the account to other devices. Maps you have
+  shared can be withdrawn.
+- A server now counts what its matches will need once they have grown and refuses new ones in time, and says so to the player.
+  Measured: 29 matches of ten realms at once on four cores.
+- Fixed: a key pressed right after a window closed could be lost.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

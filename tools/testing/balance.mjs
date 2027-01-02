@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
@@ -12,12 +12,13 @@ import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { Simulation } from "../../client/src/simulation/module.ts";
 import { Command, MapKind, PlayerRecord, UnitRecord, ViewHeaderRecord } from "../../client/src/generated/interface.ts";
 import { DIFFICULTIES, GOODS, NOMADS, PERSONALITIES, UNITS } from "../../client/src/generated/data.ts";
+import { BY_FORCE, modeBits } from "../../client/src/game/ends.ts";
 import { edit, Edit } from "../../client/src/game/edit.ts";
 import { View, records } from "../../client/src/game/view.ts";
 
 const DAY = 1200, TILE = 1024, COMPUTER = 2;
 const TEMPERS = PERSONALITIES.filter((lord) => !NOMADS.includes(lord));
-const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains];
+const MAPS = [MapKind.oasis, MapKind.riverValley, MapKind.desert, MapKind.mountainPass, MapKind.coast, MapKind.plains, MapKind.forest, MapKind.ruins];
 const HARD = DIFFICULTIES.indexOf("hard");
 /** Soldiers that fight on open ground. */
 const ARMS = UNITS.filter((unit) => unit.damage >= 8 && unit.class !== "siege" && !unit.limit);
@@ -27,8 +28,8 @@ const PURSE = 1600;
 const worth = (unit) => Object.entries(unit.cost).reduce((sum, [good, n]) => sum + (good === "gold" ? n : (n * GOODS.find((g) => g.key === good).price) / 10), 0);
 
 /** One match to its end or to `last`, with the state of the realms every fifth day. */
-async function play(wasm, { lords, map, seed, size, last }) {
-  const config = [size, seed, 0, map, lords.length, 100, 0, 0, ...lords.flatMap(([temper, difficulty], team) => [COMPUTER, team, temper, difficulty])];
+async function play(wasm, { lords, map, seed, size, last, mode }) {
+  const config = [size, seed, 0, map, lords.length, 100, 0, mode, ...lords.flatMap(([temper, difficulty], team) => [COMPUTER, team, temper, difficulty])];
   const world = await Simulation.create(wasm, config);
   const book = [];
   let winner = 255, day = 1, places = [];
@@ -77,12 +78,13 @@ if (!isMainThread) {
     throw error;
   }));
 } else {
-  const args = process.argv.slice(2), at = args.indexOf("--json"), file = at >= 0 ? args.splice(at, 2)[1] : undefined;
+  const args = process.argv.slice(2), take = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
+  const file = take("--json"), ends = modeBits({ ...BY_FORCE, ...Object.fromEntries((take("--ends") ?? "").split(",").map((end) => [end, true])) });
   const [mode = "duel", worlds = "1", last = "60", only] = args;
   const matches = [];
   const ids = TEMPERS.map((_, i) => i), wanted = (...lords) => !only || lords.some((i) => TEMPERS[i] === only);
   for (let world = 0; world < (mode === "arms" ? 0 : Number(worlds)); world++) {
-    const add = (lords, size) => matches.push({ lords, map: MAPS[world % MAPS.length], seed: 101 + world * 17, size, last: Number(last) });
+    const add = (lords, size) => matches.push({ lords, map: MAPS[world % MAPS.length], seed: 101 + world * 17, size, last: Number(last), mode: ends });
     if (mode === "duel") for (const a of ids) for (const b of ids) { if (a !== b && wanted(a, b)) add([[a, HARD], [b, HARD]], 128); }
     if (mode === "mirror") for (const a of ids) { if (wanted(a)) add([[a, HARD], [a, HARD]], 128); }
     if (mode === "ladder") for (const a of ids) for (let d = 1; d < DIFFICULTIES.length; d++) { if (wanted(a)) add(world % 2 ? [[a, d], [a, d - 1]] : [[a, d - 1], [a, d]], 128); }

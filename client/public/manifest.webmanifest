@@ -1,0 +1,15 @@
+{
+  "name": "Sands of Dominion",
+  "short_name": "Dominion",
+  "description": "Rule a castle at the edge of the desert. Feed it, wall it, and outlast your neighbours.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#171510",
+  "theme_color": "#171510",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

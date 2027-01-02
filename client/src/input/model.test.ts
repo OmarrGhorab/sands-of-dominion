@@ -3,7 +3,7 @@ import type { GameLink } from "../game/contract";
 import { View } from "../game/view";
 import { BUILDINGS, UNITS } from "../generated/data";
 import { ABI_VERSION, BuildingRecord, Command, Controller, NEUTRAL, PlayerRecord, Relation, UnitRecord, ViewHeaderRecord } from "../generated/interface";
-import { FULL, MatchModel } from "./model";
+import { FULL, MatchModel, middlemost } from "./model";
 import { ON_WALLS, QUEUE, smartOrder } from "./orders";
 
 const unitKind = (key: string): number => UNITS.findIndex((def) => def.key === key);
@@ -55,6 +55,12 @@ describe("smart orders", () => {
     model.select([], 11);
     expect(smartOrder(model, ground, 0, false)).toBeUndefined();
   });
+});
+
+it("finds the middlemost soldier, not the empty middle", () => {
+  const ring = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 60, y: 70 }, { x: 0, y: 100 }];
+  expect(middlemost(ring)).toBe(ring[2]);
+  expect(middlemost([])).toBeUndefined();
 });
 
 describe("match model", () => {

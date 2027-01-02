@@ -293,7 +293,7 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 .sod-neighbour-figures { display: flex; gap: 0.5em; }
 .sod-neighbour.is-defeated { opacity: 0.75; }
 .sod-relation { display: flex; align-items: center; gap: 0.4em; font-weight: 700; }
-.sod-relation .sod-icon { inline-size: 1.15em; block-size: 1.15em; }
+.sod-relation .sod-icon { inline-size: 1.7em; block-size: 1.7em; margin-block: -0.25em; }
 .sod-neighbour-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5em; }
 .sod-offer { display: flex; align-items: center; gap: 0.6em; flex-basis: 100%; padding: 0.5em 0.8em; color: var(--sod-highlight); background: var(--sod-tint); border-inline-start: 3px solid var(--sod-action); }
 .sod-offer > span { margin-inline-end: auto; }
@@ -311,10 +311,11 @@ button.sod-army-row:hover { border-color: var(--sod-highlight); }
 .sod-technology .sod-technology-buy { align-items: flex-end; gap: 0.35em; }
 .sod-goals li { --sod-icon-cut: var(--sod-sunken); display: flex; align-items: center; gap: 0.8em; padding-block: 0.5em; }
 .sod-goals li > span:last-child { display: flex; flex-direction: column; }
+.sod-goals + h3 { margin-block: 1em 0.3em; }
 .sod-goals .is-done { color: var(--sod-healthy-text); }
 .sod-goals .is-failed { color: var(--sod-danger-text); }
 .sod-menu-list { display: grid; gap: var(--sod-s2); padding-block: var(--sod-s2); }
-.sod-menu-list .sod-button { justify-content: start; }
+.sod-menu-list .sod-button { justify-content: start; gap: 0.9em; }
 
 /* Narrow screens: the bag loses its side columns one after the other, and the sections keep their icons. */
 @media (max-width: 1180px) {

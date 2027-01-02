@@ -13,7 +13,7 @@
 .sod-main nav .sod-button { inline-size: 100%; justify-content: start; gap: 0.9em; }
 .sod-main nav .sod-secondary { background: var(--sod-glass); }
 .sod-main nav .sod-secondary:hover { background: var(--sod-hover); }
-.sod-main nav .sod-icon { inline-size: 2.2em; block-size: 2.2em; margin-block: -0.4em; }
+:is(.sod-main nav, .sod-menu-list) .sod-icon { inline-size: 2.2em; block-size: 2.2em; margin-block: -0.4em; }
 .sod-main footer { display: flex; align-items: center; gap: 1.2em; color: var(--sod-text-second); }
 .sod-main footer .sod-button { color: var(--sod-text); }
 
@@ -50,6 +50,7 @@
 .sod-saves { display: grid; gap: var(--sod-s3); justify-items: start; }
 .sod-save-new { display: flex; align-items: end; gap: 0.6em; inline-size: 100%; }
 .sod-save-new .sod-field { flex: 1; }
+.sod-saves > section { display: grid; gap: 0.5em; inline-size: 100%; margin-block-start: var(--sod-s3); }
 .sod-save-list { display: grid; gap: 0.5em; inline-size: 100%; }
 .sod-save-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1em; padding: 0.6em 0.8em; background: var(--sod-sunken); border: 1px solid var(--sod-line); border-radius: var(--sod-radius); }
 .sod-save-list img { display: block; inline-size: 4.6em; block-size: 4.6em; border: 2px solid var(--sod-trim); }
@@ -77,7 +78,11 @@
 
 .sod-sign-in { display: grid; gap: var(--sod-s4); }
 .sod-account { display: flex; align-items: center; gap: 0.9em; margin-block-end: var(--sod-s3); }
-.sod-account > :last-child { margin-inline-start: auto; }
+.sod-account > .sod-button { margin-inline-start: auto; }
+.sod-account > .sod-button + .sod-button { margin-inline-start: 0; }
+.sod-account-page { display: grid; gap: var(--sod-s6); }
+.sod-account-page > section { display: grid; justify-items: start; gap: var(--sod-s3); }
+.sod-account-page > section > :is(.sod-field, .sod-rooms, .sod-save-new) { inline-size: 100%; }
 .sod-account-portrait { inline-size: 2.6em; block-size: 2.6em; border: 2px solid var(--sod-trim); border-radius: 50%; overflow: hidden; }
 .sod-lobby-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1em; margin-block-start: var(--sod-s4); }
 .sod-join-code { display: flex; gap: 0.4em; margin-inline-start: auto; }
@@ -95,7 +100,7 @@
 .sod-seats .is-open { border-style: dashed; }
 .sod-seat-name { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .sod-seat-name strong { display: flex; align-items: center; gap: 0.4em; }
-.sod-seat-name strong .sod-icon { inline-size: 1.1em; block-size: 1.1em; color: var(--sod-highlight); }
+.sod-seat-name strong .sod-icon { inline-size: 1.4em; block-size: 1.4em; margin-block: -0.2em; }
 .sod-seat-name small { color: var(--sod-text-second); }
 .sod-seats li > .sod-field { inline-size: 7.4em; }
 .sod-room-actions { display: flex; justify-content: space-between; gap: 1em; margin-block-start: var(--sod-s4); }
@@ -125,7 +130,7 @@
   .sod-slider-row > .sod-slider { grid-row: 2; grid-column: 1 / -1; }
 }
 
-.sod-medal { flex: none; display: block; inline-size: 3.4em; aspect-ratio: 120 / 140; overflow: visible; color: var(--sod-border); }
+.sod-medal { flex: none; display: block; inline-size: 4em; aspect-ratio: 1; object-fit: contain; color: var(--sod-border); }
 .sod-cloth { flex: none; display: block; aspect-ratio: 120 / 176; }
 .sod-bearing { color: var(--sod-highlight); font-style: italic; }
 .sod-root:lang(ar) .sod-bearing { font-style: normal; }
@@ -168,9 +173,8 @@
 .sod-achievements { display: grid; grid-template-columns: repeat(auto-fill, minmax(18em, 1fr)); gap: 0.5em; }
 .sod-achievements li { display: flex; align-items: center; gap: 0.8em; padding: 0.5em 0.8em; background: var(--sod-sunken); border: 1px dashed var(--sod-line); border-radius: var(--sod-radius); color: var(--sod-text-second); }
 .sod-achievements li > div { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
-.sod-achievements li > .sod-icon { inline-size: 1.5em; block-size: 1.5em; }
+.sod-achievements li > .sod-icon { inline-size: 2em; block-size: 2em; }
 .sod-achievements .is-earned { border: 1px solid var(--sod-trim); color: var(--sod-text); }
-.sod-achievements .is-earned > .sod-icon { color: var(--sod-highlight); }
 .sod-wardrobe { display: grid; gap: var(--sod-s6); }
 .sod-portraits { display: flex; flex-wrap: wrap; gap: 0.6em; }
 .sod-portraits button { inline-size: 4.6em; block-size: 5.6em; border: 2px solid var(--sod-line); border-radius: var(--sod-radius); overflow: hidden; }
@@ -188,17 +192,19 @@
 .sod-board-head { align-items: center; margin-block-end: var(--sod-s3); }
 .sod-person { display: inline-flex; flex-direction: column; align-items: start; font-weight: 700; }
 .sod-person bdi { text-decoration: underline; text-decoration-color: var(--sod-border); text-underline-offset: 0.25em; }
+.sod-people { display: flex; flex-wrap: wrap; gap: 0.2em 0.8em; min-inline-size: 13em; }
+.sod-heard { margin: 0.4em 0 0; padding-inline-start: 0.8em; color: var(--sod-text-second); border-inline-start: 2px solid var(--sod-border); }
 .sod-person:hover { color: var(--sod-highlight); }
 .sod-person small { color: var(--sod-text-second); font-weight: 400; }
 .sod-board-rank { display: inline-flex; align-items: center; gap: 0.6em; }
-.sod-board-rank .sod-medal { inline-size: 1.7em; }
+.sod-board-rank .sod-medal { inline-size: 2em; }
 .sod-board-rank small { color: var(--sod-text-second); }
 .sod-seats .sod-cloth { inline-size: 1.9em; }
 .sod-rewards { display: flex; flex-wrap: wrap; gap: var(--sod-s3); margin-block-end: var(--sod-s4); }
 .sod-rewards > * { flex: 1 1 16em; }
 .sod-news { display: grid; gap: 0.5em; align-content: center; padding: var(--sod-s3) var(--sod-s4); background: var(--sod-sunken); border: 1px solid var(--sod-trim); border-radius: var(--sod-radius); }
 ul.sod-news li { display: flex; align-items: center; gap: 0.6em; line-height: 1.25; }
-ul.sod-news .sod-icon { flex: none; inline-size: 1.3em; block-size: 1.3em; color: var(--sod-highlight); }
+ul.sod-news .sod-icon { flex: none; inline-size: 1.7em; block-size: 1.7em; margin-block: -0.2em; color: var(--sod-highlight); }
 ul.sod-news .sod-cloth { inline-size: 1.3em; }
 .sod-results tbody th > span { display: inline-flex; flex-direction: column; vertical-align: middle; }
 .sod-results tbody th > span small { color: var(--sod-text-second); font-weight: 400; }

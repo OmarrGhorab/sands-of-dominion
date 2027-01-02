@@ -1,19 +1,21 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
+import { LOCAL_ACHIEVEMENTS } from "../../../campaign/feats";
 import { PERSONALITIES } from "../../../generated/data";
 import { BANNERS, PORTRAITS, TITLES } from "../../../generated/progression";
 import type { MessageKey } from "../../../localization";
-import type { Account, OnlineApi } from "../../../network/contract";
+import type { Account, OnlineApi, Someone } from "../../../network/contract";
 import type { PlayerPage } from "../../../network/online/messages";
 import { isOpen, rankOf, type Merit } from "../../../network/progress";
 import { Button, Cloth, Dialog, Icon, Portrait, Select } from "../../components";
 import { useText } from "../../context";
+import { Conduct } from "./Conduct";
 import { useAttempt } from "./errors";
 import { LADDER_NAMES, LADDERS, LevelBar, RankBadge, rankName, titleName, unlockName } from "./Honours";
 import { Pending, Problem, useLoaded } from "./shared";
 
-/** In the order a player is likely to reach them. */
-const ACHIEVEMENTS = ["online_first_victory", "online_ranked_debut", "online_full_week", "online_team_victory", "online_ten_victories", "online_giant_slayer", "online_last_realm", "online_hundred_victories"] as const;
+/** In the order a player is likely to reach them, first those of single player. */
+const ACHIEVEMENTS = [...LOCAL_ACHIEVEMENTS, "online_first_victory", "online_ranked_debut", "online_full_week", "online_team_victory", "online_ten_victories", "online_giant_slayer", "online_last_realm", "online_hundred_victories"] as const;
 
 export const rulerOf = (portrait: number): (typeof PORTRAITS)[number] => PORTRAITS[portrait] ?? "player";
 const meritOf = ({ profile, full_weeks, peak }: PlayerPage): Merit => ({ experience: profile.experience, fullWeeks: full_weeks, peak: peak ?? undefined });
@@ -110,8 +112,19 @@ export function OwnProfile({ online, account }: { online: OnlineApi; account: Ac
   return <><Page page={page}><Button icon="crown" onClick={() => setDressing(true)}>{text.t("profile.look")}</Button></Page>{dressing && <Wardrobe online={online} account={account} merit={meritOf(page)} onClose={() => setDressing(false)} />}</>;
 }
 
-export function ProfileDialog({ online, id, name, onClose }: { online: OnlineApi; id: string; name: string; onClose: () => void }): JSX.Element {
+function ProfileDialog({ online, person, onClose }: { online: OnlineApi; person: Someone; onClose: () => void }): JSX.Element {
   const text = useText();
-  const { value: page, problem } = useLoaded(() => online.player(id), id);
-  return <Dialog size="large" icon="crown" title={text.t("profile.open", { name })} onClose={onClose}>{page ? <Page page={page} /> : <Pending problem={problem} />}</Dialog>;
+  const { value: page, problem } = useLoaded(() => online.player(person.id), person.id);
+  const account = online.account.value;
+  return (
+    <Dialog size="large" icon="crown" title={text.t("profile.open", { name: person.name })} onClose={onClose} footer={account && account.id !== person.id && <Conduct online={online} account={account} person={person} />}>
+      {page ? <Page page={page} /> : <Pending problem={problem} />}
+    </Dialog>
+  );
+}
+
+/** A name that opens that player's page. */
+export function PersonButton({ online, person, children }: { online: OnlineApi; person: Someone; children?: ComponentChildren }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  return <><button type="button" class="sod-person" onClick={() => setOpen(true)}><bdi>{person.name}</bdi>{children}</button>{open && <ProfileDialog online={online} person={person} onClose={() => setOpen(false)} />}</>;
 }

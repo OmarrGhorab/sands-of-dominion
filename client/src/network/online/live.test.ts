@@ -34,7 +34,7 @@ async function player(): Promise<{ online: Online; links: GameLink[]; views: Vie
   return { online, links, views };
 }
 
-const settings = { name: "Live test", mode: "duel", map: 0, size: 128, seats: 2, isPrivate: true, startGoods: 100, reckoning: false, spectators: true } as const;
+const settings = { name: "Live test", mode: "duel", map: 0, size: 128, seats: 2, isPrivate: true, startGoods: 100, reckoning: false, land: false, riches: true, spectators: true } as const;
 
 describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
   beforeEach(() => { sockets.length = 0; vi.stubGlobal("WebSocket", Recorded); });
@@ -50,11 +50,61 @@ describe.runIf(server)("against a running server", { timeout: 30_000 }, () => {
     await expect(online.register(name, "a long password 1")).rejects.toMatchObject({ code: "name_taken" });
     await online.signIn(name, "a long password 1");
 
-    const save = crypto.getRandomValues(new Uint8Array(5000));
-    await online.api.uploadSave("one", save, { day: 3 });
-    expect((await online.api.saves())[0]).toMatchObject({ slot: "one", bytes: 5000, details: { day: 3 } });
-    expect(await online.api.downloadSave("one")).toEqual(save);
     await online.signOut();
+  });
+
+  it("looks after an account until it is deleted", async () => {
+    const { online } = await player();
+    const id = online.account.value!.id;
+    expect(await online.google()).toBeUndefined();
+    const name = `Own${Date.now() % 1e9}`;
+    await online.register(name, "a long password 1");
+    expect(online.account.value).toMatchObject({ id, name, guest: false, password: true });
+    await online.rename(`${name} II`);
+    expect(online.account.value!.name).toBe(`${name} II`);
+
+    const elsewhere = new Online(server!);
+    await elsewhere.signIn(`${name} II`, "a long password 1");
+    expect((await online.devices()).filter(({ current }) => current)).toHaveLength(1);
+    await expect(online.changePassword("not this one", "a longer password 2")).rejects.toMatchObject({ code: "wrong_password" });
+    await online.changePassword("a long password 1", "a longer password 2");
+    expect(await online.devices()).toHaveLength(1);
+
+    const save = crypto.getRandomValues(new Uint8Array(5000));
+    const details = { name: "Siege", savedAt: 1, gameVersion: "0.1.0", simulation: 1, map: 0, size: 128, seed: "1", tick: 20, day: 3, season: 0, preview: "" };
+    await online.keepSave(save, details);
+    await online.keepSave(save, details);
+    const [kept, ...more] = await online.cloudSaves();
+    expect([kept!.details, more]).toEqual([details, []]);
+    expect(await online.fetchSave(kept!.slot)).toEqual(save);
+    await online.removeCloudSave(kept!.slot);
+    expect(await online.cloudSaves()).toEqual([]);
+    await online.shareMap(save, { name, size: 128 });
+    const shared = (await online.maps(name)).find((map) => map.name === name)!;
+    await online.withdrawMap(shared.id);
+    expect(await online.maps(name)).toEqual([]);
+    for (const best_ticks of [null, 900, 1200]) await online.api.saveMission({ mission: "dry-well", best_ticks });
+    expect(await online.api.campaign()).toEqual([{ mission: "dry-well", best_ticks: 900 }]);
+
+    await expect(online.deleteAccount("a long password 1")).rejects.toMatchObject({ code: "wrong_password" });
+    await online.deleteAccount("a longer password 2");
+    expect(online.account.value).toBeUndefined();
+    await expect(online.signIn(`${name} II`, "a longer password 2")).rejects.toMatchObject({ code: "wrong_password" });
+  });
+
+  it("blocks and reports somebody", async () => {
+    const [one, other] = [await player(), await player()];
+    const id = other.online.account.value!.id;
+    const changes = one.online.friendsChanged.value;
+    await one.online.block(id, true);
+    expect(await one.online.friends()).toMatchObject([{ id, blocked: true }]);
+    await until("word of the block", () => one.online.friendsChanged.value > changes);
+    await expect(other.online.addFriend(one.online.account.value!.name)).rejects.toBeInstanceOf(OnlineError);
+    await one.online.block(id, false);
+    expect(await one.online.friends()).toEqual([]);
+    await one.online.report(id, "spam", "One line after the other");
+    await expect(one.online.report(one.online.account.value!.id, "spam", "")).rejects.toBeInstanceOf(OnlineError);
+    await expect(one.online.reports()).rejects.toMatchObject({ code: "not_allowed" });
   });
 
   it("shows a profile, and changes it only to what was earned", async () => {

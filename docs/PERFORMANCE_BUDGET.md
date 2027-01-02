@@ -34,24 +34,30 @@ triangles with full models, 1,588,000 with the coarse ones.
 
 ## Measured: simulation
 
-`node tools/testing/benchmark.mjs` on 2027-01-01: shared cloud machine, 4 cores of an Intel Xeon at 2.10 GHz, Node 22.24, the
+`node tools/testing/benchmark.mjs` on 2027-01-02: shared cloud machine, 4 cores of an Intel Xeon at 2.10 GHz, Node 22.24, the
 release WebAssembly module. Milliseconds per tick over at least 200 ticks; memory is the module's own.
 
 | Scene | Mean | 95 % | Worst | Memory |
 |---|---|---|---|---|
-| Empty map, 512×512 | 0.14 | 0.76 | 2.18 | 11 MB |
-| 100 villagers at work | 0.08 | 0.76 | 1.57 | 4 MB |
-| 500 villagers at work | 0.70 | 2.32 | 2.90 | 13 MB |
-| 1,000 soldiers marching | 0.79 | 1.42 | 2.60 | 5 MB |
-| 2,000 soldiers marching | 1.53 | 2.24 | 3.63 | 5 MB |
-| 500 in one formation | 0.42 | 1.04 | 5.52 | 5 MB |
-| Battle, 1,000 against 1,000 | 2.80 | 4.03 | 4.79 | 13 MB |
-| Demonstration settlement | 0.25 | 2.06 | 2.87 | 3 MB |
-| Eight realms on 256×256, days 10 to 12 | 3.15 | 5.14 | 10.91 | 7 MB |
-| Ten realms on 320×320 under the reckoning, days 10 to 12 | 3.49 | 6.04 | 14.53 | 10 MB |
-| Four realms on 192×192, days 30 to 32 | 1.03 | 2.80 | 4.56 | 6 MB |
+| Empty map, 512×512 | 0.14 | 0.65 | 2.82 | 12 MB |
+| 100 villagers at work | 0.06 | 0.54 | 1.11 | 4 MB |
+| 500 villagers at work | 0.49 | 1.69 | 2.03 | 14 MB |
+| 1,000 soldiers marching | 0.56 | 1.23 | 2.60 | 6 MB |
+| 2,000 soldiers marching | 0.96 | 2.17 | 3.62 | 6 MB |
+| 500 in one formation | 0.36 | 0.90 | 2.37 | 5 MB |
+| Battle, 1,000 against 1,000 | 1.30 | 2.33 | 5.29 | 8 MB |
+| Demonstration settlement | 0.11 | 0.49 | 0.97 | 3 MB |
+| Eight realms on 256×256, days 10 to 12 | 2.11 | 4.20 | 10.32 | 8 MB |
+| Ten realms on 320×320 under the reckoning, days 10 to 12 | 2.58 | 5.03 | 10.74 | 11 MB |
+| Four realms on 192×192, days 30 to 32 | 0.59 | 1.82 | 3.87 | 6 MB |
 
-The worst tick of any scene is under two thirds of the 25 ms target, on a machine slower than the reference.
+The worst tick of any scene is under half of the 25 ms target, on a machine slower than the reference.
+
+## Measured: download
+
+A browser with empty storage on 2027-01-02, medium quality, files as they lie on the disk: 2.0 MB for the main menu, 7.0 MB once a
+skirmish has begun. Code, engine and styles are 2.2 MB of both, or 0.64 MB after gzip. The whole game, which is fetched in the
+background to play without a network, is 36 MB in 495 files. Soldiers a match does not show are loaded when they first appear.
 
 ## Measured: network
 
