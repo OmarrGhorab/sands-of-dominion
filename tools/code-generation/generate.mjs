@@ -12,6 +12,8 @@ const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
 const progression = await json("data/progression.json");
+const conquest = await json("data/conquest.json");
+const castles = await json("data/conquest-castles.json");
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
 const camel = (s) => s.replace(/_(\w)/g, (_, c) => c.toUpperCase());
@@ -35,7 +37,9 @@ function layout(record) {
       if (shift > 32) throw new Error(`packed word over 32 bits: ${JSON.stringify(field)}`);
       word++;
     } else {
-      const [[name, count]] = Object.entries(field);
+      // A count is a number, or the name of a list that has one entry for each.
+      const [[name, many]] = Object.entries(field);
+      const count = typeof many === "string" ? { units }[many].length : many;
       fields.push({ name, word, shift: 0, bits: 32, count });
       word += count;
     }
@@ -216,6 +220,44 @@ export const STORES = ${JSON.stringify(schema.stores)} as const;
 /** Readers for packed records: \`UnitRecord.hp(words, offset)\`. */
 ${Object.entries(records).map(([n, r]) => `export const ${n}Record = {\n  words: ${r.words},\n${r.fields.map(tsField).join("\n")}\n} as const;`).join("\n\n")}
 `;
+// ── Conquest ───────────────────────────────────────────────────────────────────────────────────
+const { regions, $comment: _, ...warfare } = conquest;
+const region = (key) => index(regions, key, "region");
+const homeOf = ({ key, lord }) => (key === warfare.home ? 0 : index(personalities, lord, "personality") + 1);
+/** Roads lead both ways. */
+const roads = regions.map((one, i) => regions.reduce((mask, other, k) => (one.near.includes(other.key) || other.near.includes(one.key) ? mask | (1 << k) : mask), 0));
+/** `CastleBuilding` records, undamaged. */
+const pieces = regions.map(({ key }) => Object.entries(castles[key]).flatMap(([kind, places]) => places.flatMap(([x, y, rotation]) => [index(buildings, kind, "building") | (rotation << 8) | (100 << 16), x | (y << 16)])));
+regions.forEach(({ near }) => near.forEach(region));
+const bloodConquest = `${note("//")}
+namespace sod.sim
+
+@derive(Copy)
+pub struct RegionDef { pub near: i32, pub map: i32, pub seed: i32, pub gold: i32, pub stone: i32, pub owner: i32, pub weight: i32, pub first: i32, pub words: i32 }
+
+pub const REGIONS: i32 = ${regions.length}
+${Object.entries(warfare).map(([k, v]) => `pub const CONQUEST_${upper(k)}: i32 = ${typeof v === "string" ? region(v) : v}`).join("\n")}
+
+/// Who holds a region at the start, and how strongly in percent. \`near\` has one bit for each region a road leads to.
+pub const REGION: [RegionDef; ${regions.length}] = [
+${regions.map((r, i) => `    RegionDef { near: ${roads[i]}, map: ${index(schema.enums.MapKind, r.map, "map")}, seed: ${r.seed}, gold: ${r.gold}, stone: ${r.stone}, owner: ${homeOf(r)}, weight: ${r.capital ? 150 : r.outlying ? 40 : 100}, first: ${pieces.slice(0, i).flat().length}, words: ${pieces[i].length} }`).join("\n")}
+]
+
+pub const CASTLES: [i32; ${pieces.flat().length}] = [
+${pieces.map((words) => `    ${words.join(", ")}`).join(",\n")}
+]
+`;
+const tsConquest = `${note("//")}
+
+export type RegionKey = ${regions.map((r) => `"${r.key}"`).join(" | ")};
+export interface RegionDef { key: RegionKey; /** Longitude and latitude. */ at: readonly [number, number]; near: readonly RegionKey[]; map: number; capital?: boolean }
+/** Array order is the region's id. */
+export const REGIONS: readonly RegionDef[] = [
+${regions.map((r, i) => `  ${JSON.stringify({ key: r.key, at: r.at, near: regions.filter((_, k) => roads[i] >> k & 1).map(({ key }) => key), map: index(schema.enums.MapKind, r.map, "map"), ...(r.capital ? { capital: true } : {}) })},`).join("\n")}
+];
+export const CONQUEST = ${JSON.stringify(warfare)} as const;
+`;
+
 const strip = (list) => list.map(({ $comment, ...x }) => x);
 const tsData = `${note("//")}
 
@@ -316,9 +358,11 @@ export const TITLES: readonly ({ key: TitleKey } & Unlock)[] = ${JSON.stringify(
 const outputs = {
   "engine/src/generated/data.blood": bloodData,
   "engine/src/generated/abi.blood": bloodInterface,
+  "engine/src/generated/conquest.blood": bloodConquest,
   "client/src/generated/interface.ts": tsInterface,
   "client/src/generated/data.ts": tsData,
   "client/src/generated/progression.ts": tsProgression,
+  "client/src/generated/conquest.ts": tsConquest,
   "server/crates/protocol/src/generated.rs": rust,
   "server/crates/server/src/generated.rs": rustProgression,
 };

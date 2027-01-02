@@ -19,7 +19,10 @@
     "Reject": ["ok", "unknown_command", "not_yours", "no_such_target", "off_map", "blocked_terrain", "occupied", "too_expensive", "limit_reached", "needs_fertile_ground", "needs_shore", "needs_resource_nearby", "no_population", "missing_equipment", "queue_full", "not_available", "under_attack", "not_connected", "defeated", "needs_building", "already_done"],
     "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease", "raid", "reckoning", "claim"],
     "Way": ["land", "riches"],
-    "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute"]
+    "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute"],
+    "ConquestOrder": ["none", "march", "call_off", "delegate", "settle", "recruit", "repair", "end_turn"],
+    "ConquestNews": ["none", "took", "repelled", "realm_fell", "deserted", "victory", "defeat"],
+    "ConquestOutcome": ["open", "won", "lost"]
   },
   "records": {
     "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reckoning", "land_needed", "land_held", "land_team", "land_until", "riches_needed", "riches_held", "riches_team", "riches_until"],
@@ -76,7 +79,11 @@
     "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"],
     "CastleHeader": ["size", "map", "tick", "winner_team", [["player", 8], ["team", 8], ["alive", 8], ["has_keep", 8]], [["x", 16], ["y", 16]], "people", "buildings", "units", { "goods": 21 }],
     "CastleBuilding": [[["kind", 8], ["rotation", 8], ["health", 8], ["level", 8]], [["x", 16], ["y", 16]]],
-    "CastleUnit": [[["kind", 8], ["health", 8], ["level", 8], ["on_wall", 8]], [["x", 16], ["y", 16]]]
+    "CastleUnit": [[["kind", 8], ["health", 8], ["level", 8], ["on_wall", 8]], [["x", 16], ["y", 16]]],
+    "ConquestHeader": ["turn", "difficulty", "outcome", "regions", "realms", "news", "gold", "stone", "income_gold", "income_stone", "upkeep", "held", "needed", "battle", "from", "to", "attacker", "odds", { "force": "units" }, { "prices": "units" }],
+    "ConquestRealm": ["personality", "regions", "power", "ire"],
+    "ConquestRegion": ["owner", "standing", "walls", "power", "gold", "stone", "repair_gold", "repair_stone", "recruits", { "ready": "units" }, { "tired": "units" }, { "trains": "units" }],
+    "ConquestNews": ["kind", "realm", "from", "to", "other"]
   },
   "flags": {
     "Unit": ["selected_by_owner", "on_wall", "burning", "stealth", "broken", "holding", "villager_soldier", "charging"],

@@ -51,6 +51,15 @@ export type Way = (typeof Way)[keyof typeof Way];
 export const Diplomacy = { declareWar: 0, offerCeasefire: 1, offerPeace: 2, offerAlliance: 3, accept: 4, reject: 5, sendTribute: 6 } as const;
 export type Diplomacy = (typeof Diplomacy)[keyof typeof Diplomacy];
 
+export const ConquestOrder = { none: 0, march: 1, callOff: 2, delegate: 3, settle: 4, recruit: 5, repair: 6, endTurn: 7 } as const;
+export type ConquestOrder = (typeof ConquestOrder)[keyof typeof ConquestOrder];
+
+export const ConquestNews = { none: 0, took: 1, repelled: 2, realmFell: 3, deserted: 4, victory: 5, defeat: 6 } as const;
+export type ConquestNews = (typeof ConquestNews)[keyof typeof ConquestNews];
+
+export const ConquestOutcome = { open: 0, won: 1, lost: 2 } as const;
+export type ConquestOutcome = (typeof ConquestOutcome)[keyof typeof ConquestOutcome];
+
 export const UnitFlag = { selectedByOwner: 1, onWall: 2, burning: 4, stealth: 8, broken: 16, holding: 32, villagerSoldier: 64, charging: 128 } as const;
 export const BuildingFlag = { gateOpen: 1, paused: 2, noWorkers: 4, noInput: 8, storageFull: 16, noResource: 32, upgraded: 64, connected: 128 } as const;
 export const WEATHER = ["clear","rain","sandstorm","drought"] as const;
@@ -256,4 +265,61 @@ export const CastleUnitRecord = {
   onWall(data: Int32Array, at: number): number { return (data[at + 0]! >>> 24); },
   x(data: Int32Array, at: number): number { return data[at + 1]! & 65535; },
   y(data: Int32Array, at: number): number { return (data[at + 1]! >>> 16); },
+} as const;
+
+export const ConquestHeaderRecord = {
+  words: 84,
+  turn(data: Int32Array, at: number): number { return data[at + 0]!; },
+  difficulty(data: Int32Array, at: number): number { return data[at + 1]!; },
+  outcome(data: Int32Array, at: number): number { return data[at + 2]!; },
+  regions(data: Int32Array, at: number): number { return data[at + 3]!; },
+  realms(data: Int32Array, at: number): number { return data[at + 4]!; },
+  news(data: Int32Array, at: number): number { return data[at + 5]!; },
+  gold(data: Int32Array, at: number): number { return data[at + 6]!; },
+  stone(data: Int32Array, at: number): number { return data[at + 7]!; },
+  incomeGold(data: Int32Array, at: number): number { return data[at + 8]!; },
+  incomeStone(data: Int32Array, at: number): number { return data[at + 9]!; },
+  upkeep(data: Int32Array, at: number): number { return data[at + 10]!; },
+  held(data: Int32Array, at: number): number { return data[at + 11]!; },
+  needed(data: Int32Array, at: number): number { return data[at + 12]!; },
+  battle(data: Int32Array, at: number): number { return data[at + 13]!; },
+  from(data: Int32Array, at: number): number { return data[at + 14]!; },
+  to(data: Int32Array, at: number): number { return data[at + 15]!; },
+  attacker(data: Int32Array, at: number): number { return data[at + 16]!; },
+  odds(data: Int32Array, at: number): number { return data[at + 17]!; },
+  force(data: Int32Array, at: number): Int32Array { return data.subarray(at + 18, at + 51); },
+  prices(data: Int32Array, at: number): Int32Array { return data.subarray(at + 51, at + 84); },
+} as const;
+
+export const ConquestRealmRecord = {
+  words: 4,
+  personality(data: Int32Array, at: number): number { return data[at + 0]!; },
+  regions(data: Int32Array, at: number): number { return data[at + 1]!; },
+  power(data: Int32Array, at: number): number { return data[at + 2]!; },
+  ire(data: Int32Array, at: number): number { return data[at + 3]!; },
+} as const;
+
+export const ConquestRegionRecord = {
+  words: 108,
+  owner(data: Int32Array, at: number): number { return data[at + 0]!; },
+  standing(data: Int32Array, at: number): number { return data[at + 1]!; },
+  walls(data: Int32Array, at: number): number { return data[at + 2]!; },
+  power(data: Int32Array, at: number): number { return data[at + 3]!; },
+  gold(data: Int32Array, at: number): number { return data[at + 4]!; },
+  stone(data: Int32Array, at: number): number { return data[at + 5]!; },
+  repairGold(data: Int32Array, at: number): number { return data[at + 6]!; },
+  repairStone(data: Int32Array, at: number): number { return data[at + 7]!; },
+  recruits(data: Int32Array, at: number): number { return data[at + 8]!; },
+  ready(data: Int32Array, at: number): Int32Array { return data.subarray(at + 9, at + 42); },
+  tired(data: Int32Array, at: number): Int32Array { return data.subarray(at + 42, at + 75); },
+  trains(data: Int32Array, at: number): Int32Array { return data.subarray(at + 75, at + 108); },
+} as const;
+
+export const ConquestNewsRecord = {
+  words: 5,
+  kind(data: Int32Array, at: number): number { return data[at + 0]!; },
+  realm(data: Int32Array, at: number): number { return data[at + 1]!; },
+  from(data: Int32Array, at: number): number { return data[at + 2]!; },
+  to(data: Int32Array, at: number): number { return data[at + 3]!; },
+  other(data: Int32Array, at: number): number { return data[at + 4]!; },
 } as const;

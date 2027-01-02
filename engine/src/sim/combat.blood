@@ -187,7 +187,7 @@ pub fn World.is_hidden(w: World, slot: i32, viewer: i32) -> bool {
 }
 
 /// The best enemy within `reach`, or -1: near ones, and those the weapon is good against.
-priv fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
+pub fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
     let u = w.units[ix(slot)]
     let def = UNIT[ix(u.kind)]
     if def.structures_only { return -1 }
@@ -288,6 +288,11 @@ priv fn World.engage_unit(mut w: World, slot: i32, foe: i32) {
         w.motion[s].wtop = v.top
         w.motion[s].pace = 0
         return
+    }
+    // No way may lead up to somebody on a tower, and a shooter needs none.
+    if v.top && !melee && !u.top {
+        let tower = w.building_at(w.tile_of(v.x, v.y))
+        if tower >= 0 { w.go_to_building(slot, tower); return }
     }
     // Far: one field per block of four tiles, so a pack of hunters shares it.
     let block = 4 * TILE

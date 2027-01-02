@@ -1,0 +1,163 @@
+namespace sod.sim
+
+priv fn war(seed: i32, difficulty: i32) -> Conquest {
+    let config: [i32; 8] = [seed, difficulty, 0, 0, 0, 0, 0, 0]
+    let .Some(c) = move Conquest.create(config) else { return war(seed, 1) }
+    c
+}
+priv fn Conquest.tell(mut c: Conquest, kind: i32) -> i32 { let words: [i32; 1] = [kind]; c.command(words) }
+/// A road from the person's first castle to somebody else's.
+priv fn first_target() -> i32 {
+    for n in 0..REGIONS { if is_neighbour(CONQUEST_HOME, n) { return n } }
+    0
+}
+priv fn Conquest.go(mut c: Conquest, from: i32, to: i32, kind: i32, count: i32) -> i32 { let words: [i32; 5] = [CONQUESTORDER_MARCH, from, to, kind, count]; c.command(words) }
+
+test "roads lead both ways, and from home to everywhere" {
+    let seen: i32 = 1 << CONQUEST_HOME
+    for _ in 0..REGIONS { for a in 0..REGIONS { for b in 0..REGIONS {
+        assert is_neighbour(a, b) == is_neighbour(b, a) && !is_neighbour(a, a)
+        if seen >> a & 1 == 1 && is_neighbour(a, b) { seen |= 1 << b }
+    } } }
+    assert seen == (1 << REGIONS) - 1
+}
+
+priv fn World.army(w: World, p: i32) -> i32 {
+    let n: i32 = 0
+    for u in w.units { if u.live && u.owner == p && marches(u.kind) { n += 1 } }
+    n
+}
+
+priv fn Region.fighters(r: Region) -> i32 {
+    let n: i32 = 0
+    for k in 0..UNITS { if !in_shed(k) { n += r.have(k) } }
+    n
+}
+
+test "every region's battle can be played" {
+    let c = war(1, 3)
+    for i in 0..REGIONS {
+        let host = no_force()
+        host[ix(U_SPEARMAN)] = 20
+        host[ix(U_ARCHER)] = 20
+        host[ix(U_CATAPULT)] = 2
+        // The person attacks the lords' castles, and a lord attacks the person's.
+        c.march = March { open: true, from: 0, to: i, attacker: if c.regions[ix(i)].owner == 0 { 1 } else { 0 }, force: move host }
+        let out = Vec.filled<i32>(8000, 0)
+        let n = c.write_battle(mut out)
+        assert n > 0 && out[0] == 16
+        let .Some(w) = move World.create(out[1..17]) else { assert false; return }
+        let refused: i32 = 0
+        for k in 0..ix(out[17]) { if w.command(0, out[18 + k * 6..24 + k * 6]) != REJECT_OK { refused += 1 } }
+        // A few men who find no room on a tower are all that may be missing.
+        assert refused == 0
+        let holder = if c.march.attacker == 0 { 1i32 } else { 0i32 }
+        assert w.host(1 - holder) && !w.host(holder) && w.army(1 - holder) == 42 && w.army(holder) == c.regions[ix(i)].fighters()
+        let standing: i32 = 0
+        for b in w.buildings { if b.live { standing += 1; assert b.owner == holder } }
+        assert standing == c.regions[ix(i)].pieces.len().to_i32() / 2
+    }
+}
+
+test "orders on the map follow the rules" {
+    let c = war(2, 1)
+    let home = CONQUEST_HOME
+    let to = first_target()
+    let purse = c.realms[0].gold
+    let recruit: [i32; 4] = [CONQUESTORDER_RECRUIT, home, U_SPEARMAN, 3]
+    assert c.command(recruit) == REJECT_OK && c.realms[0].gold == purse - 3 * price_of(U_SPEARMAN)
+    assert c.regions[ix(home)].tired[ix(U_SPEARMAN)] == 3
+    let many: [i32; 4] = [CONQUESTORDER_RECRUIT, home, U_MILITIA, CONQUEST_RECRUITS_PER_TURN - 2]
+    assert c.command(many) == REJECT_QUEUE_FULL
+    let foreign: [i32; 4] = [CONQUESTORDER_RECRUIT, to, U_SPEARMAN, 1]
+    assert c.command(foreign) == REJECT_NOT_YOURS
+    let king: [i32; 4] = [CONQUESTORDER_RECRUIT, home, U_VILLAGER, 1]
+    assert c.command(king) == REJECT_NOT_AVAILABLE
+    let whole: [i32; 2] = [CONQUESTORDER_REPAIR, home]
+    assert c.command(whole) == REJECT_ALREADY_DONE
+    // The new ones are still at drill, and nobody marches across the whole of Arabia.
+    assert c.go(home, to, U_SPEARMAN, 13) == REJECT_NO_POPULATION
+    assert c.go(home, home, U_SPEARMAN, 1) == REJECT_NOT_CONNECTED
+    assert c.go(home, to, U_SPEARMAN, 12) == REJECT_OK && c.march.open
+    assert c.tell(CONQUESTORDER_END_TURN) == REJECT_UNDER_ATTACK
+    assert c.tell(CONQUESTORDER_CALL_OFF) == REJECT_OK && !c.march.open && c.regions[ix(home)].ready[ix(U_SPEARMAN)] == 12
+}
+
+test "a castle that is stormed keeps its ruins until they are paid for" {
+    let c = war(3, 1)
+    let to = first_target()
+    c.regions[ix(to)].ready = no_force()
+    c.regions[ix(to)].ready[ix(U_MILITIA)] = 4
+    c.regions[ix(CONQUEST_HOME)].ready[ix(U_SWORDSMAN)] = 30
+    assert c.regions[ix(to)].yields(1000) == 1000 && c.go(CONQUEST_HOME, to, U_SWORDSMAN, 30) == REJECT_OK && c.tell(CONQUESTORDER_DELEGATE) == REJECT_OK
+    assert c.regions[ix(to)].owner == 0 && c.regions[ix(to)].tired[ix(U_SWORDSMAN)] > 20 && c.news[0].kind == CONQUESTNEWS_TOOK
+    assert c.regions[ix(to)].standing(false) < 100 && c.regions[ix(to)].yields(1000) < 1000
+    let price = c.regions[ix(to)].mend(.None)
+    assert price.0 > 0 && price.1 > 0
+    let repair: [i32; 2] = [CONQUESTORDER_REPAIR, to]
+    // Too little stone mends a part, and the keep comes first.
+    c.realms[0].gold = 9999
+    c.realms[0].stone = price.1 - 1
+    assert c.command(repair) == REJECT_OK && c.regions[ix(to)].standing(false) < 100
+    c.realms[0].stone = 9999
+    assert c.command(repair) == REJECT_OK && c.regions[ix(to)].standing(false) == 100
+}
+
+test "a battle that was played is settled from what is left of it" {
+    let c = war(4, 1)
+    let to = first_target()
+    assert c.go(CONQUEST_HOME, to, U_SWORDSMAN, 8) == REJECT_OK
+    let out = Vec.filled<i32>(8000, 0)
+    assert c.write_battle(mut out) > 0
+    let .Some(w) = move World.create(out[1..17]) else { assert false; return }
+    for k in 0..ix(out[17]) { let _ = w.command(0, out[18 + k * 6..24 + k * 6]) }
+    let before = c.regions[ix(to)].pieces.len()
+    // One wall falls, one cracks, and then the keep.
+    let fallen: i32 = -1
+    let cracked: i32 = -1
+    for i in 0..w.buildings.len() { if w.buildings[i].live && BUILDING[ix(w.buildings[i].kind)].role is .Wall { if fallen < 0 { fallen = i.to_i32() } else { cracked = i.to_i32() } } }
+    let hole = (w.buildings[ix(fallen)].x, w.buildings[ix(fallen)].y)
+    let crack = (w.buildings[ix(cracked)].x, w.buildings[ix(cracked)].y)
+    w.hurt_building(fallen, 99999, 0)
+    w.hurt_building(cracked, w.buildings[ix(cracked)].max_hp / 2, 0)
+    w.hurt_building(w.find_building(w.players[1].keep), 99999, 0)
+    for _ in 0..SECOND { w.step() }
+    assert w.winner == 0
+    let words: Vec<i32> = [CONQUESTORDER_SETTLE]
+    for p in 0..2i32 { let part = Vec.filled<i32>(w.castle_bound(), 0); let n = w.write_castle(p, mut part); for v in part[0..n] { words.push(v) } }
+    let broken_words = words[0..words.len() - 1]
+    assert c.command(broken_words) == REJECT_UNKNOWN_COMMAND && c.march.open
+    assert c.command(words) == REJECT_OK && !c.march.open && c.regions[ix(to)].owner == 0
+    assert c.regions[ix(to)].tired[ix(U_SWORDSMAN)] == 8 && c.regions[ix(to)].pieces.len() == before
+    let i: u64 = 0
+    while i < before {
+        let at = (c.regions[ix(to)].pieces[i + 1] & 0xffff, c.regions[ix(to)].pieces[i + 1] >> 16)
+        let health = piece_health(c.regions[ix(to)].pieces[i])
+        if at == hole { assert health == 0 } else if at == crack { assert health == 50 } else if piece_kind(c.regions[ix(to)].pieces[i]) == B_KEEP { assert health == SHELL_LEFT } else { assert health == 100 }
+        i += 2
+    }
+}
+priv const SHELL_LEFT: i32 = 25
+
+test "the war goes on turn by turn, is the same every time, and survives a save" {
+    let a = war(5, 2)
+    let b = war(5, 2)
+    for turn in 0..12i32 {
+        assert a.turn == turn + 1
+        assert a.tell(CONQUESTORDER_END_TURN) == REJECT_OK && b.tell(CONQUESTORDER_END_TURN) == REJECT_OK
+        while a.march.open { assert a.march.attacker != 0; assert a.tell(CONQUESTORDER_DELEGATE) == REJECT_OK && b.tell(CONQUESTORDER_DELEGATE) == REJECT_OK }
+        if a.outcome != CONQUESTOUTCOME_OPEN { break }
+        for r in a.regions { assert r.men() <= CONQUEST_GARRISON_LIMIT + 20 && r.owner >= 0; for k in 0..UNITS { assert r.have(k) >= 0 } }
+        let none: Vec<u8> = []
+        let bytes = Vec.filled<u8>(a.write_save(mut none), 0)
+        let _ = a.write_save(mut bytes)
+        let .Some(c) = move Conquest.load(bytes) else { assert false; return }
+        b = move c
+    }
+    let x = Vec.filled<i32>(4000, 0)
+    let y = Vec.filled<i32>(4000, 0)
+    let n = a.write_view(mut x)
+    assert n > 0 && n == b.write_view(mut y)
+    for i in 0..n { assert x[i] == y[i] }
+    assert a.turn > 3
+}

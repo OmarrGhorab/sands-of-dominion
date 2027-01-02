@@ -48,6 +48,18 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `sod_checksum(world) -> u64` | Hash of all game state |
 | `sod_world_free(world) -> bool` | Releases |
 
+The map of conquest is a second kind of handle, and every call after the first takes it:
+
+| Export | Meaning |
+|---|---|
+| `sod_conquest_new(config: [i32]) -> u64` | A new war from `[seed, difficulty]` and how much each lord already hates the person, 0 to 100. 0 if that is invalid |
+| `sod_conquest_command(war, words: [i32]) -> u32` | A `ConquestOrder` and its words. Returns a `Reject` code |
+| `sod_conquest_view(war, out: mut [i32]) -> u32` | A `ConquestHeader`, then its `ConquestRealm`, `ConquestRegion` and `ConquestNews` records |
+| `sod_conquest_castle(war, region: u32, out: mut [i32]) -> u32` | The region's castle as `CastleBuilding` records. Health 0 is a ruin |
+| `sod_conquest_battle(war, out: mut [i32]) -> u32` | The open battle: a count and a world config, then a count and `edit` commands of six words |
+| `sod_conquest_save(war, out: mut [u8]) -> u32`, `sod_conquest_load(bytes: [u8]) -> u64` | A JSON save. Returns its length, and writes it if `out` has room |
+| `sod_conquest_free(war) -> bool` | Releases |
+
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
@@ -69,6 +81,28 @@ it brought, falls back to where its first men were put, and is beaten when its l
 castle whose keep falls stays as it is and changes its flag, and `sod_castle` reads it, damage and all, so that the next world
 can begin with it. A computer lord gathers his army, lets the engines open the walls while the soldiers wait out of reach, and
 then goes for the keep. See [the decision](decisions/0110-castles-outlive-a-match.md).
+
+### Conquest
+
+The war for Arabia is played in turns on the regions of `data/conquest.json`. It is a world of its own, far smaller than a
+match, in `engine/src/sim/conquest*.blood`. Realm 0 is the person, and every lord follows in the order of the personalities.
+A region has an owner, a garrison of those who can march and those who have to rest this turn, and a castle whose buildings
+each have a health.
+
+| Order | Words | Effect |
+|---|---|---|
+| `march` | from, to, then kind and count as often as needed | Joins friends at once. Before foreign walls it opens a battle, and nothing else happens until that is decided |
+| `call_off` | | The army goes back, if it is the person's |
+| `delegate` | | The commanders decide it: power against power, walls and engines counted, with a little luck |
+| `settle` | `sod_castle` of seat 0, then of seat 1 | The battle was played in a world made from `sod_conquest_battle`. The person always has seat 0 |
+| `recruit` | region, kind, count | In a castle where the building that trains them stands |
+| `repair` | region | As much as gold and stone allow: keep, gates and towers, walls, the rest |
+| `end_turn` | | The lords move. If one attacks the person, the battle opens and the turn goes on after it |
+
+Trade depends on how much of a castle stands. Engines stay in the shed during a defence and belong to whoever holds the castle
+afterwards. `odds` in the view compares an army with a castle, 100 being an even fight. That number was measured against
+battles between two computers, and `tools/testing/conquest.mjs` plays whole wars to see how long and how hard they are. See
+[the decision](decisions/0111-the-war-for-arabia-is-a-second-world.md).
 
 ### Starts
 
