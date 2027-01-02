@@ -47,6 +47,13 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `sod_checksum(world) -> u64` | Hash of all game state |
 | `sod_world_free(world) -> bool` | Releases |
 
+### Two rulers of one realm
+
+Two people may share a realm ([0125](decisions/0125-two-rulers-one-castle.md)). `sod_command` takes `player | office << 8`. Office 1 is
+the vizier, 2 the general, 0 both. An order of the other office is refused with `other_office`. `sod_view` takes
+`viewer | reader << 8`, reader 0 or 1, and keeps for each what it has told. The world itself does not know who shares what.
+`offices` in `interface.json` lists which commands and kinds of buildings belong to whom. Commands in `by_building` follow the building.
+
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player

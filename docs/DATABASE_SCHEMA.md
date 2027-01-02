@@ -35,7 +35,7 @@ erDiagram
 | `sessions`, `access_tokens` | SHA-256 of the tokens, never the tokens. `previous_hash` uncovers a stolen refresh token: using one twice ends the session |
 | `friendships`, `blocks` | A pair is one row with the smaller id first, and a request until `accepted` |
 | `seasons`, `rankings` | Glicko-2 rating for each season and mode, with the best one after the placement matches |
-| `matches`, `match_players` | Every match, with `config` and the `engine` hash needed to replay it; for each player the place, the change of rating and the experience |
+| `matches`, `match_players` | Every match, with `config` and the `engine` hash needed to replay it; for each player the place, the change of rating and the experience. The second ruler of a shared castle has a row with `chair` 1 |
 | `match_log`, `match_checkpoints` | Crash recovery of running matches: commands every second, a saved world every minute. Deleted at the end |
 | `replay_metadata` | Where the replay lies and its hash |
 | `player_statistics` | Totals for the profile |

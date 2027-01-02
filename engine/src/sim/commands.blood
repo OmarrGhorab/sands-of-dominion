@@ -1,8 +1,8 @@
 /// The only way in. Every command is checked here, whoever sends it.
 namespace sod.sim
 
-/// `words` is [command, a, b, c, d, n, id...].
-pub fn World.command(mut w: World, player: i32, words: [i32]) -> i32 {
+/// `words` is [command, a, b, c, d, n, id...]. Hosts come through `World.command`, which knows about shared castles.
+pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
     if words.len() < 6 || player < 0 || player >= MAX_PLAYERS { return REJECT_UNKNOWN_COMMAND }
     let kind = words[0]
     let a = words[1]

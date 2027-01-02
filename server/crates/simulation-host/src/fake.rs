@@ -213,7 +213,15 @@ impl FakeWorld {
 
 impl Simulation for FakeWorld {
     fn command(&mut self, player: u32, words: &[i32]) -> Result<u32> {
-        let player = player as usize;
+        let (player, office) = (player as usize & 255, player as i32 >> 8);
+        let needed = match words[0] {
+            command::MOVE | command::ATTACK_MOVE => office::GENERAL,
+            command::BUILD => office::VIZIER,
+            _ => office::BOTH,
+        };
+        if office != office::BOTH && office != needed {
+            return Ok(reject::OTHER_OFFICE as u32);
+        }
         if !self.lords[player].alive {
             return Ok(reject::DEFEATED as u32);
         }
@@ -296,6 +304,7 @@ impl Simulation for FakeWorld {
 
     fn view(&mut self, viewer: u32, all_tiles: bool) -> Result<Vec<i32>> {
         let since = self.viewed.insert(viewer, self.tick).unwrap_or(0);
+        let viewer = viewer & 255;
         let mut words = vec![0; view_header::WORDS];
         words[view_header::ABI] = ABI_VERSION as i32;
         words[view_header::TICK] = self.tick;
