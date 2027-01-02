@@ -4,6 +4,13 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The game speaks. Soldiers answer when they are selected and ordered, each kind in its own voice, rulers greet you, offer peace
+  and fall with their own words and face, and a narrator warns of attacks, fires and hunger and tells the tutorial. The missions
+  are read by the rulers who give them. Speech is English. Arabic players read along, and captions can be turned on in English too.
+- New sounds for battles, sieges, work, animals, weather and crowds, and new music for the menu, for calm, danger and battle, and
+  for victory and defeat. A rain shower and a sandstorm can now be heard, and so can an army on the march.
+- "Order signals" in the sound settings is now "Voices".
+- Fixed: opening the inventory sent the tutorial back to its first hint.
 - The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
   edge of the screen points to it and goes there.

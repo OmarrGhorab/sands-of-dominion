@@ -498,6 +498,19 @@ test("soldiers answer, rulers speak in person, and only strangers to the languag
   await expect.poll(() => asked.at(-1)).toBe("narrator.underAttack");
 });
 
+test("keeps the place in the tutorial while the bag is open", async ({ page, open, text }) => {
+  await open("screen=hud&tutorial");
+  const hint = page.locator(".sod-hint p");
+  await expect(hint).toHaveText(text.t("hint.camera"));
+  await button(page, text.t("hint.next")).click();
+  // This realm already has every building the next steps ask for, so they pass by themselves.
+  await expect(hint).toHaveText(text.t("hint.select"));
+  await page.keyboard.press("Tab");
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(hint).toHaveText(text.t("hint.select"));
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
   test("confirms a building before placing it", async ({ page, open, text }) => {

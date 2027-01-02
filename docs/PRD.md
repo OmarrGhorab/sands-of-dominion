@@ -27,7 +27,7 @@ A castle-building strategy game for the browser, in English and Arabic. No insta
 
 - No purchases, advertising or tracking.
 - No clans, tournaments or native apps in version 1.
-- No voice acting: order signals are synthesized tones.
+- No Arabic voices: speech is English, with Arabic captions.
 
 ## How we will know it works
 

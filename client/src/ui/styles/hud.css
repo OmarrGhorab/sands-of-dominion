@@ -216,7 +216,7 @@
 [dir="rtl"] .sod-legend-scale { transform: scaleX(-1); }
 .sod-drag-box { position: fixed; border: 1px solid var(--sod-action); background: var(--sod-tint); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
 .sod-subtitles { display: grid; justify-items: center; gap: 0.25em; font-size: 1.1em; }
-.sod-speaker { display: flex; align-items: center; gap: 0.9em; max-inline-size: 34em; padding: 0.5em 1.1em 0.5em 0.5em; background: var(--sod-glass); }
+.sod-speaker { display: flex; align-items: center; gap: 0.9em; max-inline-size: 34em; padding-block: 0.5em; padding-inline: 0.5em 1.1em; background: var(--sod-glass); }
 .sod-speaker img { inline-size: 3.6em; block-size: 4.4em; object-fit: cover; object-position: 50% 12%; }
 .sod-speaker strong { color: var(--sod-action); }
 .sod-subtitles p { padding: 0.15em 0.8em; background: var(--sod-glass); }

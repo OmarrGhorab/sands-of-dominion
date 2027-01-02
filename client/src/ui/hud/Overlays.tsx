@@ -175,6 +175,7 @@ export function Results(): JSX.Element | null {
   useEffect(() => {
     if (!over || model.spectating) return;
     audio.setMood(won ? "victory" : "defeat");
+    if (won) audio.play("cheer");
     audio.speaker.announce(won ? "narrator.victory" : "narrator.defeat");
   }, [over]);
   const phase = decided || result ? "ended" : "fallen";

@@ -1,6 +1,6 @@
 import type { CameraRig } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
-import { Anim, EventKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
+import { Anim, BuildingFlag, EventKind, Terrain, UNITS_PER_TILE, WEATHER } from "../generated/interface";
 import { tileOf, type GameEvent, type MatchModel } from "../input/model";
 import type { AudioEngine, Sound } from "./engine";
 import { directSpeech } from "./heralds";
@@ -23,6 +23,8 @@ export function moodFor(sinceFight: number, enemiesNear: number): Mood {
 
 /** Listens to the match and decides what the camera would hear. Returns the function that stops it. */
 export function directAudio(audio: AudioEngine, model: MatchModel, camera: CameraRig): () => void {
+  /** Whether each gate stood open when last looked at. */
+  const gates = new Map<number, boolean>();
   let lastFight = -CALM_AFTER;
   let over = false;
 
@@ -71,8 +73,13 @@ export function directAudio(audio: AudioEngine, model: MatchModel, camera: Camer
     let market = 0;
     let fire = 0;
     for (const building of model.buildings(() => true)) {
+      const { key, role } = BUILDINGS[building.kind]!;
+      if (role === "gate") {
+        const open = (building.flags & BuildingFlag.gateOpen) !== 0;
+        if ((gates.get(building.id) ?? open) !== open) audio.playAt("gate", building.x, building.y);
+        gates.set(building.id, open);
+      }
       if (!near(building.x, building.y)) continue;
-      const { key } = BUILDINGS[building.kind]!;
       if (key === "market" || key === "public_square" || key === "tavern") market = Math.max(market, 1 - Math.hypot(building.x - x, building.y - y) / HEARING);
       if (building.fire) fire = Math.min(1, fire + 0.35);
       if (building.workers && (key === "blacksmith" || key === "armor_workshop") && Math.random() < 0.08) audio.playAt("hammer", building.x, building.y);

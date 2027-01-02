@@ -11,7 +11,7 @@ sounded least like one.
 |---|---|---|---|
 | 151 spoken lines in 15 voices, English | VoxCPM2, Apache-2.0 | `studio/voices/record.py` | `client/public/voices` |
 | 28 sounds of the world in several takes | MOSS-SoundEffect v2.0, Apache-2.0 | `studio/sounds/make.py` | `client/public/sounds` |
-| 12 pieces of music for six moods | ACE-Step 1.5 XL Turbo, MIT | `studio/music/compose.py` | `client/public/music` |
+| 11 pieces of music for six moods | ACE-Step 1.5 XL Turbo, MIT | `studio/music/compose.py` | `client/public/music` |
 
 - **Voices are invented.** Each one is made from a description in `studio/voices/cast.json`, never from a recording of a person.
   The credits say that models made them.

@@ -34,7 +34,15 @@ Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for 
 | Pictures of goods, modelled and drawn in Blender by `studio/characters/goods.py`, and of buildings, photographed from the game's own models by `studio/characters/buildings.py` | `client/public/goods`, `client/public/buildings` |
 | The view behind the main menu, rendered from the game's own models and figures by `studio/characters/menu.py`, and the pictures on its buttons, by `entries.py` | `client/public/menu` |
 | App icon | `client/public/icons` |
-| Every sound effect and background sound, synthesized when the game starts using it | `client/src/audio/synth.ts` |
-| Music, composed while playing from the modes Rast, Hijaz, Ajam and Saba | `client/src/audio/music.ts` |
+| Signals of the interface, synthesized when the game starts | `client/src/audio/synth.ts` |
+| Voices, sounds of the world and music, made with the models below by `studio/voices`, `studio/sounds` and `studio/music` | `client/public/voices`, `client/public/sounds`, `client/public/music` |
 
-No recordings of people or instruments are used. "Order signals" are synthesized tones, not voices.
+## Models that made the sound
+
+None of them is part of the game. All three licenses allow selling what the models make.
+
+| Model | Used for | License |
+| --- | --- | --- |
+| VoxCPM2, OpenBMB | Voices. Each is invented from a description in `studio/voices/cast.json`; no real person was recorded or copied. | Apache-2.0 |
+| MOSS-SoundEffect v2.0, OpenMOSS | Battle, work, animals, weather and places | Apache-2.0 |
+| ACE-Step 1.5 XL Turbo, ACE Studio and StepFun | Music | MIT |
