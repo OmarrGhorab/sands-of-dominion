@@ -469,11 +469,14 @@ pub const EDIT_OBJECTIVE: i32 = 4
 pub const EDIT_PLAY: i32 = 5
 pub const EDIT_ERASE: i32 = 6
 pub const EDIT_RELATION: i32 = 7
+/// Only in a challenge: soldiers for the army, see `muster_army`.
+pub const EDIT_ARMY: i32 = 8
 
 /// Changes a world that was created for editing and has not started yet.
 priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
     let x = b & 0xffff
     let y = b >> 16
+    if w.challenge && op != EDIT_ERASE && op != EDIT_PLAY { return w.edit_challenge(op, a, b, c) }
     match op {
         EDIT_TILE => {
             let tx = a & 0xffff
@@ -513,6 +516,8 @@ priv fn World.edit(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
             REJECT_OK
         }
         EDIT_PLAY => {
+            let reason = if w.challenge { w.man_castle() } else { REJECT_OK }
+            if reason != REJECT_OK { return reason }
             w.editing = false
             w.ghosts.clear()
             w.rebuild()

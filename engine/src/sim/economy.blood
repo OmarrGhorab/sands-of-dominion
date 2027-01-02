@@ -43,7 +43,7 @@ pub fn World.step_player(mut w: World, player: i32) {
     let p = ix(player)
     if !w.players[p].alive { return }
     w.take_census(player)
-    if w.nomad(player) || w.host(player) { return }
+    if w.nomad(player) || w.host(player) || w.challenge { return }
     w.collect_taxes(player)
     w.feed(player)
     w.judge_mood(player)

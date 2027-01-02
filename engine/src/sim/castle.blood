@@ -24,7 +24,7 @@ priv const BREACH: i32 = 3
 /// An army in the field. It stands until its last soldier falls, and lives on what it brought.
 pub fn World.host(w: World, p: i32) -> bool { w.siege && w.players[ix(p)].keep == 0 }
 
-priv fn World.soldiers(w: World, p: i32) -> i32 {
+pub fn World.soldiers(w: World, p: i32) -> i32 {
     let n: i32 = 0
     for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == p && w.is_soldier(s) { n += 1 } }
     n

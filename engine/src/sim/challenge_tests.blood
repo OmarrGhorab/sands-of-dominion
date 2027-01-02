@@ -1,0 +1,196 @@
+namespace sod.sim
+
+/// The middle of the land, where every castle stands.
+priv const C: i32 = CHALLENGE_SIZE / 2
+
+priv fn land() -> World {
+    let config: [i32; 16] = [CHALLENGE_SIZE, 50, 0, MAPKIND_DESERT, 2, 100, 0, MODE_EDIT | MODE_CHALLENGE, CONTROLLER_HUMAN, 0, 0, 3, CONTROLLER_COMPUTER, 1, 0, 3]
+    let .Some(w) = move World.create(config) else { return land() }
+    w
+}
+priv fn World.lay(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
+    let words: [i32; 6] = [COMMAND_EDIT, op, a, b, c, 0]
+    w.command(0, words)
+}
+priv fn World.wall(mut w: World, kind: i32, x: i32, y: i32) -> i32 { w.lay(EDIT_BUILDING, kind | (SEAT_CASTLE << 8), x | (y << 16), 0) }
+priv fn World.man(mut w: World, kind: i32, x: i32, y: i32, top: i32, duty: i32) -> i32 { w.lay(EDIT_UNITS, kind | (SEAT_CASTLE << 8) | (1 << 16), x | (y << 16), top | (duty << 8)) }
+priv fn World.army(mut w: World, kind: i32, count: i32, side: i32) -> i32 { w.lay(EDIT_ARMY, kind | (count << 16), side, 0) }
+priv fn World.spend(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
+/// A square of walls around a keep, with a gate in the south.
+priv fn World.keep_and_ring(mut w: World, r: i32) {
+    assert w.wall(B_KEEP, C - 3, C - 3) == REJECT_OK
+    assert w.wall(B_GATEHOUSE, C - 1, C + r - 1) == REJECT_OK
+    for i in -r..r + 1 { for side in 0..4i32 {
+        let at = match side { 0 => (i, -r), 1 => (i, r), 2 => (-r, i), _ => (r, i) }
+        if w.building_at(w.tile(C + at.0, C + at.1)) < 0 { assert w.wall(B_SANDSTONE_WALL, C + at.0, C + at.1) == REJECT_OK }
+    } }
+}
+/// The first living man of a side, by kind.
+priv fn World.first(w: World, kind: i32, owner: i32) -> i32 { for s in 0..w.units.len().to_i32() { let u = w.units[ix(s)]; if u.live && u.kind == kind && u.owner == owner { return s } }; -1 }
+priv fn World.stands_at(w: World, s: i32, x: i32, y: i32) -> bool { w.units[ix(s)].x >> 10 == x && w.units[ix(s)].y >> 10 == y }
+
+test "a castle is paid for and stays in its yard" {
+    let w = land()
+    assert w.spent(SEAT_CASTLE) == 0
+    assert w.wall(B_KEEP, C - 3, C - 3) == REJECT_OK
+    assert w.spent(SEAT_CASTLE) == 0
+    assert w.wall(B_GATEHOUSE, C - 1, C + 6) == REJECT_OK
+    assert w.spent(SEAT_CASTLE) == CHALLENGE_BUILDING[ix(B_GATEHOUSE)]
+    // Not for sale, out of the yard, for the other side, or already strengthened.
+    assert w.wall(B_MARKET, C + 5, C) == REJECT_NOT_AVAILABLE
+    assert w.wall(B_SANDSTONE_WALL, C + CHALLENGE_YARD + 1, C) == REJECT_OUTSIDE_YARD
+    assert w.check_build(SPECTATOR, B_SQUARE_TOWER, C + CHALLENGE_YARD - 1, C, 0) == REJECT_OUTSIDE_YARD
+    assert w.lay(EDIT_BUILDING, B_SANDSTONE_WALL, C | ((C + 5) << 16), 0) == REJECT_NOT_AVAILABLE
+    assert w.lay(EDIT_BUILDING, B_ROUND_TOWER | (SEAT_CASTLE << 8), (C + 6) | (C << 16), 1 << 8) == REJECT_NOT_AVAILABLE
+    // Nothing else can be given to it.
+    assert w.lay(EDIT_STOCK, STONE, 5000, SEAT_CASTLE) == REJECT_NOT_AVAILABLE
+    assert w.lay(EDIT_TILE, C, TERRAIN_DEEP, 0) == REJECT_NOT_AVAILABLE
+    assert w.lay(EDIT_RELATION, 0, 1, RELATION_ALLIED) == REJECT_NOT_AVAILABLE
+    // What is torn down is paid back in full.
+    assert w.lay(EDIT_ERASE, C | ((C + 7) << 16), 0, 0) == REJECT_OK
+    assert w.spent(SEAT_CASTLE) == 0
+    let great: i32 = 0
+    for y in 0..3i32 { for x in 0..5i32 { if w.wall(B_GREAT_TOWER, C - 10 + x * 4, C + if y == 0 { -8 } else { y * 4 } ) == REJECT_TOO_EXPENSIVE { great += 1 } } }
+    assert great > 0 && w.spent(SEAT_CASTLE) <= CHALLENGE_CASTLE_GOLD && w.spent(SEAT_CASTLE) + CHALLENGE_BUILDING[ix(B_GREAT_TOWER)] > CHALLENGE_CASTLE_GOLD
+    assert w.check_build(SPECTATOR, B_GREAT_TOWER, C - 2, C - 13, 0) == REJECT_TOO_EXPENSIVE
+}
+
+test "every man of the garrison stands exactly where he was put, or nowhere" {
+    let w = land()
+    w.keep_and_ring(8)
+    assert w.man(U_ARCHER, C - 8, C, 1, DUTY_HOLD) == REJECT_OK
+    assert w.man(U_ARCHER, C - 8, C, 1, DUTY_HOLD) == REJECT_OCCUPIED
+    assert w.man(U_ARCHER, C - 8, C, 0, DUTY_HOLD) == REJECT_BLOCKED_TERRAIN
+    assert w.man(U_ARCHER, C - 6, C, 1, DUTY_HOLD) == REJECT_BLOCKED_TERRAIN
+    assert w.man(U_ARCHER, C - CHALLENGE_YARD - 1, C, 0, DUTY_HOLD) == REJECT_OUTSIDE_YARD
+    assert w.man(U_TREBUCHET, C - 6, C, 0, DUTY_HOLD) == REJECT_NOT_AVAILABLE
+    assert w.man(U_SPEARMAN, C - 6, C, 0, 3) == REJECT_NOT_AVAILABLE
+    assert w.man(U_CATAPULT, C - 6, C, 0, DUTY_HOLD) == REJECT_OK && w.man(U_CATAPULT, C - 6, C + 2, 0, DUTY_HOLD) == REJECT_OK
+    assert w.man(U_CATAPULT, C - 6, C + 4, 0, DUTY_HOLD) == REJECT_LIMIT_REACHED
+    assert w.soldiers(SEAT_CASTLE) == 3
+}
+
+test "an army has one camp, a purse and ranks" {
+    let w = land()
+    assert w.army(U_SWORDSMAN, 30, 1) == REJECT_OK
+    assert w.army(U_CATAPULT, 3, 1) == REJECT_OK
+    assert w.army(U_ARCHER, 5, 2) == REJECT_NOT_AVAILABLE
+    assert w.army(U_VILLAGER, 5, 1) == REJECT_NOT_AVAILABLE
+    assert w.army(U_CATAPULT, 3, 1) == REJECT_LIMIT_REACHED
+    assert w.army(U_ROYAL_GUARD, 30, 1) == REJECT_TOO_EXPENSIVE
+    assert w.army(U_MILITIA, CHALLENGE_ARMY_MEN, 1) == REJECT_LIMIT_REACHED
+    assert w.spent(SEAT_ARMY) == 30 * CHALLENGE_ARMY[ix(U_SWORDSMAN)] + 3 * CHALLENGE_ARMY[ix(U_CATAPULT)]
+    let camp = w.camp(1)
+    assert camp.0 == C + CHALLENGE_CAMP && camp.1 == C
+    for s in 0..w.units.len() {
+        let u = w.units[s]
+        assert u.x >> 10 >= camp.0 - 2
+        // The engines stand behind, and nobody in anybody's place.
+        for o in 0..s { assert w.units[o].x != u.x || w.units[o].y != u.y; if u.kind == U_CATAPULT && w.units[o].kind == U_SWORDSMAN { assert u.x > w.units[o].x } }
+    }
+}
+
+test "a challenge begins with a keep and an army, and the army has seen the walls" {
+    let w = land()
+    assert w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_NEEDS_BUILDING
+    w.keep_and_ring(8)
+    assert w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_NO_POPULATION
+    assert w.army(U_SPEARMAN, 4, 0) == REJECT_OK
+    assert w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    for b in w.buildings { assert b.seen & bit(SEAT_ARMY) != 0 }
+    let out = Vec.filled<i32>(w.view_bound(), 0)
+    assert w.write_view(SEAT_ARMY, true, mut out) > 0 && out[VIEWHEADER_BUILDINGS] == w.buildings.len().to_i32() && out[VIEWHEADER_UNITS] == 4
+    // The wall is closed, so the ground inside is the ward and the ground outside is not.
+    assert w.ward[ix(w.tile(C - 6, C))] && !w.ward[ix(w.tile(C - 10, C))] && !w.ward[ix(w.tile(C - 8, C))]
+    // From here on nobody can change anything.
+    assert w.army(U_SPEARMAN, 4, 0) == REJECT_UNKNOWN_COMMAND
+}
+
+test "the castle wins when the time is over, without any economy" {
+    let w = land()
+    w.keep_and_ring(6)
+    assert w.man(U_ARCHER, C - 6, C, 1, DUTY_HOLD) == REJECT_OK && w.man(U_SPEARMAN, C, C + 4, 0, DUTY_RESERVE) == REJECT_OK
+    assert w.army(U_SPEARMAN, 4, 0) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    w.spend(CHALLENGE_DAYS * SECONDS_PER_DAY - 2)
+    assert w.winner == 255 && w.weather == WEATHER_CLEAR && w.season == SEASON_SPRING && w.stock(SEAT_CASTLE, GOLD) == 0
+    for v in w.vigor { assert v.morale > 90 }
+    w.spend(3)
+    assert w.winner == 1 && w.players[ix(SEAT_CASTLE)].place == 1
+}
+
+test "the army wins with the fall of the keep, and is beaten with its last man" {
+    for wins in [true, false] {
+        let w = land()
+        w.keep_and_ring(6)
+        assert w.army(U_SPEARMAN, 4, 0) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+        w.spend(1)
+        if wins { w.hurt_building(w.find_building(w.players[ix(SEAT_CASTLE)].keep), 99999, SEAT_ARMY) } else { for s in 0..4i32 { w.remove_unit(s) } }
+        w.spend(1)
+        assert w.winner == if wins { SEAT_ARMY } else { SEAT_CASTLE }
+    }
+}
+
+test "reserves meet whoever breaks in and go back, the others hold their posts" {
+    let w = land()
+    w.keep_and_ring(10)
+    assert w.man(U_ROYAL_GUARD, C - 8, C - 8, 0, DUTY_RESERVE) == REJECT_OK && w.man(U_ROYAL_GUARD, C - 8, C - 6, 0, DUTY_HOLD) == REJECT_OK
+    assert w.army(U_MILITIA, 3, 0) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    let reserve = w.first(U_ROYAL_GUARD, SEAT_CASTLE)
+    w.spend(2)
+    // Outside the walls he does not care, inside he comes, however far away.
+    let thief = ix(w.first(U_MILITIA, SEAT_ARMY))
+    w.units[thief].x = (C + 13) * TILE; w.units[thief].y = (C + 8) * TILE
+    w.orders[thief].kind = ORDER_HOLD
+    w.spend(6)
+    assert w.stands_at(reserve, C - 8, C - 8)
+    w.units[thief].x = (C + 8) * TILE
+    w.spend(40)
+    assert !w.units[thief].live && w.players[ix(SEAT_CASTLE)].kills == 1
+    w.spend(20)
+    assert w.stands_at(reserve, C - 8, C - 8) && w.stands_at(reserve + 1, C - 8, C - 6)
+}
+
+test "riders burn an engine that stands alone and leave one with an escort" {
+    for escorted in [false, true] {
+        let w = land()
+        w.keep_and_ring(10)
+        for y in 0..3i32 { assert w.man(U_LIGHT_CAVALRY, C - 7, C - 7 + y * 2, 0, DUTY_SALLY) == REJECT_OK }
+        assert w.army(U_SHIELDMAN, 8, 2) == REJECT_OK && w.army(U_BATTERING_RAM, 1, 2) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+        let ram = w.first(U_BATTERING_RAM, SEAT_ARMY)
+        w.units[ix(ram)].x = C * TILE; w.units[ix(ram)].y = (C + 15) * TILE
+        if escorted { for s in 0..w.units.len() { if w.units[s].kind == U_SHIELDMAN { w.units[s].x = (C - 3 + s.to_i32() % 7) * TILE; w.units[s].y = (C + 17) * TILE } } }
+        w.spend(2)
+        let riders: i32 = 0
+        for s in 0..w.units.len().to_i32() { if w.units[ix(s)].kind == U_LIGHT_CAVALRY && w.orders[ix(s)].kind == ORDER_ATTACK_UNIT { riders += 1 } }
+        assert riders == if escorted { 0 } else { 3 }
+    }
+}
+
+test "oil boils without villagers and is kept for a crowd" {
+    let w = land()
+    w.keep_and_ring(8)
+    assert w.wall(B_OIL_STATION, C + 4, C + 6) == REJECT_OK
+    assert w.army(U_MILITIA, 6, 2) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    let oil = ix(w.building_at(w.tile(C + 4, C + 6)))
+    assert w.buildings[oil].input == OIL_HOT
+    for s in 0..2u64 { w.units[s].x = (C + 5) * TILE; w.units[s].y = (C + 10) * TILE }
+    w.spend(3)
+    assert w.buildings[oil].input == OIL_HOT
+    for s in 0..5u64 { w.units[s].x = (C + 5) * TILE; w.units[s].y = (C + 10) * TILE }
+    w.spend(2)
+    assert w.buildings[oil].input < 5 && w.units[0].hp < UNIT[ix(U_MILITIA)].hp
+}
+
+test "a saved challenge goes on as it would have" {
+    let w = land()
+    w.keep_and_ring(8)
+    assert w.man(U_ROYAL_GUARD, C - 6, C - 6, 0, DUTY_RESERVE) == REJECT_OK && w.man(U_ARCHER, C, C - 8, 1, DUTY_HOLD) == REJECT_OK
+    assert w.army(U_SWORDSMAN, 12, 0) == REJECT_OK && w.lay(EDIT_PLAY, 0, 0, 0) == REJECT_OK
+    w.players[ix(SEAT_ARMY)].controller = CONTROLLER_COMPUTER
+    w.spend(70)
+    let text = std.json.encode(w)
+    let .Some(again) = move World.load(std.bytes.of_str(text)) else { assert false; return }
+    w.spend(20)
+    again.spend(20)
+    assert w.checksum() == again.checksum()
+}
