@@ -47,6 +47,8 @@
 .sod-icon-button.sod-small { inline-size: 2.4em; block-size: 2.4em; }
 .sod-icon-button.sod-small .sod-icon { inline-size: 1.35em; block-size: 1.35em; }
 .sod-icon-button .sod-picture, .sod-icon-button.sod-small .sod-picture { inline-size: 88%; block-size: 88%; }
+/* Leaves room for the key below. */
+.sod-icon-button .sod-picture:has(~ .sod-keys) { inline-size: 68%; block-size: 68%; }
 .sod-icon-button:hover { border-color: var(--sod-highlight); background: var(--sod-hover); }
 .sod-icon-button.is-active { --sod-icon-cut: var(--sod-action); color: var(--sod-on-action); background: var(--sod-action); border-color: var(--sod-action); }
 /* A picture has colors of its own: what is chosen shows around it and not behind it. */
