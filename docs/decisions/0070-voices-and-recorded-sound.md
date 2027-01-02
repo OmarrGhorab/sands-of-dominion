@@ -22,12 +22,14 @@ sounded least like one.
   wait for each other for up to nine seconds. Under them, music and the world are turned down.
 - **Nobody needs to hear it.** What the narrator says stands on the screen already. Rulers appear with their face and their
   words. Soldiers' answers are captioned in Arabic, and in English when captions are on.
-- Music is streamed, because a piece unpacked in memory takes 40 MB. Everything else is loaded when it is first needed. A
-  missing file costs its sound, not the game.
+- Music is unpacked while it plays, because a whole piece takes 40 MB in memory. It is fetched in one go all the same: the
+  store for playing without a network ([0069](0069-play-without-a-network.md)) can't answer requests for parts. Everything
+  else is loaded when it is first needed. A missing file costs its sound, not the game.
 
 **Alternatives.** Recorded libraries: BigSoundBank and OpenGameArt ask that programs like ours don't download from them, and
 Freesound wants an account. Actors: later, behind the same file names. The browser's own speech: another voice on every
 computer, and none on some. Arabic recordings: the same model speaks Arabic, so they can follow without new code.
 
-**Consequences.** The makers of these files could not listen to them. A speech recognizer checked every line, and measurements
-checked level, clipping and likeness to the voice, but taste needs an ear. Any file can be made again alone.
+**Consequences.** The makers of these files could not listen to them. A speech recognizer checked every line, a model
+that matches sounds to words checked every sound, and measurements checked level, clipping and likeness to the voice, but
+taste needs an ear. Any file can be made again alone.
