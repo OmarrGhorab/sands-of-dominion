@@ -73,9 +73,9 @@ soldier recognizable next to a wall without making doors look wrong.
 - The rulers (`rulers.py`) are made the same way. Each has one color for the wall behind and one thing on the head that is told
   apart at the size of a thumbnail: blue headcloth, feather, spectacles, yellow turban, black veil, crowned helmet, crown, rust veil.
 
-## Orders and formations
+## Orders
 
-Their buttons show pictures on glass, `client/public/orders`. A formation is the soldiers themselves, in the order they will
+Buttons that tell soldiers and buildings what to do show pictures on glass, `client/public/orders`. A formation is the soldiers themselves, in the order they will
 take on the ground; an order is a thing that means it, and every way that is walked is an arrow of gilt bronze. Each picture has
 to be told from the others at 50 pixels, so things are stouter than real ones and there are never more than nine soldiers. They
 wear crimson whatever color the player has. Because a picture has colors of its own, what is chosen shows as a frame of light
@@ -98,7 +98,7 @@ flowchart LR
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
     face --> rulers[rulers.py: portraits of the rulers]
-    bake --> orders[orders.py: pictures of orders and formations]
+    bake --> orders[orders.py, things.py: pictures of orders]
   end
   bake --> figures[client/public/figures]
   headshot --> units[client/public/units]
