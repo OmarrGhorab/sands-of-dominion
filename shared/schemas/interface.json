@@ -13,6 +13,7 @@
     "challenge": 2048
   },
   "mechanics": {
+    "nights": 256,
     "rulers": 32
   },
   "enums": {
@@ -26,12 +27,15 @@
     "Relation": ["war", "ceasefire", "peace", "allied"],
     "ProjectileKind": ["arrow", "bolt", "fire_arrow", "javelin", "boulder", "oil"],
     "Fog": ["hidden", "explored", "visible"],
-    "Command": ["none", "move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "build", "build_line", "demolish", "repair", "toggle_gate", "recruit", "cancel_recruit", "set_rally", "set_product", "set_paused", "set_tax", "set_ration", "trade", "diplomacy", "pour_oil", "upgrade", "research", "surrender", "autopilot", "edit", "power", "set_ransom", "pay_ransom"],
+    "Command": ["none", "move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "build", "build_line", "demolish", "repair", "toggle_gate", "recruit", "cancel_recruit", "set_rally", "set_product", "set_paused", "set_tax", "set_ration", "trade", "diplomacy", "pour_oil", "upgrade", "research", "surrender", "autopilot", "edit", "torches", "power", "set_ransom", "pay_ransom"],
     "Reject": ["ok", "unknown_command", "not_yours", "no_such_target", "off_map", "blocked_terrain", "occupied", "too_expensive", "limit_reached", "needs_fertile_ground", "needs_shore", "needs_resource_nearby", "no_population", "missing_equipment", "queue_full", "not_available", "under_attack", "not_connected", "defeated", "needs_building", "already_done", "other_office", "outside_yard", "not_ready"],
-    "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease", "raid", "reckoning", "claim", "ruler_captured", "ruler_freed", "ruler_wounded", "ruler_returned", "power_used"],
+    "EventKind": ["none", "building_placed", "building_completed", "building_destroyed", "unit_recruited", "unit_died", "under_attack", "wall_breached", "fire_started", "storage_full", "food_low", "water_low", "villager_arrived", "villager_left", "trade_done", "diplomacy_offer", "diplomacy_changed", "player_defeated", "victory", "season_changed", "drought", "impact", "research_done", "caravan_arrived", "village_captured", "gold_low", "disease", "raid", "reckoning", "claim", "nightfall", "daybreak", "ruler_captured", "ruler_freed", "ruler_wounded", "ruler_returned", "power_used"],
     "Way": ["land", "riches"],
     "Office": ["both", "vizier", "general"],
     "Diplomacy": ["declare_war", "offer_ceasefire", "offer_peace", "offer_alliance", "accept", "reject", "send_tribute"],
+    "ConquestOrder": ["none", "march", "call_off", "delegate", "settle", "recruit", "repair", "end_turn"],
+    "ConquestNews": ["none", "took", "repelled", "realm_fell", "deserted", "victory", "defeat"],
+    "ConquestOutcome": ["open", "won", "lost"],
     "RulerState": ["none", "free", "away", "captive"],
     "Freed": ["ransom", "rescue", "released", "fall"],
     "Power": ["rally", "charge", "stand"]
@@ -40,14 +44,14 @@
     "$comment": "Who gives which command when two people share a castle. What is in by_building belongs to whoever has the category of the building that the command is about. What is in both needs a ruler who holds both offices. Every command and every category of building stands in exactly one list.",
     "vizier": { "commands": ["set_tax", "set_ration", "trade", "diplomacy", "set_ransom", "pay_ransom"], "categories": ["farming", "industry", "town"] },
     "general": {
-      "commands": ["move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "toggle_gate", "pour_oil", "recruit", "cancel_recruit", "set_rally", "power"],
+      "commands": ["move", "attack_move", "attack_unit", "attack_building", "patrol", "hold", "stop", "follow", "guard", "set_formation", "retreat", "toggle_gate", "pour_oil", "recruit", "cancel_recruit", "set_rally", "torches", "power"],
       "categories": ["castle", "military", "siege"]
     },
     "by_building": ["build", "build_line", "demolish", "repair", "upgrade", "set_product", "set_paused", "research"],
     "both": ["none", "surrender", "autopilot", "edit"]
   },
   "records": {
-    "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reckoning", "land_needed", "land_held", "land_team", "land_until", "riches_needed", "riches_held", "riches_team", "riches_until", "options"],
+    "ViewHeader": ["abi", "tick", "viewer", "size", "units", "buildings", "projectiles", "events", "tiles", "fog_words", "players", "season", "day", "weather", "winner_team", "reckoning", "land_needed", "land_held", "land_team", "land_until", "riches_needed", "riches_held", "riches_team", "riches_until", "options", "night", "night_turn"],
     "Unit": [
       "id",
       [["kind", 8], ["owner", 8], ["anim", 8], ["flags", 8]],
@@ -105,10 +109,14 @@
     "Inspect": ["id", "kind", "owner", "hp", "max_hp", "workers", "max_workers", "product", "paused", "progress", "queue_length", "queue_kind", "queue_progress", "rally_x", "rally_y", "level", { "stock": 21 }, "garrison", "status"],
     "CastleHeader": ["size", "map", "tick", "winner_team", [["player", 8], ["team", 8], ["alive", 8], ["has_keep", 8]], [["x", 16], ["y", 16]], "people", "buildings", "units", { "goods": 21 }],
     "CastleBuilding": [[["kind", 8], ["rotation", 8], ["health", 8], ["level", 8]], [["x", 16], ["y", 16]]],
-    "CastleUnit": [[["kind", 8], ["health", 8], ["level", 8], ["on_wall", 8]], [["x", 16], ["y", 16]]]
+    "CastleUnit": [[["kind", 8], ["health", 8], ["level", 8], ["on_wall", 8]], [["x", 16], ["y", 16]]],
+    "ConquestHeader": ["turn", "difficulty", "outcome", "regions", "realms", "news", "gold", "stone", "income_gold", "income_stone", "upkeep", "held", "needed", "battle", "from", "to", "attacker", "odds", { "force": "units" }, { "prices": "units" }],
+    "ConquestRealm": ["personality", "regions", "power", "ire"],
+    "ConquestRegion": ["owner", "standing", "walls", "power", "gold", "stone", "repair_gold", "repair_stone", "recruits", { "ready": "units" }, { "tired": "units" }, { "trains": "units" }],
+    "ConquestNews": ["kind", "realm", "from", "to", "other"]
   },
   "flags": {
-    "Unit": ["selected_by_owner", "on_wall", "burning", "stealth", "broken", "holding", "villager_soldier", "charging"],
+    "Unit": ["torch", "on_wall", "burning", "stealth", "broken", "holding", "villager_soldier", "charging"],
     "Building": ["gate_open", "paused", "no_workers", "no_input", "storage_full", "no_resource", "upgraded", "connected"]
   },
   "happiness_parts": ["tax", "ration", "variety", "housing", "water", "services", "safety", "jobs", "casualties", "health"],

@@ -4,11 +4,11 @@
 namespace sod.sim
 
 /// Last word of `EDIT_BUILDING`: health in percent (0 is whole), then these bits.
-priv const EDIT_UPGRADED: i32 = 1 << 8
+pub const EDIT_UPGRADED: i32 = 1 << 8
 /// It stood here before, whatever lay under it then: only water, cliffs and other buildings are in its way.
-priv const EDIT_RESTORED: i32 = 1 << 9
+pub const EDIT_RESTORED: i32 = 1 << 9
 /// Last word of `EDIT_UNITS`: they stand on top of the structure on exactly this tile.
-priv const EDIT_ON_WALL: i32 = 1
+pub const EDIT_ON_WALL: i32 = 1
 
 /// How long an army pitches its tents before a computer lord sends it on. The castle hears of it at the same time.
 priv const MUSTER: i32 = 45 * SECOND
@@ -174,6 +174,8 @@ pub fn World.besiege(mut w: World, p: i32) {
         if !u.live || u.owner != p || !w.is_soldier(s) || w.vigor[ix(s)].broken { continue }
         let breaks = UNIT[ix(u.kind)].class is .Siege && UNIT[ix(u.kind)].damage > 0
         if breaks { hitting = true }
+        // Once the way is open no stone is thrown at the rest of the walls, which the defenders mend as fast.
+        if breaks && w.minds[m].attacking && w.orders[ix(s)].kind == ORDER_ATTACK_MOVE && w.keep_seen(p, enemy) { engines.push(s); continue }
         if w.orders[ix(s)].kind != ORDER_IDLE || w.orders[ix(s)].foe != 0 { continue }
         if breaks { engines.push(s) } else { men.push(s) }
     }
@@ -188,6 +190,22 @@ pub fn World.besiege(mut w: World, p: i32) {
         }
     }
     w.charge_keep(p, enemy, men)
+    w.clear_walls(p)
+}
+
+priv fn World.keep_seen(w: World, p: i32, enemy: i32) -> bool {
+    let keep = w.find_building(w.players[ix(enemy)].keep)
+    keep >= 0 && w.buildings[ix(keep)].seen & bit(p) != 0
+}
+
+/// Men who hack at a keep don't look up. Without this a single archer on a tower shoots them all.
+priv fn World.clear_walls(mut w: World, p: i32) {
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != p || !(UNIT[ix(u.kind)].class is .Ranged) || w.vigor[ix(s)].broken || w.orders[ix(s)].kind == ORDER_ATTACK_UNIT { continue }
+        let foe = w.find_foe(s, UNIT[ix(u.kind)].range + 6 * TILE)
+        if foe >= 0 && w.is_soldier(foe) { w.order_units(p, COMMAND_ATTACK_UNIT, w.unit_id(foe), 0, 0, [s]) }
+    }
 }
 
 /// What a castle still has to hold an army up: a piece of wall counts one, a gate or a tower as much as a breach.

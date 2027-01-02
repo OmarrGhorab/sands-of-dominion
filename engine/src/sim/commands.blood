@@ -66,6 +66,7 @@ pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
             for s in units { if w.motion[ix(s)].going || w.units[ix(s)].top || w.orders[ix(s)].foe != 0 { resting = false } }
             if resting { w.march(player, units, ORDER_MOVE, x, y, a, 4) } else { REJECT_OK }
         }
+        COMMAND_TORCHES => w.set_torches(units, a != 0)
         COMMAND_BUILD => w.order_build(player, a, b, c, d)
         COMMAND_BUILD_LINE => w.build_line(player, a, b & 0xffff, b >> 16, c & 0xffff, c >> 16)
         COMMAND_DEMOLISH | COMMAND_TOGGLE_GATE | COMMAND_POUR_OIL | COMMAND_UPGRADE | COMMAND_RECRUIT | COMMAND_CANCEL_RECRUIT

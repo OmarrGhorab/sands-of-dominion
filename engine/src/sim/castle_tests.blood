@@ -106,3 +106,23 @@ test "the army of a computer lord breaks into a castle and takes it" {
     while w.winner == 255 && seconds < 900 { w.pass(10); seconds += 10 }
     assert w.winner == 1 && w.count(1, B_SANDSTONE_WALL) > 0
 }
+
+test "archers walk up to a man on a tower that no way leads to" {
+    let w = field(6, CONTROLLER_HUMAN)
+    w.fort()
+    assert w.put(EDIT_BUILDING, B_ROUND_TOWER, 30, 30, 0) == REJECT_OK
+    assert w.put(EDIT_UNITS, U_SPEARMAN | (1 << 16), 31, 31, 1) == REJECT_OK
+    assert w.put(EDIT_UNITS, U_ARCHER | (1 << 8) | (1 << 16), 52, 31, 0) == REJECT_OK
+    w.go()
+    let target: i32 = -1
+    let archer: i32 = -1
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live { if w.units[ix(s)].kind == U_ARCHER { archer = s } else if w.units[ix(s)].top { target = s } } }
+    assert target >= 0 && archer >= 0
+    let words: [i32; 7] = [COMMAND_ATTACK_MOVE, 44 * TILE, 31 * TILE, 0, 0, 1, w.unit_id(archer)]
+    assert w.command(1, words) == REJECT_OK
+    w.pass(8)
+    let shoot: [i32; 7] = [COMMAND_ATTACK_UNIT, w.unit_id(target), 0, 0, 0, 1, w.unit_id(archer)]
+    assert w.command(1, shoot) == REJECT_OK
+    w.pass(25)
+    assert w.find_unit(w.orders[ix(archer)].target) == target && w.units[ix(target)].hp < UNIT[ix(U_SPEARMAN)].hp
+}

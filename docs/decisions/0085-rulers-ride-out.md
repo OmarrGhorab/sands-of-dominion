@@ -23,6 +23,7 @@ who could be hired again. Now every ruler rides with the army: strong beside it,
 - **Lords do the same.** They ride with an attack if that is their nature, turn back when hurt, use the powers through the same command as
   people, and save up for a ransom. They don't pay while the enemy is at the keep, because whoever comes home to a siege is soon taken
   again. All but beginners also hunt: a ruler in sight with too few men around is worth more than the soldier next to them.
+  At night their ruler rides without a torch when the army does. A prisoner never has one.
 - **An option of the match.** Bit 32, on in a new skirmish and room, off in missions and rated matches. Without it there is no
   ruler in the world and no random number is drawn for one.
 

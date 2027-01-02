@@ -313,7 +313,7 @@ test "the besieger takes the spoils even if the ruler gives up first" {
 // ── Winning without a siege ────────────────────────────────────────────────────────────────────
 /// Gives the n-th place that counts as land to somebody.
 priv fn World.grant(mut w: World, n: u64, owner: i32) { let b = w.find_building(w.outposts[n]); w.buildings[ix(b)].owner = owner }
-priv fn World.heard(w: World, kind: i32) -> i32 { let n: i32 = 0; for e in w.cache.happenings { if e.kind == kind { n += 1 } }; n }
+pub fn World.heard(w: World, kind: i32) -> i32 { let n: i32 = 0; for e in w.cache.happenings { if e.kind == kind { n += 1 } }; n }
 
 test "whoever holds most places for three days wins, and everybody hears of it" {
     let w = contest([0, 1, 2], MODE_LAND)
@@ -428,7 +428,7 @@ test "forged and malformed commands change nothing" (seed: u64) {
     assert w.checksum() == before
     // Any numbers at all must be answered, never trap.
     for _ in 0..400 {
-        let wild: [i32; 7] = [rng.below(32), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), 1, noise_word(mut rng)]
+        let wild: [i32; 7] = [rng.below(COMMAND_TORCHES + 1), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), noise_word(mut rng), 1, noise_word(mut rng)]
         if wild[0] != COMMAND_SURRENDER { let _ = w.command(0, wild) }
         w.step()
     }
@@ -551,7 +551,7 @@ priv fn ruled(seed: u64, temper: i32) -> World {
     w.players[0].difficulty = 3
     w
 }
-priv fn World.men(mut w: World, kind: i32, owner: i32, n: i32, x: i32, y: i32) { for i in 0..n { let _ = w.spawn(kind, owner, at(x + i % 8), at(y + i / 8)) } }
+pub fn World.men(mut w: World, kind: i32, owner: i32, n: i32, x: i32, y: i32) { for i in 0..n { let _ = w.spawn(kind, owner, at(x + i % 8), at(y + i / 8)) } }
 
 test "a recruit who never walked attacks at once, and finds another way when a house goes up in between" {
     let w = arena(49)

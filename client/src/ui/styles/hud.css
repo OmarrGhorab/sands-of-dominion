@@ -28,6 +28,14 @@
 .sod-day { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.7em; font-weight: 700; color: var(--sod-text); }
 .sod-day .sod-icon { inline-size: 1em; block-size: 1em; color: var(--sod-text-second); }
 .sod-day b { margin-inline-start: auto; color: var(--sod-action); }
+/* With nights: the sun or the moon that stands in the sky, a track that shows how far it has come, and what comes next. */
+.sod-day:is(.is-sunlit, .is-night) { --sky: var(--sod-action); position: relative; padding-block: 0.4em 0.5em; }
+.sod-day.is-night { --sky: #93aee0; }
+.sod-day:is(.is-sunlit, .is-night)::after { content: ""; position: absolute; inset-inline-start: 0; inset-block-end: 0; inline-size: calc(var(--gone) * 100%); block-size: 0.2em; background: var(--sky); }
+.sod-day:is(.is-sunlit, .is-night) > .sod-icon { inline-size: 1.6em; block-size: 1.6em; margin: -0.2em 0; }
+.sod-turn { display: flex; align-items: center; gap: 0.3em; margin-inline-start: auto; font-weight: 400; color: var(--sod-text-second); }
+.sod-day b + .sod-turn { margin-inline-start: 0; }
+.sod-turn .sod-icon { inline-size: 1em; block-size: 1em; opacity: 0.8; }
 .sod-beacons { position: absolute; inset: 0; }
 .sod-beacon { --sod-mark: var(--sod-danger); --sod-icon-cut: var(--sod-mark); position: absolute; display: grid; place-items: center; inline-size: 2.8em; block-size: 2.8em; translate: -50% -50%; pointer-events: auto; color: #fff; background: var(--sod-mark); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 1em var(--sod-mark); }
 .sod-beacon[hidden] { display: none; }

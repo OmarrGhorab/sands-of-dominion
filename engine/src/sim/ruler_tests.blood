@@ -214,6 +214,24 @@ test "a bold lord rides with the army and a hurt one goes home" {
     assert length(w.units[ix(s)].x - u.x, w.units[ix(s)].y - u.y) < away
 }
 
+test "at night a lord rides as dark as the army, and a prisoner has no torch" {
+    let w = lords(13, MODE_RULERS | MODE_NIGHTS)
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    let s = w.rider(0)
+    let u = w.units[ix(s)]
+    let army: Vec<i32> = []
+    for i in 0..9i32 { let one = w.spawn(U_SWORDSMAN, 0, u.x + (i % 3) * TILE, u.y + (i / 3) * TILE); w.units[ix(one)].torch = false; army.push(one) }
+    assert u.torch && !w.takes_torch(U_CAPTIVE)
+    w.minds[0].attacking = true
+    w.order_units(0, COMMAND_ATTACK_MOVE, w.players[1].start_x * TILE, w.players[1].start_y * TILE, -1, army)
+    let keep = w.find_building(w.players[0].keep)
+    w.guide_ruler(0, keep)
+    assert !w.units[ix(s)].torch && w.orders[ix(s)].kind == ORDER_FOLLOW
+    w.minds[0].attacking = false
+    w.guide_ruler(0, keep)
+    assert w.units[ix(s)].torch
+}
+
 test "a lord's men seize a ruler who rides too far ahead, but not one among soldiers" {
     for guarded in [false, true] {
         let w = court(12)

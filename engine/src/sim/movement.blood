@@ -74,6 +74,7 @@ pub fn World.speed_of(w: World, slot: i32) -> i32 {
     if w.vigor[s].broken { return v * 115 / 100 }
     if w.orders[s].formation == FORMATION_SHIELD_WALL { v = v * 60 / 100 }
     if w.vigor[s].stamina < 15 { v = v * 75 / 100 }
+    if !(def.class is .Civilian) && w.in_shadow(slot) { v = v * NIGHT_PACE_PERCENT / 100 }
     if u.kind == U_VILLAGER && w.jobs[s].amount > 0 { v = v * 85 / 100 }
     // Nobody keeps step in a charge.
     if w.stirred(slot, POWER_CHARGE) { return v * (100 + RULER_CHARGE_SPEED) / 100 }

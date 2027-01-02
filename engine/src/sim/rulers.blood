@@ -295,11 +295,18 @@ pub fn World.guide_ruler(mut w: World, p: i32, keep: i32) {
     if w.minds[ix(p)].attacking && me.aggression >= 50 {
         let leader = w.vanguard(p, s, kx, ky)
         if leader >= 0 {
+            // One torch would give away an army that comes in the dark.
+            w.carry_torch(p, s, w.units[ix(leader)].torch)
             if w.orders[ix(s)].kind != ORDER_FOLLOW || w.find_unit(w.orders[ix(s)].target) < 0 { w.order_units(p, COMMAND_FOLLOW, w.unit_id(leader), 0, 0, one) }
             return
         }
     }
+    w.carry_torch(p, s, true)
     if far && w.orders[ix(s)].foe == 0 { w.order_units(p, COMMAND_MOVE, kx, ky, -1, one) }
+}
+
+priv fn World.carry_torch(mut w: World, p: i32, slot: i32, lit: bool) {
+    if w.gloom() > 0 && w.units[ix(slot)].torch != lit { let one: Vec<i32> = [slot]; w.order_units(p, COMMAND_TORCHES, if lit { 1 } else { 0 }, 0, 0, one) }
 }
 
 /// An enemy ruler who rides too far ahead of their men is worth more than whatever else goes on there.

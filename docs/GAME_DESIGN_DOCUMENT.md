@@ -74,6 +74,14 @@ price, which falls from day to day, or lets them go. Meanwhile your people are u
 The other lords ride too. The bold come with their army, the careful stay at the wall, and each asks the price that suits them. They
 send men after a ruler who rides too far ahead of the army, and buy nobody back while the enemy still stands at the gate. See [the decision](decisions/0085-rulers-ride-out.md).
 
+## Nights
+
+An option for any match that is not ranked. From day 4 the sun sets every six days, for two days. People then see less than half as far,
+but a fire they see from far away. So a torch is a choice: with it soldiers march at full pace, see what comes, and set fire to
+what they strike, and everybody sees them come. Without it they are slow and nobody knows where they are until they stand in the light of a
+castle, and the first blow out of the dark hits harder. A castle that wants to sleep well builds towers and gates, whose fires
+light the ground before them, and keeps its farms close. Computer lords know all this: they come at night, in the dark.
+
 ## Lords
 
 | Lord | Habit |

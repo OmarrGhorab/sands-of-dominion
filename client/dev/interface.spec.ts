@@ -214,6 +214,32 @@ test("selects and commands soldiers with mouse and keyboard", async ({ page, ope
   for (const command of [Command.attackMove, Command.hold]) expect(orders).toContain(command);
 });
 
+test("counts down to the night, and lights torches only in a match that has one", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const day = page.locator(".sod-day");
+  const torches = button(page, text.t("action.torches"));
+  await page.evaluate(() => { const { model } = window.workbench.hud; model.select(model.ownArmy().map((unit) => unit.id)); });
+  await expect(page.locator(".sod-command-row").first()).toBeVisible();
+  await expect(torches).toHaveCount(0);
+  await expect(day.locator(".sod-turn")).toHaveCount(0);
+
+  await page.evaluate(() => window.workbench.match.darken(0, 75));
+  await expect(day).toHaveClass(/is-sunlit/);
+  await expect(day.locator(".sod-turn")).toContainText(text.t("time.dusk"));
+  await expect(torches).toHaveAttribute("aria-pressed", "false");
+  await torches.click();
+  await expect(torches).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("KeyL");
+  await expect(torches).toHaveAttribute("aria-pressed", "false");
+  expect((await sent(page)).filter(([command]) => command === Command.torches).map(([, lit]) => lit)).toEqual([1, 0]);
+
+  await page.evaluate(({ nightfall, nobody }) => { const { match } = window.workbench; match.darken(255, 110); match.raise(nightfall, 0, 0, 0, 0, nobody); }, { nightfall: EventKind.nightfall, nobody: NEUTRAL });
+  await expect(day).toHaveClass(/is-night/);
+  await expect(page.locator(".sod-toast")).toContainText(text.t("event.nightfall"));
+  await day.hover();
+  await expect(page.getByRole("tooltip")).toContainText(text.t("time.night.info"));
+});
+
 test("recruits, sets taxes and closes the gate", async ({ page, open, text }) => {
   await open("screen=hud");
   await page.keyboard.press("F2");
@@ -359,7 +385,7 @@ test("leads the ruler by key and by click, and waits until a power comes back", 
   await page.keyboard.press("KeyK");
   await expect.poll(() => sent(page)).toContainEqual([Command.power, Power.charge, 0, 0, 0, 0]);
   await expect(button(page, text.t("action.powerStand"))).not.toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("KeyY");
+  await page.keyboard.press("Shift+KeyY");
   await expect(page.locator(".sod-selection")).toContainText(text.t("lord.player"));
 });
 
@@ -460,7 +486,7 @@ test("shares a castle with a friend, and each of the two has a task", async ({ p
   await expect(page.locator(".sod-power")).toHaveCount(0);
   await page.mouse.click(620, 300, { button: "right" });
   await page.keyboard.press("KeyH");
-  await page.keyboard.press("KeyJ");
+  await page.keyboard.press("KeyY");
   await select(page, "barracks");
   await expect(theirs).toBeVisible();
   await expect(page.locator(".sod-selection .sod-card, .sod-command-grid button:not(:has([src*=military]))")).toHaveCount(0);
