@@ -13,7 +13,7 @@ pub mod mode {
     pub const SIEGE: i32 = 1024;
     pub const CHALLENGE: i32 = 2048;
     /// All the rules that a match may have or not.
-    pub const MECHANICS: i32 = 0;
+    pub const MECHANICS: i32 = 128;
 }
 
 pub mod command {
@@ -49,6 +49,9 @@ pub mod command {
     pub const SURRENDER: i32 = 29;
     pub const AUTOPILOT: i32 = 30;
     pub const EDIT: i32 = 31;
+    pub const DIG: i32 = 32;
+    pub const COLLAPSE: i32 = 33;
+    pub const LIGHT: i32 = 34;
 }
 
 pub mod reject {
@@ -75,6 +78,11 @@ pub mod reject {
     pub const ALREADY_DONE: i32 = 20;
     pub const OTHER_OFFICE: i32 = 21;
     pub const OUTSIDE_YARD: i32 = 22;
+    pub const NEEDS_ENGINEERS: i32 = 23;
+    pub const SOLID_ROCK: i32 = 24;
+    pub const DITCH_IN_THE_WAY: i32 = 25;
+    pub const NOBODY_NEAR: i32 = 26;
+    pub const TOO_WET: i32 = 27;
 }
 
 pub mod event_kind {
@@ -108,6 +116,12 @@ pub mod event_kind {
     pub const RAID: i32 = 27;
     pub const RECKONING: i32 = 28;
     pub const CLAIM: i32 = 29;
+    pub const TUNNEL_HEARD: i32 = 30;
+    pub const TUNNEL_READY: i32 = 31;
+    pub const TUNNEL_COLLAPSED: i32 = 32;
+    pub const TUNNEL_LOST: i32 = 33;
+    pub const TRAP_SPRUNG: i32 = 34;
+    pub const PITCH_LIT: i32 = 35;
 }
 
 pub mod map_kind {

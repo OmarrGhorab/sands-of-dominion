@@ -39,14 +39,14 @@ pub fn World.give(mut w: World, slot: i32, kind: i32, x: i32, y: i32, top: bool,
     }
     match kind {
         ORDER_MOVE | ORDER_ATTACK_MOVE | ORDER_PATROL | ORDER_RETREAT => w.go_with(slot, x, y, top, fx, fy, pace)
-        ORDER_ATTACK_BUILDING | ORDER_GUARD | ORDER_REPAIR => { let b = w.find_building(target); if b >= 0 { w.go_to_building(slot, b) } }
+        ORDER_ATTACK_BUILDING | ORDER_GUARD | ORDER_REPAIR | ORDER_DIG => { let b = w.find_building(target); if b >= 0 { w.go_to_building(slot, b) } }
         ORDER_IDLE | ORDER_HOLD => { w.halt(slot); w.orders[s].x = u.x; w.orders[s].y = u.y }
         _ => {}
     }
 }
 
 /// The current order is finished: take the next one, or stand here.
-priv fn World.order_done(mut w: World, slot: i32) {
+pub fn World.order_done(mut w: World, slot: i32) {
     let s = ix(slot)
     let u = w.units[s]
     if w.later[s].len() > 0 {
@@ -78,6 +78,7 @@ pub fn World.fight(mut w: World, slot: i32) {
     let def = UNIT[ix(w.units[s].kind)]
     if think { w.look_about(slot) }
     if def.heals > 0 { if think { w.tend(slot) }; return }
+    if w.orders[s].kind == ORDER_DIG { w.dig(slot); return }
     if w.orders[s].kind == ORDER_REPAIR || def.repairs > 0 { w.patch_up(slot); return }
     if def.damage == 0 { return }
     let foe = w.find_unit(w.orders[s].foe)
@@ -130,7 +131,7 @@ priv fn World.look_about(mut w: World, slot: i32) {
             // Archers on the march shoot at what comes too close only once they have arrived.
             return
         }
-        ORDER_REPAIR => return
+        ORDER_REPAIR | ORDER_DIG => return
         _ => {}
     }
     let hold = o.kind == ORDER_HOLD
@@ -241,7 +242,7 @@ priv fn World.find_structure(w: World, slot: i32, reach: i32, any: bool) -> i32 
         if !b.live || b.owner == u.owner || b.owner == NEUTRAL || BUILDING[ix(b.kind)].hp == 0 || !w.hostile(u.owner, b.owner) { continue }
         let d = b.distance(u.x, u.y)
         if d > reach || d < def.min_range || b.seen & w.allies(u.owner) == 0 { continue }
-        let wall = b.role() is .Wall | .Stairs
+        let wall = b.role() is .Wall | .Stairs | .Postern
         if !any && !wall && !(b.role() is .Tower | .Gate) { continue }
         // Soldiers only hack at a wall that bars their way, and then the search for a way points it out.
         if wall && !(def.class is .Siege) { continue }
@@ -631,6 +632,7 @@ priv fn World.land(mut w: World, shot: Shot) {
     if shot.kind == PROJECTILEKIND_BOULDER || shot.kind == PROJECTILEKIND_OIL || shot.kind == PROJECTILEKIND_FIRE_ARROW { w.tell_near(EVENTKIND_IMPACT, shot.owner, shot.kind, shot.to_x, shot.to_y, 0) }
     let t = w.tile_of(shot.to_x, shot.to_y)
     let b = w.building_at(t)
+    if kind == DamageKind.Fire && b >= 0 && w.buildings[ix(b)].role() is .Pitch { w.light_pitch(b) }
     if shot.splash > 0 {
         w.splash_units(shot.to_x, shot.to_y, shot.splash, shot.damage * 6 / 10, kind, shot.owner)
         if b >= 0 && w.buildings[ix(b)].owner != shot.owner && !w.friends(w.buildings[ix(b)].owner, shot.owner) { w.hurt_building(b, structure_damage(shot.damage, kind, w.buildings[ix(b)].kind), shot.owner) }

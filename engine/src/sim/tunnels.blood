@@ -1,0 +1,226 @@
+/// Tunnels under walls. Engineers dig from an entrance that everybody can see. When the end lies under the wall, the props
+/// are set on fire and the wall falls into the hole. Who stands near hears the digging, and a ditch across the way ends it.
+namespace sod.sim
+
+/// How far from its goal an entrance lies, in tiles.
+priv const NEAREST: i32 = 7
+priv const FARTHEST: i32 = 16
+/// How far soldiers hear digging under their feet, and how far engineers do, in tiles.
+priv const EARSHOT: i32 = 4
+priv const KEEN_EARSHOT: i32 = 9
+/// For more hands there is no room underground.
+priv const HANDS: i32 = 4
+/// Somebody has to be this near the entrance to light the props, in tiles.
+priv const AT_HAND: i32 = 4
+/// How far from its end a collapsing tunnel takes walls down, and how far it throws stones, in tiles.
+priv const SHAKE: i32 = 2
+
+/// `entrance` and `target` are buildings, `x, y` is where it ends. `length` and `dug` are measured from the middle of the
+/// entrance. `heard` has one bit for every player who knows where it runs.
+@derive(Copy, std.Json)
+pub struct Tunnel { pub owner: i32, pub entrance: i32, pub target: i32, pub x: i32, pub y: i32, pub length: i32, pub dug: i32, pub heard: i32, pub ready: bool }
+
+/// Works of defence. Nothing else is worth a tunnel, or falls into one.
+pub fn World.can_fall(w: World, player: i32, b: Building) -> bool { b.live && w.hostile(player, b.owner) && b.role() is .Wall | .Gate | .Tower | .Stairs | .Postern }
+
+/// The tunnel that begins at this building, or -1.
+pub fn World.tunnel_at(w: World, entrance: i32) -> i32 {
+    for i in 0..w.tunnels.len() { if w.tunnels[i].entrance == entrance { return i.to_i32() } }
+    -1
+}
+
+/// The point `far` along a line of length `whole` from (x0, y0) to (x1, y1).
+priv fn along(x0: i32, y0: i32, x1: i32, y1: i32, far: i32, whole: i32) -> (i32, i32) { (x0 + (x1 - x0) * (far / 16) / max(1, whole / 16), y0 + (y1 - y0) * (far / 16) / max(1, whole / 16)) }
+
+/// Where a tunnel has got to after `far`.
+pub fn World.tunnel_point(w: World, t: Tunnel, far: i32) -> (i32, i32) {
+    let b = w.buildings[ix(w.find_building(t.entrance))]
+    along(b.center_x(), b.center_y(), t.x, t.y, far, t.length)
+}
+
+/// An enemy ditch on this tile, or -1.
+priv fn World.ditch_at(w: World, player: i32, x: i32, y: i32) -> i32 {
+    let b = w.building_at(w.tile_of(x, y))
+    if b >= 0 && w.buildings[ix(b)].done && w.buildings[ix(b)].role() is .Trench && w.hostile(player, w.buildings[ix(b)].owner) { b } else { -1 }
+}
+
+/// Why nobody could dig along this line, as far as `player` knows, or REJECT_OK.
+priv fn World.sound_out(w: World, player: i32, x0: i32, y0: i32, x1: i32, y1: i32) -> i32 {
+    let whole = length(x1 - x0, y1 - y0)
+    for k in 0..whole / (TILE / 4) + 1 {
+        let p = along(x0, y0, x1, y1, k * (TILE / 4), whole)
+        let terrain = w.ground(w.tile_of(p.0, p.1))
+        if terrain == TERRAIN_WATER || terrain == TERRAIN_DEEP || terrain == TERRAIN_CLIFF { return REJECT_SOLID_ROCK }
+        let ditch = w.ditch_at(player, p.0, p.1)
+        if ditch >= 0 && w.buildings[ix(ditch)].seen & w.allies(player) != 0 { return REJECT_DITCH_IN_THE_WAY }
+    }
+    REJECT_OK
+}
+
+/// `dig`: the engineers among `units` open a tunnel to an enemy wall, or help with one of their own side that is under way.
+pub fn World.order_dig(mut w: World, player: i32, units: Vec<i32>, target: i32) -> i32 {
+    if !w.plays(MODE_TUNNELS) { return REJECT_NOT_AVAILABLE }
+    let men: Vec<i32> = []
+    for s in units { if UNIT[ix(w.units[ix(s)].kind)].repairs > 0 { men.push(s) } }
+    if men.is_empty() { return REJECT_NEEDS_ENGINEERS }
+    for t in w.tunnels { if t.owner == player && !t.ready && (t.target == target || t.entrance == target) { return w.each(men, ORDER_DIG, 0, 0, t.entrance, 0) } }
+    let slot = w.find_building(target)
+    if slot < 0 || w.buildings[ix(slot)].seen & w.allies(player) == 0 { return REJECT_NO_SUCH_TARGET }
+    let b = w.buildings[ix(slot)]
+    if b.role() is .Keep { return REJECT_SOLID_ROCK }
+    if !w.can_fall(player, b) { return REJECT_NO_SUCH_TARGET }
+    let open: i32 = 0
+    for t in w.tunnels { if t.owner == player { open += 1 } }
+    if open >= BUILDING[ix(B_TUNNEL)].limit { return REJECT_LIMIT_REACHED }
+    if !w.can_pay(player, BUILDING[ix(B_TUNNEL)].cost, 1) { return REJECT_TOO_EXPENSIVE }
+    // Where the men stand, if that is a good distance, otherwise on the way from there to the wall.
+    let tx = b.center_x()
+    let ty = b.center_y()
+    let mx: i32 = 0
+    let my: i32 = 0
+    for s in men { mx += w.units[ix(s)].x / men.len().to_i32(); my += w.units[ix(s)].y / men.len().to_i32() }
+    let far = max(TILE, length(mx - tx, my - ty))
+    let from = along(tx, ty, mx, my, clamp(far, NEAREST * TILE, FARTHEST * TILE), far)
+    let cx = clamp(from.0 >> 10, 0, w.size - 1)
+    let cy = clamp(from.1 >> 10, 0, w.size - 1)
+    let reason = REJECT_BLOCKED_TERRAIN
+    for r in 0..6i32 { for y in cy - r..cy + r + 1 { for x in cx - r..cx + r + 1 {
+        if max((x - cx).abs(), (y - cy).abs()) != r || b.distance((x + 1) * TILE, (y + 1) * TILE) < (NEAREST - 2) * TILE { continue }
+        if w.check_place(player, B_TUNNEL, x, y, 0) != REJECT_OK { continue }
+        reason = w.sound_out(player, (x + 1) * TILE, (y + 1) * TILE, tx, ty)
+        if reason != REJECT_OK { continue }
+        let at = w.raise(B_TUNNEL, player, x, y, 0, true)
+        if at < 0 { return REJECT_LIMIT_REACHED }
+        w.pay(player, BUILDING[ix(B_TUNNEL)].cost, 1)
+        let entrance = w.building_id(at)
+        w.tunnels.push(Tunnel { owner: player, entrance, target, x: tx, y: ty, length: length(tx - (x + 1) * TILE, ty - (y + 1) * TILE), dug: 0, heard: 0, ready: false })
+        w.tell(bit(player), EVENTKIND_BUILDING_PLACED, player, B_TUNNEL, (x + 1) * TILE, (y + 1) * TILE, entrance)
+        return w.each(men, ORDER_DIG, 0, 0, entrance, 0)
+    } } }
+    reason
+}
+
+/// An engineer at work on a tunnel. The digging itself is counted once a second for all of them.
+pub fn World.dig(mut w: World, slot: i32) {
+    let s = ix(slot)
+    let b = w.find_building(w.orders[s].target)
+    let t = if b < 0 { -1 } else { w.tunnel_at(w.orders[s].target) }
+    if t < 0 || w.tunnels[ix(t)].ready { w.order_done(slot); return }
+    if w.motion[s].going { return }
+    if !w.beside(slot, b) { if w.motion[s].failed { w.order_done(slot) } else { w.go_to_building(slot, b) }; return }
+    w.face(slot, w.buildings[ix(b)].center_x(), w.buildings[ix(b)].center_y())
+    w.units[s].anim = ANIM_REPAIR
+    w.orders[s].swing = 2
+}
+
+/// Once a second.
+pub fn World.step_tunnels(mut w: World) {
+    let i: u64 = 0
+    while i < w.tunnels.len() {
+        let t = w.tunnels[i]
+        let e = w.find_building(t.entrance)
+        if e < 0 { w.lose_tunnel(i, NEUTRAL); continue }
+        let ditch = w.cut_by(t)
+        if ditch >= 0 {
+            w.lose_tunnel(i, w.buildings[ix(ditch)].owner)
+            w.remove_building(e)
+            continue
+        }
+        let hands: i32 = 0
+        for s in 0..w.units.len().to_i32() {
+            let o = w.orders[ix(s)]
+            if o.kind == ORDER_DIG && o.target == t.entrance && w.units[ix(s)].live && !w.motion[ix(s)].going && w.beside(s, e) { hands += 1 }
+        }
+        if hands > 0 && !t.ready {
+            w.tunnels[i].dug = min(t.length, t.dug + TILE * (min(hands, HANDS) + 1) / (2 * TUNNEL_TILE_SECONDS))
+            w.overhear(i)
+            if w.tunnels[i].dug >= t.length {
+                w.tunnels[i].ready = true
+                w.tell(bit(t.owner), EVENTKIND_TUNNEL_READY, t.owner, 0, t.x, t.y, t.entrance)
+            }
+        }
+        i += 1
+    }
+}
+
+/// The enemy ditch that lies across what has been dug, or -1.
+priv fn World.cut_by(w: World, t: Tunnel) -> i32 {
+    for k in 0..t.dug / (TILE / 4) + 1 {
+        let p = w.tunnel_point(t, k * (TILE / 4))
+        let ditch = w.ditch_at(t.owner, p.0, p.1)
+        if ditch >= 0 { return ditch }
+    }
+    -1
+}
+
+priv fn World.lose_tunnel(mut w: World, i: u64, to: i32) {
+    let t = w.tunnels[i]
+    w.forget_tunnel(i)
+    w.tell(bit(t.owner) | bit(to), EVENTKIND_TUNNEL_LOST, t.owner, to, t.x, t.y, t.entrance)
+}
+
+priv fn World.forget_tunnel(mut w: World, i: u64) {
+    let last = w.tunnels.len() - 1
+    w.tunnels[i] = w.tunnels[last]
+    w.tunnels.truncate(last)
+}
+
+/// Enemies above the end of the tunnel hear the picks, and then they know where it comes from.
+priv fn World.overhear(mut w: World, i: u64) {
+    let t = w.tunnels[i]
+    let head = w.tunnel_point(t, t.dug)
+    let zones = (w.size + ZONE - 1) / ZONE
+    let reach = KEEN_EARSHOT * TILE
+    for zy in max(0, (head.1 - reach) >> 13)..min(zones, ((head.1 + reach) >> 13) + 1) { for zx in max(0, (head.0 - reach) >> 13)..min(zones, ((head.0 + reach) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let s = o
+            o = w.cache.zone_next[ix(o)]
+            let u = w.units[ix(s)]
+            if !u.live || !w.is_soldier(s) || !w.hostile(t.owner, u.owner) || w.tunnels[i].heard & w.allies(u.owner) != 0 { continue }
+            if length(u.x - head.0, u.y - head.1) > if UNIT[ix(u.kind)].repairs > 0 { reach } else { EARSHOT * TILE } { continue }
+            w.tunnels[i].heard |= bit(u.owner)
+            let e = w.find_building(t.entrance)
+            w.buildings[ix(e)].seen |= bit(u.owner)
+            w.remembered[ix(e * MAX_PLAYERS + u.owner)] = w.building_word3(e)
+            w.tell(bit(u.owner), EVENTKIND_TUNNEL_HEARD, t.owner, 0, head.0, head.1, t.entrance)
+        }
+    } }
+}
+
+/// `collapse`: the props burn, and what stands above the end comes down.
+pub fn World.order_collapse(mut w: World, player: i32, slot: i32) -> i32 {
+    let i = w.tunnel_at(w.building_id(slot))
+    if i < 0 || !w.tunnels[ix(i)].ready { return REJECT_NOT_AVAILABLE }
+    let t = w.tunnels[ix(i)]
+    let b = w.buildings[ix(slot)]
+    let near = false
+    for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live && w.units[ix(s)].owner == player && w.is_soldier(s) && b.distance(w.units[ix(s)].x, w.units[ix(s)].y) <= AT_HAND * TILE { near = true } }
+    if !near { return REJECT_NOBODY_NEAR }
+    let seen = w.visible[ix(w.tile_of(t.x, t.y))].to_i32()
+    let hit: Vec<i32> = []
+    for s in 0..w.buildings.len().to_i32() {
+        let v = w.buildings[ix(s)]
+        if w.can_fall(player, v) && (w.building_id(s) == t.target || v.distance(t.x, t.y) <= SHAKE * TILE) { hit.push(s); seen |= bit(v.owner) }
+    }
+    w.tell(seen | bit(player), EVENTKIND_TUNNEL_COLLAPSED, player, hit.len().to_i32(), t.x, t.y, 0)
+    for s in hit { w.hurt_building(s, if w.building_id(s) == t.target { TUNNEL_DAMAGE } else { TUNNEL_SHAKE_DAMAGE }, player) }
+    w.splash_units(t.x, t.y, (SHAKE + 1) * TILE, TUNNEL_CRUSH_DAMAGE, DamageKind.Blunt, NEUTRAL)
+    w.forget_tunnel(ix(i))
+    w.remove_building(slot)
+    REJECT_OK
+}
+
+/// The last word of an entrance in the view, for its owner and for those who heard it: where it leads in tiles from the
+/// building's corner, plus 128 so that both fit in a byte, then whether it is ready, then how far it has got.
+pub fn World.tunnel_word(w: World, slot: i32) -> i32 {
+    let i = w.tunnel_at(w.building_id(slot))
+    if i < 0 { return 0 }
+    let t = w.tunnels[ix(i)]
+    let b = w.buildings[ix(slot)]
+    pack((t.x >> 10) - b.x + 128, (t.y >> 10) - b.y + 128, if t.ready { 1 } else { 0 }, share(t.dug, t.length))
+}
+pub fn World.knows_tunnel(w: World, slot: i32, allies: i32) -> bool {
+    let i = w.tunnel_at(w.building_id(slot))
+    i >= 0 && (w.tunnels[ix(i)].heard | bit(w.tunnels[ix(i)].owner)) & allies != 0
+}

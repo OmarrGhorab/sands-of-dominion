@@ -1,0 +1,146 @@
+/// How computer rulers use tunnels and traps, and what they do about those of others. They know of both only what their side
+/// has found out, and act through the same commands as people.
+namespace sod.sim
+
+/// Width of the strip of pitch before the wall, to each side of its middle, in tiles.
+priv const STRIP: i32 = 4
+/// So many enemies in the pitch are worth the fire.
+priv const WORTH_A_FIRE: i32 = 2
+/// Engineers begin to dig when a wall is this near, in tiles.
+priv const IN_REACH: i32 = 26
+
+/// Everything a ruler does at home with the ground before its walls.
+pub fn World.tend_ground(mut w: World, p: i32, keep: i32) {
+    if !w.plays(MODE_TUNNELS) { return }
+    w.light_up(p)
+    w.answer_tunnels(p)
+    w.collapse_ready(p)
+    w.lay_traps(p, keep)
+}
+
+/// Pitch and spikes go where the next attack should come from: on the side of the nearest enemy. A hidden gate goes to the
+/// other side, for the villagers and for a sortie.
+priv fn World.lay_traps(mut w: World, p: i32, keep: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    if DIFFICULTY[ix(q.difficulty)].skill < 30 || q.population < 18 || w.day() < 6 || w.rng.below(4) != 0 { return }
+    let enemy = w.choose_enemy(p)
+    if enemy < 0 { return }
+    let k = w.buildings[ix(keep)]
+    let cx = k.x + 3
+    let cy = k.y + 3
+    let dx = w.players[ix(enemy)].start_x - cx
+    let dy = w.players[ix(enemy)].start_y - cy
+    let flat = dx.abs() > dy.abs()
+    let side = if (if flat { dx } else { dy }) > 0 { 1 } else { -1 }
+    // Where the straight way to the enemy crosses the line of the wall.
+    let off = clamp(if flat { dy * RING / max(1, dx.abs()) } else { dx * RING / max(1, dy.abs()) }, -RING, RING)
+    let spare = q.upkeep + 40
+    if w.stock(p, GOLD) > spare { for row in 0..1 + me.defense / 35 {
+        let far = side * (RING + 4 + row)
+        let gap = false
+        for i in off - STRIP..off + STRIP + 1 {
+            let x = cx + if flat { far } else { i }
+            let y = cy + if flat { i } else { far }
+            if w.inside(x, y) && w.building_at(w.tile(x, y)) < 0 { gap = true }
+        }
+        if !gap { continue }
+        let from = if flat { (cx + far) | ((cy + off - STRIP) << 16) } else { (cx + off - STRIP) | ((cy + far) << 16) }
+        let to = if flat { (cx + far) | ((cy + off + STRIP) << 16) } else { (cx + off + STRIP) | ((cy + far) << 16) }
+        if w.say(p, COMMAND_BUILD_LINE, B_PITCH_DITCH, from, to, 0) == REJECT_OK { return }
+    } }
+    if w.stock(p, WOOD) > 90 && w.count(p, B_SPIKES) < 4 + me.defense / 12 {
+        let i = off + w.rng.below(4 * STRIP + 1) - 2 * STRIP
+        let far = side * (RING + 7 + w.rng.below(3))
+        let _ = w.say(p, COMMAND_BUILD, B_SPIKES, cx + if flat { far } else { i }, cy + if flat { i } else { far }, 0)
+    }
+    if me.defense > 50 && w.stock(p, STONE) > 90 && w.count(p, B_POSTERN) == 0 {
+        let _ = w.say(p, COMMAND_BUILD, B_POSTERN, cx + if flat { -side * RING } else { RING / 2 }, cy + if flat { RING / 2 } else { -side * RING }, 0)
+    }
+}
+
+/// Burns the ditch when enough enemies stand in it and none of its own.
+priv fn World.light_up(mut w: World, p: i32) {
+    let ditch: i32 = 0
+    let n: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.top || !w.is_soldier(s) { continue }
+        let b = w.building_at(w.tile_of(u.x, u.y))
+        if b < 0 || w.buildings[ix(b)].owner != p || !(w.buildings[ix(b)].role() is .Pitch) || !w.buildings[ix(b)].done || w.buildings[ix(b)].fire > 0 { continue }
+        if w.friends(p, u.owner) { return }
+        if !w.hostile(p, u.owner) || !w.sees(p, w.tile_of(u.x, u.y)) || w.is_hidden(s, p) { continue }
+        n += 1
+        ditch = w.building_id(b)
+    }
+    if n >= WORTH_A_FIRE { let _ = w.say(p, COMMAND_LIGHT, ditch, 0, 0, 0) }
+}
+
+/// A ditch across the way of a tunnel that was heard, and everybody with nothing better to do against its entrance.
+priv fn World.answer_tunnels(mut w: World, p: i32) {
+    let skill = DIFFICULTY[ix(w.players[ix(p)].difficulty)].skill
+    for i in 0..w.tunnels.len() {
+        let t = w.tunnels[i]
+        let e = w.find_building(t.entrance)
+        if e < 0 || !w.hostile(p, t.owner) || w.buildings[ix(e)].seen & w.allies(p) == 0 { continue }
+        // It takes a good ruler to find the right spot before the picks are there.
+        if t.heard & w.allies(p) != 0 && w.rng.below(800) < skill {
+            // From just ahead of the picks to the wall: the first free ground that can be dug up in time.
+            let far = t.dug + TILE
+            while far < t.length {
+                let at = w.tunnel_point(t, far)
+                let tile = w.tile_of(at.0, at.1)
+                let b = w.building_at(tile)
+                if b >= 0 && w.buildings[ix(b)].owner == p && w.buildings[ix(b)].role() is .Trench { break }
+                if w.say(p, COMMAND_BUILD, B_TRENCH, tile % w.size, tile / w.size, 0) == REJECT_OK { break }
+                far += TILE / 2
+            }
+        }
+        let men: Vec<i32> = []
+        let spot = w.buildings[ix(e)]
+        for s in 0..w.units.len().to_i32() {
+            let u = w.units[ix(s)]
+            if u.live && u.owner == p && !u.top && w.is_soldier(s) && !(UNIT[ix(u.kind)].class is .Siege | .Support) && w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 && !w.vigor[ix(s)].broken && spot.distance(u.x, u.y) < 40 * TILE { men.push(s) }
+        }
+        if men.len() >= 4 { w.order_units(p, COMMAND_ATTACK_BUILDING, t.entrance, 0, 0, men) }
+    }
+}
+
+/// The wall falls when there are men to storm the gap. If none come, it falls anyway after a while.
+pub fn World.collapse_ready(mut w: World, p: i32) {
+    for i in 0..w.tunnels.len() {
+        let t = w.tunnels[i]
+        if t.owner != p || !t.ready { continue }
+        let men: i32 = 0
+        for s in 0..w.units.len().to_i32() { let u = w.units[ix(s)]; if u.live && u.owner == p && w.is_soldier(s) && length(u.x - t.x, u.y - t.y) < 20 * TILE { men += 1 } }
+        if (men >= 6 || w.rng.below(12) == 0) && w.say(p, COMMAND_COLLAPSE, t.entrance, 0, 0, 0) == REJECT_OK { return }
+    }
+}
+
+/// Engineers who came along with an army open a tunnel as soon as a wall is near, or help with one that is under way.
+pub fn World.sap(mut w: World, p: i32, army: Vec<i32>) {
+    if !w.plays(MODE_TUNNELS) { return }
+    let men: Vec<i32> = []
+    for s in army { if UNIT[ix(w.units[ix(s)].kind)].repairs > 0 && w.orders[ix(s)].kind != ORDER_DIG { men.push(s) } }
+    if men.is_empty() { return }
+    for t in w.tunnels { if t.owner == p && !t.ready { w.order_units(p, COMMAND_DIG, t.entrance, 0, 0, men); return } }
+    let u = w.units[ix(men[0])]
+    let best: i32 = -1
+    let best_d: i32 = IN_REACH * TILE
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.done || !w.can_fall(p, b) || b.seen & w.allies(p) == 0 { continue }
+        // A tower or a gate is worth a few steps more than a piece of wall.
+        let d = b.distance(u.x, u.y) - if b.role() is .Tower | .Gate { 4 * TILE } else { 0 }
+        if d < best_d { best_d = d; best = s }
+    }
+    if best >= 0 { w.order_units(p, COMMAND_DIG, w.building_id(best), 0, 0, men) }
+}
+
+/// Does an army of this size still want engineers, to dig under walls that are known?
+pub fn World.wants_sappers(w: World, p: i32, have: i32) -> bool {
+    let q = w.players[ix(p)]
+    if !w.plays(MODE_TUNNELS) || DIFFICULTY[ix(q.difficulty)].skill < 30 || q.army < 12 || have >= 2 + q.army / 25 || w.trainer(p, U_ENGINEER) < 0 { return false }
+    for b in w.buildings { if b.live && b.done && b.owner < MAX_PLAYERS && w.hostile(p, b.owner) && b.seen & w.allies(p) != 0 && b.role() is .Wall | .Gate | .Tower { return true } }
+    false
+}

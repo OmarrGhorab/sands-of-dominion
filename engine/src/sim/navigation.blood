@@ -121,6 +121,7 @@ pub fn World.ground_cost(w: World, tile: i32, owner: i32, mode: i32) -> i32 {
         .Canal => return base + 4
         .Farm => return base + 2
         .Trench => return if heavy { 0 } else { base + 30 }
+        .Pitch | .Spikes => return if base == 0 { 0 } else { base + w.dread(b, owner) }
         _ => {}
     }
     if !b.done { return if base == 0 { 0 } else { base + 10 } }
@@ -128,11 +129,12 @@ pub fn World.ground_cost(w: World, tile: i32, owner: i32, mode: i32) -> i32 {
     match role {
         .Gate => if friend && !b.shut { return 10 }
         .Stairs => if !heavy { return 14 }
+        .Postern => if friend && !b.shut && !heavy { return 12 }
         _ => {}
     }
     if mode == MODE_CIVIL || !w.hostile(owner, b.owner) { return 0 }
     // The full strength, not what is left: saved searches must repeat exactly.
-    BREAK + min(BUILDING[ix(b.kind)].hp / 12, 540)
+    BREAK + min(BUILDING[ix(b.guise(w.allies(owner)))].hp / 12, 540)
 }
 
 /// Cost of standing on top of a structure, or 0.
@@ -370,7 +372,7 @@ priv fn World.try_link(w: World, i: i32, tile: i32, next: i32, top: bool, f: Fie
     }
 }
 
-/// Can a unit walk straight between two points on one layer?
+/// Can a unit walk straight between two points on one layer, without stepping into a trap that its side knows?
 pub fn World.clear_line(w: World, x0: i32, y0: i32, x1: i32, y1: i32, top: bool, owner: i32, mode: i32) -> bool {
     let n = length(x1 - x0, y1 - y0) / 400 + 1
     let last: i32 = -1
@@ -387,7 +389,7 @@ pub fn World.clear_line(w: World, x0: i32, y0: i32, x1: i32, y1: i32, top: bool,
             if a == 0 || b == 0 || a >= BREAK || b >= BREAK { return false }
         }
         let cost = w.cost(t, top, owner, mode)
-        if cost == 0 || cost >= BREAK { return false }
+        if cost == 0 || cost >= BREAK || (!top && w.shuns(t, owner)) { return false }
         last = t
     }
     true

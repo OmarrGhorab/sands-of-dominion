@@ -13,6 +13,7 @@ pub const MODE_LAND: i32 = 4
 pub const MODE_RICHES: i32 = 8
 pub const MODE_SIEGE: i32 = 1024
 pub const MODE_CHALLENGE: i32 = 2048
+pub const MODE_TUNNELS: i32 = 128
 
 // Terrain
 pub const TERRAIN_SAND: i32 = 0
@@ -129,6 +130,9 @@ pub const COMMAND_RESEARCH: i32 = 28
 pub const COMMAND_SURRENDER: i32 = 29
 pub const COMMAND_AUTOPILOT: i32 = 30
 pub const COMMAND_EDIT: i32 = 31
+pub const COMMAND_DIG: i32 = 32
+pub const COMMAND_COLLAPSE: i32 = 33
+pub const COMMAND_LIGHT: i32 = 34
 
 // Reject
 pub const REJECT_OK: i32 = 0
@@ -154,6 +158,11 @@ pub const REJECT_NEEDS_BUILDING: i32 = 19
 pub const REJECT_ALREADY_DONE: i32 = 20
 pub const REJECT_OTHER_OFFICE: i32 = 21
 pub const REJECT_OUTSIDE_YARD: i32 = 22
+pub const REJECT_NEEDS_ENGINEERS: i32 = 23
+pub const REJECT_SOLID_ROCK: i32 = 24
+pub const REJECT_DITCH_IN_THE_WAY: i32 = 25
+pub const REJECT_NOBODY_NEAR: i32 = 26
+pub const REJECT_TOO_WET: i32 = 27
 
 // EventKind
 pub const EVENTKIND_NONE: i32 = 0
@@ -186,6 +195,12 @@ pub const EVENTKIND_DISEASE: i32 = 26
 pub const EVENTKIND_RAID: i32 = 27
 pub const EVENTKIND_RECKONING: i32 = 28
 pub const EVENTKIND_CLAIM: i32 = 29
+pub const EVENTKIND_TUNNEL_HEARD: i32 = 30
+pub const EVENTKIND_TUNNEL_READY: i32 = 31
+pub const EVENTKIND_TUNNEL_COLLAPSED: i32 = 32
+pub const EVENTKIND_TUNNEL_LOST: i32 = 33
+pub const EVENTKIND_TRAP_SPRUNG: i32 = 34
+pub const EVENTKIND_PITCH_LIT: i32 = 35
 
 // Way
 pub const WAY_LAND: i32 = 0
@@ -248,7 +263,7 @@ pub const HAPPY_HEALTH: i32 = 9
 
 /// The office of each command, by its number. OFFICE_BY_BUILDING looks at the building that the command is about.
 pub const OFFICE_BY_BUILDING: i32 = 3
-pub const COMMAND_OFFICE: [i32; 32] = [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 1, 1, 1, 1, 2, 3, 3, 0, 0, 0]
+pub const COMMAND_OFFICE: [i32; 35] = [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 1, 1, 1, 1, 2, 3, 3, 0, 0, 0, 2, 2, 2]
 pub const CATEGORY_OFFICE: [i32; 6] = [2, 1, 1, 1, 2, 2]
 
 pub const VIEWHEADER_WORDS: u64 = 25

@@ -62,7 +62,8 @@ pub fn World.write_castle(w: World, player: i32, mut out: [i32]) -> u64 {
     let buildings: i32 = 0
     // Fields may depend on canals.
     for canals in [true, false] { for b in w.buildings {
-        if !b.live || !b.done || b.owner != player || (b.role() is .Canal) != canals { continue }
+        // A tunnel ends with the match.
+        if !b.live || !b.done || b.owner != player || b.kind == B_TUNNEL || (b.role() is .Canal) != canals { continue }
         buildings += 1
         put(mut out, mut o, pack(b.kind, b.rotation, clamp(b.hp * 100 / b.max_hp, 1, 100), b.level))
         put(mut out, mut o, b.x | (b.y << 16))
@@ -112,7 +113,7 @@ priv fn World.check_restored(w: World, kind: i32, x: i32, y: i32, rotation: i32)
 /// `EDIT_BUILDING`. `state` is its last word.
 pub fn World.put_building(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation: i32, state: i32) -> i32 {
     let health = state & 255
-    if kind >= BUILDINGS || (owner >= MAX_PLAYERS && owner != NEUTRAL) || health > 100 || state < 0 || state >= EDIT_RESTORED * 2 { return REJECT_NOT_AVAILABLE }
+    if kind >= BUILDINGS || !w.offers(kind) || kind == B_TUNNEL || (owner >= MAX_PLAYERS && owner != NEUTRAL) || health > 100 || state < 0 || state >= EDIT_RESTORED * 2 { return REJECT_NOT_AVAILABLE }
     let upgraded = state & EDIT_UPGRADED != 0
     if upgraded && !(BUILDING[ix(kind)].role is .Tower | .Gate) { return REJECT_NOT_AVAILABLE }
     let reason = if state & EDIT_RESTORED != 0 { w.check_restored(kind, x, y, rotation) } else { w.check_place(NEUTRAL, kind, x, y, rotation) }
@@ -175,6 +176,9 @@ pub fn World.besiege(mut w: World, p: i32) {
         if w.orders[ix(s)].kind != ORDER_IDLE || w.orders[ix(s)].foe != 0 { continue }
         if breaks { engines.push(s) } else { men.push(s) }
     }
+    w.collapse_ready(p)
+    w.sap(p, men)
+    men.retain(|s| w.orders[ix(s)].kind != ORDER_DIG)
     w.charge_keep(p, enemy, engines)
     if !w.minds[m].attacking && hitting && w.tick < w.minds[m].attack_at && w.defences(enemy) + BREACH > w.minds[m].wall_step { w.wait_outside(p, enemy, men); return }
     if !w.minds[m].attacking {

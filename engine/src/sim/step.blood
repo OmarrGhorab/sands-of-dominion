@@ -32,7 +32,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
         terrain: Vec.filled<u8>(tiles, 0), height: Vec.filled<u8>(tiles, 0), feature: Vec.filled<u8>(tiles, 0), amount: Vec.filled<u8>(tiles, 0)
         explored: Vec.filled<u16>(tiles, 0), visible: Vec.filled<u16>(tiles, 0)
         units: [], motion: [], orders: [], vigor: [], jobs: [], later: [], free_units: []
-        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], cache: Cache.new()
+        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], tunnels: [], cache: Cache.new()
     }
     if w.plays(MODE_RECKONING) { w.reckoning = (RECKONING_FIRST_DAY - 1) * DAY }
     w.claims[ix(WAY_LAND)].open = w.plays(MODE_LAND)
@@ -101,6 +101,7 @@ pub fn World.step(mut w: World) {
     w.step_market()
     w.step_navigation()
     if w.tick % SECOND == 7 { w.find_ladders() }
+    if w.tick % SECOND == 3 { w.step_tunnels() }
     for s in 0..w.units.len().to_i32() {
         let u = w.units[ix(s)]
         if !u.live { continue }
@@ -142,9 +143,10 @@ pub fn World.look(mut w: World, p: i32) {
         if b.live && b.owner == p { w.light(b.x + b.wide() / 2, b.y + b.deep() / 2, if b.done { w.eyes(BUILDING[ix(b.kind)].vision, true) } else { 3 }, mask) }
     }
     // Remember the structures in sight and drop memories that turned out wrong.
+    let allies = w.allies(p)
     for s in 0..w.buildings.len().to_i32() {
         let b = w.buildings[ix(s)]
-        if b.live && b.owner != p && w.rect_seen(mask, b) { w.buildings[ix(s)].seen |= mask; w.remembered[ix(s * MAX_PLAYERS + p)] = w.building_word3(s) }
+        if b.live && b.owner != p && !b.is_buried(allies) && w.rect_seen(mask, b) { w.buildings[ix(s)].seen |= mask; w.remembered[ix(s * MAX_PLAYERS + p)] = w.building_word3(s) }
     }
     let i: u64 = 0
     while i < w.ghosts.len() {
