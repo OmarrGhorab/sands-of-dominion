@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
-import { Controller, EventKind } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
@@ -114,13 +114,16 @@ describe("who speaks", () => {
 });
 
 describe("what is said about a match", () => {
-  const ruler = (id: number, key: string, controller: number = Controller.computer): PlayerInfo => ({ id, controller, personality: PERSONALITIES.indexOf(key as never) }) as PlayerInfo;
+  const ruler = (id: number, key: string, controller: number = Controller.computer): PlayerInfo => ({ id, team: id, controller, personality: PERSONALITIES.indexOf(key as never) }) as PlayerInfo;
   const players = [ruler(0, "falcon", Controller.human), ruler(1, "scorpion"), ruler(2, "raiders"), ruler(3, "falcon", Controller.human)];
   const event = (kind: number, player: number, a = 0): GameEvent => ({ tick: 0, kind, player, a, b: 0, x: 0, y: 0 });
   it("tells the player their own news and nobody else's", () => {
     expect(newsOf(event(EventKind.underAttack, 0), 0, players)).toBe("narrator.underAttack");
     expect(newsOf(event(EventKind.underAttack, 1), 0, players)).toBeUndefined();
     expect(newsOf(event(EventKind.raid, 1), 0, players)).toBe("narrator.raid");
+    expect(newsOf(event(EventKind.claim, 1), 0, players)).toBe("narrator.claim");
+    expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
+    expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
   });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");

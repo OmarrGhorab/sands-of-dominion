@@ -177,7 +177,7 @@ export function Results(): JSX.Element | null {
     if (!over || model.spectating) return;
     audio.setMood(won ? "victory" : "defeat");
     if (won) audio.play("cheer");
-    audio.speaker.announce(won ? "narrator.victory" : "narrator.defeat");
+    if (mine?.outcome !== "draw") audio.speaker.announce(won ? "narrator.victory" : me.alive ? "narrator.lost" : "narrator.defeat");
   }, [over]);
   const phase = decided || result ? "ended" : "fallen";
   if (!over || closed.value === phase) return null;

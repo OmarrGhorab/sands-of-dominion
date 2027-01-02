@@ -1,5 +1,5 @@
 import { PERSONALITIES } from "../generated/data";
-import { Controller, EventKind } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL } from "../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../input/model";
 import { isNomad } from "../input/model";
 import { SPEECH, type SpeechId } from "../localization/speech";
@@ -26,6 +26,8 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   const ruler = (id: number): PlayerInfo | undefined => players.find((player) => player.id === id);
   // In both, `a` is the other one: who broke the keep, and who sent the envoy.
   if (event.kind === EventKind.playerDefeated) return event.player === viewer ? lineOf(ruler(event.a), "triumph") : lineOf(ruler(event.player), "fall");
+  // A claim nobody holds any more is no longer worth a word.
+  if (event.kind === EventKind.claim) return event.player === NEUTRAL ? undefined : ruler(event.player)?.team === ruler(viewer)?.team ? "narrator.claimOurs" : "narrator.claim";
   if (TIDINGS[event.kind]) return TIDINGS[event.kind];
   if (event.player !== viewer) return undefined;
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];
