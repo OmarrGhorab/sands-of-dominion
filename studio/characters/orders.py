@@ -1,4 +1,4 @@
-"""The pictures on the buttons of orders and formations.
+"""The pictures on the buttons that give orders, to soldiers and to buildings.
 Usage: python orders.py <out folder> [<name>...] [--samples 96] [--size 192]
 
 Orders are things: blades, shields, a tower, a raised glove, and arrows of gilt bronze for every way that is walked.
@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import bpy
-import bmesh  # Comes with bpy.
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image
@@ -21,9 +20,8 @@ import fabric
 import gear
 import look
 import roster
-from cloth import Frame, finish, gloves
-from headgear import ball, mesh_object
-from people import apply_all_but_armature, coordinates, service, set_coordinates
+from cloth import finish
+from things import arc, arrow, book, cauldron, gateway, gauntlet, gilt, hammer, masonry, pickaxe, purse, put, rubble, saif, scroll, slab, standard, tower, trowel
 
 FIGURES = Path(__file__).parents[2] / "client/public/figures"
 
@@ -84,151 +82,6 @@ def soldier(mesh, x, y, turn=0.0):
     made.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
     bpy.context.scene.collection.objects.link(made)
     return made
-
-
-# ── Things ──
-
-def gilt():
-    """Gilt bronze, rubbed by many hands: brighter than the brass on weapons, and without its stains."""
-    m = fabric.Mix("gilt")
-    dull = m.ramp(m.noise(5, 4), 0.3, 0.8)
-    dents = m.node("ShaderNodeTexVoronoi", Vector=m.place(), Scale=16.0)
-    dents.feature = "SMOOTH_F1"
-    return m.done(m.blend(dull, (1.0, 0.62, 0.17), (0.86, 0.45, 0.09)), m.math("ADD", 0.2, m.math("MULTIPLY", dull, 0.16)), 1.0, m.bump(dents.outputs[0], 0.16, 0.02))
-
-
-def arrow(path, wide, head, metal, deep=0.05, ridge=0.07, ahead=(0, -1, 0)):
-    """A beaten arrow along a path, with a ridge down its middle that parts the light. `head` is (width, length);
-    `ahead` is where its face looks."""
-    path, ahead = [Vector(p) for p in path], Vector(ahead)
-    count, verts, faces = len(path), [], []
-    def section(at, way, half, lift):
-        side = way.cross(ahead).normalized()
-        verts.extend([at - side * half + ahead * deep, at + ahead * (deep + lift), at + side * half + ahead * deep, at + side * half - ahead * deep, at - side * half - ahead * deep])
-    for i, at in enumerate(path):
-        way = (path[min(i + 1, count - 1)] - path[max(i - 1, 0)]).normalized()
-        section(at, way, wide / 2, ridge)
-    way = (path[-1] - path[-2]).normalized()
-    # The head: barbs a little behind the end of the shaft, and a point.
-    section(path[-1] - way * head[1] * 0.12, way, head[0] / 2, ridge)
-    tip = len(verts)
-    verts.extend([path[-1] + way * head[1] + ahead * deep, path[-1] + way * head[1] - ahead * deep])
-    for i in range(count - 1):
-        a, b = i * 5, i * 5 + 5
-        faces += [(a + j, b + j, b + (j + 1) % 5, a + (j + 1) % 5) for j in range(5)]
-    faces.append((0, 1, 2, 3, 4))
-    a, b = (count - 1) * 5, count * 5
-    faces += [(a, b, a + 1), (a + 1, b + 2, a + 2), (a + 1, b, tip), (a + 1, tip, b + 2), (b, a, a + 4, b + 4), (a + 2, b + 2, b + 3, a + 3)]
-    faces += [(b + 4, tip + 1, tip, b), (b + 2, tip, tip + 1, b + 3), (a + 4, a + 3, b + 3, tip + 1, b + 4)]
-    ob = finish(mesh_object("arrow", [tuple(v) for v in verts], faces), metal, 0, smooth=False)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.normals_make_consistent(inside=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    worn_edge = ob.modifiers.new("edge", "BEVEL")
-    worn_edge.width, worn_edge.segments, worn_edge.limit_method, worn_edge.angle_limit = min(deep, wide) * 0.22, 3, "ANGLE", math.radians(25)
-    return ob
-
-
-def arc(middle, radius, begin, end, across=(1, 0, 0), up=(0, 0, 1), steps=28):
-    """Points on a circle; degrees run from `across` towards `up`."""
-    return [Vector(middle) + (Vector(across) * math.cos(a) + Vector(up) * math.sin(a)) * radius for a in np.radians(np.linspace(begin, end, steps))]
-
-
-def put(parts, at=(0, 0, 0), turn=(0, 0, 0), scale=1.0):
-    """Turns are degrees around X, then Y, then Z."""
-    place = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn[2]), 4, "Z") @ Matrix.Rotation(math.radians(turn[1]), 4, "Y") @ Matrix.Rotation(math.radians(turn[0]), 4, "X") @ Matrix.Scale(scale, 4)
-    for part in parts:
-        part.data.transform(place)
-    return parts
-
-
-def saif(w):
-    """A curved sword, heavier than a real one so that it stays a sword when it is small. Its flat side faces -Y."""
-    parts = [gear.blade("blade", 0.86, 0.125, 0.011, -0.2, w.blade, start=0.08, point=0.34, flare=0.3),
-             finish(gear.sweep("grip", [(0, 0, 0.07), (0, 0.006, -0.02), (0, 0, -0.1)], [0.024, 0.027, 0.024], 14), w.dark, 0),
-             finish(gear.sweep("guard", [(0, -0.15, 0.1), (0, -0.08, 0.082), (0, 0, 0.078), (0, 0.08, 0.082), (0, 0.15, 0.1)], [0.022, 0.016, 0.026, 0.016, 0.022], 12), w.brass, 0),
-             finish(gear.sweep("pommel", [(0, 0, -0.09), (0, -0.012, -0.125), (0, -0.045, -0.15)], [0.028, 0.032, 0.022], 12), w.brass, 0),
-             *(ball((0, s * 0.155, 0.103), 0.026, w.brass, 14) for s in (-1, 1)), ball((0.022, 0, 0.078), 0.02, w.ruby, 14), ball((-0.022, 0, 0.078), 0.02, w.ruby, 14)]
-    return put(parts, turn=(0, 0, 90))
-
-
-def stone():
-    """Courses of sandstone blocks."""
-    m = fabric.Mix("stone")
-    uv = m.tree.nodes.new("ShaderNodeUVMap")
-    uv.uv_map = "blocks"
-    wall = m.node("ShaderNodeTexBrick", Vector=uv.outputs[0], Color1=(0.56, 0.36, 0.17), Color2=(0.34, 0.2, 0.09), Mortar=(0.17, 0.1, 0.05), Scale=1.0)
-    for key, value in (("Mortar Size", 0.018), ("Mortar Smooth", 0.3), ("Brick Width", 0.36), ("Row Height", 0.18)):
-        wall.inputs[key].default_value = value
-    tone = m.blend(m.math("MULTIPLY", m.ramp(m.noise(7, 6), 0.4, 0.75), 0.45), wall.outputs[0], (0.2, 0.12, 0.06))
-    return m.done(tone, 0.9, 0.0, m.bump(wall.outputs[1], -0.7, 0.02, m.bump(m.noise(14, 8, rough=0.7), 0.9, 0.035)))
-
-
-def block(name, size, at, material, bevel=0.014):
-    """A box with worn edges; `at` is the middle of its underside."""
-    x, y, z = (s / 2 for s in size)
-    ob = mesh_object(name, [(i * x, j * y, k * z + z) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
-    layer = ob.data.uv_layers.new(name="blocks")
-    for p in ob.data.polygons:
-        for k in p.loop_indices:
-            co = ob.data.vertices[ob.data.loops[k].vertex_index].co + Vector(at)
-            layer.data[k].uv = (co.y if abs(p.normal.x) > 0.5 else co.x, co.y if abs(p.normal.z) > 0.5 else co.z)
-    ob.data.transform(Matrix.Translation(at))
-    edge = ob.modifiers.new("edge", "BEVEL")
-    edge.width, edge.segments = bevel, 2
-    return finish(ob, material, 0, smooth=False)
-
-
-def tower(w):
-    """A squat tower: what it is must be plain from its battlements alone."""
-    wall = stone()
-    parts = [block("foot", (0.86, 0.86, 0.14), (0, 0, 0), wall), block("wall", (0.74, 0.74, 0.84), (0, 0, 0.12), wall), block("gallery", (0.94, 0.94, 0.16), (0, 0, 0.94), wall)]
-    parts += [block("corbel", (0.1, 0.1, 0.12), (x * 0.3, y * 0.4, 0.83), wall) for x in (-1, 0, 1) for y in (-1, 1)] + [block("corbel", (0.1, 0.1, 0.12), (x * 0.4, y * 0.3, 0.83), wall) for x in (-1, 1) for y in (-1, 0, 1)]
-    parts += [block("merlon", (0.22, 0.22, 0.24), (x * 0.36, y * 0.36, 1.09), wall, 0.02) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
-    # Slits for archers: one in each wall that is seen.
-    return parts + [block("slit", (0.06, 0.03, 0.28), (-0.14, -0.365, 0.42), w.cord, 0.002), block("slit", (0.03, 0.06, 0.28), (-0.365, 0, 0.42), w.cord, 0.002)]
-
-
-def gauntlet(w):
-    """The right glove of a soldier, palm to the viewer, the fingers up."""
-    humans = service("HumanService")
-    shape = service("TargetService").get_default_macro_info_dict()
-    shape.update(gender=1.0, age=0.5, muscle=0.8, weight=0.55, height=0.55, race={"asian": 0, "african": 0.2, "caucasian": 0.8})
-    body = humans.create_human(mask_helpers=False, detailed_helpers=True, extra_vertex_groups=True, macro_detail_dict=shape)
-    rig = humans.add_builtin_rig(body, "game_engine")
-    apply_all_but_armature(body)
-    frame = Frame(body, rig)
-    wrist, middle = frame.bone("hand_r"), frame.bone("middle_01_r")
-    way = (middle - wrist) / np.linalg.norm(middle - wrist)
-    across = frame.bone("index_01_r") - frame.bone("pinky_01_r")
-    across -= way * (across @ way)
-    across /= np.linalg.norm(across)
-    palm = np.cross(way, across)
-    if palm @ (frame.bone("thumb_03_r") - middle) < 0:
-        palm = -palm
-    turn = np.stack([np.cross(-palm, way), -palm, way], 1)
-    parts = gloves(frame, fabric.leather("glove", (0.2, 0.082, 0.03), 0.6, 0.0))
-    for part in parts:
-        part.modifiers.clear()
-        set_coordinates(part.data, (coordinates(part.data) - wrist) @ turn)
-        # The left glove hangs on the other side of the body.
-        bm = bmesh.new()
-        bm.from_mesh(part.data)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.length > 0.5], context="VERTS")
-        bm.to_mesh(part.data)
-        bm.free()
-    for ob in (body, rig):
-        bpy.data.objects.remove(ob)
-    # A steel cuff, flared like a cup, with a rolled and gilt edge.
-    cup = [(0.043, 0.0), (0.041, -0.03), (0.047, -0.07), (0.06, -0.115), (0.066, -0.13)]
-    verts = [(math.sin(a) * r, -math.cos(a) * r * 0.82, z) for r, z in cup for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
-    parts.append(finish(mesh_object("cuff", verts, [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(len(cup) - 1) for j in range(48)]), w.steel, 0.003))
-    for (r, z), thick in ((cup[0], 0.0042), (cup[-1], 0.0055), ((0.0445, -0.055), 0.003)):
-        ring = [(math.sin(a) * (r + 0.002), -math.cos(a) * (r + 0.002) * 0.82, z) for a in np.linspace(0, 2 * math.pi, 49)]
-        parts.append(finish(gear.sweep("edge", ring, [thick] * 49, 10), w.brass, 0))
-    return parts
 
 
 # ── Scenes: what is in the picture, and from where it is seen ──
@@ -327,8 +180,86 @@ def defensive(w):
     return FROM_ABOVE
 
 
+def open_gate(w):
+    gateway(w, True)
+    return dict(turn=-14, pitch=10)
+
+
+def close_gate(w):
+    gateway(w, False)
+    return dict(turn=-14, pitch=10)
+
+
+def pour_oil(w):
+    cauldron(w)
+    return dict(turn=-8, pitch=14)
+
+
+def pause_work(w):
+    metal = gilt(0.05)
+    for x in (-0.3, 0.3):
+        put([slab("bar", [(-0.17, -0.6), (-0.17, 0.6), (0.17, 0.6), (0.17, -0.6)], 0.22, metal, 0.05)], (x, 0.2, 0))
+    put(hammer(w), (0.06, -0.14, -0.06), (0, 42, 0), 1.12)
+    return dict(turn=-16, pitch=10)
+
+
+def resume_work(w):
+    put([slab("wedge", [(-0.5, -0.64), (-0.5, 0.64), (0.62, 0)], 0.24, gilt(0.05), 0.06)], (0, 0.2, 0))
+    put(hammer(w), (-0.06, -0.14, -0.08), (0, 42, 0), 1.12)
+    return dict(turn=-16, pitch=10)
+
+
+def rally(w):
+    standard(w)
+    return dict(turn=-14, pitch=16)
+
+
+def upgrade(w):
+    tower(w)
+    arrow([(0.34, -0.62, 0.02), (0.34, -0.62, 0.5)], 0.27, (0.62, 0.44), gilt())
+    return dict(turn=-24, pitch=16)
+
+
+def repair(w):
+    masonry([4, 3, 4, 2])
+    put(trowel(w), (-0.02, -0.32, 0.36), (0, -40, 0), 1.3)
+    put(hammer(w), (0.06, -0.5, 0.4), (0, 40, 0), 1.15)
+    return dict(turn=-16, pitch=14)
+
+
+def demolish(w):
+    masonry([3, 2, 2, 1, 1])
+    rubble([(0.56, -0.16, 1.1), (0.3, -0.44, 0.95), (0.68, -0.52, 0.85), (-0.06, -0.5, 0.7)])
+    put(pickaxe(w), (0.3, -0.34, 1.02), (0, 30, 0), 1.12)
+    return dict(turn=-16, pitch=14)
+
+
+def trade(w):
+    purse(w)
+    return dict(turn=-8, pitch=24)
+
+
+def diplomacy(w):
+    put(scroll(w), turn=(0, 9, 0))
+    return dict(turn=-16, pitch=8)
+
+
+def research(w):
+    book(w)
+    return dict(turn=-16, pitch=48)
+
+
+def military(w):
+    put(gear.shield("round", fabric.painted("round", roster.CRIMSON, roster.GOLD, 0.42, ring=(0.8, 0.97)), w.pale, w.brass, w.steel, 0.42), (0, 0, 0.1))
+    for s in (-1, 1):
+        put(saif(w), (s * -0.5, 0.09 + 0.03 * s, -0.44), (0, 43, 0 if s > 0 else 180), 1.5)
+    return dict(turn=-10, pitch=8)
+
+
 SCENES = {"attackMove": attack_move, "patrol": patrol, "guard": guard, "hold": hold, "stop": stop, "retreat": retreat,
-          "line": line, "column": column, "square": square, "wedge": wedge, "shieldWall": shield_wall, "loose": loose, "defensive": defensive}
+          "line": line, "column": column, "square": square, "wedge": wedge, "shieldWall": shield_wall, "loose": loose, "defensive": defensive,
+          "openGate": open_gate, "closeGate": close_gate, "pourOil": pour_oil, "pauseWork": pause_work, "resumeWork": resume_work, "rally": rally,
+          "upgrade": upgrade, "repair": repair, "demolish": demolish, "trade": trade, "diplomacy": diplomacy, "research": research, "military": military}
 
 
 def light(middle, reach):

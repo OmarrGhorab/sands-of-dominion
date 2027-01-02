@@ -17,6 +17,7 @@ Newest first. The number links to the pull request.
 - Fixed: a soldier who attacked before ever having walked could end the match with an error.
 - The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
   in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
+- So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals
