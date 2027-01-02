@@ -6,6 +6,7 @@ import { ABI_VERSION, BuildingRecord, Controller, MapKind, PlayerRecord, UnitRec
 import { featsOf } from "../campaign/feats";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
+import { sharedBy } from "../game/offices";
 import type { MatchInfo } from "../network/online/messages";
 import { Online } from "../network/online/online";
 import { createWorldRenderer, type World } from "../renderer";
@@ -193,9 +194,14 @@ export class App {
   async #join(link: GameLink, { players, mode, ranked, you }: MatchInfo): Promise<void> {
     const world = await this.#world();
     if (!world) { link.close(); return; }
+    const castle = players.find(({ slot }) => slot === you);
     this.#show(world, link, {
       online: this.#online, onQuit: () => this.menu("online"),
-      humans: (slot) => players.find((one) => one.slot === slot && one.user),
+      castle: castle && sharedBy(castle, this.#online.account.peek()?.id),
+      humans: (slot) => {
+        const one = players.find((player) => player.slot === slot && player.user);
+        return one?.partner ? { ...one, name: this.#services.localization.t("office.pair", { name: one.name, other: one.partner.name }) } : one;
+      },
       // Rooms stay open after their match, so only the queue needs another way in.
       ...(mode === "custom" || you === null ? {} : { onAgain: () => { this.menu("online"); void this.#online.findMatch(mode, ranked).catch(() => undefined); } }),
     });

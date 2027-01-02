@@ -103,6 +103,13 @@
 .sod-seat-name strong .sod-icon { inline-size: 1.4em; block-size: 1.4em; margin-block: -0.2em; }
 .sod-seat-name small { color: var(--sod-text-second); }
 .sod-seats li > .sod-field { inline-size: 7.4em; }
+/* The second ruler hangs on the castle above. */
+.sod-seats .is-second { margin-block-start: -0.4em; margin-inline-start: 3.2em; min-block-size: 3.2em; border-block-start: 0; }
+.sod-office { display: flex; align-items: center; gap: 0.4em; font-weight: 700; color: var(--sod-highlight); white-space: nowrap; }
+.sod-office .sod-icon { inline-size: 1.6em; block-size: 1.6em; }
+.sod-castle { display: flex; align-items: center; gap: 0.6em 1em; margin-block-start: var(--sod-s3); }
+.sod-castle > p { flex: 1; line-height: 1.3; }
+.sod-castle > .sod-icon { flex: none; inline-size: 2em; block-size: 2em; }
 .sod-room-actions { display: flex; justify-content: space-between; gap: 1em; margin-block-start: var(--sod-s4); }
 .sod-room-chat { display: flex; flex-direction: column; }
 .sod-room-chat .sod-scroll { flex: 1; min-block-size: 12em; max-block-size: 24em; padding: 0.6em; background: var(--sod-sunken); border: 1px solid var(--sod-line); }
@@ -144,6 +151,9 @@
 .sod-window .sod-play-card > h3 { margin: 0; }
 .sod-play-card > h3 + p { min-block-size: 2.6em; line-height: 1.3; }
 .sod-play-card .sod-button { flex: 1; }
+.sod-play > .sod-play-share { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: var(--sod-s4); border-color: var(--sod-trim); }
+.sod-play-share > .sod-icon { flex: none; inline-size: 3.6em; block-size: 3.6em; margin-block: -0.4em; }
+.sod-play-share > div { flex: 1; }
 .sod-play-guest { display: flex; align-items: center; gap: 0.6em; color: var(--sod-text-second); }
 .sod-week header, .sod-board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2em 1em; }
 .sod-week ul { display: grid; gap: 0.55em; }

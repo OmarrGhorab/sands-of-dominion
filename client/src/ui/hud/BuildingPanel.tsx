@@ -1,12 +1,13 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { BUILDINGS, GOODS, UNITS, type BuildingDef, type UnitKey } from "../../generated/data";
-import { BuildingFlag, InspectRecord } from "../../generated/interface";
+import { BuildingFlag, Command, InspectRecord } from "../../generated/interface";
 import { FULL, has, type BuildingInfo, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, CostLine, CostList, Dialog, Icon, IconButton, missing, OrderArt, ProgressBar, ScrollArea, Segmented, Tooltip, UnitArt } from "../components";
 import { buildingIcon, goodIcon } from "../icons";
+import { Theirs } from "./Offices";
 import { Row } from "./Stores";
 import { useHud, useMe } from "./context";
 import { RationControl, TaxControl } from "./Economy";
@@ -67,7 +68,7 @@ function RecruitCard({ unit, buildings, me }: { unit: UnitKey; buildings: readon
 }
 
 function Queue({ record, building }: { record: Int32Array; building: number }): JSX.Element | null {
-  const { localization: text, orders } = useHud();
+  const { model, localization: text, orders } = useHud();
   const length = InspectRecord.queueLength(record, 0);
   if (!length) return null;
   const kind = InspectRecord.queueKind(record, 0);
@@ -75,7 +76,7 @@ function Queue({ record, building }: { record: Int32Array; building: number }): 
     <div class="sod-queue">
       <span class="sod-queue-icon">{UNITS[kind] && <UnitArt kind={kind} />}<span class="sod-badge">{text.number(length)}</span></span>
       <div><span>{text.t("recruit.training", { name: UNITS[kind] ? text.unit(kind) : "" })}</span><ProgressBar thin tone="action" label={text.t("recruit.progress")} value={InspectRecord.queueProgress(record, 0)} max={FULL} /></div>
-      <IconButton size="small" icon="cross" label={text.t("recruit.cancel")} onClick={() => void orders.send(commands.cancelRecruit(building))} />
+      {model.may(Command.cancelRecruit) && <IconButton size="small" icon="cross" label={text.t("recruit.cancel")} onClick={() => void orders.send(commands.cancelRecruit(building))} />}
     </div>
   );
 }
@@ -98,13 +99,13 @@ export function Recruits({ kind, me }: { kind: number; me: PlayerInfo }): JSX.El
 }
 
 function Production({ def, building, record }: { def: BuildingDef; building: BuildingInfo; record: Int32Array | undefined }): JSX.Element {
-  const { localization: text, orders } = useHud();
+  const { model, localization: text, orders } = useHud();
   const makes = Array.isArray(def.makes) ? def.makes : def.makes ? [def.makes] : [];
   const idOf = (key: string): number => GOODS.findIndex((good) => good.key === key);
   const stocks = record ? [...InspectRecord.stock(record, 0)].flatMap((amount, good) => (amount ? [[good, amount] as const] : [])) : building.stock ? [[building.good, building.stock] as const] : [];
   return (
     <div class="sod-production">
-      {makes.length > 1 && record && <Segmented hideLabel label={text.t("building.product")} value={InspectRecord.product(record, 0)} options={makes.map((key) => ({ value: idOf(key), label: text.good(idOf(key)), art: <Icon name={`good.${key}`} /> }))} onChange={(good) => void orders.send(commands.setProduct(building.id, good))} />}
+      {makes.length > 1 && record && model.may(Command.setProduct, building.kind) && <Segmented hideLabel label={text.t("building.product")} value={InspectRecord.product(record, 0)} options={makes.map((key) => ({ value: idOf(key), label: text.good(idOf(key)), art: <Icon name={`good.${key}`} /> }))} onChange={(good) => void orders.send(commands.setProduct(building.id, good))} />}
       {makes.length > 0 && <div class="sod-meter"><Icon name={`good.${makes.length > 1 && record ? GOODS[InspectRecord.product(record, 0)]?.key ?? makes[0]! : makes[0]!}`} /><span>{text.t("building.work")}</span><b class="sod-number">{text.percent(Math.round((building.work / FULL) * 100))}</b><ProgressBar thin tone="action" label={text.t("building.work")} value={building.work} max={FULL} /></div>}
       {stocks.length > 0 && <ul class="sod-stock" aria-label={text.t("building.stock")}>{stocks.map(([good, amount]) => <li key={good}><Icon name={goodIcon(good)} /><b class="sod-number">{text.number(amount)}</b><span>{text.good(good)}</span></li>)}</ul>}
     </div>
@@ -133,6 +134,8 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
   const open = has(building.flags, BuildingFlag.gateOpen);
   const garrison = record ? InspectRecord.garrison(record, 0) : 0;
   const door = DOORS[def.role];
+  const may = (command: number): boolean => model.may(command, building.kind);
+  const rule = def.role === "keep" || def.role === "treasury";
   return (
     <div class="sod-selection">
       <div class="sod-details">
@@ -152,21 +155,22 @@ export function BuildingPanel({ id }: { id: number }): JSX.Element | null {
       {own && done && me && (
         <>
           <div class="sod-building-main">
-            {def.trains && <ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} buildings={[id]} me={me} />)}</ScrollArea>}
-            {!def.trains && (def.role === "keep" || def.role === "treasury") && <div class="sod-rule"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div>}
-            {!def.trains && def.role !== "keep" && def.role !== "treasury" && <Production def={def} building={building} record={record} />}
-            {!def.trains && !def.makes && !def.stores && def.role !== "keep" && def.role !== "treasury" && <p class="sod-building-info">{text.buildingInfo(building.kind)}</p>}
+            <Theirs command={def.trains ? Command.recruit : rule ? Command.setTax : Command.demolish} kind={building.kind} />
+            {def.trains && may(Command.recruit) && <ScrollArea horizontal class="sod-cards">{def.trains.map((unit) => <RecruitCard key={unit} unit={unit} buildings={[id]} me={me} />)}</ScrollArea>}
+            {!def.trains && rule && may(Command.setTax) && <div class="sod-rule"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div>}
+            {!def.trains && !rule && <Production def={def} building={building} record={record} />}
+            {!def.trains && !def.makes && !def.stores && !rule && <p class="sod-building-info">{text.buildingInfo(building.kind)}</p>}
           </div>
           <div class="sod-commands">
             <div class="sod-command-grid" role="group" aria-label={text.t("units.orders")}>
               {door && <IconButton icon={<OrderArt order={door.panel} />} label={text.t(door.label)} onClick={() => { panel.value = door.panel; }} />}
-              {def.role === "gate" && <IconButton icon={<OrderArt order={open ? "closeGate" : "openGate"} />} label={text.t(open ? "building.closeGate" : "building.openGate")} onClick={() => void orders.send(commands.toggleGate(id))} />}
-              {def.role === "oil" && <IconButton icon={<OrderArt order="pourOil" />} label={text.t("building.pourOil")} info={text.t("building.pourOil.info")} onClick={() => void orders.send(commands.pourOil(id))} />}
-              {def.workers && def.makes && <IconButton icon={<OrderArt order={paused ? "resumeWork" : "pauseWork"} />} label={text.t(paused ? "building.resume" : "building.pause")} info={text.t("building.pause.info")} toggle active={paused} onClick={() => void orders.send(commands.setPaused(id, !paused))} />}
-              {def.trains && <IconButton icon={<OrderArt order="rally" />} label={text.t("building.rally")} info={text.t("building.rally.info")} toggle active={input.target.value?.order === "rally"} onClick={() => input.aim({ order: "rally", building: id })} />}
-              {upgradable(def) && !has(building.flags, BuildingFlag.upgraded) && <IconButton icon={<OrderArt order="upgrade" />} label={text.t("building.upgrade")} info={text.t("building.upgrade.info")} onClick={() => void orders.send(commands.upgrade(id))} />}
-              {building.hp < FULL && <IconButton icon={<OrderArt order="repair" />} label={text.t("building.repair")} info={text.t("building.repair.info")} onClick={() => void orders.send(commands.repair(id))} />}
-              {def.role !== "keep" && <IconButton icon={<OrderArt order="demolish" />} danger label={text.t("building.demolish")} info={text.t("building.demolish.info")} onClick={() => setConfirming(true)} />}
+              {def.role === "gate" && may(Command.toggleGate) && <IconButton icon={<OrderArt order={open ? "closeGate" : "openGate"} />} label={text.t(open ? "building.closeGate" : "building.openGate")} onClick={() => void orders.send(commands.toggleGate(id))} />}
+              {def.role === "oil" && may(Command.pourOil) && <IconButton icon={<OrderArt order="pourOil" />} label={text.t("building.pourOil")} info={text.t("building.pourOil.info")} onClick={() => void orders.send(commands.pourOil(id))} />}
+              {def.workers && def.makes && may(Command.setPaused) && <IconButton icon={<OrderArt order={paused ? "resumeWork" : "pauseWork"} />} label={text.t(paused ? "building.resume" : "building.pause")} info={text.t("building.pause.info")} toggle active={paused} onClick={() => void orders.send(commands.setPaused(id, !paused))} />}
+              {def.trains && may(Command.setRally) && <IconButton icon={<OrderArt order="rally" />} label={text.t("building.rally")} info={text.t("building.rally.info")} toggle active={input.target.value?.order === "rally"} onClick={() => input.aim({ order: "rally", building: id })} />}
+              {upgradable(def) && may(Command.upgrade) && !has(building.flags, BuildingFlag.upgraded) && <IconButton icon={<OrderArt order="upgrade" />} label={text.t("building.upgrade")} info={text.t("building.upgrade.info")} onClick={() => void orders.send(commands.upgrade(id))} />}
+              {building.hp < FULL && may(Command.repair) && <IconButton icon={<OrderArt order="repair" />} label={text.t("building.repair")} info={text.t("building.repair.info")} onClick={() => void orders.send(commands.repair(id))} />}
+              {def.role !== "keep" && may(Command.demolish) && <IconButton icon={<OrderArt order="demolish" />} danger label={text.t("building.demolish")} info={text.t("building.demolish.info")} onClick={() => setConfirming(true)} />}
             </div>
           </div>
         </>
