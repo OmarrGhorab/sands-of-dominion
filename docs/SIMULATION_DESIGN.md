@@ -79,6 +79,7 @@ the vizier, 2 the general, 0 both. An order of the other office is refused with 
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
 | 1024 | A siege, see below |
+| 2048 | A challenge, see below |
 
 ### Sieges
 
@@ -110,6 +111,18 @@ Trade depends on how much of a castle stands. Engines stay in the shed during a 
 afterwards. `odds` in the view compares an army with a castle, 100 being an even fight. That number was measured against
 battles between two computers, and `tools/testing/conquest.mjs` plays whole wars to see how long and how hard they are. See
 [the decision](decisions/0111-the-war-for-arabia-is-a-second-world.md).
+
+### Challenges
+
+Mode 2048 is "siege my castle": a siege for two players on a land of 96 tiles, player 0 with the army and player 1 with the
+castle. Before `play`, three edit commands are open, and each is checked as if a stranger had written it: `building` and `units`
+put one building or one man of the castle on exactly the named tiles, inside the yard and from the castle's purse, and `army`
+draws up soldiers of one kind in a camp on one of the four sides, from the army's purse. The last word of `units` is 1 on top of
+a wall, plus the duty times 256. `play` needs a keep and an army.
+
+The garrison is led by `step_garrison` and not by a lord: `hold` stays at its post, `reserve` meets whoever gets inside and goes
+back, `sally` rides at siege engines with a weak escort. Oil is hot from the start. There is no economy, no weather and no free
+place. The castle wins when the days in `data/challenge.json` are over. See [the decision](decisions/0115-a-castle-to-break.md).
 
 ### Starts
 
@@ -181,6 +194,7 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 5 play | | | |
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
+| 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
 
 ### Nomads
 

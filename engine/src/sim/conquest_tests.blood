@@ -22,7 +22,7 @@ test "roads lead both ways, and from home to everywhere" {
     assert seen == (1 << REGIONS) - 1
 }
 
-priv fn World.army(w: World, p: i32) -> i32 {
+priv fn World.troops(w: World, p: i32) -> i32 {
     let n: i32 = 0
     for u in w.units { if u.live && u.owner == p && marches(u.kind) { n += 1 } }
     n
@@ -52,7 +52,7 @@ test "every region's battle can be played" {
         // A few men who find no room on a tower are all that may be missing.
         assert refused == 0
         let holder = if c.march.attacker == 0 { 1i32 } else { 0i32 }
-        assert w.host(1 - holder) && !w.host(holder) && w.army(1 - holder) == 42 && w.army(holder) == c.regions[ix(i)].fighters()
+        assert w.host(1 - holder) && !w.host(holder) && w.troops(1 - holder) == 42 && w.troops(holder) == c.regions[ix(i)].fighters()
         let standing: i32 = 0
         for b in w.buildings { if b.live { standing += 1; assert b.owner == holder } }
         assert standing == c.regions[ix(i)].pieces.len().to_i32() / 2

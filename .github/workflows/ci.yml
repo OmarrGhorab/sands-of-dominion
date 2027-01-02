@@ -39,6 +39,8 @@ jobs:
         run: node tools/testing/missions.mjs
       - name: The war for Arabia can be won
         run: node tools/testing/conquest.mjs
+      - name: The castles of the lords are worth breaking
+        run: node tools/testing/siege.mjs --sides 1 --check
       - name: The models fit their budgets
         run: node tools/asset-pipeline/check_models.mjs
       - name: The figures fit their budgets and can do their work
