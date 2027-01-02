@@ -333,3 +333,60 @@ pub mod castle_unit {
     pub const X: usize = 1;
     pub const Y: usize = 1;
 }
+
+pub mod conquest_header {
+    pub const WORDS: usize = 84;
+    pub const TURN: usize = 0;
+    pub const DIFFICULTY: usize = 1;
+    pub const OUTCOME: usize = 2;
+    pub const REGIONS: usize = 3;
+    pub const REALMS: usize = 4;
+    pub const NEWS: usize = 5;
+    pub const GOLD: usize = 6;
+    pub const STONE: usize = 7;
+    pub const INCOME_GOLD: usize = 8;
+    pub const INCOME_STONE: usize = 9;
+    pub const UPKEEP: usize = 10;
+    pub const HELD: usize = 11;
+    pub const NEEDED: usize = 12;
+    pub const BATTLE: usize = 13;
+    pub const FROM: usize = 14;
+    pub const TO: usize = 15;
+    pub const ATTACKER: usize = 16;
+    pub const ODDS: usize = 17;
+    pub const FORCE: usize = 18;
+    pub const PRICES: usize = 51;
+}
+
+pub mod conquest_realm {
+    pub const WORDS: usize = 4;
+    pub const PERSONALITY: usize = 0;
+    pub const REGIONS: usize = 1;
+    pub const POWER: usize = 2;
+    pub const IRE: usize = 3;
+}
+
+pub mod conquest_region {
+    pub const WORDS: usize = 108;
+    pub const OWNER: usize = 0;
+    pub const STANDING: usize = 1;
+    pub const WALLS: usize = 2;
+    pub const POWER: usize = 3;
+    pub const GOLD: usize = 4;
+    pub const STONE: usize = 5;
+    pub const REPAIR_GOLD: usize = 6;
+    pub const REPAIR_STONE: usize = 7;
+    pub const RECRUITS: usize = 8;
+    pub const READY: usize = 9;
+    pub const TIRED: usize = 42;
+    pub const TRAINS: usize = 75;
+}
+
+pub mod conquest_news {
+    pub const WORDS: usize = 5;
+    pub const KIND: usize = 0;
+    pub const REALM: usize = 1;
+    pub const FROM: usize = 2;
+    pub const TO: usize = 3;
+    pub const OTHER: usize = 4;
+}
