@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { expect, test } from "vitest";
 import { BUILDINGS, UNITS } from "../../generated/data";
-import { Anim, EventKind, UNITS_PER_TILE } from "../../generated/interface";
+import { Anim, EventKind, NEUTRAL, SpyNews, UNITS_PER_TILE } from "../../generated/interface";
 import type { MatchModel } from "../../input/model";
 import { Happenings, onScreen } from "./happenings";
 
@@ -101,6 +101,16 @@ test("the engine's own news is marked where it happened", () => {
   expect(marks().map(({ title }) => title)).toEqual(["event.battle", "event.wallBreached", "event.buildingDone", "event.raid.info"]);
   pass(9500);
   expect(marks().map(({ title }) => title)).toEqual(["event.battle"]);
+});
+
+test("of a spy's work only what the castle notices is marked", () => {
+  const { tell, marks } = world();
+  for (const b of [SpyNews.ready, SpyNews.home, SpyNews.lost]) tell(EventKind.spy, 20, 20, { a: 1 << 8, b });
+  expect(marks()).toHaveLength(0);
+  tell(EventKind.spy, 20, 20, { a: NEUTRAL << 8, b: SpyNews.betrayed });
+  expect(marks()).toMatchObject([{ alarm: true, tone: "danger", title: "event.spy.betrayed" }]);
+  tell(EventKind.spy, 60, 60, { player: 1, a: NEUTRAL << 8, b: SpyNews.poisoned });
+  expect(marks()).toHaveLength(1);
 });
 
 test("a place on the ground is found on a turned screen", () => {

@@ -216,6 +216,7 @@ and has `b` = 1 if the reckoning took the realm.
 | `research` | technology | | | |
 | `surrender` | | | | |
 | `torches` | 1: light them, 0: put them out | | | |
+| `spy` | `SpyAction`, see below | | | |
 | `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
 | `edit` | operation | see below | | |
 
@@ -233,6 +234,36 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
 | 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
+
+### Spies
+
+Only with the mechanic `spies`. One ruler has at most one spy at a time in the castle of another. `spy` has the `SpyAction` in `a`:
+
+| `a` | b | c |
+|---|---|---|
+| `send` | player | `SpyTask`. Costs `price` of `data/spies.json`, and needs a tavern with somebody at work. For `gate`, one of their gates must have been seen |
+| `sign` | player | 1: open the gate as soon as it is dark (`World.is_dark`: at night, or in the last third of a day in matches without nights), 0: wait after all |
+| `recall` | player | |
+| `judge` | player who sent the captive | `Fate` |
+| `seize` | id of an own villager | |
+| `watch` | 1 or 0 | |
+
+A spy is a villager with the job `JOB_SPY`. On the way he changes his owner to the target, so that everything which asks who owns
+a unit takes him for one of theirs: gates, guards, the count of people and the view. Only the employer's side sees him as its own
+villager, with the flag `stealth`. Nobody can aim at him. He waits before shut gates like anybody else.
+
+The chance to be caught is checked every second, for each of up to four soldiers within three tiles, and is smallest for one who
+only waits. A spy at work can also be seen by the neighbors. Before that there are rumors: the event `stranger`, about where he is.
+For `wary_days` after a rumor or a poisoned well everybody looks twice as closely. Whoever is caught sits in the dungeon for
+`captive_days` and then breaks out. Sent back instead, he brings a report that is a lie and keeps to his task in appearance
+only. Nothing in the employer's view tells such a spy from an honest one.
+
+A report (`Player.report_*`, 0 until there is one) is what the employer last heard about that player. Computer lords plan with the
+army in it for `report_days`, true or not. `Player.spy_*` is the viewer's own spy there, `captive` is 1 + the `SpyTask` of the spy
+whom the viewer holds. `spy_until` is when he gives up at the gate, when it gets dark once he has the sign, and when the open gate shuts.
+
+The event `spy` goes only to the player in `player`. `b` is the `SpyNews` and `a` is `SpyTask | other << 8`, where `other` is the
+other ruler, or 255 as long as the one who reads it can't know.
 
 ### Nomads
 

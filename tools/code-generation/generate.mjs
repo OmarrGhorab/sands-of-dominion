@@ -19,6 +19,8 @@ const conquest = await json("data/conquest.json");
 const regionCastles = await json("data/conquest-castles.json");
 const challenge = await json("data/challenge.json");
 const lordCastles = await json("data/castles.json");
+const spies = await json("data/spies.json");
+delete spies.$comment;
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
 const camel = (s) => s.replace(/_(\w)/g, (_, c) => c.toUpperCase());
@@ -183,7 +185,7 @@ pub struct UnitDef {
 pub struct TechnologyDef { pub at: i32, pub cost: [i32; ${goods.length}], pub ticks: i32, pub effect: i32, pub value: i32, pub after: i32 }
 
 pub struct PersonalityDef {
-    pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
+    pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32, pub cunning: i32
     pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; ${units.length}]
 }
 
@@ -221,7 +223,7 @@ ${technologies.map((t) => `    TechnologyDef { at: ${index(buildings, t.at, "bui
 ]
 
 pub const PERSONALITY: [PersonalityDef; ${personalities.length}] = [
-${personalities.map((p) => `    PersonalityDef { aggression: ${p.aggression}, economy: ${p.economy}, defense: ${p.defense}, expansion: ${p.expansion}, trade: ${p.trade}, first_attack_day: ${p.first_attack_day}, attack_size: ${p.attack_size}, raids: ${bool(p.raids)}, nomad: ${bool(p.nomad)}, layout: ${layouts.indexOf(p.layout)}, army: ${u32s(units.map((u) => p.army[u.key] ?? 0))} }`).join("\n")}
+${personalities.map((p) => `    PersonalityDef { aggression: ${p.aggression}, economy: ${p.economy}, defense: ${p.defense}, expansion: ${p.expansion}, trade: ${p.trade}, cunning: ${p.cunning}, first_attack_day: ${p.first_attack_day}, attack_size: ${p.attack_size}, raids: ${bool(p.raids)}, nomad: ${bool(p.nomad)}, layout: ${layouts.indexOf(p.layout)}, army: ${u32s(units.map((u) => p.army[u.key] ?? 0))} }`).join("\n")}
 ]
 pub const RAID_FIRST_DAY: i32 = ${raids.first_day}
 pub const RAID_EVERY_DAYS: i32 = ${raids.every_days}
@@ -243,7 +245,7 @@ pub const CHALLENGE_ARMY_LIMIT: [i32; ${units.length}] = ${u32s(limits(challenge
 ${consts("i32", challenge.duties, "DUTY_")}
 
 // Balance
-${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
+${[...Object.entries(balance), ...Object.entries(spies).map(([k, v]) => [`spy_${k}`, v])].map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
 
 // Nights
 ${Object.entries(night).map(([k, v]) => `pub const NIGHT_${upper(k)}: i32 = ${v}`).join("\n")}
@@ -415,6 +417,8 @@ export const ARMY_PRICES: ReadonlyMap<UnitKey, number> = new Map<UnitKey, number
 export const GARRISON_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_garrison))};
 export const ARMY_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_army))};
 export const ARMIES: readonly { key: ArmyKey; troops: Partial<Record<UnitKey, number>> }[] = ${JSON.stringify(challenge.armies)};
+/** Spies and betrayal. Prices by \`SpyTask\`. */
+export const SPIES = ${JSON.stringify(spies)} as const;
 `;
 
 // ── Rust ───────────────────────────────────────────────────────────────────────────────────────

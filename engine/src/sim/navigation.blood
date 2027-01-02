@@ -126,7 +126,7 @@ pub fn World.ground_cost(w: World, tile: i32, owner: i32, mode: i32) -> i32 {
     if !b.done { return if base == 0 { 0 } else { base + 10 } }
     let friend = w.friends(owner, b.owner)
     match role {
-        .Gate => if friend && !b.shut { return 10 }
+        .Gate => if (friend && !b.shut) || b.betrayed_to & bit(owner) != 0 { return 10 }
         .Stairs => if !heavy { return 14 }
         _ => {}
     }

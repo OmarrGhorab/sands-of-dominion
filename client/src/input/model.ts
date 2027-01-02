@@ -5,7 +5,7 @@ import { officeOf, type OfficeName } from "../game/offices";
 import { records, type View } from "../game/view";
 import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
 import {
-  BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, SpyState, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../generated/interface";
 
 /** Viewer id of the unrestricted spectator. */
@@ -29,6 +29,14 @@ export interface PlayerInfo {
   place: number;
   /** Realms this player brought down. */
   conquests: number;
+  /** What the viewer's spy does against this player, and until when, in ticks. After the sign: when it will be dark. */
+  plot: { task: number; state: SpyState; until: number };
+  /** The task for which this player sent the spy whom the viewer holds, and when the spy breaks out. */
+  captive?: { task: number; escape: number };
+  /** Whether the viewer's own night watch is out. */
+  watch: boolean;
+  /** What the viewer's last spy told about this player. It may be a lie. */
+  report?: { tick: number; army: number; gold: number; food: number; people: number; mood: number; prey: number };
 }
 export interface UnitInfo { id: number; kind: number; owner: number; anim: number; flags: number; x: number; y: number; hp: number; morale: number; stamina: number; level: number }
 export interface BuildingInfo {
@@ -40,6 +48,7 @@ export interface GameEvent { tick: number; kind: number; player: number; a: numb
 
 function readPlayer(words: Int32Array, at: number): PlayerInfo {
   const r = PlayerRecord;
+  const held = r.captive(words, at), told = r.reportTick(words, at);
   return {
     id: r.id(words, at), team: r.team(words, at), controller: r.controller(words, at), alive: r.alive(words, at) !== 0, personality: r.personality(words, at), relation: r.relation(words, at),
     offer: r.offer(words, at), visible: r.visible(words, at) !== 0, score: r.score(words, at),
@@ -49,6 +58,9 @@ function readPlayer(words: Int32Array, at: number): PlayerInfo {
     health: r.health(words, at), security: r.security(words, at), productivity: r.productivity(words, at), technologies: r.technologies(words, at),
     researching: r.researching(words, at), researchProgress: r.researchProgress(words, at), kills: r.kills(words, at), losses: r.losses(words, at), buildingsLost: r.buildingsLost(words, at),
     place: r.place(words, at), conquests: r.conquests(words, at),
+    plot: { task: r.spyTask(words, at), state: r.spyState(words, at) as SpyState, until: r.spyUntil(words, at) }, watch: r.watch(words, at) !== 0,
+    ...(held > 0 && { captive: { task: held - 1, escape: r.captiveUntil(words, at) } }),
+    ...(told > 0 && { report: { tick: told, army: r.reportArmy(words, at), gold: r.reportGold(words, at), food: r.reportFood(words, at), people: r.reportPeople(words, at), mood: r.reportMood(words, at), prey: r.reportPrey(words, at) } }),
   };
 }
 function readUnit(words: Int32Array, at: number): UnitInfo {
@@ -283,6 +295,8 @@ export class MatchModel {
 export const has = (flags: number, flag: number): boolean => (flags & flag) !== 0;
 export const hasTorch = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.torch);
 export const isHolding = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.holding);
+/** One's own people who pass for others. */
+export const isStealthy = (unit: UnitInfo): boolean => has(unit.flags, UnitFlag.stealth);
 export const tileOf = (units: number): number => Math.floor(units / UNITS_PER_TILE);
 /** Center of a building in simulation units. */
 export function centerOf(building: BuildingInfo, size: readonly [number, number]): { x: number; y: number } {

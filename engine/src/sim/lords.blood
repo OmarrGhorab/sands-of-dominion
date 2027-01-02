@@ -73,6 +73,7 @@ priv fn World.rule(mut w: World, p: i32) {
     w.raise_army(p)
     w.command_army(p, keep)
     w.talk(p)
+    w.scheme(p, keep)
 }
 
 priv fn World.say(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
@@ -188,7 +189,7 @@ priv fn World.develop(mut w: World, p: i32, keep: i32) -> bool {
 }
 
 /// Finds a place and builds. Resource buildings go next to their resource, everything else around the keep.
-priv fn World.site(mut w: World, p: i32, keep: i32, kind: i32) -> bool {
+pub fn World.site(mut w: World, p: i32, keep: i32, kind: i32) -> bool {
     let k = w.buildings[ix(keep)]
     let cx = k.x + 3
     let cy = k.y + 3
@@ -344,7 +345,7 @@ priv fn World.raise_army(mut w: World, p: i32) {
     let most = (40 + me.attack_size + w.day() + me.defense / 8 + min(40, w.stock(p, GOLD) / 60)) * (25 + skill) / 100
     // A lord whose best men come from the academy saves for it once the castle can hold.
     let academy = me.army[ix(U_MERCENARY)] + me.army[ix(U_INFILTRATOR)] > 0 && w.day() > me.first_attack_day && q.army >= 14 && q.population > 26 && w.count(p, B_MILITARY_ACADEMY) == 0
-    let keep_back = q.upkeep + if academy { 40 + BUILDING[ix(B_MILITARY_ACADEMY)].cost[ix(GOLD)] } else { 40 }
+    let keep_back = q.upkeep + w.spy_purse(p) + if academy { 40 + BUILDING[ix(B_MILITARY_ACADEMY)].cost[ix(GOLD)] } else { 40 }
     if q.army >= min(most, 12 + q.population) || q.population < 12 || w.stock(p, GOLD) < keep_back { return }
     // The kind that lags farthest behind its share.
     let have = Vec.filled<i32>(ix(UNITS), 0)
@@ -481,7 +482,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let n = home.len().to_i32()
     // When the treasury can't feed more soldiers, waiting for a larger army only helps the other side.
     if w.stock(p, GOLD) < q.upkeep + 80 { size = clamp(size * 3 / 5, 12, 24) }
-    let chance = (urgent && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
+    let chance = ((urgent || w.has_gate(p, enemy)) && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.believed_army(p, enemy) * (40 + caution)
     let start = me.first_attack_day + (100 - skill) / 15
     let e = w.players[ix(enemy)]
     // Nobody on the walls sees an army that comes with a sandstorm. A clever lord marches with fewer men then, and a ready one waits for it.
@@ -499,6 +500,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let stay = home.len() * ix(caution) / 400
     let army: Vec<i32> = []
     for i in stay..home.len() { army.push(home[i]) }
+    if w.storm_gate(p, enemy, army) { return }
     w.order_units(p, COMMAND_ATTACK_MOVE, e.start_x * TILE, e.start_y * TILE, if me.aggression > 75 { FORMATION_WEDGE } else { FORMATION_LINE }, army)
 }
 
@@ -511,6 +513,7 @@ priv fn World.press_attack(mut w: World, p: i32, away: Vec<i32>, kx: i32, ky: i3
         w.order_units(p, COMMAND_MOVE, kx, ky + 6 * TILE, -1, away)
         return
     }
+    if w.storm_gate(p, enemy, away) { return }
     let idle: Vec<i32> = []
     for s in away { if w.orders[ix(s)].kind == ORDER_IDLE && w.orders[ix(s)].foe == 0 { idle.push(s) } }
     w.charge_keep(p, enemy, idle)
@@ -656,7 +659,7 @@ priv fn World.talk(mut w: World, p: i32) {
             continue
         }
         // Traders and the weaker side like peace; the aggressive like it only when they are losing.
-        let weaker = other.army > q.army * 3 / 2 + 3
+        let weaker = w.believed_army(p, o) > q.army * 3 / 2 + 3
         let like = me.trade + (if weaker { 40 } else { 0 }) + (if w.count(p, B_EMBASSY) > 0 { 15 } else { 0 }) - me.aggression / 2
         if offer != 0 {
             let needs = match offer { DIPLOMACY_OFFER_CEASEFIRE => 25, DIPLOMACY_OFFER_PEACE => 45, _ => 75 }

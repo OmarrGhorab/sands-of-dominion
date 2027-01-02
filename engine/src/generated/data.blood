@@ -34,7 +34,7 @@ pub struct UnitDef {
 pub struct TechnologyDef { pub at: i32, pub cost: [i32; 21], pub ticks: i32, pub effect: i32, pub value: i32, pub after: i32 }
 
 pub struct PersonalityDef {
-    pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32
+    pub aggression: i32, pub economy: i32, pub defense: i32, pub expansion: i32, pub trade: i32, pub cunning: i32
     pub first_attack_day: i32, pub attack_size: i32, pub raids: bool, pub nomad: bool, pub layout: i32, pub army: [i32; 33]
 }
 
@@ -1063,13 +1063,13 @@ pub const TECHNOLOGY: [TechnologyDef; 10] = [
 ]
 
 pub const PERSONALITY: [PersonalityDef; 7] = [
-    PersonalityDef { aggression: 90, economy: 40, defense: 25, expansion: 80, trade: 20, first_attack_day: 8, attack_size: 18, raids: true, nomad: false, layout: 0, army: [0, 20, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 70, economy: 60, defense: 40, expansion: 45, trade: 30, first_attack_day: 7, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
-    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 90, economy: 40, defense: 25, expansion: 80, trade: 20, cunning: 35, first_attack_day: 8, attack_size: 18, raids: true, nomad: false, layout: 0, army: [0, 20, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 30, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 30, economy: 75, defense: 95, expansion: 35, trade: 40, cunning: 30, first_attack_day: 18, attack_size: 36, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 25, 0, 0, 20, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 40, economy: 95, defense: 50, expansion: 50, trade: 95, cunning: 50, first_attack_day: 14, attack_size: 26, raids: false, nomad: false, layout: 2, army: [0, 0, 25, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 70, economy: 60, defense: 40, expansion: 45, trade: 30, cunning: 95, first_attack_day: 7, attack_size: 14, raids: true, nomad: false, layout: 0, army: [0, 15, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 60, economy: 65, defense: 80, expansion: 45, trade: 25, cunning: 20, first_attack_day: 15, attack_size: 40, raids: false, nomad: false, layout: 1, army: [0, 0, 0, 20, 0, 35, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 10, 5, 0, 0, 0] }
+    PersonalityDef { aggression: 55, economy: 70, defense: 45, expansion: 95, trade: 60, cunning: 55, first_attack_day: 11, attack_size: 22, raids: true, nomad: false, layout: 0, army: [0, 0, 15, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    PersonalityDef { aggression: 100, economy: 0, defense: 0, expansion: 0, trade: 0, cunning: 0, first_attack_day: 4, attack_size: 10, raids: true, nomad: true, layout: 0, army: [0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 ]
 pub const RAID_FIRST_DAY: i32 = 4
 pub const RAID_EVERY_DAYS: i32 = 2
@@ -1156,6 +1156,24 @@ pub const LAND_DAYS: i32 = 3
 pub const RICHES_GOLD: i32 = 6000
 pub const RICHES_DAYS: i32 = 2
 pub const CONQUEST_SCORE: i32 = 500
+pub const SPY_PRICE: [i32; 3] = [180, 110, 120]
+pub const SPY_PATIENCE_SECONDS: i32 = 420
+pub const SPY_GATE_SECONDS: i32 = 40
+pub const SPY_WORK_SECONDS: i32 = 8
+pub const SPY_SPOILED_PERCENT: i32 = 60
+pub const SPY_SICK_SECONDS: i32 = 60
+pub const SPY_NOTICE_PASSING: i32 = 15
+pub const SPY_NOTICE_WAITING: i32 = 1
+pub const SPY_NOTICE_WORKING: i32 = 25
+pub const SPY_RUMOR_SECONDS: i32 = 35
+pub const SPY_ARREST_SECONDS: i32 = 10
+pub const SPY_WATCH_GOLD_PER_DAY: i32 = 20
+pub const SPY_WATCH_PERCENT: i32 = 250
+pub const SPY_WARY_PERCENT: i32 = 200
+pub const SPY_WARY_DAYS: i32 = 3
+pub const SPY_CAPTIVE_DAYS: i32 = 3
+pub const SPY_FEAR_DAYS: i32 = 2
+pub const SPY_REPORT_DAYS: i32 = 4
 
 // Nights
 pub const NIGHT_FIRST_DAY: i32 = 4

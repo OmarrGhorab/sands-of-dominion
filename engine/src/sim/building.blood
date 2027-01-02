@@ -120,7 +120,7 @@ pub fn World.raise(mut w: World, kind: i32, owner: i32, x: i32, y: i32, rotation
     let empty = Building {
         gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, rotation: 0, hp: 0, max_hp: 0, built: 0, done: false, paused: false, shut: false, fire: 0
         product: 0, input: 0, output: 0, timer: 0, assigned: 0, present: 0, level: 0, rally: false, rally_x: 0, rally_y: 0, hit_at: -DAY, training: 0, seen: 0
-        no_input: false, no_resource: false, store_full: false, capture: 0, capturer: NEUTRAL, repairing: false, open_until: 0
+        no_input: false, no_resource: false, store_full: false, capture: 0, capturer: NEUTRAL, repairing: false, open_until: 0, betrayed_to: 0
     }
     if slot >= 0 {
         let last = ix(slot)

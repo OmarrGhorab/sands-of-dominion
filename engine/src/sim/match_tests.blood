@@ -1,7 +1,7 @@
 namespace sod.sim
 
 /// A flat edit-mode map for two humans with keeps in opposite corners, started.
-priv fn arena(seed: u64) -> World {
+fn arena(seed: u64) -> World {
     let config: [i32; 16] = [64, seed.to_i32(), 0, MAPKIND_DESERT, 2, 100, 1, MODE_EDIT, CONTROLLER_HUMAN, 0, 0, 0, CONTROLLER_HUMAN, 1, 0, 0]
     let .Some(w) = move World.create(config) else { return arena(seed) }
     for s in 0..w.units.len().to_i32() { if w.units[ix(s)].live { w.remove_unit(s) } }
@@ -26,7 +26,7 @@ pub fn World.ask_unit(mut w: World, p: i32, kind: i32, a: i32, b: i32, c: i32, d
     w.command(p, words)
 }
 pub fn World.run(mut w: World, seconds: i32) { for _ in 0..seconds * SECOND { w.step() } }
-priv fn at(tile: i32) -> i32 { tile * TILE + TILE / 2 }
+pub fn at(tile: i32) -> i32 { tile * TILE + TILE / 2 }
 priv fn World.alive(w: World, kind: i32, owner: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.kind == kind && u.owner == owner { n += 1 } }; n }
 
 test "placement rules give their reasons" {

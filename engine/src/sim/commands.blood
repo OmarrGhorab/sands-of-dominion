@@ -87,6 +87,7 @@ pub fn World.obey(mut w: World, player: i32, words: [i32]) -> i32 {
         COMMAND_RESEARCH => w.start_research(player, a)
         COMMAND_SURRENDER => { w.defeat(player, false); REJECT_OK }
         COMMAND_AUTOPILOT => w.autopilot(player, a, b)
+        COMMAND_SPY => w.intrigue(player, a, b, c)
         _ => REJECT_UNKNOWN_COMMAND
     }
 }

@@ -210,7 +210,7 @@ priv fn World.migrate(mut w: World, player: i32) {
         let pick: i32 = -1
         for s in 0..w.units.len().to_i32() {
             let u = w.units[ix(s)]
-            if u.live && u.owner == player && u.kind == U_VILLAGER && (pick < 0 || w.jobs[ix(s)].place == 0) { pick = s }
+            if u.live && u.owner == player && u.kind == U_VILLAGER && w.jobs[ix(s)].state != JOB_SPY && (pick < 0 || w.jobs[ix(s)].place == 0) { pick = s }
         }
         if pick >= 0 {
             w.tell(bit(player), EVENTKIND_VILLAGER_LEFT, player, 0, w.units[ix(pick)].x, w.units[ix(pick)].y, 0)
@@ -293,7 +293,12 @@ priv fn World.research(mut w: World, player: i32) {
     w.players[p].research_left -= SECOND
     if w.players[p].research_left > 0 { return }
     w.players[p].researching = -1
-    w.players[p].technologies |= 1 << t
+    w.learn(player, t)
+}
+
+/// Gives a realm a finished technology, however it came by it.
+pub fn World.learn(mut w: World, player: i32, t: i32) {
+    w.players[ix(player)].technologies |= 1 << t
     w.tell(bit(player), EVENTKIND_RESEARCH_DONE, player, t, 0, 0, 0)
     if TECHNOLOGY[ix(t)].effect == E_BUILDING_HP {
         for s in 0..w.buildings.len() {

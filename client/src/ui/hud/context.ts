@@ -77,7 +77,7 @@ export interface HudOptions extends Services {
 }
 
 /** A section of the bag. */
-export type PanelName = "build" | "economy" | "people" | "trade" | "military" | "diplomacy" | "research" | "objectives";
+export type PanelName = "build" | "economy" | "people" | "trade" | "military" | "diplomacy" | "spies" | "research" | "objectives";
 
 export interface Hud extends HudOptions {
   model: MatchModel;

@@ -1,6 +1,6 @@
 import type { GameLink, Pick } from "../game/contract";
 import { BUILDINGS, UNITS } from "../generated/data";
-import { Command, Reject, type Diplomacy } from "../generated/interface";
+import { Command, Reject, SpyAction, type Diplomacy, type Fate, type SpyTask } from "../generated/interface";
 import { FULL, type MatchModel } from "./model";
 
 type Ids = Iterable<number>;
@@ -45,6 +45,13 @@ export const commands = {
   diplomacy: (player: number, action: Diplomacy, gold = 0) => words(Command.diplomacy, player, action, gold),
   research: (technology: number) => words(Command.research, technology),
   surrender: () => words(Command.surrender),
+  sendSpy: (player: number, task: SpyTask) => words(Command.spy, SpyAction.send, player, task),
+  /** Lets the spy at the gate act as soon as it is dark, or holds them back. */
+  signSpy: (player: number, now: boolean) => words(Command.spy, SpyAction.sign, player, now ? 1 : 0),
+  recallSpy: (player: number) => words(Command.spy, SpyAction.recall, player),
+  judgeSpy: (player: number, fate: Fate) => words(Command.spy, SpyAction.judge, player, fate),
+  seize: (unit: number) => words(Command.spy, SpyAction.seize, unit),
+  setWatch: (on: boolean) => words(Command.spy, SpyAction.watch, on ? 1 : 0),
 };
 
 export interface SmartOrder { words: number[]; mark: "move" | "attack" }

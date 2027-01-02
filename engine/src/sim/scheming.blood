@@ -1,0 +1,115 @@
+/// How computer players use spies, and what they believe. How often is the `cunning` of their personality.
+namespace sod.sim
+
+priv fn World.say_spy(mut w: World, p: i32, action: i32, a: i32, b: i32) -> i32 {
+    let words: [i32; 6] = [COMMAND_SPY, action, a, b, 0, 0]
+    w.command(p, words)
+}
+
+/// Once per decision.
+pub fn World.scheme(mut w: World, p: i32, keep: i32) {
+    if !w.plays(MODE_SPIES) { return }
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    w.question_captives(p)
+    let gold = w.stock(p, GOLD)
+    let skill = DIFFICULTY[ix(q.difficulty)].skill
+    let worried = w.tick - w.spies.alert[ix(p)] < DAY
+    let watch = (worried && gold > 60) || (gold > 1200 && me.cunning >= 50)
+    if watch != w.spies.watch[ix(p)] { let _ = w.say_spy(p, SPYACTION_WATCH, if watch { 1 } else { 0 }, 0) }
+    if worried && skill >= 30 && w.rng.below(2000) < me.cunning { w.suspect_somebody(p) }
+    if skill < 30 { return }
+    let enemy = if w.minds[ix(p)].attacking { w.minds[ix(p)].enemy } else { w.choose_enemy(p) }
+    if enemy < 0 || w.nomad(enemy) || w.plot_of(p, enemy).state != SPYSTATE_NONE { w.spies.plan[ix(p)] = 0; return }
+    let plan = w.spies.plan[ix(p)]
+    if plan > 0 {
+        if gold < w.spy_purse(p) { return }
+        // Without a tavern there is nobody to hire, so that comes first.
+        let reason = w.say_spy(p, SPYACTION_SEND, enemy, plan - 1)
+        if reason == REJECT_NEEDS_BUILDING && w.count(p, B_TAVERN) == 0 { let _ = w.site(p, keep, B_TAVERN) } else if reason != REJECT_NEEDS_BUILDING { w.spies.plan[ix(p)] = 0 }
+        return
+    }
+    // Who has just heard all about a castle waits before paying again, and who is behind needs soldiers, not news.
+    let heard = w.report_of(p, enemy).tick
+    if q.population < 20 || q.army * 4 < w.believed_army(p, enemy) * 3 || (heard > 0 && w.tick - heard < 3 * DAY) || w.rng.below(1800 / DIFFICULTY[ix(q.difficulty)].think_ticks * SECOND) >= me.cunning { return }
+    let gate = w.weakest_gate(p, enemy) >= 0 && w.day() + 3 >= me.first_attack_day && w.rng.below(3) > 0
+    w.spies.plan[ix(p)] = 1 + if gate { SPYTASK_GATE } else if w.rng.below(200) < me.aggression { SPYTASK_WELL } else { SPYTASK_PLANS }
+}
+
+/// What a computer player keeps back for the spy it means to send.
+pub fn World.spy_purse(w: World, p: i32) -> i32 { if w.plays(MODE_SPIES) && w.spies.plan[ix(p)] > 0 { SPY_PRICE[ix(w.spies.plan[ix(p)] - 1)] + 20 } else { 0 } }
+
+/// The cunning send a spy back: saying that they are strong if they fear the employer, and weak if they would like a visit.
+priv fn World.question_captives(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    let me = PERSONALITY[ix(q.personality)]
+    for e in 0..MAX_PLAYERS {
+        // It takes a while to make somebody talk.
+        if !w.plot_of(e, p).held || w.rng.below(4) != 0 { continue }
+        let fate = if w.rng.below(100) >= me.cunning { FATE_HANG } else if w.believed_army(p, e) > q.army { FATE_SAY_STRONG } else { FATE_SAY_WEAK }
+        let _ = w.say_spy(p, SPYACTION_JUDGE, e, fate)
+        if fate != FATE_HANG || w.hostile(p, e) || w.rng.below(100) >= me.aggression { continue }
+        let war: [i32; 6] = [COMMAND_DIPLOMACY, e, DIPLOMACY_DECLARE_WAR, 0, 0, 0]
+        let _ = w.command(p, war)
+    }
+}
+
+/// Arrests whoever is about where a stranger was seen and not at work. It may well be a carter.
+priv fn World.suspect_somebody(mut w: World, p: i32) {
+    let tile = w.spies.alert_tile[ix(p)]
+    let best: i32 = -1
+    let best_d = 8 * TILE
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != p || u.kind != U_VILLAGER || w.jobs[ix(s)].state == JOB_WORK { continue }
+        let d = length(u.x - (tile % w.size) * TILE - 512, u.y - (tile / w.size) * TILE - 512)
+        if d < best_d { best_d = d; best = s }
+    }
+    if best >= 0 { let _ = w.say_spy(p, SPYACTION_SEIZE, w.unit_id(best), 0) }
+}
+
+/// Whom a ruler means to attack next: what a spy reads on the maps of a computer player. People keep it in their heads.
+pub fn World.prey_of(w: World, p: i32) -> i32 {
+    if w.players[ix(p)].controller != CONTROLLER_COMPUTER { return NEUTRAL }
+    let e = if w.minds[ix(p)].attacking { w.minds[ix(p)].enemy } else { w.choose_enemy(p) }
+    if e < 0 { NEUTRAL } else { e }
+}
+
+/// How many soldiers a ruler thinks another has. A fresh report counts more than the truth.
+pub fn World.believed_army(w: World, p: i32, enemy: i32) -> i32 {
+    let r = w.report_of(p, enemy)
+    if r.tick > 0 && w.tick - r.tick < SPY_REPORT_DAYS * DAY { r.army } else { w.players[ix(enemy)].army }
+}
+
+/// Whether somebody of `p` stands ready at a gate of `enemy`, or holds it open.
+pub fn World.has_gate(w: World, p: i32, enemy: i32) -> bool {
+    let plot = w.plot_of(p, enemy)
+    plot.task == SPYTASK_GATE && plot.state >= SPYSTATE_READY && plot.state <= SPYSTATE_OPEN && w.find_building(plot.place) >= 0
+}
+
+/// A bought gate changes the plan of an attack: the army camps before it, out of reach, gives the sign when most are there
+/// and goes in once it opens. False if there is no such gate, or if the night is too far off to wait for.
+pub fn World.storm_gate(mut w: World, p: i32, enemy: i32, army: Vec<i32>) -> bool {
+    if !w.has_gate(p, enemy) { return false }
+    let plot = w.plot_of(p, enemy)
+    if plot.state != SPYSTATE_OPEN && w.next_dark() - w.tick > DAY { return false }
+    let camp = w.beside_gate(w.find_building(plot.place), p, CAMP)
+    if camp < 0 { return false }
+    let open = plot.state == SPYSTATE_OPEN
+    let x = if open { w.players[ix(enemy)].start_x * TILE } else { (camp % w.size) * TILE + 512 }
+    let y = if open { w.players[ix(enemy)].start_y * TILE } else { (camp / w.size) * TILE + 512 }
+    let there: i32 = 0
+    let late: Vec<i32> = []
+    for s in army {
+        let u = w.units[ix(s)]
+        let o = w.orders[ix(s)]
+        if length(u.x - x, u.y - y) < 9 * TILE { there += 1; continue }
+        if o.foe == 0 && (o.kind != ORDER_ATTACK_MOVE || length(o.x - x, o.y - y) > 9 * TILE) { late.push(s) }
+    }
+    w.order_units(p, COMMAND_ATTACK_MOVE, x, y, -1, late)
+    if plot.state == SPYSTATE_READY && there * 3 > army.len().to_i32() * 2 { let _ = w.say_spy(p, SPYACTION_SIGN, enemy, 1) }
+    true
+}
+
+/// How many tiles before the gate the army waits.
+priv const CAMP: i32 = 14

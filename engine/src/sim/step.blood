@@ -32,7 +32,8 @@ pub fn World.create(config: [i32]) -> Option<World> {
         terrain: Vec.filled<u8>(tiles, 0), height: Vec.filled<u8>(tiles, 0), feature: Vec.filled<u8>(tiles, 0), amount: Vec.filled<u8>(tiles, 0)
         explored: Vec.filled<u16>(tiles, 0), visible: Vec.filled<u16>(tiles, 0)
         units: [], motion: [], orders: [], vigor: [], jobs: [], later: [], free_units: []
-        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: [], cache: Cache.new()
+        buildings: [], queues: [], free_buildings: [], remembered: [], shots: [], ghosts: [], fields: []
+        spies: if config[7] & MODE_SPIES != 0 { Intrigue.new() } else { Intrigue.none() }, cache: Cache.new()
     }
     if w.plays(MODE_RECKONING) { w.reckoning = (RECKONING_FIRST_DAY - 1) * DAY }
     w.claims[ix(WAY_LAND)].open = w.plays(MODE_LAND)
@@ -117,6 +118,7 @@ pub fn World.step(mut w: World) {
     }
     w.step_lords()
     if w.challenge && w.tick % SECOND == 3 { w.step_garrison() }
+    if w.tick % SECOND == 18 && w.plays(MODE_SPIES) { w.step_spies() }
     if w.tick % SECOND == 19 { w.judge_victory(); w.reckon(); w.hear_claims(); if w.challenge { w.judge_challenge() } }
     w.lights_out()
 }
@@ -132,7 +134,8 @@ pub fn World.look(mut w: World, p: i32) {
     let round = (w.tick + 1) * 64 * 16 + p * 64
     for s in 0..w.units.len() {
         let u = w.units[s]
-        if !u.live || u.owner != p { continue }
+        // A spy tells whoever pays him what he sees, not those he walks among.
+        if !u.live || (if w.jobs[s].state == JOB_SPY { w.jobs[s].tile / MAX_PLAYERS } else { u.owner }) != p { continue }
         let clear = UNIT[ix(u.kind)].vision + if u.top { 2 } else { 0 }
         let r = w.beacon(clear, false)
         let t = w.tile_of(u.x, u.y)

@@ -1,0 +1,507 @@
+/// Spies and betrayal. A spy is a person from the tavern who walks to the rival's castle, changes clothes on the way and is a
+/// villager like any other from there on: the gates let them in, and nobody draws a sword. What gives them away is that they do
+/// no work, and soldiers nearby may notice. Whoever is caught can be hanged, or sent home with a lie.
+namespace sod.sim
+
+/// How far from the rival's keep a spy changes clothes, in tiles: out of sight of most castles. If there is no way, nearer home.
+priv const DISGUISE_AT: i32 = 30
+/// How often a spy looks for a way, and for the seconds in between.
+priv const TRIES: i32 = 3
+priv const RETRY: i32 = 10 * SECOND
+
+/// What one ruler has going on against another, by employer and then target. `state` is what the employer knows.
+@derive(Copy, std.Json)
+pub struct Plot {
+    pub task: i32, pub state: i32, pub spy: i32, pub place: i32, pub until: i32, pub tries: i32
+    /// The target has the spy, until he breaks out at `escape`. A spy who was sent back tells the lie of this FATE, 0 is the truth.
+    pub held: bool, pub escape: i32, pub lie: i32
+    pub found: Report
+}
+
+/// A castle as a spy described it. `tick` is 0 if nobody did. `prey` is whom its lord means to attack, or NEUTRAL.
+@derive(Copy, std.Json)
+pub struct Report { pub tick: i32, pub army: i32, pub gold: i32, pub food: i32, pub people: i32, pub mood: i32, pub prey: i32 }
+
+@derive(std.Json)
+pub struct Intrigue {
+    /// MAX_PLAYERS squared, empty in matches without spies.
+    pub plots: Vec<Plot>, pub reports: Vec<Report>
+    /// Per player: whether the night watch is out, since when nobody takes a job against them, when the guards may make the
+    /// next arrest, and when and where somebody last saw a stranger.
+    pub watch: Vec<bool>, pub feared: Vec<i32>, pub busy: Vec<i32>, pub alert: Vec<i32>, pub alert_tile: Vec<i32>
+    /// The SPYTASK that a computer player saves up for, plus one.
+    pub plan: Vec<i32>
+}
+
+priv const NO_REPORT: Report = Report { tick: 0, army: 0, gold: 0, food: 0, people: 0, mood: 0, prey: 255 }
+priv const NO_PLOT: Plot = Plot { task: 0, state: SPYSTATE_NONE, spy: 0, place: 0, until: 0, tries: 0, held: false, escape: 0, lie: 0, found: NO_REPORT }
+
+pub fn Intrigue.none() -> Intrigue { Intrigue { plots: [], reports: [], watch: [], feared: [], busy: [], alert: [], alert_tile: [], plan: [] } }
+pub fn Intrigue.new() -> Intrigue {
+    let n = MAX_PLAYERS.to_u64()
+    Intrigue {
+        plots: Vec.filled<Plot>(n * n, NO_PLOT), reports: Vec.filled<Report>(n * n, NO_REPORT), watch: Vec.filled<bool>(n, false)
+        feared: Vec.filled<i32>(n, 0), busy: Vec.filled<i32>(n, 0), alert: Vec.filled<i32>(n, -DAY), alert_tile: Vec.filled<i32>(n, 0), plan: Vec.filled<i32>(n, 0)
+    }
+}
+
+/// Whether the tables have the size that the rules rely on.
+pub fn Intrigue.sane(i: Intrigue, used: bool) -> bool {
+    let n = if used { MAX_PLAYERS.to_u64() } else { 0 }
+    i.plots.len() == n * n && i.reports.len() == n * n && i.watch.len() == n && i.feared.len() == n && i.busy.len() == n && i.alert.len() == n && i.alert_tile.len() == n && i.plan.len() == n
+}
+
+pub fn World.plot_of(w: World, employer: i32, target: i32) -> Plot { if w.plays(MODE_SPIES) && employer < MAX_PLAYERS && target < MAX_PLAYERS { w.spies.plots[ix(employer * MAX_PLAYERS + target)] } else { NO_PLOT } }
+pub fn World.report_of(w: World, reader: i32, about: i32) -> Report { if w.plays(MODE_SPIES) && reader < MAX_PLAYERS && about < MAX_PLAYERS { w.spies.reports[ix(reader * MAX_PLAYERS + about)] } else { NO_REPORT } }
+
+/// Dark enough to open a gate unseen: at night or, where the sun never sets, in the last third of every day.
+pub fn World.is_dark(w: World) -> bool { w.next_dark() == w.tick }
+pub fn World.next_dark(w: World) -> i32 { if w.plays(MODE_NIGHTS) { w.nightfall() } else { max(w.tick, w.tick - w.tick % DAY + DAY * 2 / 3) } }
+
+// ── Orders ─────────────────────────────────────────────────────────────────────────────────────
+/// `a` and `b` depend on the action: see SPYACTION in docs/SIMULATION_DESIGN.md.
+pub fn World.intrigue(mut w: World, player: i32, action: i32, a: i32, b: i32) -> i32 {
+    if !w.plays(MODE_SPIES) { return REJECT_NOT_AVAILABLE }
+    if action == SPYACTION_WATCH {
+        if a != 0 && w.stock(player, GOLD) < SPY_WATCH_GOLD_PER_DAY { return REJECT_TOO_EXPENSIVE }
+        w.spies.watch[ix(player)] = a != 0
+        return REJECT_OK
+    }
+    if action == SPYACTION_SEIZE { return w.arrest(player, a) }
+    if a < 0 || a >= MAX_PLAYERS || a == player || !w.players[ix(a)].alive || w.nomad(a) || w.host(a) { return REJECT_NO_SUCH_TARGET }
+    let k = ix(player * MAX_PLAYERS + a)
+    match action {
+        SPYACTION_SEND => w.hire(player, a, b)
+        SPYACTION_SIGN => {
+            let state = w.spies.plots[k].state
+            if state != SPYSTATE_READY && state != SPYSTATE_SIGNED { return REJECT_NOT_AVAILABLE }
+            w.spies.plots[k].state = if b != 0 { SPYSTATE_SIGNED } else { SPYSTATE_READY }
+            REJECT_OK
+        }
+        SPYACTION_RECALL => {
+            let p = w.spies.plots[k]
+            if p.state == SPYSTATE_NONE { return REJECT_NO_SUCH_TARGET }
+            if p.state == SPYSTATE_BACK { return REJECT_ALREADY_DONE }
+            w.turn_back(k.to_i32())
+            REJECT_OK
+        }
+        SPYACTION_JUDGE => w.judge_spy(player, a, b)
+        _ => REJECT_UNKNOWN_COMMAND
+    }
+}
+
+priv fn World.hire(mut w: World, player: i32, target: i32, task: i32) -> i32 {
+    if task < 0 || task > SPYTASK_PLANS || w.friends(player, target) { return REJECT_NOT_AVAILABLE }
+    let k = player * MAX_PLAYERS + target
+    if w.spies.plots[ix(k)].state != SPYSTATE_NONE { return REJECT_ALREADY_DONE }
+    if w.count_staffed(player, B_TAVERN) == 0 { return REJECT_NEEDS_BUILDING }
+    if w.tick < w.spies.feared[ix(target)] { return REJECT_NOBODY_DARES }
+    if task == SPYTASK_GATE && w.weakest_gate(player, target) < 0 { return REJECT_NO_SUCH_TARGET }
+    if w.stock(player, GOLD) < SPY_PRICE[ix(task)] { return REJECT_TOO_EXPENSIVE }
+    let tavern: i32 = -1
+    for s in 0..w.buildings.len().to_i32() { let b = w.buildings[ix(s)]; if b.live && b.done && b.owner == player && b.kind == B_TAVERN { tavern = s } }
+    let who = w.arrive(player, U_VILLAGER, tavern)
+    if who < 0 { return REJECT_LIMIT_REACHED }
+    w.earn(player, GOLD, -SPY_PRICE[ix(task)])
+    w.spies.plots[ix(k)] = Plot { task, state: SPYSTATE_ROAD, spy: w.unit_id(who), ..NO_PLOT }
+    w.employ(who, k)
+    w.go_to_meeting(who, k)
+    REJECT_OK
+}
+
+priv fn World.employ(mut w: World, slot: i32, k: i32) { w.jobs[ix(slot)] = Job { place: -1, state: JOB_SPY, tile: k, ..NO_JOB } }
+
+/// The gate of `target` that a side knows of with the fewest soldiers around it, the nearer one among equals. Or -1.
+pub fn World.weakest_gate(w: World, player: i32, target: i32) -> i32 {
+    let best: i32 = -1
+    let best_score = std.i32.MAX
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || !b.done || b.owner != target || !(b.role() is .Gate) || b.seen & w.allies(player) == 0 { continue }
+        let score = b.distance(w.players[ix(player)].start_x * TILE, w.players[ix(player)].start_y * TILE) / TILE + 8 * w.guards_near(target, b.center_x(), b.center_y(), 4 * TILE)
+        if score < best_score { best_score = score; best = s }
+    }
+    best
+}
+
+/// Soldiers of `player` and their friends within `reach`.
+priv fn World.guards_near(w: World, player: i32, x: i32, y: i32, reach: i32) -> i32 {
+    let n: i32 = 0
+    let zones = (w.size + ZONE - 1) / ZONE
+    for zy in max(0, (y - reach) >> 13)..min(zones, ((y + reach) >> 13) + 1) { for zx in max(0, (x - reach) >> 13)..min(zones, ((x + reach) >> 13) + 1) {
+        let o = w.cache.zone_head[ix(zy * zones + zx)]
+        while o >= 0 {
+            let v = w.units[ix(o)]
+            if v.live && w.is_soldier(o) && length(v.x - x, v.y - y) <= reach && w.friends(player, v.owner) { n += 1 }
+            o = w.cache.zone_next[ix(o)]
+        }
+    } }
+    n
+}
+
+/// News for one ruler about what goes on with `other`, who is NEUTRAL if the ruler can't know. `a` is the task, then the other.
+priv fn World.whisper(mut w: World, player: i32, other: i32, task: i32, x: i32, y: i32, news: i32) { w.tell(bit(player), EVENTKIND_SPY, player, task | (other << 8), x, y, news) }
+
+// ── A spy's day ────────────────────────────────────────────────────────────────────────────────
+/// Where a spy changes clothes: on the straight way between the castles, nearer to their own after every failure.
+priv fn World.go_to_meeting(mut w: World, slot: i32, k: i32) {
+    let home = w.players[ix(k / MAX_PLAYERS)]
+    let there = w.players[ix(k % MAX_PLAYERS)]
+    let dx = home.start_x - there.start_x
+    let dy = home.start_y - there.start_y
+    let far = max(1, length(dx, dy))
+    let out = min(far / 2, DISGUISE_AT) + (far / 2 - min(far / 2, DISGUISE_AT)) * w.spies.plots[ix(k)].tries / TRIES
+    let t = w.open_tile(there.start_x + dx * out / far, there.start_y + dy * out / far, 12, w.units[ix(slot)].owner, MODE_CIVIL)
+    if t >= 0 { w.go_to_tile(slot, t) }
+}
+
+/// The spot beside a gate, on the side of the keep or, if `outside`, some tiles before it. Or -1.
+pub fn World.beside_gate(w: World, gate: i32, owner: i32, outside: i32) -> i32 {
+    let b = w.buildings[ix(gate)]
+    let keep = w.players[ix(b.owner)]
+    let dx = keep.start_x * 2 - b.x * 2 - b.wide()
+    let dy = keep.start_y * 2 - b.y * 2 - b.deep()
+    // The way through runs across the line of the wall. A gate that stands alone is entered from afar.
+    let beside = w.built_on(b.x - 1, b.y + b.deep() / 2) + w.built_on(b.x + b.wide(), b.y + b.deep() / 2)
+    let before = w.built_on(b.x + b.wide() / 2, b.y - 1) + w.built_on(b.x + b.wide() / 2, b.y + b.deep())
+    let upright = beside > before || (beside == before && dy.abs() >= dx.abs())
+    let step = if upright { if dy >= 0 { 1 } else { -1 } } else if dx >= 0 { 1 } else { -1 }
+    let half = (if upright { b.deep() } else { b.wide() }) / 2
+    let off = if outside > 0 { -step * (half + outside) } else { step * (half + 1) }
+    w.open_tile(b.x + b.wide() / 2 + if upright { 0 } else { off }, b.y + b.deep() / 2 + if upright { off } else { 0 }, if outside > 0 { 8 } else { 3 }, owner, MODE_CIVIL)
+}
+
+priv fn World.built_on(w: World, x: i32, y: i32) -> i32 { if w.inside(x, y) && w.building_at(w.tile(x, y)) >= 0 { 1 } else { 0 } }
+
+/// Sets out for the place of the task, or picks one first. False if there is none.
+priv fn World.approach(mut w: World, slot: i32, k: i32) -> bool {
+    let p = w.spies.plots[ix(k)]
+    let target = k % MAX_PLAYERS
+    let t = w.find_building(p.place)
+    if t < 0 {
+        t = match p.task {
+            SPYTASK_GATE => w.weakest_gate(k / MAX_PLAYERS, target)
+            SPYTASK_WELL => w.nearest_water(slot, target)
+            _ => w.find_building(w.players[ix(target)].keep)
+        }
+        if t < 0 { return false }
+        w.spies.plots[ix(k)].place = w.building_id(t)
+    }
+    if p.task != SPYTASK_GATE { w.go_to_building(slot, t); return true }
+    let tile = w.beside_gate(t, target, 0)
+    if tile >= 0 { w.go_to_tile(slot, tile) }
+    tile >= 0
+}
+
+/// The well or cistern to poison. Who has neither keeps the water in the keep.
+priv fn World.nearest_water(w: World, slot: i32, target: i32) -> i32 {
+    let u = w.units[ix(slot)]
+    let best = w.find_building(w.players[ix(target)].keep)
+    let best_d = std.i32.MAX
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if b.live && b.done && b.owner == target && b.role() is .Water { let d = b.distance(u.x, u.y); if d < best_d { best_d = d; best = s } }
+    }
+    best
+}
+
+priv fn World.at_place(w: World, slot: i32, k: i32) -> bool {
+    let p = w.spies.plots[ix(k)]
+    let t = w.find_building(p.place)
+    if t < 0 { return false }
+    if p.task != SPYTASK_GATE { return w.beside(slot, t) }
+    let u = w.units[ix(slot)]
+    let tile = w.beside_gate(t, k % MAX_PLAYERS, 0)
+    tile >= 0 && length((tile % w.size) * TILE + 512 - u.x, (tile / w.size) * TILE + 512 - u.y) < 2 * TILE
+}
+
+/// A few times per second, in place of a villager's work. `dt` is the ticks since the last call.
+pub fn World.lurk(mut w: World, slot: i32, dt: i32) {
+    let s = ix(slot)
+    let k = w.jobs[s].tile
+    let p = w.spies.plots[ix(k)]
+    let going = w.motion[s].going
+    w.units[s].anim = if going { ANIM_WALK } else if p.state == SPYSTATE_INSIDE { ANIM_WORK } else { ANIM_IDLE }
+    if w.jobs[s].timer > 0 { w.jobs[s].timer -= dt }
+    if going || w.jobs[s].timer > 0 { return }
+    let failed = w.motion[s].failed
+    w.motion[s].failed = false
+    let target = k % MAX_PLAYERS
+    let disguised = w.units[s].owner == target
+    match p.state {
+        SPYSTATE_ROAD => {
+            if !disguised {
+                if failed && p.tries < TRIES { w.spies.plots[ix(k)].tries += 1; w.go_to_meeting(slot, k); return }
+                w.change_clothes(slot, target)
+                w.spies.plots[ix(k)].until = w.tick + SPY_PATIENCE_SECONDS * SECOND
+            } else if !failed && w.at_place(slot, k) { w.begin(slot, k); return }
+            // No way in, for now: somebody has to open a gate.
+            if failed { w.jobs[s].timer = RETRY }
+            if !w.approach(slot, k) { w.give_up(k) }
+        }
+        SPYSTATE_INSIDE => { w.finish_task(k); w.turn_back(k) }
+        SPYSTATE_READY | SPYSTATE_SIGNED => {
+            if !w.at_place(slot, k) { w.jobs[s].timer = RETRY; if !w.approach(slot, k) { w.give_up(k) }; return }
+            if p.state == SPYSTATE_SIGNED && w.is_dark() { w.open_gate(k) }
+        }
+        SPYSTATE_OPEN => if w.tick >= p.until { w.turn_back(k) }
+        _ => {
+            if disguised {
+                // Out of the castle first. Behind shut gates a spy waits for somebody to open them.
+                if w.jobs[s].amount == 0 { w.jobs[s].amount = 1; w.go_to_meeting(slot, k); return }
+                if failed { w.jobs[s].timer = RETRY; w.jobs[s].amount = 0; return }
+                w.change_clothes(slot, k / MAX_PLAYERS)
+                w.spies.plots[ix(k)].tries = 0
+            }
+            let keep = w.find_building(w.players[ix(k / MAX_PLAYERS)].keep)
+            if keep < 0 { return }
+            if failed { w.spies.plots[ix(k)].tries += 1 }
+            // Before closed gates of their own side, calling over the wall has to do.
+            if w.beside(slot, keep) || w.spies.plots[ix(k)].tries >= TRIES { w.deliver_report(slot, k) } else { w.go_to_building(slot, keep) }
+        }
+    }
+}
+
+priv fn World.change_clothes(mut w: World, slot: i32, owner: i32) {
+    w.units[ix(slot)].owner = owner
+    w.halt(slot)
+    w.jobs[ix(slot)].amount = 0
+}
+
+/// At the place of the task.
+priv fn World.begin(mut w: World, slot: i32, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    let t = w.buildings[ix(w.find_building(p.place))]
+    w.face(slot, t.center_x(), t.center_y())
+    w.spies.plots[ix(k)].until = w.tick + SPY_PATIENCE_SECONDS * SECOND
+    if p.task == SPYTASK_GATE { w.spies.plots[ix(k)].state = SPYSTATE_READY; w.report_back(k, SPYNEWS_READY); return }
+    w.spies.plots[ix(k)].state = SPYSTATE_INSIDE
+    w.jobs[ix(slot)].timer = SPY_WORK_SECONDS * SECOND
+}
+
+/// News for the employer, from the place of the task.
+priv fn World.report_back(mut w: World, k: i32, news: i32) {
+    let p = w.spies.plots[ix(k)]
+    let t = w.find_building(p.place)
+    let x = if t >= 0 { w.buildings[ix(t)].center_x() } else { w.players[ix(k % MAX_PLAYERS)].start_x * TILE }
+    let y = if t >= 0 { w.buildings[ix(t)].center_y() } else { w.players[ix(k % MAX_PLAYERS)].start_y * TILE }
+    w.whisper(k / MAX_PLAYERS, k % MAX_PLAYERS, p.task, x, y, news)
+}
+
+/// Poison is in the water, or the plans are in the sleeve. One who was turned only says so.
+priv fn World.finish_task(mut w: World, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    if p.task != SPYTASK_WELL { return }
+    let target = k % MAX_PLAYERS
+    if p.lie == 0 {
+        w.earn(target, WATER, -(w.stock(target, WATER) * SPY_SPOILED_PERCENT / 100))
+        w.players[ix(target)].sick = max(w.players[ix(target)].sick, SPY_SICK_SECONDS)
+        w.sound_alarm(k, SPYNEWS_POISONED)
+    }
+    w.report_back(k, SPYNEWS_SPOILED)
+}
+
+/// The victim sees what was done, not who paid for it.
+priv fn World.sound_alarm(mut w: World, k: i32, news: i32) {
+    let t = w.find_building(w.spies.plots[ix(k)].place)
+    if t < 0 { return }
+    let b = w.buildings[ix(t)]
+    w.spies.alert[ix(k % MAX_PLAYERS)] = w.tick
+    w.spies.alert_tile[ix(k % MAX_PLAYERS)] = w.tile_of(b.center_x(), b.center_y())
+    w.whisper(k % MAX_PLAYERS, NEUTRAL, w.spies.plots[ix(k)].task, b.center_x(), b.center_y(), news)
+}
+
+/// From now on the gate lets the employer's side through. A spy who was turned leaves it closed and calls them all the same.
+priv fn World.open_gate(mut w: World, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    w.spies.plots[ix(k)].state = SPYSTATE_OPEN
+    w.spies.plots[ix(k)].until = w.tick + SPY_GATE_SECONDS * SECOND
+    if p.lie == 0 { w.bar_gate(w.find_building(p.place), w.allies(k / MAX_PLAYERS)); w.sound_alarm(k, SPYNEWS_BETRAYED) }
+    w.report_back(k, SPYNEWS_OPENED)
+}
+
+/// Opens a gate to the players in `bits` and closes it to everybody else who is no friend.
+priv fn World.bar_gate(mut w: World, gate: i32, bits: i32) {
+    if gate < 0 || w.buildings[ix(gate)].betrayed_to == bits { return }
+    let b = w.buildings[ix(gate)]
+    w.buildings[ix(gate)].betrayed_to = bits
+    w.route_changed(b.x, b.y, b.wide(), b.deep())
+}
+
+/// The spy leaves with what he has seen so far.
+priv fn World.turn_back(mut w: World, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    if p.state == SPYSTATE_OPEN { w.bar_gate(w.find_building(p.place), 0) }
+    if p.state >= SPYSTATE_INSIDE { w.spies.plots[ix(k)].found = w.survey(k % MAX_PLAYERS) }
+    w.spies.plots[ix(k)].state = SPYSTATE_BACK
+    w.spies.plots[ix(k)].tries = 0
+    let s = w.find_unit(p.spy)
+    if s >= 0 { w.halt(s); w.jobs[ix(s)].timer = 0; w.jobs[ix(s)].amount = 0 }
+}
+
+priv fn World.give_up(mut w: World, k: i32) {
+    w.report_back(k, SPYNEWS_SHUT_OUT)
+    w.turn_back(k)
+}
+
+priv fn World.survey(w: World, p: i32) -> Report {
+    let q = w.players[ix(p)]
+    Report { tick: w.tick, army: q.army, gold: w.stock(p, GOLD), food: w.food(p), people: q.population, mood: q.happiness, prey: w.prey_of(p) }
+}
+
+/// What a spy tells who was sent back: everything small, or everything great and on its way to the employer.
+priv fn spin(r: Report, lie: i32, employer: i32) -> Report {
+    if lie == FATE_SAY_WEAK { Report { army: r.army / 3, gold: r.gold / 4, food: r.food / 4, mood: r.mood / 2, prey: NEUTRAL, ..r } }
+    else { Report { army: r.army * 2 + 20, gold: r.gold * 2 + 1500, food: r.food * 2 + 200, mood: min(100, r.mood + 30), prey: employer, ..r } }
+}
+
+/// At home: the report, and for a thief of plans the drawings. Who has nothing to tell gives half of the money back.
+priv fn World.deliver_report(mut w: World, slot: i32, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    let u = w.units[ix(slot)]
+    let employer = k / MAX_PLAYERS
+    let target = k % MAX_PLAYERS
+    let drawing: i32 = -1
+    if p.found.tick > 0 {
+        w.spies.reports[ix(k)] = if p.lie == 0 { p.found } else { spin(p.found, p.lie, employer) }
+        if p.task == SPYTASK_PLANS && p.lie == 0 {
+            drawing = w.best_drawing(employer, target)
+            for s in 0..w.buildings.len().to_i32() {
+                if !w.buildings[ix(s)].live || w.buildings[ix(s)].owner != target { continue }
+                w.buildings[ix(s)].seen |= bit(employer)
+                w.remembered[ix(s * MAX_PLAYERS + employer)] = w.building_word3(s)
+            }
+        }
+    } else { w.earn(employer, GOLD, SPY_PRICE[ix(p.task)] / 2) }
+    w.whisper(employer, target, p.task, u.x, u.y, SPYNEWS_HOME)
+    if drawing >= 0 { w.learn(employer, drawing) }
+    w.spies.plots[ix(k)] = NO_PLOT
+    w.remove_unit(slot)
+}
+
+/// The dearest technology that the target has and the thief's employer could use now. Or -1.
+priv fn World.best_drawing(w: World, employer: i32, target: i32) -> i32 {
+    let best: i32 = -1
+    for t in 0..TECHNOLOGIES {
+        let d = TECHNOLOGY[ix(t)]
+        if !w.has_technology(target, t) || w.has_technology(employer, t) || w.players[ix(employer)].researching == t || (d.after != NONE && !w.has_technology(employer, d.after)) { continue }
+        if best < 0 || d.cost[ix(GOLD)] > TECHNOLOGY[ix(best)].cost[ix(GOLD)] { best = t }
+    }
+    best
+}
+
+// ── The other side ─────────────────────────────────────────────────────────────────────────────
+/// Once per second: who is noticed, who breaks out, and what the night watch costs.
+pub fn World.step_spies(mut w: World) {
+    for p in 0..MAX_PLAYERS {
+        if !w.spies.watch[ix(p)] { continue }
+        if !w.players[ix(p)].alive || w.stock(p, GOLD) == 0 { w.spies.watch[ix(p)] = false } else { w.players[ix(p)].gold_owed -= SPY_WATCH_GOLD_PER_DAY * 100 }
+    }
+    for k in 0..w.spies.plots.len().to_i32() {
+        let p = w.spies.plots[ix(k)]
+        if p.state == SPYSTATE_NONE { continue }
+        let employer = k / MAX_PLAYERS
+        let target = k % MAX_PLAYERS
+        let s = w.find_unit(p.spy)
+        if !w.players[ix(employer)].alive || !w.players[ix(target)].alive || w.friends(employer, target) {
+            // Nobody left to pay or to betray. Whoever is among the others stays there as an honest villager.
+            w.bar_gate(w.find_building(p.place), 0)
+            if s >= 0 { if w.units[ix(s)].owner == target { w.release_job(s) } else { w.remove_unit(s) } }
+            w.spies.plots[ix(k)] = NO_PLOT
+            continue
+        }
+        if p.held {
+            if w.tick >= p.escape { let _ = w.set_free(k, 0); w.spies.plots[ix(k)].state = SPYSTATE_BACK; w.whisper(target, employer, p.task, w.players[ix(target)].start_x * TILE, w.players[ix(target)].start_y * TILE, SPYNEWS_ESCAPED) }
+            continue
+        }
+        if s < 0 {
+            w.bar_gate(w.find_building(p.place), 0)
+            w.report_back(k, SPYNEWS_LOST)
+            w.spies.plots[ix(k)] = NO_PLOT
+            continue
+        }
+        if w.units[ix(s)].owner != target { continue }
+        if (p.state == SPYSTATE_ROAD || p.state == SPYSTATE_READY) && w.tick >= p.until { w.give_up(k); continue }
+        if p.lie == 0 { w.be_noticed(s, k) }
+    }
+}
+
+priv fn World.be_noticed(mut w: World, slot: i32, k: i32) {
+    let u = w.units[ix(slot)]
+    let target = ix(k % MAX_PLAYERS)
+    let state = w.spies.plots[ix(k)].state
+    let wary = w.spies.alert[target] > 0 && w.tick - w.spies.alert[target] < SPY_WARY_DAYS * DAY
+    let sharp = (if w.spies.watch[target] { SPY_WATCH_PERCENT } else { 100 }) * (if wary { SPY_WARY_PERCENT } else { 100 }) / 100
+    let risk = if state == SPYSTATE_INSIDE || state == SPYSTATE_OPEN { SPY_NOTICE_WORKING } else if state == SPYSTATE_READY || state == SPYSTATE_SIGNED { SPY_NOTICE_WAITING } else { SPY_NOTICE_PASSING }
+    // Somebody always passes by while a spy is at work.
+    let eyes = min(4, w.guards_near(target.to_i32(), u.x, u.y, 3 * TILE) + if state == SPYSTATE_INSIDE { 1 } else { 0 })
+    if eyes > 0 && w.rng.below(100000) < eyes * risk * sharp { w.catch_spy(k); return }
+    // People talk. They remember about where, not exactly.
+    if w.rng.below(SPY_RUMOR_SECONDS * 100) >= sharp || w.guards_near(target.to_i32(), u.x, u.y, 10 * TILE) == 0 { return }
+    let x = clamp(u.x + w.rng.below(6 * TILE) - 3 * TILE, 0, w.size * TILE - 1)
+    let y = clamp(u.y + w.rng.below(6 * TILE) - 3 * TILE, 0, w.size * TILE - 1)
+    w.spies.alert[target] = w.tick
+    w.spies.alert_tile[target] = w.tile_of(x, y)
+    w.whisper(k % MAX_PLAYERS, NEUTRAL, 0, x, y, SPYNEWS_STRANGER)
+}
+
+/// Into the dungeon, and the purse to the treasury. The employer hears nothing.
+priv fn World.catch_spy(mut w: World, k: i32) {
+    let p = w.spies.plots[ix(k)]
+    let s = w.find_unit(p.spy)
+    let u = w.units[ix(s)]
+    let target = k % MAX_PLAYERS
+    if p.state == SPYSTATE_OPEN { w.bar_gate(w.find_building(p.place), 0); w.spies.plots[ix(k)].state = SPYSTATE_INSIDE }
+    if p.state >= SPYSTATE_INSIDE && p.found.tick == 0 { w.spies.plots[ix(k)].found = w.survey(target) }
+    w.spies.plots[ix(k)].held = true
+    w.spies.plots[ix(k)].spy = 0
+    w.spies.plots[ix(k)].escape = w.tick + SPY_CAPTIVE_DAYS * DAY
+    w.remove_unit(s)
+    w.earn(target, GOLD, SPY_PRICE[ix(p.task)] / 2)
+    w.whisper(target, k / MAX_PLAYERS, p.task, u.x, u.y, SPYNEWS_CAUGHT)
+}
+
+/// Seizes one of one's own people on suspicion. Arresting the innocent makes bad blood.
+priv fn World.arrest(mut w: World, player: i32, id: i32) -> i32 {
+    let s = w.find_unit(id)
+    if s < 0 || w.units[ix(s)].owner != player || w.units[ix(s)].kind != U_VILLAGER { return REJECT_NO_SUCH_TARGET }
+    if w.tick < w.spies.busy[ix(player)] { return REJECT_GUARDS_BUSY }
+    w.spies.busy[ix(player)] = w.tick + SPY_ARREST_SECONDS * SECOND
+    let k = w.jobs[ix(s)].tile
+    if w.jobs[ix(s)].state == JOB_SPY && k % MAX_PLAYERS == player && w.spies.plots[ix(k)].lie == 0 { w.catch_spy(k); return REJECT_OK }
+    w.players[ix(player)].casualties += 3
+    w.whisper(player, NEUTRAL, 0, w.units[ix(s)].x, w.units[ix(s)].y, SPYNEWS_INNOCENT)
+    REJECT_OK
+}
+
+priv fn World.judge_spy(mut w: World, player: i32, employer: i32, fate: i32) -> i32 {
+    let k = employer * MAX_PLAYERS + player
+    let p = w.spies.plots[ix(k)]
+    if !p.held { return REJECT_NO_SUCH_TARGET }
+    if fate < 0 || fate > FATE_SAY_STRONG { return REJECT_NOT_AVAILABLE }
+    if fate == FATE_HANG {
+        w.spies.plots[ix(k)] = NO_PLOT
+        w.spies.feared[ix(player)] = w.tick + SPY_FEAR_DAYS * DAY
+        let q = w.players[ix(player)]
+        w.whisper(employer, player, p.task, q.start_x * TILE, q.start_y * TILE, SPYNEWS_LOST)
+        return REJECT_OK
+    }
+    // Even one who was called back before he had seen much brings the lie home.
+    if p.state == SPYSTATE_BACK && p.found.tick == 0 { w.spies.plots[ix(k)].found = w.survey(player) }
+    if w.set_free(k, fate) { REJECT_OK } else { REJECT_LIMIT_REACHED }
+}
+
+/// Out of the dungeon and on with the task, or with the lie.
+priv fn World.set_free(mut w: World, k: i32, lie: i32) -> bool {
+    let target = k % MAX_PLAYERS
+    let keep = w.find_building(w.players[ix(target)].keep)
+    if keep < 0 { return false }
+    let who = w.arrive(target, U_VILLAGER, keep)
+    if who < 0 { return false }
+    w.employ(who, k)
+    let state = w.spies.plots[ix(k)].state
+    w.spies.plots[ix(k)] = Plot {
+        held: false, lie, spy: w.unit_id(who), until: w.tick + SPY_PATIENCE_SECONDS * SECOND, state: if state == SPYSTATE_INSIDE { SPYSTATE_ROAD } else { state }, ..w.spies.plots[ix(k)]
+    }
+    true
+}

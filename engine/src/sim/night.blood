@@ -28,6 +28,14 @@ pub fn World.night_turn(w: World) -> i32 {
     if w.tick < first { first } else { first + ((w.tick - first) / every + 1) * every }
 }
 
+/// The next tick at which it is dark: this one, if it is. Only in matches with nights.
+pub fn World.nightfall(w: World) -> i32 {
+    if w.dark() { return w.tick }
+    let t = w.into_night()
+    let twilight = NIGHT_TWILIGHT_SECONDS * SECOND
+    (if t < 0 { w.night_turn() } else if t < twilight { w.tick - t } else { w.tick - t + NIGHT_EVERY_DAYS * DAY }) + (128 * twilight + 254) / 255
+}
+
 priv fn World.ring_hours(mut w: World) {
     let t = w.into_night()
     if t == 0 { w.tell(EVERYONE, EVENTKIND_NIGHTFALL, NEUTRAL, 0, 0, 0, NIGHT_DAYS * DAY) }
