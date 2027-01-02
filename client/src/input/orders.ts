@@ -54,8 +54,9 @@ export function smartOrder(model: MatchModel, pick: Pick, formation: number, que
   const flags = queue ? QUEUE : 0;
   if (!units.size) {
     const own = building === undefined ? undefined : model.building(building);
-    return own && own.owner === model.viewer && BUILDINGS[own.kind]!.trains ? { words: commands.setRally(own.id, pick.x, pick.y), mark: "move" } : undefined;
+    return own && own.owner === model.viewer && BUILDINGS[own.kind]!.trains && model.may(Command.setRally) ? { words: commands.setRally(own.id, pick.x, pick.y), mark: "move" } : undefined;
   }
+  if (!model.may(Command.move)) return undefined;
   const ids = [...units];
   const targetUnit = pick.unit === undefined ? undefined : model.unit(pick.unit);
   if (targetUnit && !units.has(targetUnit.id)) {

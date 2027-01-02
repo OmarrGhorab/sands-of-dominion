@@ -1,12 +1,13 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { BALANCE, BUILDINGS, GOODS } from "../../generated/data";
-import { BuildingFlag, STORES } from "../../generated/interface";
+import { BuildingFlag, Command, STORES } from "../../generated/interface";
 import { centerOf, has, type PlayerInfo } from "../../input/model";
 import { commands } from "../../input/orders";
 import type { MessageKey } from "../../localization";
 import { Button, Icon, ProgressBar, Segmented } from "../components";
 import { buildingIcon, goodIcon, type IconName } from "../icons";
+import { Reserved } from "./Offices";
 import { HAPPINESS_KEYS, Row, totalFood } from "./Stores";
 import { useHud } from "./context";
 
@@ -41,7 +42,7 @@ export function Goods({ me }: { me: PlayerInfo }): JSX.Element {
   for (const building of model.buildings((_, owner) => owner === me.id)) if (has(building.flags, IDLE)) idle.set(building.kind, (idle.get(building.kind) ?? 0) + 1);
   return (
     <>
-      {!model.spectating && <div class="sod-columns"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div>}
+      {!model.spectating && <Reserved command={Command.setTax}><div class="sod-columns"><TaxControl level={me.tax} /><RationControl level={me.ration} /></div></Reserved>}
       <div class="sod-stores">
         <section class="sod-store">
           <h3>{text.t("store.treasury")}</h3>
@@ -120,7 +121,7 @@ export function Trade({ me }: { me: PlayerInfo }): JSX.Element {
   const open = model.buildings((kind, owner) => kind === market && owner === me.id).length > 0;
   const closed = open ? undefined : text.t("trade.noMarket");
   return (
-    <>
+    <Reserved command={Command.trade}>
       <div class="sod-trade-head"><Segmented label={text.t("trade.amount")} value={amount} options={AMOUNTS.map((value) => ({ value, label: text.number(value) }))} onChange={setAmount} /><p class="sod-second">{closed ?? text.t("trade.spread", { value: BALANCE.market_spread_percent })}</p></div>
       <ul class="sod-trade">
         {GOODS.map((good, id) => good.key !== "gold" && (
@@ -132,6 +133,6 @@ export function Trade({ me }: { me: PlayerInfo }): JSX.Element {
           </li>
         ))}
       </ul>
-    </>
+    </Reserved>
   );
 }

@@ -354,6 +354,8 @@ pub struct MatchState {
     pub missing: Vec<Missing>,
     /// People who share a castle and are not there. The other one holds both offices until they return.
     pub away: Vec<Uuid>,
+    /// Those of them who have left the castle to the other one for good.
+    pub left: Vec<Uuid>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

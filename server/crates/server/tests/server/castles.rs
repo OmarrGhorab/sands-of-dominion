@@ -119,7 +119,7 @@ async fn each_ruler_gives_the_orders_of_their_office() {
 
     // The first one to go leaves the castle to the other, the last one gives it up.
     assert_eq!(a.order(SURRENDER.to_vec()).await.unwrap(), 0);
-    state(&mut b, |state| state.away == [sessions[0].profile.id]).await;
+    state(&mut b, |state| state.left == [sessions[0].profile.id]).await;
     assert_eq!(a.order(march(&units, 1024, 1024)).await.unwrap(), reject::DEFEATED as u32);
     assert_eq!(
         b.order(march(&units, 9000, 9000)).await.unwrap(),
@@ -153,6 +153,7 @@ async fn whoever_is_alone_holds_both_offices() {
     drop(b);
     let gone = state(&mut a, |state| !state.away.is_empty()).await;
     assert_eq!(gone.away, [sessions[1].profile.id]);
+    assert!(gone.left.is_empty());
     assert!(gone.missing.is_empty(), "a castle with a ruler does not forfeit");
     assert_eq!(a.order(BUILD.to_vec()).await.unwrap(), 0);
     tokio::time::sleep(Duration::from_millis(700)).await;
