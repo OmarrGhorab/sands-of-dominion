@@ -19,6 +19,8 @@ const TREES: Rgb = [72, 112, 58];
 /** How dark the shade lies over land out of sight, as in the world: the land is no secret, what moves on it is. */
 const SHADE: Record<number, number> = { [Fog.hidden]: 130, [Fog.explored]: 75 };
 
+const MOONLIGHT = "rgb(112 134 190)";
+
 /** A new canvas is 300 by 150, so one side alone does not tell whether it has its size already. */
 function square(canvas: HTMLCanvasElement, side: number): void {
   if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
@@ -58,6 +60,15 @@ export class MinimapPainter {
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(photo?.image ?? this.#ground, 0, 0, pixels, pixels);
+    if (model.night) {
+      // Moonlight, as on the land. Only the ground gets it, so that colors of players stay what they are.
+      context.globalCompositeOperation = "multiply";
+      context.globalAlpha = model.night / 255;
+      context.fillStyle = MOONLIGHT;
+      context.fillRect(0, 0, pixels, pixels);
+      context.globalCompositeOperation = "source-over";
+      context.globalAlpha = 1;
+    }
     // Scaled up from tiles, so its border is soft.
     context.drawImage(this.#shade, 0, 0, pixels, pixels);
     this.#buildings(context, pixels / size, photo !== undefined);

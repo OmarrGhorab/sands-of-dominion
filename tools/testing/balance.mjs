@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays whole matches between computer players and says who wins and how long it takes. Findings are in docs/BALANCE.md.
-// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning]. Needs build/sod.wasm.
+// balance.mjs duel|mirror|ladder|free|arms [worlds] [last day] [only this temper] [--json file] [--ends land,riches,reckoning] [--bits 256 for nights]. Needs build/sod.wasm.
 //   duel    every temper against every other, from both sides of each world
 //   mirror  every temper against itself, to see whether one seat is better than the other
 //   ladder  each difficulty against the next lower one, for every temper
@@ -79,7 +79,7 @@ if (!isMainThread) {
   }));
 } else {
   const args = process.argv.slice(2), take = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
-  const file = take("--json"), ends = modeBits({ ...BY_FORCE, ...Object.fromEntries((take("--ends") ?? "").split(",").map((end) => [end, true])) });
+  const file = take("--json"), extra = Number(take("--bits") ?? 0), ends = extra | modeBits({ ...BY_FORCE, ...Object.fromEntries((take("--ends") ?? "").split(",").map((end) => [end, true])) });
   const [mode = "duel", worlds = "1", last = "60", only] = args;
   const matches = [];
   const ids = TEMPERS.map((_, i) => i), wanted = (...lords) => !only || lords.some((i) => TEMPERS[i] === only);

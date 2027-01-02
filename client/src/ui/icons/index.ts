@@ -11,7 +11,7 @@ const CATEGORY_PICTURES: Record<Category, string> = {
 /** Made for the menus and named after what they stand for, by `studio/characters/entries.py`. */
 const MENU_PICTURES = [
   "accessibility", "alliance", "bag", "campaign", "chat", "controls", "credits", "crown", "eye", "graphics", "heart", "history", "hourglass", "load", "maps", "online", "restart", "save",
-  "settings", "sound", "stamina", "surrender", "trophy",
+  "moon", "settings", "sound", "stamina", "sun", "surrender", "trophy",
 ] as const;
 /** Pictures that stand for something else as well. */
 const OTHER_PICTURES = {
