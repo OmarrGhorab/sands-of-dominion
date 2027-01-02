@@ -257,6 +257,27 @@ STAGES = {
         (0.5, dict(lean=6, twist=-34, l=(0.16, -0.5, 1.2), axis_l=(0.5, -0.3, 1), r=(-0.36, 0.04, 1.02), elbow=(-0.6, 1, -0.2))),
         (0.9, dict(lean=7, twist=-32, l=(0.16, -0.52, 1.2), axis_l=(0.45, -0.2, 1), r=(0.02, -0.44, 1.2), elbow=(-0.8, 0.5, -0.5))),
         (1.12, dict(lean=3, twist=-40, l=(0.15, -0.62, 1.38), axis_l=(0.22, 0.0, 1), r=(0.02, -0.42, 1.4), elbow=(-0.8, 0.5, 0.0)))]),
+    "clap": dict(**SQUARE, end=1.0, moments=[
+        (0.0, dict(hips=(0, 0.0, -0.01), lean=2, twist=-3, r=(-0.15, -0.36, 1.24), l=(0.15, -0.36, 1.24))),
+        (0.12, dict(hips=(0, 0.0, -0.02), lean=5, twist=0, r=(-0.035, -0.4, 1.34), l=(0.035, -0.4, 1.34))),
+        (0.3, dict(hips=(0, 0.0, -0.01), lean=3, twist=3, r=(-0.17, -0.34, 1.26), l=(0.17, -0.34, 1.26))),
+        (0.48, dict(hips=(0, 0.0, -0.02), lean=5, twist=2, r=(-0.035, -0.4, 1.36), l=(0.035, -0.4, 1.36))),
+        (0.62, dict(hips=(0, 0.0, -0.01), lean=3, twist=0, r=(-0.14, -0.36, 1.27), l=(0.14, -0.36, 1.27))),
+        (0.74, dict(hips=(0, 0.0, -0.02), lean=5, twist=-2, r=(-0.035, -0.4, 1.34), l=(0.035, -0.4, 1.34)))]),
+    "juggle": dict(**SQUARE, end=0.7, moments=[
+        (0.0, dict(hips=(0.01, 0.0, -0.03), lean=3, r=(-0.14, -0.4, 1.16), l=(0.27, -0.36, 1.1))),
+        (0.175, dict(hips=(0.0, 0.0, -0.04), lean=3, r=(-0.22, -0.38, 1.0), l=(0.2, -0.4, 1.0))),
+        (0.35, dict(hips=(-0.01, 0.0, -0.03), lean=3, r=(-0.27, -0.36, 1.1), l=(0.14, -0.4, 1.16))),
+        (0.525, dict(hips=(0.0, 0.0, -0.04), lean=3, r=(-0.2, -0.38, 1.02), l=(0.22, -0.38, 1.02)))]),
+    "drum": dict(**SQUARE, end=1.2, moments=[
+        (0.0, dict(hips=(0.015, 0.0, -0.03), lean=4, twist=-6, tilt=3, r=(0.02, -0.43, 1.36))),
+        (0.14, dict(hips=(0.01, 0.0, -0.02), lean=2, twist=-9, tilt=2, r=(-0.14, -0.38, 1.36))),
+        (0.3, dict(hips=(0.0, 0.0, -0.035), lean=4, twist=-5, r=(0.05, -0.42, 1.4))),
+        (0.4, dict(hips=(-0.01, 0.0, -0.03), lean=3, twist=-7, r=(-0.06, -0.39, 1.4))),
+        (0.5, dict(hips=(-0.015, 0.0, -0.035), lean=4, twist=-4, tilt=-2, r=(0.05, -0.42, 1.4))),
+        (0.72, dict(hips=(-0.015, 0.0, -0.02), lean=1, twist=-10, tilt=-3, r=(-0.18, -0.36, 1.36))),
+        (0.86, dict(hips=(0.0, 0.0, -0.035), lean=4, twist=-4, r=(0.02, -0.43, 1.36))),
+        (1.04, dict(hips=(0.01, 0.0, -0.02), lean=2, twist=-8, tilt=2, r=(-0.14, -0.38, 1.36)))]),
 }
 # The arrow is seen from the moment it leaves the quiver until it flies.
 for shot, drawn in (("bow", 0.6), ("ride_bow", 0.55)):
@@ -264,6 +285,7 @@ for shot, drawn in (("bow", 0.6), ("ride_bow", 0.55)):
 # Who fights how: the stages for attack, shoot and work.
 DOES = {
     "villager": dict(attack="dig", work="dig", repair="dig"),
+    "child": {}, "woman": dict(work="tend"), "elder": {}, "merchant": {}, "musician": dict(work="drum"), "juggler": dict(work="juggle"),
     "militia": dict(attack="pike"), "spearman": dict(attack="thrust"), "shieldman": dict(attack="thrust"), "halberdier": dict(attack="chop"), "mercenary": dict(attack="chop"),
     "swordsman": dict(attack="slash"), "heavy_infantry": dict(attack="slash"), "royal_guard": dict(attack="slash"), "commander": dict(attack="slash"), "infiltrator": dict(attack="stab"),
     "archer": dict(shoot="bow"), "longbowman": dict(shoot="bow"), "fire_archer": dict(shoot="bow"), "crossbowman": dict(shoot="crossbow"), "javelin_thrower": dict(shoot="throw"),
@@ -271,6 +293,9 @@ DOES = {
     "scout": dict(attack="ride_thrust"), "lancer": dict(attack="ride_thrust"), "light_cavalry": dict(attack="ride_slash"), "heavy_cavalry": dict(attack="ride_slash"), "desert_rider": dict(attack="ride_slash"),
     "mounted_commander": dict(attack="ride_slash"), "mounted_archer": dict(shoot="ride_bow"), "caravan": {},
 }
+# Who sits down, talks and claps, and who of them keeps something in hand meanwhile.
+TOWN = ("villager", "child", "woman", "elder", "merchant", "musician", "juggler")
+LADEN = ("elder", "musician")
 # Whose right hand is empty but for what these clips need: a mattock, an arrow.
 EMPTY_HANDED = ("villager", "archer", "longbowman", "mounted_archer")
 # Walks and runs: recording, first and last frame, seen in a mirror.
@@ -447,16 +472,16 @@ def of(name, person, mount, saved):
     """Every clip of a character: bone names, the clip table and all matrices."""
     made = Maker()
     if person is None:
-        return herd(motion.Skeleton(mount), made)
+        return herd(name.removesuffix("_b"), motion.Skeleton(mount), made)
     s = motion.Skeleton(person)
     mine = [b for b in s.names if b != "Root" and not b.startswith(FINGERS)] + ["held_r", "held_l"]
     look, name = name, name.removesuffix("_b")
     does = DOES[name]
     if mount is None:
         march, stand = saved["march"], saved["stand"]
-        civil = name in ("villager", "medic", "engineer")
-        bare = name == "villager"
-        draw = lambda poses: skin(poses, s, mine)
+        civil = name in (*TOWN, "medic", "engineer")
+        bare = name in TOWN and name not in LADEN
+        draw = lambda poses: skin(unburdened(poses) if name == "woman" else poses, s, mine)
         carried = supported if name == "crossbowman" else lambda clip: clip
         made.add("idle", draw(as_poses(carried(standing(s, stand, look)))), rate=12)
         walk = pacing(s, None if bare else march, "other" if civil else "soldier")
@@ -468,9 +493,15 @@ def of(name, person, mount, saved):
                 made.add(key, draw(stage(which, s, stand)), hold=key in ("attack", "shoot"))
             else:
                 made.same(key, "attack")
-        if bare:
-            made.add("carry", draw(loaded(walk)), stride=walk.stride)
-        made.add("die", draw(falling(s, stand)), once=True)
+        if name in TOWN:
+            made.add("sit", draw(sitting(s, stand if name in LADEN else None)), rate=8)
+            made.add("talk", draw(as_poses(talking(s, stand if name in LADEN else None))), rate=12)
+            if name not in LADEN:
+                made.add("cheer", draw(hopping(s) if name == "child" else stage("clap", s, stand)))
+        if name in ("villager", "woman"):
+            made.add("carry", draw((loaded if name == "villager" else on_head)(walk)), stride=walk.stride)
+        if name == "villager" or name not in TOWN:
+            made.add("die", draw(falling(s, stand)), once=True)
         bones = mine
     else:
         m = motion.Skeleton(mount)
@@ -498,14 +529,72 @@ def of(name, person, mount, saved):
     return {"bones": bones, "clips": made.table, "poses": poses, "height": float(s.head("head")[2] + 0.25 + (place[2, 3] if mount else 0))}
 
 
-def herd(m, made):
-    """Animals of the house stand about, stroll and graze."""
+# Animals: how tall next to a horse, and which more they do than stand, walk and graze.
+BEASTS = {
+    "horse": dict(), "donkey": dict(),
+    "camel": dict(rest=False, girth=0.1), "goat": dict(rest=False), "sheep": dict(rest=False), "cow": dict(size=0.95, rest=False, girth=0.17),
+    "gazelle": dict(run="gallop", rest=False, dies=True),
+    "dog": dict(size=0.88, run="gallop", rest=True),
+    "lion": dict(size=0.74, run="gallop", rest=True, girth=0.08, dies=True, attack=[
+        (0.0, dict(hips=(-0.1, -0.16), pitch=5, fore=(0.08, 0, 0), hind=(0.12, 0, 0), neck=(4, 4, 0), tail=(30, 30, 30))),
+        (0.16, dict(hips=(0.42, 0.2), pitch=-30, arch=6, fore=(0.62, 0.95, 0.5), hind=(-0.05, 0, 0.3), neck=(4, 10, 6), tail=(50, 60, 60), paw=0.16)),
+        (0.3, dict(hips=(0.72, 0.04), pitch=-8, arch=6, fore=(0.95, 0.4, 0.3), hind=(0.3, 0.02, 0.1), neck=(26, 26, 10), tail=(30, 20, 20), paw=0.2)),
+        (0.44, dict(hips=(0.72, -0.1), pitch=4, arch=8, fore=(0.98, 0, 0), hind=(0.66, 0, 0), neck=(48, 50, 6), tail=(20, 10, 10), paw=0.1)),
+        (0.62, dict(hips=(0.66, -0.1), pitch=2, arch=4, fore=(0.95, 0, 0), hind=(0.66, 0, 0), neck=(38, 30, -14), tail=(20, 20, 20), paw=0.1)),
+        (0.9, dict(hips=(0.2, -0.06), pitch=0, fore=(0.4, 0.1, 0.2), hind=(0.3, 0.04, 0.1), neck=(10, 6, 0), tail=(20, 20, 20))),
+        (1.1, dict(hips=(-0.1, -0.16), pitch=5, fore=(0.08, 0, 0), hind=(0.12, 0, 0), neck=(4, 4, 0), tail=(30, 30, 30)))]),
+}
+# Birds: how far they sit down on their legs.
+BIRDS = {"hen": 0.14, "rooster": 0.12, "dove": 0.27, "crow": 0.24}
+
+
+def herd(name, m, made):
+    """What animals do by themselves."""
+    if name in BIRDS:
+        return flock(m, made, BIRDS[name])
+    does = BEASTS[name]
+    size = does.get("size", 1.0)
     for key, which, count in (("idle", "stand", 48), ("walk", "walk", 24)):
-        clip = gait.gait(m, which, count)
+        clip = gait.gait(m, which, count, size)
         made.add(key, clip.matrices(), stride=clip.stride, rate=12 if key == "idle" else RATE)
-    made.same("run", "walk")
-    if m.head("head")[2] - m.head("neck_1")[2] < 0.75:
-        made.add("work", gait.gait(m, "graze", 54).matrices(), rate=6, once=True)
+    if "run" in does:
+        clip = gait.gait(m, does["run"], 14, size)
+        made.add("run", clip.matrices(), stride=clip.stride, rate=round(clip.rate / size ** 0.5))
+    else:
+        made.same("run", "walk")
+    if "attack" in does:
+        made.add("attack", gait.moments(m, does["attack"], 1.1, RATE, size).matrices(), hold=True)
+    elif m.head("head")[2] - m.head("neck_1")[2] < 0.75:
+        made.add("work", gait.gait(m, "graze", 54, size).matrices(), rate=6, once=True)
+    if "rest" in does:
+        made.add("sit", gait.lying(m, does["rest"], 36, size, does.get("girth", 0.1)).matrices(), rate=6)
+    if does.get("dies"):
+        start = gait.gait(m, "walk", 30, size).matrices()
+        made.add("die", toppled(np.repeat(start[:1], 30, 0), m, 0, list(m.names), size), once=True)
+    return laid_out(m, made)
+
+
+def flock(m, made, low):
+    for key, which, count in (("idle", "stand", 30), ("walk", "walk", 16), ("run", "run", 12), ("work", "peck", 44), ("fly", "fly", 12), ("glide", "glide", 12)):
+        clip, flying = gait.fowl(m, which, count, low)
+        rows = clip.matrices()
+        # Spread wings are only there in the air.
+        if not flying:
+            centre = m.head("chest") + [0, 0, 0.02]
+            for bone in ("wing_l", "wing_r", "tip_l", "tip_r"):
+                rows[:, m.index[bone]] = gone(centre)
+        made.add(key, rows, stride=clip.stride, rate={"stand": 8, "peck": 12, "fly": 40, "glide": 6}.get(which, RATE), once=which == "peck")
+    return laid_out(m, made)
+
+
+def gone(place):
+    """A matrix that shrinks whatever hangs on it to one point."""
+    out = np.zeros((4, 4))
+    out[:3, 3], out[3, 3] = place, 1
+    return out
+
+
+def laid_out(m, made):
     poses = to_game(np.concatenate(made.rows_in_order()))[:, :, :3]
     return {"bones": ["m:" + b for b in m.names], "clips": made.table, "poses": poses, "height": float(m.head("head")[2])}
 
@@ -536,14 +625,96 @@ def loaded(walk):
     return poses
 
 
+def on_head(walk):
+    """Walking upright with a jar or a basket on the head, one hand up to steady it."""
+    poses, head = as_poses(walk), walk.skeleton.index["head"]
+    for p in poses:
+        level = motion.mix(np.eye(3), p.turns[head], 0.25)
+        p.set("neck_01", motion.mix(np.eye(3), p.turns[walk.skeleton.index["neck_01"]], 0.4))
+        p.set("head", level)
+        p.arm("r", p.at("head") + level @ np.array([-0.15, -0.03, 0.33]), elbow=(-1, 0.1, 0.15))
+        burden = np.eye(4)
+        burden[:3, :3], burden[:3, 3] = level, p.at("head") - level @ walk.skeleton.heads[head]
+        p.held["l"] = burden
+    return poses
+
+
+def unburdened(poses):
+    """What hangs on the left hand's own bone is only there while it is carried."""
+    for p in poses:
+        p.held.setdefault("l", None)
+    return poses
+
+
+def sitting(skeleton, hold_, seconds=7.0, rate=8):
+    """Cross-legged on the ground, looking about, a hand lifted now and then to make a point."""
+    size, count, poses = skeleton.head("upperarm_l")[2] / 1.45, round(seconds * rate), []
+    lengths = [np.linalg.norm(skeleton.head(f"{b}_l") - skeleton.head(f"{a}_l")) for a, b in (("thigh", "calf"), ("calf", "foot"))]
+    for f in range(count):
+        t = 2 * math.pi * f / count
+        p = Pose(skeleton)
+        p.hips = np.array([0.006 * math.sin(t), 0.1 * size, 0.155 * size + 0.003 * math.sin(3 * t)])
+        p.trunk(9 + 1.5 * math.sin(t), 5 * math.sin(t + 1), 1.5 * math.sin(2 * t), look=0.9)
+        p.set("head", turn("Z", np.array(math.radians(22 * math.sin(t)))) @ p.turns[skeleton.index["head"]])
+        for side, out, foot in (("l", 1, (-0.13, -0.16, 0.07)), ("r", -1, (0.15, -0.27, 0.075))):
+            bend = np.array([out, -0.45, 0.2])
+            joint, end = reach(p.at(f"thigh_{side}"), np.array(foot) * size, *lengths, bend)
+            for bone, tip, a, b in (("thigh", "calf", p.at(f"thigh_{side}"), joint), ("calf", "foot", joint, end)):
+                p.set(f"{bone}_{side}", basis(b - a, bend) @ basis(skeleton.head(f"{tip}_{side}") - skeleton.head(f"{bone}_{side}"), [0, -1, 0]).T)
+            lifted = max(0.0, math.sin(t * 2 + 0.6)) ** 2 if side == "r" else max(0.0, math.sin(t + 3.4)) ** 4
+            if hold_ is None or side == "r" and not lifted:
+                rest_, point = np.array([0.27 * out, -0.24, 0.3]), np.array([0.2 * out, -0.42, 0.68])
+                p.arm(side, (rest_ + (point - rest_) * lifted + [0, 0, 0.02 * math.sin(6 * t) * lifted]) * size, elbow=(0.8 * out, 0.5, -0.7))
+        poses.append(p)
+    return poses
+
+
+def talking(skeleton, hold_):
+    """Somebody telling a story with both hands, or with the one that is free."""
+    clip = motion.retarget(motion.Recording("18_08"), skeleton, 1, None)
+    limbs = [skeleton.index[b] for b in ("thigh_l", "thigh_r", "spine_03", "head", "pelvis", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r")]
+    form = clip.turns[:, limbs].reshape(len(clip), -1)
+    swing = np.r_[0, np.cumsum(np.abs(np.diff(form[:, -18:], axis=0)).sum(1))]
+    best = None
+    for a in range(0, len(clip) - 120, 5):
+        for b in range(a + 120, min(len(clip) - 1, a + 210), 5):
+            drift = np.linalg.norm(clip.hips[a:b] - clip.hips[a], axis=1).max()
+            cost = ((form[a] - form[b]) ** 2).sum() + 20 * max(0, drift - 0.05) - 0.04 * (swing[b] - swing[a])
+            if best is None or cost < best[0]:
+                best = (cost, a, b)
+    loop = motion.look_ahead(whole(motion.closed(clip, best[1], best[2]), 12), 0.5)
+    loop = planted(loop, 0, len(loop))
+    if hold_ is None:
+        return loop
+    return motion.hold(loop, hold_, swing=0.15)
+
+
+def hopping(skeleton):
+    """A child that jumps for joy, both arms up."""
+    size, poses = skeleton.head("upperarm_l")[2] / 1.45, []
+    count = 16
+    for f in range(count):
+        t = f / count
+        air = max(0.0, math.sin(math.pi * (t - 0.25) / 0.5)) if 0.25 < t < 0.75 else 0.0
+        crouch = 0.14 * (math.cos(2 * math.pi * t) * 0.5 + 0.5) ** 2
+        p = Pose(skeleton)
+        p.hips = skeleton.head("pelvis") + np.array([0, 0, (0.2 * air - crouch) * size])
+        p.trunk(10 * crouch / 0.14, 0, 0)
+        for side, out in (("l", 1), ("r", -1)):
+            p.leg(side, (0.1 * out * size, (0.02 + 0.05 * air) * size, skeleton.head(f"foot_{side}")[2] + 0.2 * air * size), 8 * out, 35 * air)
+            p.arm(side, np.array([0.28 * out, -0.18, 1.25 + 0.5 * (1 - crouch / 0.14)]) * size + [0, 0, 0.12 * air * size], elbow=(out, 0.3, -0.2))
+        poses.append(p)
+    return poses
+
+
 def beast_space(clip, poses, place, s, mine):
     """A rider's matrices, carried along by the animal's back."""
     back = clip.matrices()[:, clip.skeleton.index["spine"]]
     return (back @ place)[:, None] @ skin(poses, s, mine)
 
 
-def toppled(rows, m, riders, beasts):
-    """Horse and rider go down sideways: the legs give way, then the whole rolls over its left flank."""
+def toppled(rows, m, riders, beasts, size=1.0):
+    """An animal, and its rider if it has one, goes down sideways: the legs give way, then the whole rolls over its left flank."""
     frames = len(rows)
     out = rows.copy()
     for f in range(frames):
@@ -553,8 +724,8 @@ def toppled(rows, m, riders, beasts):
         tip = np.eye(4)
         tip[:3, :3] = turn("Y", np.array(fall))
         # Around the line of its left feet.
-        foot = np.array([0.22, 0, 0])
-        tip[:3, 3] = foot - tip[:3, :3] @ foot + [0, -0.25 * drop, 0]
+        foot = np.array([0.22 * size, 0, 0])
+        tip[:3, 3] = foot - tip[:3, :3] @ foot + [0, -0.25 * drop * size, 0]
         out[f] = tip @ out[f]
         for i, b in enumerate(beasts):
             if b.startswith(("radius_", "cannon_", "pastern_", "hoof_", "tibia_", "shank_", "ankle_", "toe_")):

@@ -65,6 +65,8 @@ async function middleDrag(page: Page): Promise<void> {
 }
 
 test("keys, the edges of the screen and the middle button move the camera, and nothing turns it", async ({ page }) => {
+  // Waiting for the camera to rest takes about a hundred frames in all, and a slow machine without a GPU draws one a second.
+  test.setTimeout(240_000);
   const errors = await open(page, "/?play&sharpness=0.1");
   await ready(page);
   /** How far the camera went to the right and down the screen, in tiles. It looks across the corners of the tiles. */

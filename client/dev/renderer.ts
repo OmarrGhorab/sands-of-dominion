@@ -9,7 +9,7 @@ import { Fixture, type Scenario } from "./fixture";
 
 /**
  * Renderer bench. Query: `scene` settlement, siege, stress, fog, parade, battle or march; the real simulation plays the last two; `renderer` webgpu or webgl2; `x`, `y` in tiles; `zoom`; `turn`;
- * `quality`; `overlay`; `weather`, `coming` the next one and `in` how many seconds, `harmless` when weather is only to look at; `season`; `night` from 0 to 255; `select`; `place`; `colorblind`; `calm`; `bare` hides the numbers; `speed` of time.
+ * `quality`; `overlay`; `weather`, `coming` the next one and `in` how many seconds, `harmless` when weather is only to look at; `season`; `mood`; `night` from 0 to 255; `select`; `place`; `colorblind`; `calm`; `bare` hides the numbers; `speed` of time.
  * Keys: arrows pan, wheel zooms, Q and E turn.
  */
 const query = new URLSearchParams(location.search);
@@ -18,6 +18,7 @@ const number = (name: string, otherwise: number): number => Number(query.get(nam
 const fixture = new Fixture((query.get("scene") ?? "settlement") as Scenario);
 fixture.weather = number("weather", 0);
 fixture.season = number("season", 0);
+fixture.mood = number("mood", 72);
 fixture.night = number("night", 0);
 fixture.sky = [query.has("harmless") ? 0 : ALL_MECHANICS, number("coming", 0), query.has("coming") ? number("in", 30) * TICKS_PER_SECOND : 0];
 const world = await createWorldRenderer(document.querySelector<HTMLElement>("#world")!, {

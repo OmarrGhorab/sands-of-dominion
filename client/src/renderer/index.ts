@@ -1,5 +1,5 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, Scene, Vector3, WebGPURenderer, type Material } from "three/webgpu";
-import type { AerialPhoto, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
+import type { AerialPhoto, Bystander, Overlay, Pick, Placement, RenderStats, WorldRenderer } from "../game/contract";
 import { hasMechanic } from "../game/mechanics";
 import { detailOf, LEVELS, pixelRatio, type Quality } from "../game/quality";
 import { records, type View } from "../game/view";
@@ -204,7 +204,8 @@ class GameRenderer implements World {
     const allies = new Set<number>();
     for (const at of records(view.players)) if (PlayerRecord.id(words, at) === view.viewer) team = PlayerRecord.team(words, at);
     for (const at of records(view.players)) if (PlayerRecord.team(words, at) === team || PlayerRecord.relation(words, at) === Relation.allied) allies.add(PlayerRecord.id(words, at));
-    layers.markers.friendly = (owner) => allies.has(owner);
+    layers.markers.friendly = layers.ambience.friendly = (owner) => allies.has(owner);
+    layers.ambience.look(view);
   }
 
   // Requests from the interface --------------------------------------------------------------------------------------------
@@ -308,6 +309,8 @@ class GameRenderer implements World {
     return this.camera.corners().map(({ x, z }) => ({ x: Math.round(x / METRES_PER_UNIT), y: Math.round(z / METRES_PER_UNIT) }));
   }
 
+  bystanders(): readonly Bystander[] { return this.layers?.ambience.seen() ?? []; }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -383,14 +386,16 @@ class GameRenderer implements World {
     markers.building = this.selection.building;
     const scenery = new Scenery(stage, (x, y) => buildings.at(x, y) !== undefined);
     this.camera.moved = true;
+    const ambience = new Ambience(stage, buildings, scenery, this.tracks, this.figures);
+    const units = new Units(stage, this.tracks, this.figures);
+    units.company = (track) => ambience.folk.company(track);
     return {
       air, stage, particles, debris, buildings, markers,
       landscape: new Landscape(this.scene, ground, air),
       scenery,
-      units: new Units(stage, this.tracks, this.figures),
+      units, ambience,
       projectiles: new Projectiles(stage, particles, debris),
       weather: new Weather(stage, particles),
-      ambience: new Ambience(stage, buildings, scenery, this.figures),
       aerial: new Aerial(ground.size * TILE),
     };
   }
@@ -461,7 +466,7 @@ class GameRenderer implements World {
     layers.stage.firelight.begin();
     layers.buildings.update(seconds);
     layers.scenery.update();
-    layers.ambience.update(seconds);
+    layers.ambience.update(seconds, layers.units.drawn);
     const shown = layers.units.update(seconds);
     this.kickDust(seconds, shown);
     layers.projectiles.update(seconds);
