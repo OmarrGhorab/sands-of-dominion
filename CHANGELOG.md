@@ -13,6 +13,8 @@ Newest first. The number links to the pull request.
 - So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.
 - Buildings, goods, technologies and the tabs of the inventory show pictures in 3D as well, in lists, prices and notices: each
   building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
+- Behind the main menu stands a fortress at sunset with a caravan before its gate, rendered from the game's own models, and its
+  buttons show pictures in 3D: an hourglass, a map, a globe, a chest, gears.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

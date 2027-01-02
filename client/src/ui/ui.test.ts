@@ -30,8 +30,9 @@ describe("pictures", () => {
   it("of orders are all there, and none is left over", () => {
     expect(files("orders")).toEqual(ORDER_PICTURES.map((name) => `orders/${name}`).sort());
   });
-  it("of buildings and goods are all there, and none is left over", () => {
+  it("of buildings, goods and the menu are all there, and none is left over", () => {
     for (const folder of ["buildings", "goods"]) expect(files(folder)).toEqual(shown.filter((path) => path.startsWith(`${folder}/`)).sort());
+    expect(files("menu")).toEqual([...shown.filter((path) => path.startsWith("menu/")), "menu/view"].sort());
     for (const folder of ["orders", "units"]) expect(files(folder)).toEqual(expect.arrayContaining(shown.filter((path) => path.startsWith(`${folder}/`))));
   });
   it("never share a name with a sign", () => {

@@ -144,6 +144,13 @@ test("walks through the bag by keyboard", async ({ page, open, text }) => {
   await expect(tab("panel.military")).toHaveAttribute("aria-selected", "true");
 });
 
+test("shows the fortress behind the menu, and a picture on every button", async ({ page, open }) => {
+  await open("screen=main");
+  await expect(page.locator(".sod-main nav .sod-icon:not(.sod-picture)")).toHaveCount(0);
+  const pictures = page.locator(".sod-backdrop, .sod-main nav .sod-picture");
+  await expect.poll(() => pictures.evaluateAll((all) => all.length > 6 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+});
+
 test("shows a picture for everything in the bag", async ({ page, open, text }) => {
   await open("screen=hud");
   await page.keyboard.press("Tab");

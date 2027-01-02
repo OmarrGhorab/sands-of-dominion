@@ -1,10 +1,9 @@
 .sod-menu-screen { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #2b2a33; }
-.sod-backdrop { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+/* A narrow screen shows the gate and the caravan, which stand right of the middle. */
+.sod-backdrop { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 68% 50%; }
 .sod-menu-screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 9 10 / 0.92), rgb(8 9 10 / 0.64) 30%, transparent 58%); }
 [dir="rtl"] .sod-menu-screen::after { background: linear-gradient(270deg, rgb(8 9 10 / 0.92), rgb(8 9 10 / 0.64) 30%, transparent 58%); }
 [dir="rtl"] .sod-backdrop { transform: scaleX(-1); }
-.sod-root:not(.is-still) .sod-sun { animation: sod-breathe 9s ease-in-out infinite alternate; }
-@keyframes sod-breathe { from { opacity: 0.75; } to { opacity: 1; } }
 .sod-main { position: absolute; z-index: 1; inset-block: 0; inset-inline-start: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5em; inline-size: min(100%, 36em); padding: clamp(1.4em, 5.5vh, 5em) clamp(1.5em, 5vw, 7em) 1.4em; }
 .sod-title h1 { font-size: clamp(3em, 4.6em, 9.5vh); line-height: 0.95; color: var(--sod-highlight); text-shadow: 0 4px 18px rgb(0 0 0 / 0.55); }
 .sod-root:lang(ar) .sod-title h1 { line-height: 1.5; }
@@ -13,7 +12,7 @@
 .sod-main nav .sod-button { inline-size: 100%; justify-content: start; gap: 0.9em; }
 .sod-main nav .sod-secondary { background: var(--sod-glass); }
 .sod-main nav .sod-secondary:hover { background: var(--sod-hover); }
-.sod-main nav .sod-icon { inline-size: 1.4em; block-size: 1.4em; }
+.sod-main nav .sod-icon { inline-size: 2.2em; block-size: 2.2em; margin-block: -0.4em; }
 .sod-main footer { display: flex; align-items: center; gap: 1.2em; color: var(--sod-text-second); }
 .sod-main footer .sod-button { color: var(--sod-text); }
 

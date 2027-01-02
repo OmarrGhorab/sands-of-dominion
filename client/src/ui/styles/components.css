@@ -10,6 +10,7 @@
 
 .sod-panel-title { display: flex; align-items: center; gap: var(--sod-s3); padding: var(--sod-s3) var(--sod-s6); border-block-end: 1px solid var(--sod-line); background: var(--sod-sunken); }
 .sod-panel-title > .sod-icon { font-size: 1.15em; color: var(--sod-highlight); }
+.sod-panel-title > .sod-picture { inline-size: 1.9em; block-size: 1.9em; margin-block: -0.35em; }
 .sod-panel-title h2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Buttons. */
