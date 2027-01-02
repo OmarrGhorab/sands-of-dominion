@@ -28,7 +28,7 @@ and `server/crates/protocol/src/generated.rs`. Never edit those by hand. An id i
 - A building's `x, y` is its north-west tile. Rotation is in quarter turns; odd rotations swap width and height.
 - Ids pack a slot in the low 16 bits and a generation above it, so a dead unit's id never returns to life.
 
-## Exports (ABI 2)
+## Exports
 
 All buffers are `i32` words. Every call takes the world handle first. A trap ends the instance: discard it.
 
@@ -44,9 +44,21 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | `sod_check_build(world, player, kind, x, y, rotation: u32) -> u32` | `Reject` code for a placement preview |
 | `sod_castle_bound(world) -> u32`, `sod_castle(world, player: u32, out: mut [i32]) -> u32` | One player's castle and soldiers as they stand: a `CastleHeader`, then its `CastleBuilding` and `CastleUnit` records |
 | `sod_save(world) -> u32`, `sod_save_read(world, out: mut [u8]) -> u32` | Prepare a JSON save and its length, then copy it out |
-| `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version |
+| `sod_load(bytes: [u8]) -> u64` | World from a save, 0 if it is damaged or from another version. A field younger than the save gets its declared default, so adding one with a default keeps old saves |
 | `sod_checksum(world) -> u64` | Hash of all game state |
 | `sod_world_free(world) -> bool` | Releases |
+
+The map of conquest is a second kind of handle, and every call after the first takes it:
+
+| Export | Meaning |
+|---|---|
+| `sod_conquest_new(config: [i32]) -> u64` | A new war from `[seed, difficulty]` and how much each lord already hates the person, 0 to 100. 0 if that is invalid |
+| `sod_conquest_command(war, words: [i32]) -> u32` | A `ConquestOrder` and its words. Returns a `Reject` code |
+| `sod_conquest_view(war, out: mut [i32]) -> u32` | A `ConquestHeader`, then its `ConquestRealm`, `ConquestRegion` and `ConquestNews` records |
+| `sod_conquest_castle(war, region: u32, out: mut [i32]) -> u32` | The region's castle as `CastleBuilding` records. Health 0 is a ruin |
+| `sod_conquest_battle(war, out: mut [i32]) -> u32` | The open battle: a count and a world config, then a count and `edit` commands of six words |
+| `sod_conquest_save(war, out: mut [u8]) -> u32`, `sod_conquest_load(bytes: [u8]) -> u64` | A JSON save. Returns its length, and writes it if `out` has room |
+| `sod_conquest_free(war) -> bool` | Releases |
 
 ### Two rulers of one realm
 
@@ -58,7 +70,8 @@ the vizier, 2 the general, 0 both. An order of the other office is refused with 
 ### World config
 
 `[size, seed_low, seed_high, map, players, start_scale_percent, no_fog, mode]`, then for each player
-`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. The mode is a set of bits:
+`[controller, team, personality, difficulty]`. Map `showcase` builds the demonstration settlement for player 0. The mode is a set of bits,
+listed in `modes` and `mechanics` of `shared/schemas/interface.json`:
 
 | Bit | Effect |
 |---|---|
@@ -66,7 +79,15 @@ the vizier, 2 the general, 0 both. An order of the other office is refused with 
 | 2 | The reckoning, see below |
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
+| 256 | Nights, see below |
 | 1024 | A siege, see below |
+| 2048 | A challenge, see below |
+| The others from 16 up | One rule each that a match may have or not (`mechanics`) |
+
+The world keeps the word (`World.options`, asked with `w.plays(MODE_...)`) and every view carries it (`ViewHeader.options`), so
+a host needs nothing else to know what a match plays with. With its bit off a mechanic changes nothing at all, not even a random
+draw: old saves, replays and the pinned checksums rest on that. A line in `mechanics` and the texts `mechanic.<key>.title` and
+`.info` are all that the setup screens, the room settings and the server need. Rated matches and missions have none of them.
 
 ### Sieges
 
@@ -76,6 +97,40 @@ it brought, falls back to where its first men were put, and is beaten when its l
 castle whose keep falls stays as it is and changes its flag, and `sod_castle` reads it, damage and all, so that the next world
 can begin with it. A computer lord gathers his army, lets the engines open the walls while the soldiers wait out of reach, and
 then goes for the keep. See [the decision](decisions/0110-castles-outlive-a-match.md).
+
+### Conquest
+
+The war for Arabia is played in turns on the regions of `data/conquest.json`. It is a world of its own, far smaller than a
+match, in `engine/src/sim/conquest*.blood`. Realm 0 is the person, and every lord follows in the order of the personalities.
+A region has an owner, a garrison of those who can march and those who have to rest this turn, and a castle whose buildings
+each have a health.
+
+| Order | Words | Effect |
+|---|---|---|
+| `march` | from, to, then kind and count as often as needed | Joins friends at once. Before foreign walls it opens a battle, and nothing else happens until that is decided |
+| `call_off` | | The army goes back, if it is the person's |
+| `delegate` | | The commanders decide it: power against power, walls and engines counted, with a little luck |
+| `settle` | `sod_castle` of seat 0, then of seat 1 | The battle was played in a world made from `sod_conquest_battle`. The person always has seat 0. An attacker may also give up this way, a defender may not |
+| `recruit` | region, kind, count | In a castle where the building that trains them stands |
+| `repair` | region | As much as gold and stone allow: keep, gates and towers, walls, the rest |
+| `end_turn` | | The lords move. If one attacks the person, the battle opens and the turn goes on after it |
+
+Trade depends on how much of a castle stands. Engines stay in the shed during a defence and belong to whoever holds the castle
+afterwards. `odds` in the view compares an army with a castle, 100 being an even fight. That number was measured against
+battles between two computers, and `tools/testing/conquest.mjs` plays whole wars to see how long and how hard they are. See
+[the decision](decisions/0111-the-war-for-arabia-is-a-second-world.md).
+
+### Challenges
+
+Mode 2048 is "siege my castle": a siege for two players on a land of 96 tiles, player 0 with the army and player 1 with the
+castle. Before `play`, three edit commands are open, and each is checked as if a stranger had written it: `building` and `units`
+put one building or one man of the castle on exactly the named tiles, inside the yard and from the castle's purse, and `army`
+draws up soldiers of one kind in a camp on one of the four sides, from the army's purse. The last word of `units` is 1 on top of
+a wall, plus the duty times 256. `play` needs a keep and an army.
+
+The garrison is led by `step_garrison` and not by a lord: `hold` stays at its post, `reserve` meets whoever gets inside and goes
+back, `sally` rides at siege engines with a weak escort. Oil is hot from the start. There is no economy, no weather and no free
+place. The castle wins when the days in `data/challenge.json` are over. See [the decision](decisions/0115-a-castle-to-break.md).
 
 ### Starts
 
@@ -99,6 +154,25 @@ From the dawn of day `reckoning_first_day`, and every `reckoning_every_days` aft
 until one is left. `ViewHeader.reckoning` is the tick of the next one, 0 in other matches. One day ahead every player gets
 the event `reckoning`, whose `b` counts the ticks left. All `diplomacy` is refused, and half the gold of a fallen realm goes
 to whoever brought it down. See [the decision](decisions/0060-the-reckoning.md).
+
+### Nights
+
+With mode 256 the sun sets at the start of day `first_day` of `data/night.json`, and then every `every_days` days, for `days`
+days. `World.gloom` is how dark it is, 0 to 255, with `twilight_seconds` of dusk and dawn; from 128 on it is `dark`. The view has
+it as `ViewHeader.night`, and `night_turn` is the tick at which it changes next: nightfall by day, the end of the night during one,
+and 0 in a match without nights. The events `nightfall` (`b` counts the ticks it lasts) and `daybreak` go to everybody.
+
+- Eyes reach `sight_percent` as far, but see whatever a fire lights from `beacon_percent` of their usual distance. Torches, keeps,
+  gates, towers, houses, fires and burning shots give light. The set of lit tiles (`World.is_lit`) is made at the start of a tick,
+  exists only during it, and is never saved.
+- `torches` with `a` = 1 or 0 lights the selected soldiers' torches or puts them out; the unit flag `torch` says who
+  has one lit. They are from the start, except those of scouts and infiltrators, burn only at night, and not in the rain.
+- A soldier in the dark walks at `pace_percent`. His first blow against someone who has had peace for twelve seconds does
+  `ambush_percent` of the damage and costs `ambush_shock` morale. Shots at a target in the dark spread twice as wide.
+- A soldier with a torch sets whatever wooden building he strikes on fire.
+- Computer lords raid at night, without torches until they arrive. Those who like raids also wait for the night to march.
+
+See [the decision](decisions/0100-nights.md).
 
 ### Places
 
@@ -131,6 +205,7 @@ and has `b` = 1 if the reckoning took the realm.
 | `diplomacy` | player | `Diplomacy` action | gold for tribute | |
 | `research` | technology | | | |
 | `surrender` | | | | |
+| `torches` | 1: light them, 0: put them out | | | |
 | `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
 | `edit` | operation | see below | | |
 
@@ -147,6 +222,7 @@ no realm in particular: an author pays nothing and may build for anyone, anywher
 | 5 play | | | |
 | 6 erase | x, y | | |
 | 7 relation | player | player | `Relation` |
+| 8 army, only in a challenge | kind \| count << 16 | side of the land, 0 is north, then with the clock | |
 
 ### Nomads
 

@@ -1,7 +1,7 @@
 import { Command, OBJECTIVES, Relation } from "../generated/interface.ts";
 
 /** Operations of the `edit` command, see docs/SIMULATION_DESIGN.md. */
-export const Edit = { tile: 0, building: 1, units: 2, stock: 3, objective: 4, play: 5, erase: 6, relation: 7 } as const;
+export const Edit = { tile: 0, building: 1, units: 2, stock: 3, objective: 4, play: 5, erase: 6, relation: 7, army: 8 } as const;
 export const edit = (operation: number, a = 0, b = 0, c = 0): number[] => [Command.edit, operation, a, b, c, 0];
 
 /** A goal of the engine. `what` is a good or a building, where the kind needs one. */

@@ -10,7 +10,7 @@ pub fn World.step_lords(mut w: World) {
         if !q.alive || (q.controller != CONTROLLER_COMPUTER && !q.steward) || w.tick < w.minds[ix(p)].think_at { continue }
         let d = DIFFICULTY[ix(q.difficulty)].think_ticks
         w.minds[ix(p)].think_at = w.tick + d + w.rng.below(d / 4 + 1)
-        if w.nomad(p) { w.raid(p) } else if w.host(p) { w.besiege(p) } else { w.rule(p) }
+        if w.nomad(p) { w.raid(p) } else if w.host(p) { w.besiege(p) } else if !w.challenge { w.rule(p) }
     }
 }
 
@@ -95,7 +95,7 @@ priv fn World.mend_castle(mut w: World, p: i32) {
         let b = w.buildings[ix(s)]
         if !b.live || b.owner != p { continue }
         if b.done && b.hp < b.max_hp && !b.repairing && w.tick - b.hit_at > 25 * SECOND { let _ = w.say(p, COMMAND_REPAIR, w.building_id(s), 0, 0, 0) }
-        if b.role() is .Oil && b.input >= 20 { let _ = w.say(p, COMMAND_POUR_OIL, w.building_id(s), 0, 0, 0) }
+        if b.role() is .Oil && b.input >= OIL_HOT { let _ = w.say(p, COMMAND_POUR_OIL, w.building_id(s), 0, 0, 0) }
     }
 }
 
@@ -421,6 +421,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
         home.push(s)
         if UNIT[ix(u.kind)].projectile != NONE && UNIT[ix(u.kind)].class is .Ranged && order == ORDER_IDLE { shooters.push(s) }
     }
+    w.tend_torches(p, home, away)
     // Defence: everyone at home goes to where the castle was hit last.
     let threat = w.nearest_threat(p, kx, ky)
     if threat >= 0 {
@@ -439,10 +440,12 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     if w.minds[ix(p)].attacking { w.press_attack(p, away, kx, ky) } else { w.come_home(p, strays, kx, ky); w.seize(p, home, kx, ky) }
     if w.retake(p, home, kx, ky) { return }
     let attacking = w.minds[ix(p)].attacking
-    // Raiders: a few riders against something far from its keep.
-    if !attacking && me.raids && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at {
+    // Raiders: a few riders against something far from its keep. Where there are nights everybody tries it, with men on foot too.
+    let nights = w.plays(MODE_NIGHTS)
+    if !attacking && (me.raids || nights) && skill >= 30 && w.day() > me.first_attack_day / 2 && w.tick > w.minds[ix(p)].raid_at && (!nights || w.raid_hour()) {
         let riders: Vec<i32> = []
-        for s in home { if UNIT[ix(w.units[ix(s)].kind)].speed > 110 && riders.len() < 6 { riders.push(s) } }
+        let most = if nights { ix(min(if me.raids { 12 } else { 8 }, home.len().to_i32() / 2)) } else { 6 }
+        for s in home { let def = UNIT[ix(w.units[ix(s)].kind)]; if riders.len() < most && (def.speed > 110 || (nights && def.class is .Infantry | .Ranged)) { riders.push(s) } }
         if riders.len() >= 3 {
             let t = w.raid_target(p)
             if t >= 0 {
@@ -467,6 +470,7 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let chance = (urgent && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
     let start = me.first_attack_day + (100 - skill) / 15
     if w.day() < start || (!chance && (n < size || w.tick < w.minds[ix(p)].attack_at)) { return }
+    if !urgent && w.waits_for_night(p) { return }
     w.minds[ix(p)].enemy = enemy
     w.minds[ix(p)].attacking = true
     w.minds[ix(p)].wave += 1

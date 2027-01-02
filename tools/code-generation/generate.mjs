@@ -11,7 +11,13 @@ const { units } = await json("data/units.json");
 const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
+const night = await json("data/night.json");
+delete night.$comment;
 const progression = await json("data/progression.json");
+const conquest = await json("data/conquest.json");
+const regionCastles = await json("data/conquest-castles.json");
+const challenge = await json("data/challenge.json");
+const lordCastles = await json("data/castles.json");
 
 const pascal = (s) => s.replace(/(^|_)(\w)/g, (_, _a, c) => c.toUpperCase());
 const camel = (s) => s.replace(/_(\w)/g, (_, c) => c.toUpperCase());
@@ -49,7 +55,9 @@ function layout(record) {
       if (shift > 32) throw new Error(`packed word over 32 bits: ${JSON.stringify(field)}`);
       word++;
     } else {
-      const [[name, count]] = Object.entries(field);
+      // A count is a number, or the name of a list that has one entry for each.
+      const [[name, many]] = Object.entries(field);
+      const count = typeof many === "string" ? { units }[many].length : many;
       fields.push({ name, word, shift: 0, bits: 32, count });
       word += count;
     }
@@ -94,6 +102,46 @@ const unitRow = (u) => `        UnitDef {
             stealth: ${bool(u.stealth)}, climbs: ${bool(u.climbs)}, docks: ${bool(u.docks)}, structures_only: ${bool(u.structures_only)}
         }`;
 const consts = (type, list, prefix = "") => list.map((k, i) => `pub const ${prefix}${upper(k)}: ${type} = ${i}`).join("\n");
+
+// ── Siege my castle ────────────────────────────────────────────────────────────────────────────
+/** What things cost at market prices, where prices are for ten. */
+const priceOf = (cost = {}) => Math.ceil(Object.entries(cost).reduce((sum, [key, n]) => sum + (key === "gold" ? n * 10 : n * goods[good(key)].price), 0) / 10);
+for (const key of [...challenge.garrison, ...challenge.army, ...challenge.armies.flatMap((army) => Object.keys(army.troops))]) index(units, key, "unit");
+for (const key of challenge.buildings) index(buildings, key, "building");
+const priced = (list, keys) => list.filter((x) => keys.includes(x.key)).map((x) => [x.key, priceOf(x.cost)]);
+const priceRow = (list, keys) => list.map((x) => (keys.includes(x.key) ? priceOf(x.cost) : -1));
+/** How many of a kind one side may have: what the challenge says, or else any match. */
+const limits = (most) => { Object.keys(most).forEach((key) => index(units, key, "unit")); return units.map((u) => most[u.key] ?? u.limit ?? 0); };
+const lands = challenge.lands.map((land) => ({ key: land.key, map: index(schema.enums.MapKind, land.map, "map"), seed: land.seed }));
+/** A drawn castle as a list of [kind, x, y, rotation] and [kind, x, y, on top, duty], with tiles from the corner of the yard. */
+const castleOf = ({ key, lord, land, plan, garrison }) => {
+  const size = challenge.yard * 2 + 1;
+  if ([plan, garrison].some((rows) => rows.length !== size || rows.some((row) => row.length !== size))) throw new Error(`castle ${key}: a picture is not ${size} by ${size}`);
+  const taken = new Map();
+  const parts = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const letter = plan[y][x];
+    if (letter === "." || taken.has(`${x},${y}`)) continue;
+    const kind = index(buildings, lordCastles.letters[letter], `building ${letter} in castle ${key}`);
+    const fits = ([w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)]).every(([tx, ty]) => plan[ty]?.[tx] === letter && !taken.has(`${tx},${ty}`));
+    const [w, h] = buildings[kind].size;
+    const turned = !fits([w, h]);
+    if (turned && !fits([h, w])) throw new Error(`castle ${key}: ${letter} at ${x}, ${y} has the wrong size`);
+    const [wide, deep] = turned ? [h, w] : [w, h];
+    for (let i = 0; i < wide * deep; i++) taken.set(`${x + (i % wide)},${y + Math.floor(i / wide)}`, kind);
+    // A gate lies across the wall it is part of.
+    const upright = buildings[kind].role === "gate" && w === h && "#%=".includes(plan[y - 1]?.[x + (w >> 1)] ?? ".");
+    parts.push([kind, x, y, turned || upright ? 1 : 0]);
+  }
+  const men = garrison.flatMap((row, y) => [...row].flatMap((letter, x) => {
+    if (letter === ".") return [];
+    const [unit, duty] = lordCastles.men[letter];
+    return [[index(units, unit, "unit"), x, y, buildings[taken.get(`${x},${y}`)]?.top ? 1 : 0, index(challenge.duties, duty, "duty")]];
+  }));
+  return { key, lord: index(personalities, lord, "lord"), land: index(challenge.lands, land, "land"), buildings: parts, men };
+};
+const castles = lordCastles.castles.map(castleOf);
+const challengeNumbers = Object.entries(challenge).filter(([, v]) => typeof v === "number");
 
 const bloodData = `${note("//")}
 namespace sod.sim
@@ -180,8 +228,21 @@ pub const DIFFICULTY: [DifficultyDef; ${difficulties.length}] = [
 ${difficulties.map((d) => `    DifficultyDef { think_ticks: ${d.think_seconds * tps}, income_percent: ${d.income_percent}, skill: ${d.skill} }`).join("\n")}
 ]
 
+// Siege my castle. A price of -1 is not for sale.
+${challengeNumbers.map(([k, v]) => `pub const CHALLENGE_${upper(k)}: i32 = ${v}`).join("\n")}
+pub const CHALLENGE_BUILDING: [i32; ${buildings.length}] = ${u32s(priceRow(buildings, challenge.buildings))}
+pub const CHALLENGE_GARRISON: [i32; ${units.length}] = ${u32s(priceRow(units, challenge.garrison))}
+pub const CHALLENGE_ARMY: [i32; ${units.length}] = ${u32s(priceRow(units, challenge.army))}
+/// The most of each kind on one side, 0 for no limit.
+pub const CHALLENGE_GARRISON_LIMIT: [i32; ${units.length}] = ${u32s(limits(challenge.most_in_garrison))}
+pub const CHALLENGE_ARMY_LIMIT: [i32; ${units.length}] = ${u32s(limits(challenge.most_in_army))}
+${consts("i32", challenge.duties, "DUTY_")}
+
 // Balance
 ${Object.entries(balance).map(([k, v]) => (Array.isArray(v) ? `pub const ${upper(k)}: [i32; ${v.length}] = ${u32s(v)}` : typeof v === "object" ? `pub const ${upper(k)}: [i32; ${goods.length}] = ${u32s(goodsRow(v))}` : `pub const ${upper(k)}: i32 = ${v}`)).join("\n")}
+
+// Nights
+${Object.entries(night).map(([k, v]) => `pub const NIGHT_${upper(k)}: i32 = ${v}`).join("\n")}
 `.replace(/\n{3,}/g, "\n\n");
 
 const bloodInterface = `${note("//")}
@@ -191,6 +252,9 @@ pub const ABI_VERSION: u32 = ${schema.abi}
 pub const TILE: i32 = ${perTile}
 pub const MAX_PLAYERS: i32 = ${schema.max_players}
 pub const NEUTRAL: i32 = ${schema.neutral}
+
+// Bits of the mode word of a new world
+${Object.entries({ ...schema.modes, ...schema.mechanics }).map(([k, bit]) => `pub const MODE_${upper(k)}: i32 = ${bit}`).join("\n")}
 
 ${Object.entries(schema.enums).map(([name, list]) => `// ${name}\n${consts("i32", list, `${upper(name)}_`)}`).join("\n\n")}
 
@@ -224,6 +288,10 @@ export const MAX_PLAYERS = ${schema.max_players};
 export const NEUTRAL = ${schema.neutral};
 export const TICKS_PER_SECOND = ${tps};
 
+/** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
+export const Mode = ${JSON.stringify(schema.modes)} as const;
+export const Mechanic = ${JSON.stringify(schema.mechanics)} as const;
+
 ${Object.entries(schema.enums).map(([n, l]) => tsEnum(n, l)).join("\n\n")}
 
 ${Object.entries(schema.flags).map(([n, l]) => `export const ${n}Flag = { ${l.map((k, i) => `${camel(k)}: ${1 << i}`).join(", ")} } as const;`).join("\n")}
@@ -238,6 +306,44 @@ export const COMMAND_OFFICE: readonly number[] = ${JSON.stringify(commandOffices
 /** Readers for packed records: \`UnitRecord.hp(words, offset)\`. */
 ${Object.entries(records).map(([n, r]) => `export const ${n}Record = {\n  words: ${r.words},\n${r.fields.map(tsField).join("\n")}\n} as const;`).join("\n\n")}
 `;
+// ── Conquest ───────────────────────────────────────────────────────────────────────────────────
+const { regions, $comment: _, ...warfare } = conquest;
+const region = (key) => index(regions, key, "region");
+const homeOf = ({ key, lord }) => (key === warfare.home ? 0 : index(personalities, lord, "personality") + 1);
+/** Roads lead both ways. */
+const roads = regions.map((one, i) => regions.reduce((mask, other, k) => (one.near.includes(other.key) || other.near.includes(one.key) ? mask | (1 << k) : mask), 0));
+/** `CastleBuilding` records, undamaged. */
+const pieces = regions.map(({ key }) => Object.entries(regionCastles[key]).flatMap(([kind, places]) => places.flatMap(([x, y, rotation]) => [index(buildings, kind, "building") | (rotation << 8) | (100 << 16), x | (y << 16)])));
+regions.forEach(({ near }) => near.forEach(region));
+const bloodConquest = `${note("//")}
+namespace sod.sim
+
+@derive(Copy)
+pub struct RegionDef { pub near: i32, pub map: i32, pub seed: i32, pub gold: i32, pub stone: i32, pub owner: i32, pub weight: i32, pub first: i32, pub words: i32 }
+
+pub const REGIONS: i32 = ${regions.length}
+${Object.entries(warfare).map(([k, v]) => `pub const CONQUEST_${upper(k)}: i32 = ${typeof v === "string" ? region(v) : v}`).join("\n")}
+
+/// Who holds a region at the start, and how strongly in percent. \`near\` has one bit for each region a road leads to.
+pub const REGION: [RegionDef; ${regions.length}] = [
+${regions.map((r, i) => `    RegionDef { near: ${roads[i]}, map: ${index(schema.enums.MapKind, r.map, "map")}, seed: ${r.seed}, gold: ${r.gold}, stone: ${r.stone}, owner: ${homeOf(r)}, weight: ${r.capital ? 150 : r.outlying ? 40 : 100}, first: ${pieces.slice(0, i).flat().length}, words: ${pieces[i].length} }`).join("\n")}
+]
+
+pub const CASTLES: [i32; ${pieces.flat().length}] = [
+${pieces.map((words) => `    ${words.join(", ")}`).join(",\n")}
+]
+`;
+const tsConquest = `${note("//")}
+
+export type RegionKey = ${regions.map((r) => `"${r.key}"`).join(" | ")};
+export interface RegionDef { key: RegionKey; /** Longitude and latitude. */ at: readonly [number, number]; near: readonly RegionKey[]; map: number; capital?: boolean }
+/** Array order is the region's id. */
+export const REGIONS: readonly RegionDef[] = [
+${regions.map((r, i) => `  ${JSON.stringify({ key: r.key, at: r.at, near: regions.filter((_, k) => roads[i] >> k & 1).map(({ key }) => key), map: index(schema.enums.MapKind, r.map, "map"), ...(r.capital ? { capital: true } : {}) })},`).join("\n")}
+];
+export const CONQUEST = ${JSON.stringify(warfare)} as const;
+`;
+
 const strip = (list) => list.map(({ $comment, ...x }) => x);
 const tsData = `${note("//")}
 
@@ -279,6 +385,22 @@ export const CATEGORY_OFFICE: Readonly<Record<Category, "vizier" | "general">> =
 export const RAIDS = ${JSON.stringify({ firstDay: raids.first_day, everyDays: raids.every_days, waves: raids.waves.length })} as const;
 export const NOMADS: readonly PersonalityKey[] = ${JSON.stringify(personalities.filter((p) => p.nomad).map((p) => p.key))};
 export const BALANCE = ${JSON.stringify(balance)} as const;
+export const NIGHT = ${JSON.stringify(night)} as const;
+
+export type LandKey = ${lands.map((l) => `"${l.key}"`).join(" | ")};
+export type DutyKey = ${challenge.duties.map((d) => `"${d}"`).join(" | ")};
+export type ArmyKey = ${challenge.armies.map((a) => `"${a.key}"`).join(" | ")};
+/** Siege my castle. Array order of lands and duties is the number in a saved castle; prices are in gold. */
+export const CHALLENGE = ${JSON.stringify(Object.fromEntries(challengeNumbers.map(([k, v]) => [camel(k), v])))} as const;
+export const LANDS: readonly { key: LandKey; map: number; seed: number }[] = ${JSON.stringify(lands)};
+export const DUTIES: readonly DutyKey[] = ${JSON.stringify(challenge.duties)};
+export const CASTLE_PRICES: ReadonlyMap<BuildingKey, number> = new Map<BuildingKey, number>(${JSON.stringify(priced(buildings, challenge.buildings))});
+export const GARRISON_PRICES: ReadonlyMap<UnitKey, number> = new Map<UnitKey, number>(${JSON.stringify(priced(units, challenge.garrison))});
+export const ARMY_PRICES: ReadonlyMap<UnitKey, number> = new Map<UnitKey, number>(${JSON.stringify(priced(units, challenge.army))});
+/** The most of each kind on one side, 0 for no limit. */
+export const GARRISON_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_garrison))};
+export const ARMY_LIMITS: readonly number[] = ${JSON.stringify(limits(challenge.most_in_army))};
+export const ARMIES: readonly { key: ArmyKey; troops: Partial<Record<UnitKey, number>> }[] = ${JSON.stringify(challenge.armies)};
 `;
 
 // ── Rust ───────────────────────────────────────────────────────────────────────────────────────
@@ -287,6 +409,13 @@ const rust = `${note("//")}
 pub const ABI_VERSION: u32 = ${schema.abi};
 pub const TICKS_PER_SECOND: u32 = ${tps};
 pub const MAX_PLAYERS: usize = ${schema.max_players};
+
+/// Bits of the mode word of a new world.
+pub mod mode {
+${Object.entries(schema.modes).map(([k, bit]) => `    pub const ${upper(k)}: i32 = ${bit};`).join("\n")}
+    /// All the rules that a match may have or not.
+    pub const MECHANICS: i32 = ${Object.values(schema.mechanics).reduce((all, bit) => all | bit, 0)};
+}
 
 ${["Command", "Reject", "EventKind", "MapKind", "Controller", "Office"].map((n) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n${schema.enums[n].map((k, i) => `    pub const ${upper(k)}: i32 = ${i};`).join("\n")}\n}`).join("\n\n")}
 
@@ -337,14 +466,27 @@ export const BANNERS: readonly ({ key: BannerKey } & Unlock)[] = ${JSON.stringif
 export const TITLES: readonly ({ key: TitleKey } & Unlock)[] = ${JSON.stringify(titles)};
 `;
 
+const tsCastles = `${note("//")}
+import type { LordCastle } from "../challenge/castle";
+
+/** Order is the number of each castle in a link. */
+export const LORD_CASTLES: readonly LordCastle[] = [
+${castles.map((castle) => `  ${JSON.stringify(castle)},`).join("\n")}
+];
+`;
+
 const outputs = {
   "engine/src/generated/data.blood": bloodData,
   "engine/src/generated/abi.blood": bloodInterface,
+  "engine/src/generated/conquest.blood": bloodConquest,
   "client/src/generated/interface.ts": tsInterface,
   "client/src/generated/data.ts": tsData,
   "client/src/generated/progression.ts": tsProgression,
+  "client/src/generated/conquest.ts": tsConquest,
+  "client/src/generated/castles.ts": tsCastles,
   "server/crates/protocol/src/generated.rs": rust,
   "server/crates/server/src/generated.rs": rustProgression,
+  "server/crates/server/src/castles.json": `${JSON.stringify(castles)}\n`,
 };
 const check = process.argv.includes("--check");
 let stale = false;

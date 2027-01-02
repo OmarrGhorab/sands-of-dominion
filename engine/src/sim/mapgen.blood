@@ -27,7 +27,9 @@ priv fn first_angle(map: i32, n: i32) -> i32 {
     if n == 2 { if map == MAPKIND_PLAINS { 28 } else { 0 } } else { 32 }
 }
 
-priv fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
+priv fn World.start_of(w: World, i: i32, n: i32) -> (i32, i32) { if w.challenge { (w.size / 2, w.size / 2) } else { start_of(w.size, w.map, i, n) } }
+
+pub fn start_of(size: i32, map: i32, i: i32, n: i32) -> (i32, i32) {
     if map == MAPKIND_SHOWCASE {
         // The castle stands in the middle by the river, and rivals in the corners far from it.
         let near = HOME + 3
@@ -58,7 +60,9 @@ priv fn water_depth(seed: u64, size: i32, map: i32, duel: bool, x: i32, y: i32) 
     }
 }
 
-pub fn World.generate(mut w: World, seed: u64, players: i32) {
+pub fn World.generate(mut w: World, seed: u64, rulers: i32) {
+    // Both sides of a challenge share the middle of the land: one holds it, the other wants it.
+    let players = if w.challenge { 1 } else { rulers }
     let size = w.size
     let map = w.map
     let duel = players == 2 && map != MAPKIND_SHOWCASE
@@ -68,7 +72,7 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         let t = w.tile(x, y)
         let home: i32 = size
         for p in 0..players {
-            let s = start_of(size, w.map, p, players)
+            let s = w.start_of(p, players)
             home = min(home, length(x - s.0, y - s.1))
         }
         let hill = terrain_noise(duel, false, seed + 1, size, map, x, y, 30) * 2 / 3 + terrain_noise(duel, false, seed + 2, size, map, x, y, 13) / 3
@@ -126,9 +130,13 @@ pub fn World.generate(mut w: World, seed: u64, players: i32) {
         w.amount[ix(t)] = amount.to_u8()
     } }
     for p in 0..players {
-        let s = start_of(size, w.map, p, players)
+        let s = w.start_of(p, players)
         w.players[ix(p)].start_x = s.0
         w.players[ix(p)].start_y = s.1
+    }
+    if w.challenge {
+        for side in 0..4i32 { let camp = w.camp(side); w.connect(size / 2, size / 2, camp.0, camp.1) }
+        return
     }
     if duel { w.mirror() }
     let taken: Vec<i32> = []

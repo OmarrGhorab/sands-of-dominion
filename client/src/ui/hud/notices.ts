@@ -68,6 +68,8 @@ const RULES: Partial<Record<number, Rule>> = {
     params: (e, text, name) => ({ name: name(e.player), time: text.duration(e.b / TICKS_PER_SECOND) }),
   },
   [EventKind.seasonChanged]: { tone: "info", title: "event.season", icon: "hourglass", params: (e, text) => ({ name: text.t((["season.spring", "season.summer", "season.autumn", "season.winter"] as const)[e.a & 3]!) }), everyone: true },
+  [EventKind.nightfall]: { tone: "info", title: "event.nightfall", detail: "event.nightfall.info", icon: "moon", everyone: true, sound: "notify" },
+  [EventKind.daybreak]: { tone: "info", title: "event.daybreak", icon: "sun", everyone: true, sound: "notify" },
   [EventKind.drought]: { tone: "warning", title: "event.drought", detail: "event.drought.info", icon: "good.water", everyone: true, sound: "warning" },
 };
 
@@ -131,6 +133,6 @@ export class Notices {
 
 const REJECT_KEYS: readonly MessageKey[] = [
   "reject.ok", "reject.unknown", "reject.notYours", "reject.noTarget", "reject.offMap", "reject.terrain", "reject.occupied", "reject.tooExpensive", "reject.limit", "reject.fertile", "reject.shore",
-  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office",
+  "reject.resource", "reject.population", "reject.equipment", "reject.queue", "reject.notAvailable", "reject.underAttack", "reject.notConnected", "reject.defeated", "reject.building", "reject.done", "reject.office", "reject.yard",
 ];
 export const rejectKey = (reason: Reject): MessageKey => REJECT_KEYS[reason] ?? "reject.unknown";

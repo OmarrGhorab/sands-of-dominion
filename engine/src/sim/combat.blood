@@ -187,7 +187,7 @@ pub fn World.is_hidden(w: World, slot: i32, viewer: i32) -> bool {
 }
 
 /// The best enemy within `reach`, or -1: near ones, and those the weapon is good against.
-priv fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
+pub fn World.find_foe(w: World, slot: i32, reach: i32) -> i32 {
     let u = w.units[ix(slot)]
     let def = UNIT[ix(u.kind)]
     if def.structures_only { return -1 }
@@ -289,6 +289,11 @@ priv fn World.engage_unit(mut w: World, slot: i32, foe: i32) {
         w.motion[s].pace = 0
         return
     }
+    // No way may lead up to somebody on a tower, and a shooter needs none.
+    if v.top && !melee && !u.top {
+        let tower = w.building_at(w.tile_of(v.x, v.y))
+        if tower >= 0 { w.go_to_building(slot, tower); return }
+    }
     // Far: one field per block of four tiles, so a pack of hunters shares it.
     let block = 4 * TILE
     let fx = v.x / block * block + block / 2
@@ -380,6 +385,7 @@ priv fn World.strike_building(mut w: World, slot: i32, wall: i32) {
     }
     w.units[s].anim = ANIM_ATTACK
     w.hurt_building(wall, structure_damage(damage, def.damage_kind, b.kind), u.owner)
+    if w.shows_torch(slot) { w.ignite(wall, NIGHT_TORCH_HEAT) }
     if (w.tick + slot) % 3 == 0 { w.tell_near(EVENTKIND_IMPACT, u.owner, 1, x, y, 0) }
 }
 
@@ -403,7 +409,10 @@ pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by
     let def = UNIT[ix(v.kind)]
     let armor = def.armor + (if def.class is .Civilian { 0 } else { w.technology(v.owner, E_ARMOR) })
     let formation = w.orders[f].formation
-    let n = damage
+    let was_quiet = w.tick - w.vigor[f].hit_at > 12 * SECOND
+    // The first blow out of the dark finds nobody ready for it.
+    let ambush = was_quiet && attacker >= 0 && w.in_shadow(attacker)
+    let n = if ambush { damage * NIGHT_AMBUSH_PERCENT / 100 } else { damage }
     if missile {
         n = n * (100 - def.shield) / 100
         if formation == FORMATION_SHIELD_WALL && def.shield > 0 { n = n * 60 / 100 }
@@ -416,10 +425,9 @@ pub fn World.hurt_unit(mut w: World, foe: i32, damage: i32, kind: DamageKind, by
     if formation == FORMATION_DEFENSIVE { armor += 2 }
     if kind == DamageKind.Pierce { armor = armor * 3 / 4 }
     n = max(max(1, damage / 10), n - armor)
-    let was_quiet = w.tick - w.vigor[f].hit_at > 12 * SECOND
     w.units[f].hp -= n
     w.vigor[f].hit_at = w.tick
-    w.vigor[f].morale = max(0, w.vigor[f].morale - n * 35 / def.hp - 1)
+    w.vigor[f].morale = max(0, w.vigor[f].morale - n * 35 / def.hp - 1 - if ambush { NIGHT_AMBUSH_SHOCK } else { 0 })
     if was_quiet { w.alarm(v.owner, v.x, v.y) }
     if w.units[f].hp <= 0 { w.fall(foe, by, attacker); return }
     // Strike back at whoever hit, unless there is something better to do.
@@ -585,8 +593,9 @@ priv fn World.loose(mut w: World, slot: i32, x: i32, y: i32, z: i32, target: i32
     let def = UNIT[ix(u.kind)]
     let d = length(x - u.x, y - u.y)
     let speed = match def.projectile { PROJECTILEKIND_BOLT => 1100, PROJECTILEKIND_BOULDER => 420, PROJECTILEKIND_JAVELIN => 620, _ => 720 }
-    // Spread grows with distance, and a sandstorm doubles it.
-    let wild = (d / (if def.class is .Siege { 48 } else { 34 })) * if w.weather == WEATHER_SANDSTORM { 2 } else { 1 } + 1
+    // Spread grows with distance. A sandstorm doubles it, and so does a target in the dark.
+    let blind = w.cache.night > 0 && w.dark() && !w.is_lit(w.tile_of(x, y))
+    let wild = (d / (if def.class is .Siege { 48 } else { 34 })) * (if w.weather == WEATHER_SANDSTORM { 2 } else { 1 }) * (if blind { 2 } else { 1 }) + 1
     let lead: (i32, i32) = if target != 0 { w.lead_of(target, d / speed) } else { (0i32, 0i32) }
     let tx = clamp(x + lead.0 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)
     let ty = clamp(y + lead.1 + w.rng.below(2 * wild) - wild, 0, w.size * TILE - 1)
@@ -673,13 +682,16 @@ pub fn World.splash_units(mut w: World, x: i32, y: i32, radius: i32, damage: i32
 }
 
 // ── Oil and siege towers ───────────────────────────────────────────────────────────────────────
-/// Oil stations heat a cauldron in 20 seconds while somebody tends the fire.
-pub fn World.heat_oil(mut w: World, slot: i32) { if w.buildings[ix(slot)].present > 0 && w.buildings[ix(slot)].input < 20 { w.buildings[ix(slot)].input += 1 } }
+/// Seconds until a cauldron can be poured.
+pub const OIL_HOT: i32 = 20
+
+/// Oil stations heat a cauldron while somebody tends the fire.
+pub fn World.heat_oil(mut w: World, slot: i32) { if w.buildings[ix(slot)].present > 0 && w.buildings[ix(slot)].input < OIL_HOT { w.buildings[ix(slot)].input += 1 } }
 
 pub fn World.pour_oil(mut w: World, player: i32, slot: i32) -> i32 {
     let b = w.buildings[ix(slot)]
     if !(b.role() is .Oil) || !b.done { return REJECT_NOT_AVAILABLE }
-    if b.input < 20 { return REJECT_NOT_AVAILABLE }
+    if b.input < OIL_HOT { return REJECT_NOT_AVAILABLE }
     let x = b.center_x()
     let y = b.center_y()
     // At the thickest group of attackers in reach.

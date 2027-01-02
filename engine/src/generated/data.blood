@@ -1094,6 +1094,25 @@ pub const DIFFICULTY: [DifficultyDef; 6] = [
     DifficultyDef { think_ticks: 20, income_percent: 130, skill: 100 }
 ]
 
+// Siege my castle. A price of -1 is not for sale.
+pub const CHALLENGE_SIZE: i32 = 96
+pub const CHALLENGE_YARD: i32 = 15
+pub const CHALLENGE_CAMP: i32 = 32
+pub const CHALLENGE_DAYS: i32 = 10
+pub const CHALLENGE_CASTLE_GOLD: i32 = 5000
+pub const CHALLENGE_ARMY_GOLD: i32 = 6000
+pub const CHALLENGE_CASTLE_MEN: i32 = 120
+pub const CHALLENGE_ARMY_MEN: i32 = 160
+pub const CHALLENGE_BUILDING: [i32; 56] = [2, 5, 14, 5, 72, 36, 36, 96, 114, 352, 4, 4, 20, 124, 132, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1]
+pub const CHALLENGE_GARRISON: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, -1, 73, 126, 63, 89, 74, -1, -1, 50, 78, -1, 80, 275, 144, -1, -1, -1, 126, -1, -1]
+pub const CHALLENGE_ARMY: [i32; 33] = [-1, 12, 34, 67, 46, 117, 73, 171, 31, 42, 52, 36, 37, 46, 73, 126, 63, 89, 74, -1, 40, 50, 78, 75, 80, 275, 144, 288, 132, 232, 126, 44, -1]
+/// The most of each kind on one side, 0 for no limit.
+pub const CHALLENGE_GARRISON_LIMIT: [i32; 33] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 3, 0, 0]
+pub const CHALLENGE_ARMY_LIMIT: [i32; 33] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 5, 2, 4, 4, 4, 0, 0]
+pub const DUTY_HOLD: i32 = 0
+pub const DUTY_RESERVE: i32 = 1
+pub const DUTY_SALLY: i32 = 2
+
 // Balance
 pub const TICKS_PER_SECOND: i32 = 20
 pub const SECONDS_PER_DAY: i32 = 60
@@ -1136,3 +1155,22 @@ pub const LAND_DAYS: i32 = 3
 pub const RICHES_GOLD: i32 = 6000
 pub const RICHES_DAYS: i32 = 2
 pub const CONQUEST_SCORE: i32 = 500
+
+// Nights
+pub const NIGHT_FIRST_DAY: i32 = 4
+pub const NIGHT_EVERY_DAYS: i32 = 6
+pub const NIGHT_DAYS: i32 = 2
+pub const NIGHT_TWILIGHT_SECONDS: i32 = 15
+pub const NIGHT_SIGHT_PERCENT: i32 = 45
+pub const NIGHT_BEACON_PERCENT: i32 = 150
+pub const NIGHT_PACE_PERCENT: i32 = 85
+pub const NIGHT_AMBUSH_PERCENT: i32 = 150
+pub const NIGHT_AMBUSH_SHOCK: i32 = 12
+pub const NIGHT_TORCH_HEAT: i32 = 20
+pub const NIGHT_LIGHT_TORCH: i32 = 3
+pub const NIGHT_LIGHT_KEEP: i32 = 8
+pub const NIGHT_LIGHT_GATE: i32 = 6
+pub const NIGHT_LIGHT_TOWER: i32 = 6
+pub const NIGHT_LIGHT_BUILDING: i32 = 3
+pub const NIGHT_LIGHT_FIRE: i32 = 7
+pub const NIGHT_LIGHT_FLAME: i32 = 2

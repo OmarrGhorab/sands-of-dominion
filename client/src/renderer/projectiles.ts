@@ -1,3 +1,4 @@
+import { NIGHT } from "../generated/data";
 import { ProjectileKind, ProjectileRecord } from "../generated/interface";
 import { records, type View } from "../game/view";
 import { instance } from "./batch";
@@ -5,7 +6,7 @@ import type { Debris } from "./debris";
 import type { Particles } from "./effects";
 import { FIGURE_SIZE } from "./figures";
 import { dustRing, footDust, splash, trail } from "./emitters";
-import { clamp, hash, METRES_PER_UNIT, mix } from "./scale";
+import { clamp, hash, METRES_PER_UNIT, mix, TILE } from "./scale";
 import { Batches, type Stage } from "./stage";
 
 interface Flight {
@@ -63,7 +64,7 @@ export class Projectiles {
   update(seconds: number): void {
     if (this.flights.size === 0 && !this.busy) return;
     this.busy = this.flights.size > 0;
-    const { flames } = this.stage;
+    const { flames, firelight } = this.stage;
     this.batches.begin();
     for (const flight of this.flights.values()) {
       const gone = flight.seen !== this.stamp;
@@ -88,6 +89,7 @@ export class Projectiles {
       if (flight.kind === ProjectileKind.fireArrow) {
         // The arrow outruns its flame, which hangs on behind it.
         const pull = 2.2 / Math.max(Math.hypot(flat, y - by), 0.001);
+        firelight.at(x, z, NIGHT.light_flame * TILE, flight.id);
         flames.push(x, y, z, [(bx - x) * pull, (by - y) * pull, (bz - z) * pull], FIGURE_SIZE, hash(flight.id));
       }
       flight.smoke += seconds * (round ? 26 : 34) * this.stage.settings.particles;

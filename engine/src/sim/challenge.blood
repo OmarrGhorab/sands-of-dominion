@@ -1,0 +1,267 @@
+/// "Siege my castle": a castle in the middle of a small land and an army around it, each paid for from a purse. Nobody earns
+/// anything. The castle is kept by its garrison alone and wins when it still stands at the end, so what it is worth is the
+/// time it lasts. Everything is laid out with `edit` commands that are checked here, whoever made the castle.
+namespace sod.sim
+
+/// The seats of the two sides.
+pub const SEAT_ARMY: i32 = 0
+pub const SEAT_CASTLE: i32 = 1
+
+/// Last word of `EDIT_UNITS` for a garrison: 1 on top, then the duty.
+priv const DUTY_SHIFT: i32 = 8
+/// How far outside its walls a garrison rides to burn an engine, in tiles from the keep.
+priv const SALLY: i32 = 27
+/// Men this close to an engine count as its escort.
+priv const ESCORT: i32 = 5
+/// Oil is poured on this many, or on any engine.
+priv const CROWD: i32 = 3
+
+/// Where one man of a garrison belongs, and what he does when it comes to blows.
+@derive(Copy, std.Json)
+pub struct Post { pub unit: i32, pub x: i32, pub y: i32, pub top: bool, pub duty: i32 }
+
+// ── Laying it out ──────────────────────────────────────────────────────────────────────────────
+priv fn World.in_yard(w: World, x: i32, y: i32) -> bool { length(x - w.size / 2, y - w.size / 2) <= CHALLENGE_YARD }
+
+/// What a side has spent so far.
+pub fn World.spent(w: World, p: i32) -> i32 {
+    let sum: i32 = 0
+    for b in w.buildings { if b.live && b.owner == p { sum += CHALLENGE_BUILDING[ix(b.kind)] } }
+    for u in w.units { if u.live && u.owner == p { sum += if p == SEAT_CASTLE { CHALLENGE_GARRISON[ix(u.kind)] } else { CHALLENGE_ARMY[ix(u.kind)] } } }
+    sum
+}
+
+priv fn World.have(w: World, p: i32, kind: i32) -> i32 { let n: i32 = 0; for u in w.units { if u.live && u.owner == p && u.kind == kind { n += 1 } }; n }
+
+/// Why a building may not be part of the castle, or REJECT_OK. The ground is checked elsewhere.
+pub fn World.check_castle(w: World, kind: i32, x: i32, y: i32, rotation: i32) -> i32 {
+    if kind < 0 || kind >= BUILDINGS || CHALLENGE_BUILDING[ix(kind)] < 0 { return REJECT_NOT_AVAILABLE }
+    let wide = if rotation & 1 == 1 { BUILDING[ix(kind)].h } else { BUILDING[ix(kind)].w }
+    let deep = if rotation & 1 == 1 { BUILDING[ix(kind)].w } else { BUILDING[ix(kind)].h }
+    for ty in y..y + deep { for tx in x..x + wide { if !w.in_yard(tx, ty) { return REJECT_OUTSIDE_YARD } } }
+    if w.spent(SEAT_CASTLE) + CHALLENGE_BUILDING[ix(kind)] > CHALLENGE_CASTLE_GOLD { REJECT_TOO_EXPENSIVE } else { REJECT_OK }
+}
+
+/// One man of the garrison, on exactly this tile.
+priv fn World.check_man(w: World, kind: i32, x: i32, y: i32, top: bool) -> i32 {
+    if kind >= UNITS || CHALLENGE_GARRISON[ix(kind)] < 0 { return REJECT_NOT_AVAILABLE }
+    if !w.in_yard(x, y) { return REJECT_OUTSIDE_YARD }
+    let t = w.tile(x, y)
+    let cost = w.ground_cost(t, SEAT_CASTLE, mode_of(kind))
+    if !top && (cost == 0 || cost >= BREAK) { return REJECT_BLOCKED_TERRAIN }
+    let most = CHALLENGE_GARRISON_LIMIT[ix(kind)]
+    if w.soldiers(SEAT_CASTLE) >= CHALLENGE_CASTLE_MEN || (most > 0 && w.have(SEAT_CASTLE, kind) >= most) { return REJECT_LIMIT_REACHED }
+    for u in w.units { if u.live && u.x >> 10 == x && u.y >> 10 == y && u.top == top { return REJECT_OCCUPIED } }
+    if w.spent(SEAT_CASTLE) + CHALLENGE_GARRISON[ix(kind)] > CHALLENGE_CASTLE_GOLD { REJECT_TOO_EXPENSIVE } else { REJECT_OK }
+}
+
+/// The `edit` commands that put something into a challenge. Nothing is moved, mended or given for free on the way.
+pub fn World.edit_challenge(mut w: World, op: i32, a: i32, b: i32, c: i32) -> i32 {
+    let kind = a & 255
+    let x = b & 0xffff
+    let y = b >> 16
+    match op {
+        EDIT_BUILDING => {
+            if (a >> 8) & 255 != SEAT_CASTLE || c != 0 { return REJECT_NOT_AVAILABLE }
+            let reason = w.check_castle(kind, x, y, (a >> 16) & 3)
+            if reason != REJECT_OK { return reason }
+            w.put_building(kind, SEAT_CASTLE, x, y, (a >> 16) & 3, 0)
+        }
+        EDIT_UNITS => {
+            let top = c & 1 == 1
+            let duty = c >> DUTY_SHIFT
+            if (a >> 8) & 255 != SEAT_CASTLE || a >> 16 != 1 || c & 254 != 0 || duty < 0 || duty > DUTY_SALLY { return REJECT_NOT_AVAILABLE }
+            let reason = w.check_man(kind, x, y, top)
+            if reason != REJECT_OK { return reason }
+            let id = w.put_man(kind, x, y, top)
+            if id == 0 { return REJECT_BLOCKED_TERRAIN }
+            w.posts.push(Post { unit: id, x: x * TILE + 512, y: y * TILE + 512, top, duty })
+            REJECT_OK
+        }
+        EDIT_ARMY => w.muster_army(kind, a >> 16, b)
+        _ => REJECT_NOT_AVAILABLE
+    }
+}
+
+/// The id of the new man, or 0.
+priv fn World.put_man(mut w: World, kind: i32, x: i32, y: i32, top: bool) -> i32 {
+    if w.put_units(kind, SEAT_CASTLE, x, y, 1, if top { 1 } else { 0 }) != REJECT_OK { return 0 }
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if u.live && u.owner == SEAT_CASTLE && u.x >> 10 == x && u.y >> 10 == y && u.top == top { w.units[ix(s)].facing = heading(x - w.size / 2, y - w.size / 2); return w.unit_id(s) }
+    }
+    0
+}
+
+/// From the middle of the land to one of its sides: 0 is the north, and on with the clock.
+priv fn outward(side: i32) -> (i32, i32) { match side { 0 => (0, -1), 1 => (1, 0), 2 => (0, 1), _ => (-1, 0) } }
+
+/// The middle of the camp on one side of the land.
+pub fn World.camp(w: World, side: i32) -> (i32, i32) { let out = outward(side); (w.size / 2 + out.0 * CHALLENGE_CAMP, w.size / 2 + out.1 * CHALLENGE_CAMP) }
+
+/// Draws up soldiers of one kind in ranks behind those who are there already, looking at the castle.
+priv fn World.muster_army(mut w: World, kind: i32, count: i32, side: i32) -> i32 {
+    if kind >= UNITS || CHALLENGE_ARMY[ix(kind)] < 0 || count < 1 || side < 0 || side > 3 { return REJECT_NOT_AVAILABLE }
+    let men = w.soldiers(SEAT_ARMY)
+    let most = CHALLENGE_ARMY_LIMIT[ix(kind)]
+    if men + count > CHALLENGE_ARMY_MEN || (most > 0 && w.have(SEAT_ARMY, kind) + count > most) { return REJECT_LIMIT_REACHED }
+    if w.spent(SEAT_ARMY) + CHALLENGE_ARMY[ix(kind)] * count > CHALLENGE_ARMY_GOLD { return REJECT_TOO_EXPENSIVE }
+    let camp = w.camp(side)
+    let out = outward(side)
+    let q = w.players[ix(SEAT_ARMY)]
+    // One army has one camp.
+    if men > 0 && (q.start_x != camp.0 || q.start_y != camp.1) { return REJECT_NOT_AVAILABLE }
+    w.players[ix(SEAT_ARMY)].start_x = camp.0
+    w.players[ix(SEAT_ARMY)].start_y = camp.1
+    let depth: i32 = 0
+    for u in w.units { if u.live && u.owner == SEAT_ARMY { depth = max(depth, ((u.x >> 10) - camp.0) * out.0 + ((u.y >> 10) - camp.1) * out.1 + 1) } }
+    let gap = if UNIT[ix(kind)].radius > TILE / 2 { 3 } else { 1 }
+    let row = if gap == 3 { 6 } else { 19 }
+    for i in 0..count {
+        let along = (i % row - (min(row, count) - 1) / 2) * gap
+        let back = depth + (i / row) * gap + gap / 2
+        let t = w.open_tile(clamp(camp.0 + out.0 * back + out.1 * along, 1, w.size - 2), clamp(camp.1 + out.1 * back + out.0 * along, 1, w.size - 2), 10, SEAT_ARMY, mode_of(kind))
+        if t < 0 { return REJECT_BLOCKED_TERRAIN }
+        let s = w.spawn(kind, SEAT_ARMY, (t % w.size) * TILE + 512, (t / w.size) * TILE + 512)
+        if s < 0 { return REJECT_BLOCKED_TERRAIN }
+        w.units[ix(s)].facing = heading(-out.0, -out.1)
+    }
+    REJECT_OK
+}
+
+/// The castle is ready: oil is hot, everybody knows his place, and the army has seen the walls from its camp.
+pub fn World.man_castle(mut w: World) -> i32 {
+    if w.find_building(w.players[ix(SEAT_CASTLE)].keep) < 0 { return REJECT_NEEDS_BUILDING }
+    if w.soldiers(SEAT_ARMY) == 0 { return REJECT_NO_POPULATION }
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live { continue }
+        if b.role() is .Oil { w.buildings[ix(s)].input = OIL_HOT }
+        w.buildings[ix(s)].seen |= bit(SEAT_ARMY)
+        w.remembered[ix(s * MAX_PLAYERS + SEAT_ARMY)] = w.building_word3(s)
+    }
+    for p in w.posts {
+        let s = w.find_unit(p.unit)
+        if s >= 0 { w.orders[ix(s)].kind = if p.duty == DUTY_HOLD { ORDER_HOLD } else { ORDER_IDLE } }
+    }
+    w.find_ward()
+    REJECT_OK
+}
+
+/// The ground inside the walls: whoever stands there has broken in. A castle without a closed wall has only the ground around
+/// its keep.
+priv fn World.find_ward(mut w: World) {
+    let keep = w.buildings[ix(w.find_building(w.players[ix(SEAT_CASTLE)].keep))]
+    w.ward = Vec.filled<bool>(w.terrain.len(), false)
+    let queue: Vec<i32> = []
+    for y in keep.y - 1..keep.y + keep.deep() + 1 { for x in keep.x - 1..keep.x + keep.wide() + 1 { if w.open_ground(w.tile(x, y)) { queue.push(w.tile(x, y)) } } }
+    for t in queue { w.ward[ix(t)] = true }
+    let head: u64 = 0
+    while head < queue.len() {
+        let t = queue[head]
+        head += 1
+        if !w.in_yard(t % w.size, t / w.size) {
+            for y in 0..w.size { for x in 0..w.size { w.ward[ix(w.tile(x, y))] = keep.distance(x * TILE + 512, y * TILE + 512) < 5 * TILE } }
+            return
+        }
+        for k in 0..4 {
+            let n = t + STEP_X[k] + STEP_Y[k] * w.size
+            if !w.ward[ix(n)] && w.open_ground(n) { w.ward[ix(n)] = true; queue.push(n) }
+        }
+    }
+}
+
+/// Ground that no wall or building closes.
+priv fn World.open_ground(w: World, tile: i32) -> bool {
+    let b = w.building_at(tile)
+    b < 0 || w.buildings[ix(b)].role() is .Trench
+}
+
+// ── The garrison ───────────────────────────────────────────────────────────────────────────────
+/// Once a second. It does not command like a lord: everybody knows one thing to do and returns to his post afterwards.
+pub fn World.step_garrison(mut w: World) {
+    for s in 0..w.buildings.len().to_i32() {
+        let b = w.buildings[ix(s)]
+        if !b.live || b.owner != SEAT_CASTLE || !(b.role() is .Oil) { continue }
+        // The fire under it needs nobody here, as the castle has no villagers.
+        if b.input < OIL_HOT { w.buildings[ix(s)].input += 1 } else if w.crowded(b) { let _ = w.pour_oil(SEAT_CASTLE, s) }
+    }
+    let intruders: Vec<i32> = []
+    let engines: Vec<i32> = []
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if !u.live || u.owner != SEAT_ARMY { continue }
+        let t = w.tile_of(u.x, u.y)
+        let on = w.building_at(t)
+        if if u.top { on >= 0 && w.buildings[ix(on)].owner == SEAT_CASTLE } else { w.ward[ix(t)] } { intruders.push(s) }
+        if UNIT[ix(u.kind)].class is .Siege && UNIT[ix(u.kind)].damage > 0 && w.sees(SEAT_CASTLE, t) { engines.push(s) }
+    }
+    let riders: i32 = 0
+    for p in w.posts { let s = w.find_unit(p.unit); if p.duty == DUTY_SALLY && s >= 0 && !w.vigor[ix(s)].broken { riders += 1 } }
+    let prey: Vec<i32> = []
+    for e in engines { if w.exposed(e, riders) { prey.push(e) } }
+    for i in 0..w.posts.len() {
+        let p = w.posts[i]
+        let s = w.find_unit(p.unit)
+        if s < 0 || w.vigor[ix(s)].broken || w.orders[ix(s)].foe != 0 { continue }
+        let foe = if p.duty == DUTY_HOLD { -1 } else { w.nearest_of(s, intruders) }
+        if foe < 0 && p.duty == DUTY_SALLY { foe = w.nearest_of(s, prey) }
+        if foe >= 0 {
+            if w.orders[ix(s)].kind != ORDER_ATTACK_UNIT { w.give(s, ORDER_ATTACK_UNIT, 0, 0, false, w.unit_id(foe), 0, 0, 0) }
+            continue
+        }
+        w.back_to_post(s, p)
+    }
+}
+
+priv fn World.back_to_post(mut w: World, s: i32, p: Post) {
+    let u = w.units[ix(s)]
+    let o = w.orders[ix(s)]
+    if o.kind == ORDER_MOVE && w.motion[ix(s)].going { return }
+    if u.top == p.top && u.x >> 10 == p.x >> 10 && u.y >> 10 == p.y >> 10 {
+        let wanted = if p.duty == DUTY_HOLD { ORDER_HOLD } else { ORDER_IDLE }
+        if o.kind != wanted { w.give(s, wanted, 0, 0, p.top, 0, 0, 0, 0) }
+        return
+    }
+    // His piece of wall may have fallen: then he keeps the ground where it stood.
+    let top = p.top && w.top_cost(w.tile_of(p.x, p.y), mode_of(u.kind)) > 0
+    if !top && length(u.x - p.x, u.y - p.y) < 2 * TILE { if o.kind != ORDER_IDLE { w.give(s, ORDER_IDLE, 0, 0, false, 0, 0, 0, 0) }; return }
+    w.give(s, ORDER_MOVE, p.x, p.y, top, 0, p.x, p.y, 0)
+}
+
+priv fn World.nearest_of(w: World, s: i32, them: Vec<i32>) -> i32 {
+    let best: i32 = -1
+    let best_d = std.i32.MAX
+    for o in them {
+        let d = length(w.units[ix(o)].x - w.units[ix(s)].x, w.units[ix(o)].y - w.units[ix(s)].y)
+        if d < best_d { best_d = d; best = o }
+    }
+    best
+}
+
+/// An engine in reach of a sally whose escort is no match for those who ride out.
+priv fn World.exposed(w: World, engine: i32, riders: i32) -> bool {
+    let e = w.units[ix(engine)]
+    let keep = w.players[ix(SEAT_CASTLE)]
+    if riders == 0 || length(e.x - keep.start_x * TILE, e.y - keep.start_y * TILE) > SALLY * TILE { return false }
+    let escort: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if u.live && u.owner == SEAT_ARMY && !(UNIT[ix(u.kind)].class is .Siege) && length(u.x - e.x, u.y - e.y) < ESCORT * TILE { escort += 1 }
+    }
+    escort < riders
+}
+
+priv fn World.crowded(w: World, b: Building) -> bool {
+    let n: i32 = 0
+    for s in 0..w.units.len().to_i32() {
+        let u = w.units[ix(s)]
+        if u.live && u.owner == SEAT_ARMY && b.distance(u.x, u.y) < 4 * TILE { n += if UNIT[ix(u.kind)].class is .Siege { CROWD } else { 1 } }
+    }
+    n >= CROWD
+}
+
+/// The castle has held out to the end.
+pub fn World.judge_challenge(mut w: World) {
+    if w.winner == 255 && w.tick >= CHALLENGE_DAYS * DAY { w.crown(w.players[ix(SEAT_CASTLE)].team) }
+}
