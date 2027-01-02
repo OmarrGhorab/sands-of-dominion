@@ -22,14 +22,15 @@ flowchart BT
 | Balance | `tools/testing/balance.mjs` | by hand | A lord, a seat or a soldier that wins too often. Results are in [BALANCE](BALANCE.md) |
 | Generated contract | `shared/schemas`, `data` | `node tools/code-generation/generate.mjs --check` | Blood, TypeScript and Rust reading different layouts |
 | Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |
-| Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, network messages |
+| Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, townspeople who walk through walls or stay out in a battle, network messages |
 | The game in a browser | `client/tests/game.spec.ts` | `npm run e2e` | Building, recruiting, sieges, saving, map editor and survival, played with mouse and keys |
 | The war for Arabia in a browser | `client/tests/conquest.spec.ts` | `npm run e2e` | From the map into a battle and back: a castle that is won, one that is defended, a siege that is given up |
 | Renderer | `client/tests/renderer.spec.ts` | `npm run e2e` | Both graphics interfaces draw the settlement, answer picks and release memory |
 | Without a network | `client/tests/offline.spec.ts` | `npm run e2e` | After one match the game opens again and plays on another map with the network cut |
-| As one file | `client/tests/packed.spec.ts` | `npm run e2e` | The packed game opened from the disk: a match, its pictures, saving and loading |
+| As one file | `client/tests/packed.spec.ts` | `npm run e2e` | The packed game opened from the disk: a match, its pictures, saving, loading and the video of its best moment |
+| The video of a match | `client/tests/clip.spec.ts` | `npm run e2e` | The results offer the best moment, the browser makes a video of 30 seconds with picture and sound, and making it can be stopped. Very few and very small pictures: `?clip=144x1` is the width and the pictures a second |
 | Interface | `client/dev/interface.spec.ts` | `npm run e2e:interface` | Every window by mouse and keyboard, both languages, accessibility of every screen |
-| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh` | Accounts, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
+| Server | `server/crates` | `cargo test` inside `scripts/with-services.sh`, needs `build/sod.wasm` | Accounts, castles and their score, rooms, matches, ratings, rewards, reconnecting, crash recovery, limits, forged messages |
 | Browser and server | `scripts/client-test.sh`, `scripts/play-test.sh` | inside `scripts/with-services.sh` | The browser's network code with the real server; ten players in one ranked match; two browsers in one match |
 | Speed | `tools/testing/benchmark.mjs` | by hand | Ticks over budget. Results go into [PERFORMANCE_BUDGET](PERFORMANCE_BUDGET.md) with the machine |
 

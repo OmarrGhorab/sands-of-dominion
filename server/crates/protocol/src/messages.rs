@@ -76,6 +76,8 @@ pub enum Style {
     FreeForAll,
     /// Everyone together against the computer.
     Cooperative,
+    /// One player against a castle that somebody built. Never the style of a room.
+    Siege,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -181,6 +183,30 @@ impl Office {
     }
 }
 
+/// What one ruler of a shared castle tells the other with one click. Each reads it in their own language.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "messages.ts")]
+pub enum Call {
+    Look,
+    Defend,
+    Attack,
+    Soldiers,
+    Gold,
+    Weapons,
+    People,
+    Yes,
+    No,
+}
+
+/// A place in the world, in simulation units.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Spot {
+    pub x: u32,
+    pub y: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "messages.ts")]
 pub struct Slot {
@@ -256,6 +282,18 @@ pub struct MatchInfo {
     pub you: Option<u8>,
     pub players: Vec<MatchPlayer>,
     pub spectators: bool,
+    /// The castle under attack, in a siege.
+    #[serde(default)]
+    pub castle: Option<Besieged>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "messages.ts")]
+pub struct Besieged {
+    pub code: String,
+    pub name: String,
+    /// Who built it. Empty for the castle of a lord.
+    pub owner: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -448,11 +486,23 @@ pub enum ClientMessage {
         channel: Channel,
         text: String,
     },
+    /// To whoever rules your castle with you.
+    Call {
+        call: Call,
+        spot: Option<Spot>,
+    },
     JoinQueue {
         mode: Mode,
         ranked: bool,
     },
     LeaveQueue,
+    /// Attacks a castle. The camp is on a `side` of the land: 0 is north, then with the clock. `troops` are pairs of kind and
+    /// number, drawn up one behind the other.
+    Besiege {
+        castle: String,
+        side: u8,
+        troops: Vec<(u8, u16)>,
+    },
     /// Starts or resumes the views of your match, or of a match you watch.
     JoinMatch {
         id: Uuid,
@@ -505,6 +555,11 @@ pub enum ServerMessage {
         channel: Channel,
         from: Person,
         text: String,
+    },
+    /// From whoever rules your castle with you.
+    Call {
+        call: Call,
+        spot: Option<Spot>,
     },
     Presence {
         user: Uuid,

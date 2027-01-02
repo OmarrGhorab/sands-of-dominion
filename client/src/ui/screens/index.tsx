@@ -109,7 +109,7 @@ function Credits({ text, onBack }: { text: Localization; onBack: () => void }): 
         <section><h3>{text.t("credits.art")}</h3><p>{text.t("credits.art.info")}</p></section>
         <section><h3>{text.t("credits.sound")}</h3><p>{text.t("credits.sound.info")}</p></section>
         <section><h3>{text.t("credits.fonts")}</h3><ul dir="ltr"><li>Almendra · Ana Sanfelippo</li><li>Alegreya Sans · Juan Pablo del Peral, Huerta Tipográfica</li><li>Aref Ruqaa · Abdullah Aref, Khaled Hosny</li><li>Almarai · Boutros International</li></ul><p class="sod-second">{text.t("credits.fonts.info")}</p></section>
-        <section><h3>{text.t("credits.software")}</h3><ul dir="ltr"><li>Blood, Bloodshot</li><li>Three.js</li><li>Preact, Preact Signals</li></ul></section>
+        <section><h3>{text.t("credits.software")}</h3><ul dir="ltr"><li>Blood, Bloodshot</li><li>Three.js</li><li>Preact, Preact Signals</li><li>Mediabunny (MPL 2.0)</li></ul></section>
       </div>
     </Dialog>
   );

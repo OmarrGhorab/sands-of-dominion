@@ -186,7 +186,7 @@ def circlet(frame, metal, z, rise, out=0.016, name="circlet"):
     return [rigid(finish(mesh_object(name, verts, faces), metal, 0, smooth=False), frame, "head")], np.array([c[0], c[1] - ry - out - 0.004, z])
 
 
-def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, tail=True, size=1.0, jewel=None, feather=None):
+def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, tail=True, size=1.0, rise=0.0, jewel=None, feather=None):
     """A long cloth wound around the head: overlapping rolls, each at its own tilt, pressed flat and creased."""
     rng = np.random.default_rng(seed)
     c, rx, ry, top = skull(frame)
@@ -194,7 +194,7 @@ def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, 
     verts, faces, us, vs = [], [], [], []
     for k in range(wraps):
         t = k / (wraps - 1)
-        height = c[2] + 0.032 + t * 0.08 * size
+        height = c[2] + 0.032 + rise + t * 0.08 * size
         side = 1 if k % 2 else -1
         tilt = side * (0.3 - 0.16 * t) * rng.uniform(0.8, 1.15)
         pitch = rng.uniform(-0.06, 0.12)
@@ -227,7 +227,7 @@ def turban(frame, material, wraps=9, fat=0.03, name="turban", seed=3, cap=None, 
     if tail:
         made.append(streamer(material, (0.03, c[1] + ry + 0.035, c[2] + 0.03), 0.34, 0.075))
     places = np.array(verts)
-    front = np.array([0.0, 0.0, c[2] + 0.06 * size + 0.02])
+    front = np.array([0.0, 0.0, c[2] + rise + 0.06 * size + 0.02])
     front[1] = places[(np.abs(places[:, 0]) < 0.02) & (np.abs(places[:, 2] - front[2]) < 0.02)][:, 1].min()
     if jewel:
         made += gem(front, *jewel)

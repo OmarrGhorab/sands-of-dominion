@@ -34,6 +34,8 @@ export interface Settings {
   bindings: Bindings;
   autosave: boolean;
   hints: boolean;
+  /** Film the best moment after a match, if this computer is fast enough. */
+  clips: boolean;
 }
 
 /** What belongs to the player and not to the screen, the speakers or the graphics card in front of them. */
@@ -49,7 +51,7 @@ export function defaultSettings(): Settings {
   return {
     language: arabic ? "ar" : "en", palette: "amber", textScale: 1, colorblind: false, reducedMotion: still, subtitles: false, quality: "auto",
     volumes: { master: 0.8, music: 0.6, effects: 0.8, ambience: 0.7, voice: 0.8, interface: 0.7 }, muted: false,
-    edgeScroll: true, cameraSpeed: 1, cameraAngle: TILT.usual, freeCamera: false, preset: "explorer", bindings: restoreBindings({}, "explorer"), autosave: true, hints: true,
+    edgeScroll: true, cameraSpeed: 1, cameraAngle: TILT.usual, freeCamera: false, preset: "explorer", bindings: restoreBindings({}, "explorer"), autosave: true, hints: true, clips: true,
   };
 }
 

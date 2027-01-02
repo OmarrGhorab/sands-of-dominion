@@ -36,6 +36,10 @@
 .sod-turn { display: flex; align-items: center; gap: 0.3em; margin-inline-start: auto; font-weight: 400; color: var(--sod-text-second); }
 .sod-day b + .sod-turn { margin-inline-start: 0; }
 .sod-turn .sod-icon { inline-size: 1em; block-size: 1em; opacity: 0.8; }
+/* What the sky will do sits right under the day: dim while it is only on its way. */
+.sod-sky { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.7em; font-weight: 700; color: var(--sod-text); border-block-start: 1px solid var(--sod-line); }
+.sod-sky .sod-picture { inline-size: 1.8em; block-size: 1.8em; margin-block: -0.2em; }
+.sod-sky.is-here { color: var(--sod-low); background: var(--sod-background); border-inline-start: 0.25em solid var(--sod-low); padding-inline-start: 0.45em; }
 .sod-beacons { position: absolute; inset: 0; }
 .sod-beacon { --sod-mark: var(--sod-danger); --sod-icon-cut: var(--sod-mark); position: absolute; display: grid; place-items: center; inline-size: 2.8em; block-size: 2.8em; translate: -50% -50%; pointer-events: auto; color: #fff; background: var(--sod-mark); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 1em var(--sod-mark); }
 .sod-beacon[hidden] { display: none; }
@@ -54,6 +58,8 @@
 .sod-rulers > span { display: flex; align-items: center; gap: 0.5em; line-height: 1.2; overflow-wrap: anywhere; }
 .sod-rulers > :first-child { font-weight: 700; }
 .sod-rulers .sod-icon { flex: none; inline-size: 1.5em; block-size: 1.5em; }
+.sod-calls { display: flex; justify-content: space-between; margin-block-start: 0.3em; }
+.sod-calls .sod-icon-button { inline-size: 2.15em; block-size: 2.15em; }
 .sod-theirs { display: flex; align-items: center; gap: 0.5em; color: var(--sod-text-second); }
 .sod-theirs .sod-icon { flex: none; inline-size: 1.6em; block-size: 1.6em; }
 .sod-reserved { display: grid; gap: 0.6em; }
@@ -238,6 +244,11 @@
 .sod-speaker strong { color: var(--sod-action); }
 .sod-subtitles p { padding: 0.15em 0.8em; background: var(--sod-glass); }
 .sod-toasts { position: absolute; z-index: 6; inset-block-end: 1em; inset-inline-start: 1em; display: flex; flex-direction: column; gap: 0.35em; }
+/* Up to this width the order bar reaches below the notices: they move on top of it, however tall it is. */
+@media (max-width: 1800px) {
+  .sod-context { anchor-name: --order-bar; }
+  .sod-toasts { inset-block-end: calc(anchor(--order-bar top, 0.5em) + 0.5em); }
+}
 .sod-bag ~ .sod-toasts { inset-inline-start: 1.4em; inset-block-end: 1.4em; }
 .sod-bag ~ .sod-toasts .sod-toast { inline-size: 18em; }
 .sod-performance { min-inline-size: 15em; padding: 0.7em 0.9em; background: var(--sod-glass); font-size: 0.9375em; }

@@ -12,9 +12,10 @@ use crate::{
 };
 use protocol::{
     api::{FriendState, LiveMatch, RoomSummary},
+    generated::UNITS_PER_TILE,
     messages::{
         Channel, ClientMessage, LeftReason, Look, MatchInfo, MatchPlayer, MatchResult, Mode, Occupant, Person, Presence, Room,
-        ServerMessage,
+        ServerMessage, Spot,
     },
     wire::ClientFrame,
 };
@@ -429,7 +430,25 @@ impl Hub {
                 let (Place { slot, .. }, live) = state.fighting(user)?;
                 live.handle.send(Input::VotePause { slot, pause });
             }
-            ClientMessage::Hello { .. } | ClientMessage::Chat { .. } | ClientMessage::JoinQueue { .. } => {
+            // Muted players may call too: the words are the game's own.
+            ClientMessage::Call { call, spot } => {
+                let (Place { slot, .. }, live) = state.fighting(user)?;
+                let info = &live.setup.info;
+                if spot.is_some_and(|Spot { x, y }| x.max(y) >= u32::from(info.size) * UNITS_PER_TILE) {
+                    return Err(Failure::invalid("that place is not on the map"));
+                }
+                let rules = |other: &Uuid| *other != user && state.match_of.get(other) == Some(&info.id);
+                let here = |other: &Uuid| state.people.get(other).is_some_and(|person| person.attached == Some(info.id));
+                let partner = info.players[usize::from(slot)]
+                    .people()
+                    .find(|other| rules(other) && here(other));
+                let partner = partner.ok_or_else(|| Failure::not_found("partner"))?;
+                state.pass_on(user, partner, &ServerMessage::Call { call, spot });
+            }
+            ClientMessage::Hello { .. }
+            | ClientMessage::Chat { .. }
+            | ClientMessage::JoinQueue { .. }
+            | ClientMessage::Besiege { .. } => {
                 return Err(Failure::invalid("not now"));
             }
         }
@@ -452,6 +471,16 @@ impl Hub {
         });
         state.report_queue(Instant::now());
         Ok(())
+    }
+
+    /// Somebody who is free to attack a castle now.
+    pub fn free_person(&self, user: Uuid) -> Result<Person> {
+        let mut state = self.lock();
+        state.require_free(user)?;
+        if state.room_of.contains_key(&user) {
+            return Err(Failure::new(ErrorCode::AlreadyPlaying, "leave the room first"));
+        }
+        state.people.get(&user).map(|p| p.person.clone()).ok_or_else(not_here)
     }
 
     /// Forms matches from the queue. Call once a second.
@@ -504,13 +533,7 @@ impl Hub {
         state.chat.push_back((user, text.clone()));
         let message = ServerMessage::Chat { channel, from, text };
         for other in audience {
-            if let Some(person) = state
-                .people
-                .get(&other)
-                .filter(|person| !person.circle.blocked.contains(&user))
-            {
-                person.out.json(&message);
-            }
+            state.pass_on(user, other, &message);
         }
         Ok(())
     }
@@ -650,6 +673,13 @@ fn not_here() -> Failure {
 impl State {
     fn tell(&self, user: Uuid, message: &ServerMessage) {
         if let Some(person) = self.people.get(&user) {
+            person.out.json(message);
+        }
+    }
+
+    /// What one person says to another, who may have blocked them.
+    fn pass_on(&self, from: Uuid, to: Uuid, message: &ServerMessage) {
+        if let Some(person) = self.people.get(&to).filter(|person| !person.circle.blocked.contains(&from)) {
             person.out.json(message);
         }
     }

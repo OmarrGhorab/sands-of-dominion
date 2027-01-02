@@ -39,7 +39,7 @@ goods around it; what lies between the castles is what differs.
 
 - 21 goods, 56 buildings, 10 technologies. Nothing appears in a store unless a villager carried it there.
 - Chains are short enough to see: wheat, windmill, bakery, granary. Iron, blacksmith, armory, barracks.
-- One day lasts 60 seconds at normal speed, a season eight days. Droughts and sandstorms change what is wise.
+- One day lasts 60 seconds at normal speed, a season eight days. The sky changes what is wise, see [Weather](#weather).
 - The market buys and sells everything. Each trade moves the price 4 percent and the price drifts back, so trading
   rescues a castle but does not replace a quarry.
 
@@ -63,6 +63,20 @@ but a fire they see from far away. So a torch is a choice: with it soldiers marc
 what they strike, and everybody sees them come. Without it they are slow and nobody knows where they are until they stand in the light of a
 castle, and the first blow out of the dark hits harder. A castle that wants to sleep well builds towers and gates, whose fires
 light the ground before them, and keeps its farms close. Computer lords know all this: they come at night, in the dark.
+
+## Weather
+
+A switch in the setup of a match, on by default outside of ranked play. Everybody hears a day ahead what comes and sees the sky
+turn, and the time left stands beside the map.
+
+| Weather | What it does | Who it helps |
+|---|---|---|
+| Sandstorm | Everybody sees two fifths as far | Whoever marches now. Towers can't shoot what they can't see |
+| Rain | Puts out fires, people included, and lets nothing new catch. Oil stays cold, wells and fields give more | Whoever is burning |
+| Drought | People drink twice as much, dry fields and wells give a quarter, food and water cost more, fire spreads | Whoever besieges a castle without a canal and full stores |
+
+Spring brings rain and some storms, summer drought and storms, autumn storms and rain, winter mostly rain. Clever lords march
+with a storm and store water before a drought.
 
 ## Lords
 
@@ -105,6 +119,8 @@ Online, any castle of a room can have two rulers ([0125](decisions/0125-two-rule
 | General | Soldiers, recruiting, gates, oil, and all that is built for castle, military and siege |
 
 What belongs to the other office stays in sight, with the name of whoever decides it. Whoever is alone decides everything.
+The buttons below the map tell the other ruler what is needed with one click: gold, weapons or people for the general, soldiers, a
+defense or an attack for the vizier. Calls about a place mark it on both maps.
 
 A loser's houses, wells and watchtowers stay as ruins that anyone can take.
 

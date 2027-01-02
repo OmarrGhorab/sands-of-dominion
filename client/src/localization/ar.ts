@@ -10,7 +10,11 @@ export const ar: Record<MessageKey, Message> = {
   seconds: { zero: "فورًا", one: "ثانية واحدة", two: "ثانيتان", few: "{count} ثوانٍ", many: "{count} ثانية", other: "{count} ثانية" },
 
   "season.spring": "الربيع", "season.summer": "الصيف", "season.autumn": "الخريف", "season.winter": "الشتاء",
-  "weather.clear": "صحو", "weather.rain": "مطر", "weather.sandstorm": "عاصفة رملية", "weather.drought": "جفاف",
+  "weather.clear": "صحو", "weather.rain": "مطر", "weather.sandstorm": "عاصفة رملية", "weather.drought": "جفاف", "weather.soon": "{name} بعد {time}", "weather.left": "{name}، بقي {time}",
+  "weather.rain.info": "لا تشتعل نار، وتنطفئ البيوت المحترقة. يبقى الزيت باردًا، وتصل السهام المشتعلة سهامًا عادية. ويزيد عطاء الحقول والآبار.",
+  "weather.sandstorm.info": "لا يبلغ النظر سوى {percent}٪ من مداه، حتى من فوق الأبراج. تقصر السهام وتطيش. ويبقى الجيش خفيًّا حتى يقف أمام السور.",
+  "weather.drought.info": "تعطي الحقول والآبار {percent}٪ فقط ما لم تسقها قناة. يشرب الناس ضعف ما اعتادوا، ويرفع التجار سعر الطعام والماء، وتنتشر النار بسرعة.",
+  "mechanic.weather.title": "الطقس سلاح", "mechanic.weather.info": "تخفي العواصف الرملية الجيوش، ويطفئ المطر النار، ويُفرغ الجفاف المخازن. ويصل الإنذار إلى الجميع قبلها بيوم.",
   "time.title": "الوقت", "time.day": "اليوم {day}، {season}", "time.played": "مدة اللعب", "time.weather": "الطقس", "time.dusk": "يحلّ الليل بعد", "time.dawn": "ينتهي الليل بعد", "time.night.info": "في الظلام لا يرى أحد بعيدًا. المشاعل تضيء الطريق، وتكشف من بعيد أين أنت.",
   "speed.label": "سرعة اللعب", "speed.pause": "إيقاف الوقت", "speed.resume": "متابعة الوقت", "speed.times": "السرعة ×{speed}",
 
@@ -60,7 +64,7 @@ export const ar: Record<MessageKey, Message> = {
   "order.attackMove.info": "يسيرون إلى هناك ويقاتلون كل من يعترضهم.", "order.patrol.info": "يسيرون ذهابًا وإيابًا بين هنا وهناك.", "order.hold.info": "يثبتون ولا يقاتلون إلا من يقترب منهم.", "order.stop.info": "يتركون كل الأوامر.", "order.guard.info": "يلازمون مبنى ويدافعون عنه.", "order.regroup.info": "يتجمعون بتشكيلهم حول من يقف في وسطهم.", "order.retreat.info": "يعودون مسرعين إلى الحصن.", "order.torches.info": "إشعالها أو إطفاؤها. بالمشاعل يرى الجنود طريقهم ليلًا ويراهم غيرهم من بعيد. ومن دونها يسيرون أبطأ، ولا يلاحظهم أحد حتى يقتربوا.",
   "action.openBuild": "فتح المباني", "action.rotateBuilding": "تدوير المبنى", "action.demolish": "هدم المبنى المحدَّد", "action.cycleOverlay": "تبديل طبقة الخريطة",
   "action.inventory": "الحقيبة", "action.economy": "الاقتصاد", "action.military": "الجيش", "action.diplomacy": "الدبلوماسية", "action.research": "الأبحاث", "action.objectives": "الأهداف", "action.performance": "أرقام الأداء",
-  "action.menu": "القائمة", "action.pause": "إيقاف الوقت", "action.slower": "أبطأ", "action.faster": "أسرع", "action.quickSave": "حفظ سريع", "action.quickLoad": "تحميل سريع",
+  "action.menu": "القائمة", "action.showPlace": "أرِ الحاكم الآخر مكانًا", "action.pause": "إيقاف الوقت", "action.slower": "أبطأ", "action.faster": "أسرع", "action.quickSave": "حفظ سريع", "action.quickLoad": "تحميل سريع",
 
   "overlay.fertility": "خصوبة التربة", "overlay.water": "وفرة الماء", "overlay.happiness": "الرضا", "overlay.height": "الارتفاع", "overlay.defense": "الدفاع", "overlay.scale": "من الأدنى إلى الأعلى",
 
@@ -106,6 +110,9 @@ export const ar: Record<MessageKey, Message> = {
   "event.land": "{name}: معظم الأرض، والنصر بعد {time}", "event.land.over": "لم يعد أحد يسيطر على معظم الأرض", "event.riches": "{name}: ذهب يكفي، والنصر بعد {time}", "event.riches.over": "لم يعد لدى أحد ذهب يكفي للفوز",
   "event.nightfall": "يحلّ الليل", "event.nightfall.info": "لا أحد يرى بعيدًا الآن. ابحثوا عن المشاعل", "event.daybreak": "تشرق الشمس",
   "event.drought": "جفاف", "event.drought.info": "يقلّ عطاء الآبار والمزارع حتى يهطل المطر",
+  "event.weather.sandstorm.soon": "لن يرى أحد من يسير فيها. اجمع جيشك أو أغلق البوابات", "event.weather.sandstorm.now": "لا أحد يرى أبعد من بضع خطوات",
+  "event.weather.rain.soon": "سيطفئ كل نار، نارك ونارهم", "event.weather.rain.now": "لا تشتعل نار حتى يتوقف",
+  "event.weather.drought.soon": "املأ المخازن ماءً وطعامًا، وأوصل القنوات إلى الحقول", "event.weather.drought.now": "الحقول الجافة قليلة العطاء، والخشب الجاف سريع الاحتراق",
 
   "reject.ok": "جاهز للبناء", "reject.unknown": "هذا غير ممكن.", "reject.notYours": "هذا ليس لك.", "reject.noTarget": "لا شيء هناك.", "reject.offMap": "خارج الخريطة.", "reject.terrain": "لا يمكن البناء على هذه الأرض.", "reject.occupied": "هناك ما يعترض المكان.", "reject.tooExpensive": "المواد لا تكفي.",
   "reject.limit": "لديك أقصى عدد مسموح به.", "reject.fertile": "يحتاج إلى تربة خصبة.", "reject.shore": "يحتاج إلى شاطئ.", "reject.resource": "لا شيء يُجمع في الجوار.", "reject.population": "لا أحد من الأهالي متاح للتجنيد.", "reject.equipment": "مخزن السلاح ينقصه العتاد.", "reject.queue": "قائمة التدريب ممتلئة.",
@@ -151,7 +158,7 @@ export const ar: Record<MessageKey, Message> = {
   "saves.error.not_a_save": "هذا الملف ليس حفظًا من لعبة رمال السيادة.", "saves.error.damaged": "هذا الحفظ تالف ولا يمكن فتحه.", "saves.error.newer_version": "أُنشئ هذا الحفظ بإصدار أحدث من اللعبة.",
 
   "settings.title": "الإعدادات", "settings.general": "عام", "settings.graphics": "الرسوميات", "settings.audio": "الصوت", "settings.controls": "التحكم", "settings.accessibility": "سهولة الاستخدام",
-  "settings.language": "اللغة", "settings.hints": "إظهار الإرشادات", "settings.hints.info": "الخطوات الأولى أثناء تعلّم اللعب.", "settings.autosave": "حفظ تلقائي", "settings.autosave.info": "كل يومين من وقت اللعبة، مع الاحتفاظ بآخر ثلاثة.",
+  "settings.language": "اللغة", "settings.hints": "إظهار الإرشادات", "settings.hints.info": "الخطوات الأولى أثناء تعلّم اللعب.", "settings.autosave": "حفظ تلقائي", "settings.autosave.info": "كل يومين من وقت اللعبة، مع الاحتفاظ بآخر ثلاثة.", "settings.clips": "فيديو لأفضل لحظاتك", "settings.clips.info": "يُصنع على هذا الجهاز بعد كل مباراة إن كان سريعًا بما يكفي.",
   "settings.palette": "ألوان الواجهة", "palette.amber": "كهرماني", "palette.olive": "زيتوني", "palette.turquoise": "فيروزي",
   "settings.quality": "مستوى التفاصيل", "settings.quality.info": "الوضع التلقائي يخفض التفاصيل عندما تتقطّع الصورة.", "quality.auto": "تلقائي", "quality.low": "منخفض", "quality.medium": "متوسط", "quality.high": "عالٍ", "quality.ultra": "فائق", "quality.custom": "مخصّص",
   "detail.sharpness": "الحدّة", "detail.shadows": "الظلال", "detail.particles": "الدخان والغبار", "detail.plants": "النباتات البرية",
@@ -181,6 +188,7 @@ export const ar: Record<MessageKey, Message> = {
   "office.theirs.vizier": "القرار هنا للوزير {name}.", "office.theirs.general": "القرار هنا لقائد الجيش {name}.", "office.alone": "تحكم وحدك",
   "office.away": "{name} غائب", "office.away.info": "كل القرارات لك حتى يعود.", "office.left": "ترك لك {name} القلعة", "office.left.info": "من الآن كل القرارات لك.",
   "office.back": "{name} هنا", "office.back.vizier": "عدت إلى قرارات الوزير.", "office.back.general": "عدت إلى قرارات قائد الجيش.", "reject.office": "هذا من شأن الحاكم الآخر في قلعتك.",
+  "call.title": "أخبر {name}", "call.sent": "إلى {name}: {call}", "call.heard": "{name}: {call}", "call.place": "انقر على المكان", "call.look": "انظر هنا", "call.defend": "دافع عن هذا المكان", "call.attack": "هاجم هنا", "call.soldiers": "نحتاج إلى مزيد من الجنود", "call.gold": "أحتاج إلى ذهب", "call.weapons": "أحتاج إلى أسلحة", "call.people": "أحتاج إلى مزيد من السكان", "call.yes": "سأفعل", "call.no": "ليس الآن",
   "menu.handOver": "اترك القلعة إلى {name}", "menu.handOver.info": "يكمل {name} الحكم وحده، ولن تستطيع العودة إلى هذه المباراة. وعند نهايتها تُحسب نتيجتها لكما معًا.",
   "cloud.title": "في حسابك", "cloud.signIn": "سجّل الدخول من اللعب الجماعي لتحفظ ألعابك في حسابك وتكملها من أي جهاز.", "cloud.none": "لا شيء هنا بعد. يمكن الاحتفاظ هنا بأي حفظ موجود على هذا الجهاز.", "cloud.keep": "احفظ في حسابك", "cloud.kept": "محفوظ في حسابك", "cloud.fetch": "أحضره إلى هذا الجهاز", "cloud.day": "اليوم {day}",
   "account.keep": "احتفظ بهذا الحساب", "account.keep.info": "كلمة المرور تجعل حساب الضيف هذا حسابك على كل أجهزتك. يبقى أصدقاؤك ومبارياتك وخرائطك.", "account.rename": "تغيير الاسم",
@@ -267,4 +275,9 @@ export const ar: Record<MessageKey, Message> = {
   "conquest.over.info": "انتهت الحرب بعد {turn} من الأدوار. ويمكن أن تبدأ أخرى اليوم.", "conquest.look": "ألقِ نظرة على الخريطة", "battle.goal.attack": "أسقط حصن {lord}", "battle.goal.defend": "احمِ الحصن حتى ينهزم جيش {lord}", "battle.withdraw": "التخلي عن الحصار",
   "battle.withdraw.info": "ينجو معظم الجيش. تبقى القلعة بيد {lord}، ويبقى ما فيها من خراب.", "battle.quit": "العودة إلى الخريطة", "battle.quit.info": "تنتظرك المعركة على الخريطة وتبدأ من جديد، ويضيع ما جرى فيها ما لم تحفظه.", "battle.won.attack": "{region} لك الآن، بكل سور ما زال قائمًا فيها.",
   "battle.lost.attack": "صمدت أسوار {region}، ومن سقط يبقى أمامها.", "battle.won.defend": "صمدت {region}. وما انكسر يمكن إصلاحه على الخريطة.", "battle.lost.defend": "سقطت {region}. وما بقي من القلعة صار بيد {lord}.", "battle.past": "حُسمت هذه المعركة من قبل، وتبقى الخريطة كما هي.",
+  "clip.over": "اليوم {day}", "clip.over.foe": "اليوم {day}، ضد {foe}",
+  "clip.conquest": "سقط حصنهم", "clip.breach": "اخترقنا الأسوار", "clip.stand": "لم يمرّوا", "clip.odds": "قلّة لا تنكسر", "clip.battle": "سيوف فوق الرمال", "clip.fall": "الوقفة الأخيرة", "clip.town": "مملكتي بين الرمال",
+  "clip.kills": { one: "عدو مهزوم", two: "عدوان مهزومان", few: "أعداء مهزومون", many: "عدوًا مهزومًا", other: "عدو مهزوم" }, "clip.losses": { one: "جندي فقدناه", two: "جنديان فقدناهما", few: "جنود فقدناهم", many: "جنديًا فقدناهم", other: "جندي فقدناهم" }, "clip.mine": "وقفوا معي", "clip.theirs": "جاؤوا لقتالنا", "clip.days": { one: "يوم من حكمي", two: "يومان من حكمي", few: "أيام من حكمي", many: "يومًا من حكمي", other: "يوم من حكمي" },
+  "clip.title": "أفضل لحظاتك", "clip.offer": "اصنع منها فيديو عموديًا بالصوت مدته 30 ثانية، جاهزًا لتيك توك. قد يستغرق ذلك بضع دقائق.", "clip.make": "اصنع الفيديو", "clip.searching": "نبحث عنها في المباراة…", "clip.filming": "جارٍ التصوير…", "clip.left": "بقي {time}", "clip.stop": "إيقاف",
+  "clip.facts": "\u2066{width} × {height}\u2069، {size} م.ب", "clip.save": "احفظ الفيديو", "clip.share": "مشاركة", "clip.more": "لحظة أخرى", "clip.play": "شغّل الفيديو", "clip.pause": "أوقف الفيديو مؤقتًا", "clip.position": "الموضع في الفيديو", "clip.failed": "تعذّر صنع الفيديو.", "clip.retry": "حاول مجددًا", "clip.unable": "هذا المتصفح لا يستطيع صنع الفيديو. الإصدارات الحديثة من Chrome وEdge وSafari تستطيع ذلك.",
 };

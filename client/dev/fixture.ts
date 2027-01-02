@@ -40,7 +40,11 @@ export class Fixture {
   weather = 0;
   /** From 0 to 255. Every soldier has a torch. */
   night = 0;
+  /** The mode word, the weather to come and the tick it comes at. */
+  sky: [options: number, next: number, at: number] = [0, 0, 0];
   season = 0;
+  /** Of the people, 0 to 100. */
+  mood = 72;
   shots: Shot[] = [];
   private events: number[][] = [];
   private changed = new Set<number>();
@@ -75,8 +79,7 @@ export class Fixture {
       ViewHeaderRecord.words + this.units.length * UnitRecord.words + this.buildings.length * BuildingRecord.words + shots.length * ProjectileRecord.words
       + this.events.length * EventRecord.words + tiles.length * TileRecord.words + fog + 2 * PlayerRecord.words,
     );
-    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0]);
-    words.set([this.night, this.night ? 1 : 0], ViewHeaderRecord.words - 2);
+    words.set([ABI_VERSION, tick, 0, this.size, this.units.length, this.buildings.length, shots.length, this.events.length, tiles.length, fog, 2, this.season, 14, this.weather, NEUTRAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, this.sky[0], this.night, this.night ? 1 : 0, this.sky[1], this.sky[2]]);
     let at: number = ViewHeaderRecord.words;
     const put = (...record: number[]) => { words.set(record, at); at += record.length; };
     for (const u of this.units) {
@@ -98,7 +101,7 @@ export class Fixture {
       for (let i = 0; i < 16; i++) bits |= this.sight(word * 16 + i) << (i * 2);
       put(bits);
     }
-    for (const id of [0, 1]) { words[at] = id | (id << 8) | (1 << 16) | (1 << 24); at += PlayerRecord.words; }
+    for (const id of [0, 1]) { words[at] = id | (id << 8) | (1 << 16) | (1 << 24); words[at + 76] = this.mood; at += PlayerRecord.words; }
     this.events = [];
     this.changed.clear();
     this.first = false;
@@ -202,7 +205,7 @@ export class Fixture {
     this.build("barracks", 55, 50, 0);
     this.build("house", 56, 57); this.build("house", 56, 64, 1); this.build("house", 59, 69);
     this.build("house", 55, 69, 1); this.build("mosque", 72, 50); this.build("house", 73, 57); this.build("tavern", 74, 61, 1);
-    this.build("garden", 69, 58); this.build("house", 70, 62); this.build("house", 60, 60); this.build("house", 73, 70, 1); this.build("shrine", 58, 54); this.build("granary", 56, 60, 1);
+    this.build("garden", 69, 58); this.build("house", 70, 62); this.build("house", 60, 60); this.build("house", 73, 70, 1); this.build("shrine", 58, 54); this.build("granary", 56, 60, 1); this.build("public_square", 64, 59);
     // Outside: farms and food to the west, industry to the south-west, a quay on the river.
     this.build("wheat_farm", 30, 48, 0, { work: 230 }); this.build("wheat_farm", 36, 48, 0, { work: 205 }); this.build("wheat_farm", 30, 54, 0, { work: 170 }); this.build("wheat_farm", 36, 54, 0, { work: 245 });
     this.build("orchard", 31, 61, 0, { work: 200 });

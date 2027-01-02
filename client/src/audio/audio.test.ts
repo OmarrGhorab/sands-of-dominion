@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
-import { Controller, EventKind, NEUTRAL, ProjectileKind } from "../generated/interface";
+import { Controller, EventKind, NEUTRAL, ProjectileKind, WEATHER } from "../generated/interface";
 import type { GameEvent, PlayerInfo } from "../input/model";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
@@ -13,9 +13,28 @@ import { newsOf } from "./heralds";
 import { pickTrack, PROGRAMS } from "./music";
 import { files, TAKES, type Recorded } from "./samples";
 import { answers, Speaker, spokesman, voiceOf, type Mouth } from "./speech";
+import { cries } from "./town";
 import { admit, hear, MAX_SAME, MAX_VOICES, type Voice } from "./voices";
 
 const voice = (name: string, priority: number, loudness: number, startedAt = 0): Voice => ({ name, priority, loudness, startedAt });
+
+describe("the town", () => {
+  const at = { x: 5, y: 6 };
+  it("barks, and laughs only at play", () => {
+    const town = [{ key: "woman", ...at }, { key: "child", ...at }, { key: "dog", ...at }, { key: "child", act: "cheer", ...at }];
+    expect(cries(town, 250, false, () => 0)).toEqual([{ sound: "dog", ...at }, { sound: "children", ...at }]);
+    expect(cries(town, 250, false, () => 0.9)).toEqual([]);
+  });
+  it("is silent at night, but for the dogs", () => {
+    expect(cries([{ key: "rooster", ...at }, { key: "cow", ...at }, { key: "dog", ...at }], 250, true, () => 0)).toEqual([{ sound: "dog", ...at }]);
+  });
+  it("is no zoo, however many hens there are", () => {
+    const hens = (count: number, chance: number) => cries(Array.from({ length: count }, () => ({ key: "hen", ...at })), 250, false, () => chance);
+    expect(hens(40, 0).length).toBeLessThan(4);
+    expect(hens(2, 0.002)).toHaveLength(2);
+    expect(hens(40, 0.002)).toEqual([]);
+  });
+});
 
 describe("voice limiting", () => {
   it("lets sounds in while there is room", () => expect(admit([voice("arrow", 1, 1)], voice("arrow", 1, 0.1))).toBe("free"));
@@ -124,6 +143,12 @@ describe("what is said about a match", () => {
     expect(newsOf(event(EventKind.claim, 1), 0, players)).toBe("narrator.claim");
     expect(newsOf(event(EventKind.claim, 0), 0, players)).toBe("narrator.claimOurs");
     expect(newsOf(event(EventKind.claim, NEUTRAL), 0, players)).toBeUndefined();
+  });
+  it("speaks of a drought when it is here", () => {
+    const drought = WEATHER.indexOf("drought");
+    expect(newsOf(event(EventKind.weather, NEUTRAL, drought), 0, players)).toBe("narrator.drought");
+    expect(newsOf({ ...event(EventKind.weather, NEUTRAL, drought), b: 1200 }, 0, players)).toBeUndefined();
+    expect(newsOf(event(EventKind.weather, NEUTRAL, WEATHER.indexOf("clear")), 0, players)).toBeUndefined();
   });
   it("gives rulers the word, but not nomads or people", () => {
     expect(newsOf(event(EventKind.playerDefeated, 1, 0), 0, players)).toBe("scorpion.fall");

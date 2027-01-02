@@ -4,7 +4,7 @@ export const ACTION_GROUPS = {
   army: ["attackMove", "patrol", "hold", "stop", "guard", "regroup", "retreat", "torches", "cycleSelection", "selectArmy"],
   building: ["openBuild", "rotateBuilding", "demolish", "cycleOverlay"],
   panels: ["inventory", "economy", "military", "diplomacy", "research", "objectives", "performance"],
-  game: ["menu", "pause", "slower", "faster", "quickSave", "quickLoad"],
+  game: ["menu", "showPlace", "pause", "slower", "faster", "quickSave", "quickLoad"],
 } as const;
 export type Action = (typeof ACTION_GROUPS)[keyof typeof ACTION_GROUPS][number];
 export const ACTIONS = Object.values(ACTION_GROUPS).flat() as readonly Action[];
@@ -19,7 +19,7 @@ const SHARED = {
   guard: ["KeyG"], regroup: ["KeyU"], retreat: ["KeyZ"], torches: ["KeyL"], cycleSelection: ["KeyC"], selectArmy: ["Ctrl+KeyA"],
   openBuild: ["KeyB"], rotateBuilding: ["KeyR"], demolish: ["Delete"], cycleOverlay: ["KeyV"],
   inventory: ["Tab", "KeyI"], economy: ["F1"], military: ["F2"], diplomacy: ["F3"], research: ["F4"], objectives: ["KeyO"], performance: ["Shift+F3"],
-  menu: ["Escape"], slower: ["Minus", "NumpadSubtract"], faster: ["Equal", "NumpadAdd"], quickSave: ["F5"], quickLoad: ["F9"],
+  menu: ["Escape"], showPlace: ["KeyM"], slower: ["Minus", "NumpadSubtract"], faster: ["Equal", "NumpadAdd"], quickSave: ["F5"], quickLoad: ["F9"],
 } as const;
 
 /** `explorer` moves the camera with WASD. `commander` leaves the letters to the army, as classic strategy games do. */

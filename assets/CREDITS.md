@@ -19,11 +19,19 @@ license text of each font lies next to its files.
 | What | Used for | Source and license |
 | --- | --- | --- |
 | MakeHuman base mesh, skins, eyebrows and eyelashes | The bodies, faces and hands under `studio/characters` | MakeHuman Community system assets, CC0 |
-| CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne | Walking, running, standing and falling | Free for research and commercial projects |
+| CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne | Walking, running, standing, talking and falling | Free for research and commercial projects |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-Clothes, armor, weapons, hair, horses, camels, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
+Clothes, armor, weapons, hair, every animal, tack and every blow are made for the game in `studio/characters`, and so are the portraits of the rulers in `client/public/rulers`.
+
+## Libraries inside the game
+
+| What | Used for | License |
+| --- | --- | --- |
+| Three.js | Drawing the world | MIT |
+| Preact, Preact Signals | The interface | MIT |
+| Mediabunny, used unchanged from [its repository](https://github.com/Vanilagy/mediabunny) | Writing the video of a match's best moment | MPL-2.0 |
 
 ## Trailers
 

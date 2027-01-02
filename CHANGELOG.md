@@ -7,18 +7,30 @@ Newest first. The number links to the pull request.
 - The war for Arabia, a new way to play alone: nineteen castles on one painted map, and every castle you take stays yours with its
   damage. Recruit, repair, send armies out, and lead the battles yourself or leave them to your commander. The lords do the same,
   to you and to each other. Whoever holds twelve regions wins.
+- Castles are inhabited. Women fetch water and bread and carry it home on their heads, children play around the houses, elders sit
+  in front of them, merchants praise their goods, and a drummer and a juggler draw a crowd to the public square and the tavern.
+  Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.
+  At night they sleep, and only the tavern and the fire have a long evening. A sandstorm drives everybody inside.
+- New animals: dogs, cows, sheep, donkeys, hens and a rooster, doves that rise when somebody walks among them, and crows that come
+  to a battlefield. Goats, camels and gazelles lie down, graze and run in a way of their own.
+- A castle can be heard as well: dogs, hens, the rooster, cows, sheep, donkeys, crows, children at play, and a drum where somebody dances.
 - Nights, as an option: from day 4 the sun sets every six days, for two days. In the dark nobody sees far, but everybody sees a fire.
   Soldiers carry torches, which a new order lights or puts out (L): with them they march at full pace and can be seen from far
   away, without them they arrive unnoticed and strike harder at first. Towers, gates and houses light the ground around them, and
   computer rulers come at night. Under the map stands the sun or the moon, and how long it stays there.
+- Weather is a weapon. A sandstorm blinds everybody, so an army arrives unseen. Rain puts out every fire and keeps the oil cold.
+  A drought dries out fields and wells, makes people thirsty and food dear, and lets fires run. Everybody is warned a day ahead,
+  by a message, by a countdown beside the map and by the sky itself. Rulers of the computer march with a storm and store water
+  before a drought. It can be switched off for each match, and ranked matches go without.
 - Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
 - Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
-  alone until the other one returns.
+  alone until the other one returns. Buttons below the map call for gold, soldiers or a look at a place, each in the reader's language.
 - The rules for "Siege my castle": one castle and one army, each bought from a purse, and a garrison that keeps the castle alone.
-  Every man has a post and a duty: hold it, meet intruders, or ride at siege engines. Four lords' castles to break. The
-  screens and the links follow.
+  Every man has a post and a duty: hold it, meet intruders, or ride at siege engines. Four lords' castles to break.
+- The server keeps castles under a code, lets the armies of the lords try each new one, plays every attack itself and ranks the
+  castles by how long they stood. The screens follow.
 - The view of the classic castle games: a match starts close to the castle, seen corner-on, and the camera stays close. Nothing turns
   it by accident any more: turning with Q, E and the middle mouse button is a setting, and the middle button moves the land instead.
 - The camera moves as soon as the pointer comes near the edge of the screen, and goes on when it slips out of the window.
@@ -32,9 +44,13 @@ Newest first. The number links to the pull request.
   for victory and defeat. A rain shower and a sandstorm can now be heard, and so can an army on the march.
 - "Order signals" in the sound settings is now "Voices".
 - Fixed: soldiers striking a wall by hand sounded like a hail of boulders, and broken siege engines cried out like people.
+- Fixed: on screens up to 1800 pixels wide, notices covered the left part of the order bar. They move above it now.
 - Fixed: opening the inventory sent the tutorial back to its first hint.
 - Fixed: the results showed 0 enemies defeated, soldiers lost and buildings lost for rivals whose numbers the player cannot
   know. Now there is a dash.
+- After a match, its best moment becomes a video of 30 seconds, ready to post: upright, seven shots like in a film with slow motion,
+  titles, music and the sounds of the battle. It is made on the player's own computer, can be watched on the results screen, saved
+  and shared, and the settings can turn it off. In English and Arabic.
 - For trailers, the game can be filmed through a camera with a lens, a low sun and a sky. See `studio/trailer`.
 - The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the

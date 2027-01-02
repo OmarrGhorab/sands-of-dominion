@@ -13,7 +13,9 @@ import { Button, CostLine, Dialog, Emblem, Icon, IconButton, KeyCap, OrderArt, P
 import { Rewards } from "../screens/online/Rewards";
 import { SavesView } from "../screens/Saves";
 import { SettingsView } from "../screens/Settings";
+import { ClipCard } from "./Clip";
 import { CLAIM_ICONS, useObjectives } from "./Panels";
+import { CALLS } from "./calls";
 import { useHud, useMe } from "./context";
 import { HINTS } from "./hints";
 import { rejectKey } from "./notices";
@@ -51,6 +53,7 @@ export function ModeBanner(): JSX.Element | null {
     );
   }
   if (!target) return null;
+  if (target.order === "call") return <Panel class="sod-banner"><Icon name={CALLS[target.call].icon} /><strong>{text.t(`call.${target.call}`)}</strong><span>{text.t("call.place")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
   return <Panel class="sod-banner"><OrderArt order={target.order} /><strong>{text.t(target.order === "rally" ? "building.rally" : `action.${target.order}`)}</strong><span>{text.t(target.order === "guard" ? "target.building" : "target.ground")}</span><Button size="small" onClick={() => input.aim(undefined)}>{text.t("cancel")} <KeyCap>Esc</KeyCap></Button></Panel>;
 }
 
@@ -170,7 +173,7 @@ export function PauseMenu(): JSX.Element | null {
 }
 
 export function Results(): JSX.Element | null {
-  const { model, audio, online, objectives, battle, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
+  const { model, audio, online, objectives, battle, studio, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
   const me = useMe();
   const closed = useSignal<"fallen" | "ended" | undefined>(undefined);
   const decided = model.winner !== undefined;
@@ -200,6 +203,8 @@ export function Results(): JSX.Element | null {
     <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && !battle && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t(battle ? "battle.quit" : "results.leave")}</Button></>}>
       <p class="sod-results-lead">{battle ? text.t(battle.past ? "battle.past" : `battle.${won ? "won" : "lost"}.${battle.attack ? "attack" : "defend"}`, { region: text.region(battle.region), lord: nameOf(standings.find(({ player }) => player.id !== me.id)!.player) }) : many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
       {settled ? <Rewards settled={settled} /> : online && !model.spectating && !result && <p class="sod-second" role="status">{text.t(allies ? "reward.allies" : "reward.wait")}</p>}
+      {/* The server only hands out a match to look back on once it is over for everybody. */}
+      {studio && !model.spectating && model.seconds > 60 && (!online || result) && <ClipCard studio={studio} won={won} />}
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
           <thead><tr><th scope="col">{text.t("results.player")}</th>{sides > 2 && <><th scope="col">{text.t("standing.column")}</th><th scope="col">{text.t("standing.conquests")}</th></>}{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>

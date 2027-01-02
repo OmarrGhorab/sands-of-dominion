@@ -37,11 +37,11 @@ export const castleEdits = ({ buildings, men }: Castle): number[][] => [...build
 export const armyEdits = ({ side, troops }: Army): number[][] => troops.map(([kind, count]) => edit(Edit.army, kind | (count << 16), side));
 
 const unit = (key: UnitKey): number => UNITS.findIndex((one) => one.key === key);
-/** An army from the list, drawn up with those who fight hand to hand in front. */
+/** An army from the list. */
 export function readyArmy(key: ArmyKey, side: number): Army {
   const { troops } = ARMIES.find((army) => army.key === key)!;
-  return { side, troops: marshal(Object.entries(troops).map(([name, count]) => [unit(name as UnitKey), count] as const)) };
+  return { side, troops: Object.entries(troops).map(([name, count]) => [unit(name as UnitKey), count] as const) };
 }
-/** The engine puts each kind behind the one before. */
+/** Those who fight hand to hand in front, because the engine puts each kind behind the one before. */
 export const marshal = (troops: Army["troops"]): Army["troops"] => [...troops].filter(([, count]) => count > 0).sort(([a], [b]) => rank(a) - rank(b) || a - b);
 const rank = (kind: number): number => { const { class: group, projectile } = UNITS[kind]!; return group === "siege" ? 3 : group === "support" ? 2 : projectile ? 1 : 0; };

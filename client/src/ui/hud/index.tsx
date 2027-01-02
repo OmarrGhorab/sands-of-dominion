@@ -20,12 +20,14 @@ import { BuildingPanel } from "./BuildingPanel";
 import { categoriesOf, type BuildCategory } from "./BuildMenu";
 import { HINTS } from "./hints";
 import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from "./context";
+import { connectCalls } from "./calls";
 import { Happenings, onScreen } from "./happenings";
 import { Notices } from "./notices";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Speech, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
 import { Rulers } from "./Offices";
 import { Bag } from "./Panels";
+import { Sky } from "./Sky";
 import { Day, Shortages, Watching } from "./Stores";
 import { Timeline } from "./Timeline";
 import { UnitPanel } from "./UnitPanel";
@@ -44,7 +46,7 @@ function Selection(): JSX.Element | null {
 
 function WorldMap(): JSX.Element {
   const { model, renderer, happenings, input } = useHud();
-  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={usePlayerColor()} marks={happenings.list.value} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /></Panel>;
+  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={usePlayerColor()} marks={happenings.list.value} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /><Sky /></Panel>;
 }
 
 /** Arrows along the edge of the screen to alarms outside of it. */
@@ -131,6 +133,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const titleOf = (player: PlayerInfo): string | undefined => (player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
   const notices = new Notices(model, text, audio, nameOf);
   const happenings = new Happenings(model);
+  const calls = castle && online && connectCalls({ castle, online, notices, happenings, renderer, localization: text, audio });
   const orders = new Orders(link, (reason) => notices.refused(reason));
   const placement = new PlacementController(link, renderer, orders);
   const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR, () => renderer.aerial);
@@ -181,12 +184,14 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   };
   const input = new InputController({
     model, renderer, orders, placement, settings, ordered,
+    called: (call, { x, y }) => calls?.send(call, { x, y }),
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },
     actions: {
       economy: () => togglePanel("economy"), military: () => togglePanel("military"), diplomacy: () => togglePanel("diplomacy"), research: () => togglePanel("research"), objectives: () => togglePanel("objectives"),
       performance: () => { showPerformance.value = !showPerformance.peek(); },
       menu: () => { menu.value = "pause"; },
       inventory: toggleBag,
+      showPlace: () => { if (model.office.peek()) input.aim({ order: "call", call: "look" }); },
       openBuild: () => {
         if (model.spectating) return;
         if (panel.peek() === "build") { const order = categoriesOf(model); buildCategory.value = order[(order.indexOf(buildCategory.peek()) + 1) % order.length]!; audio.play("tab"); } else togglePanel("build");
@@ -198,7 +203,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },
   });
-  const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, hintStep, saveGame, toggleBag, nameOf, titleOf };
+  const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, hintStep, saveGame, toggleBag, call: (call, spot) => calls?.send(call, spot), nameOf, titleOf };
 
   let savedDay = 0;
   let state = "here";
@@ -244,13 +249,14 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       renderer.setReducedMotion(reducedMotion);
       renderer.setColorblind(colorblind);
     }),
-    directAudio(audio, model, renderer.camera),
+    directAudio(audio, model, renderer),
     mount(root, options, <HudRoot hud={hud} />, (children) => <HudContext.Provider value={hud}>{children}</HudContext.Provider>),
   ];
   return {
     model, input,
     dispose: () => {
       for (const stop of stops) stop();
+      calls?.stop();
       input.dispose();
       placement.cancel();
       happenings.dispose();

@@ -1,0 +1,133 @@
+namespace sod.sim
+
+/// The arena of the other tests in a match where weather decides battles, with a weather that stays.
+priv fn outdoors(seed: u64, weather: i32) -> World {
+    let w = arena(seed)
+    w.options |= MODE_WEATHER
+    w.weather = weather
+    w.weather_until = 1000 * DAY
+    w
+}
+
+test "everybody hears of the weather a day before it comes, and then it comes" {
+    let w = outdoors(41, WEATHER_CLEAR)
+    w.weather_until = 2 * DAY
+    w.weather_next = WEATHER_SANDSTORM
+    w.run(58)
+    assert w.forecast() == (WEATHER_CLEAR, 0)
+    for e in w.cache.happenings { assert e.kind != EVENTKIND_WEATHER }
+    w.run(4)
+    assert w.forecast() == (WEATHER_SANDSTORM, 2 * DAY)
+    w.run(56)
+    assert w.weather == WEATHER_CLEAR
+    w.run(4)
+    assert w.weather == WEATHER_SANDSTORM && w.weather_next == WEATHER_CLEAR
+    let told: Vec<(i32, i32)> = []
+    for e in w.cache.happenings { if e.kind == EVENTKIND_WEATHER { assert e.audience == EVERYONE; told.push((e.a, e.b)) } }
+    assert told.len() == 2 && told[0] == (WEATHER_SANDSTORM, WEATHER_WARNING) && told[1] == (WEATHER_SANDSTORM, 0)
+}
+
+test "every season has its own weather and no spell is shorter than its warning" {
+    let w = outdoors(42, WEATHER_CLEAR)
+    w.weather_until = 0
+    let seen = Vec.filled<i32>(16, 0)
+    for season in 0..4i32 { for _ in 0..200 {
+        w.tick += SECOND
+        w.weather_until = w.tick
+        w.turn_sky(season)
+        assert w.weather_until - w.tick > WEATHER_WARNING
+        if w.weather != WEATHER_CLEAR { seen[ix(season * 4 + w.weather)] += 1; assert w.weather_next == WEATHER_CLEAR }
+    } }
+    for season in 0..4i32 { for kind in 1..4i32 { assert (seen[ix(season * 4 + kind)] > 0) == (WEATHER_CHANCE[ix(kind)][ix(season)] > 0) } }
+}
+
+test "a sandstorm hides an army until it stands before the wall" {
+    for weather in [WEATHER_CLEAR, WEATHER_SANDSTORM] {
+        let w = outdoors(43, weather)
+        w.no_fog = false
+        for x in 0..64i32 { let _ = w.raise(B_SANDSTONE_WALL, 1, x, 40, 0, true) }
+        let _ = w.raise(B_GREAT_TOWER, 1, 30, 42, 0, true)
+        for i in 0..6i32 { let _ = w.spawn(U_ARCHER, 1, at(28 + i), at(42)) }
+        let men: Vec<i32> = []
+        for i in 0..6i32 { men.push(w.spawn(U_SPEARMAN, 0, at(28 + i), at(31))) }
+        w.run(4)
+        let hurt: i32 = 0
+        for s in men { if w.units[ix(s)].hp < UNIT[ix(U_SPEARMAN)].hp { hurt += 1 } }
+        let seen = w.sees(1, w.tile(30, 31))
+        assert seen == (weather == WEATHER_CLEAR) && (hurt > 0) == (weather == WEATHER_CLEAR)
+    }
+}
+
+test "rain puts fire out and lets none begin" {
+    let w = outdoors(44, WEATHER_CLEAR)
+    w.goods[ix(WATER)] = 0
+    let house = w.raise(B_HOUSE, 0, 20, 20, 0, true)
+    let man = w.spawn(U_SPEARMAN, 0, at(40), at(20))
+    w.ignite(house, 200)
+    w.units[ix(man)].burning = 5
+    w.run(2)
+    assert w.buildings[ix(house)].fire > 180 && w.units[ix(man)].burning > 0
+    w.weather = WEATHER_RAIN
+    w.run(6)
+    assert w.buildings[ix(house)].live && w.buildings[ix(house)].fire == 0 && w.units[ix(man)].burning == 0
+    w.ignite(house, 200)
+    assert w.buildings[ix(house)].fire == 0
+    // Burning arrows come down as arrows.
+    let foe = w.spawn(U_MILITIA, 1, at(20), at(30))
+    for i in 0..4i32 { let _ = w.spawn(U_FIRE_ARCHER, 0, at(18 + i), at(24)) }
+    w.orders[ix(foe)].kind = ORDER_HOLD
+    for _ in 0..8 * SECOND { w.step(); assert !w.units[ix(foe)].live || w.units[ix(foe)].burning == 0 }
+    assert !w.units[ix(foe)].live || w.units[ix(foe)].hp < UNIT[ix(U_MILITIA)].hp
+}
+
+test "a drought withers fields without a canal and empties the cistern twice as fast" {
+    let w = outdoors(45, WEATHER_DROUGHT)
+    for t in 0..w.terrain.len() { w.terrain[t] = TERRAIN_FERTILE.to_u8() }
+    w.terrain[ix(w.tile(46, 16))] = TERRAIN_WATER.to_u8()
+    let dry = w.buildings[ix(w.raise(B_WHEAT_FARM, 0, 20, 18, 0, true))]
+    let wet = w.buildings[ix(w.raise(B_WHEAT_FARM, 0, 40, 14, 0, true))]
+    let _ = w.raise(B_IRRIGATION_CANAL, 0, 45, 16, 0, true)
+    w.water_fields()
+    assert w.harvest(dry) == DROUGHT_YIELD_PERCENT && w.harvest(wet) == 100
+    let water = w.price_of(WATER)
+    let wood = w.price_of(WOOD)
+    w.weather = WEATHER_CLEAR
+    assert w.harvest(dry) == 100 && w.price_of(WATER) < water && w.price_of(WOOD) == wood
+    assert w.thirst() * 2 == DROUGHT_THIRST_PERCENT
+}
+
+test "without the option the weather stays scenery" {
+    let w = outdoors(46, WEATHER_RAIN)
+    w.options = 0
+    let house = w.raise(B_HOUSE, 0, 20, 20, 0, true)
+    w.ignite(house, 200)
+    assert w.buildings[ix(house)].fire == 200 && w.forecast().1 == 0 && w.eyes(10, true) == 10
+    w.weather = WEATHER_SANDSTORM
+    assert w.eyes(10, true) == 10 && w.eyes(10, false) == 7
+}
+
+test "a clever lord marches so that he arrives in the storm" {
+    let w = outdoors(47, WEATHER_CLEAR)
+    w.weather_next = WEATHER_SANDSTORM
+    w.weather_until = w.tick + 50 * SECOND
+    assert !w.cover_after(40 * SECOND) && w.cover_after(60 * SECOND) && !w.cover_after(200 * SECOND)
+    w.weather_until = w.tick + WEATHER_WARNING + SECOND
+    assert !w.cover_after(WEATHER_WARNING + 10 * SECOND)
+}
+
+test "a storm at night swallows torchlight too" {
+    let w = outdoors(48, WEATHER_SANDSTORM)
+    w.options |= MODE_NIGHTS
+    w.no_fog = false
+    let (day, far) = (w.eyes(20, true), w.beacon(20, true))
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    assert day == 8 && far == 8 && w.eyes(20, true) < day && w.beacon(20, true) == 12
+    let _ = w.spawn(U_SPEARMAN, 0, at(30), at(30))
+    let man = w.spawn(U_SPEARMAN, 1, at(42), at(30))
+    assert w.ask_unit(1, COMMAND_HOLD, 0, 0, 0, 0, man) == REJECT_OK
+    w.run(1)
+    assert w.units[ix(man)].torch && !w.sees(0, w.tile(42, 30))
+    w.weather = WEATHER_CLEAR
+    w.run(1)
+    assert w.sees(0, w.tile(42, 30))
+}

@@ -1,5 +1,6 @@
 {
-  "$comment": "Siege my castle: one castle in the middle of a small land against one army. Both are paid for from a purse, at market prices. yard: how far from the middle the castle may reach, in tiles. camps: where the army may start, in tiles from the middle. Lands, buildings and soldiers are named in saved castles and armies by their place in these and the other lists, so add new ones at the end.",
+  "$comment": "Siege my castle: one castle in the middle of a small land against one army. Both are paid for from a purse, at market prices. yard: how far from the middle the castle may reach, in tiles. camps: where the army may start, in tiles from the middle. Lands, buildings and soldiers are named in saved castles and armies by their place in these and the other lists, so add new ones at the end. rules: raise it when prices, units or buildings change what a castle is worth, so that new castles aren't measured against old ones. Armies are drawn up in the order written here, the front first.",
+  "rules": 1,
   "size": 96,
   "yard": 15,
   "camp": 32,
@@ -22,8 +23,8 @@
   "most_in_army": { "catapult": 5, "trebuchet": 2, "ballista": 4, "battering_ram": 4, "siege_tower": 4 },
   "duties": ["hold", "reserve", "sally"],
   "armies": [
-    { "key": "hammer", "troops": { "catapult": 5, "battering_ram": 2, "shieldman": 24, "swordsman": 30, "archer": 30, "medic": 3, "engineer": 2 } },
-    { "key": "storm", "troops": { "siege_tower": 3, "catapult": 2, "heavy_infantry": 20, "swordsman": 20, "spearman": 20, "crossbowman": 12 } },
-    { "key": "rain", "troops": { "trebuchet": 2, "catapult": 2, "ballista": 3, "mobile_shield": 6, "longbowman": 50, "halberdier": 30 } }
+    { "key": "hammer", "troops": { "swordsman": 30, "shieldman": 24, "archer": 30, "engineer": 2, "medic": 3, "catapult": 5, "battering_ram": 2 } },
+    { "key": "storm", "troops": { "spearman": 20, "swordsman": 20, "heavy_infantry": 20, "crossbowman": 12, "catapult": 2, "siege_tower": 3 } },
+    { "key": "rain", "troops": { "halberdier": 30, "longbowman": 50, "catapult": 2, "trebuchet": 2, "ballista": 3, "mobile_shield": 6 } }
   ]
 }

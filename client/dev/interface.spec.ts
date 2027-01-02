@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { REGIONS } from "../src/generated/conquest";
-import { BUILDINGS, GOODS, PERSONALITIES, UNITS } from "../src/generated/data";
-import { Command, EventKind, NEUTRAL, Way } from "../src/generated/interface";
+import { BUILDINGS, GOODS, PERSONALITIES, UNITS, WEATHER_EFFECTS } from "../src/generated/data";
+import { Command, EventKind, NEUTRAL, Way, WEATHER } from "../src/generated/interface";
 import { RANKED, type BannerKey } from "../src/generated/progression";
 import { Localization, type Language, type MessageKey } from "../src/localization";
 import { SPEECH } from "../src/localization/speech";
@@ -27,7 +27,7 @@ const test = base.extend<{ text: Localization; open: (query: string) => Promise<
     expect(errors).toEqual([]);
   },
 });
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const button = (page: Page | Locator, name: string) => page.getByRole("button", { name, exact: true });
 /** Its name ends with the number of offers waiting inside. */
 const bagButton = (page: Page, text: Localization) => page.getByRole("button", { name: new RegExp(`^${text.t("action.inventory")}`) });
 const sent = (page: Page): Promise<number[][]> => page.evaluate(() => window.workbench.match.sent);
@@ -215,6 +215,22 @@ test("selects and commands soldiers with mouse and keyboard", async ({ page, ope
   for (const command of [Command.attackMove, Command.hold]) expect(orders).toContain(command);
 });
 
+test("keeps the order bar free when something is reported", async ({ page, open }) => {
+  await open("screen=hud");
+  const overlap = (): Promise<number> => page.evaluate(() => {
+    const [bar, notices] = [".sod-context", ".sod-toasts"].map((one) => document.querySelector(one)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+    return Math.min(bar.right, notices.right) > Math.max(bar.left, notices.left) ? notices.bottom - bar.top : 0;
+  });
+  await page.evaluate((kind) => { const { hud: { model }, match } = window.workbench; model.select(model.ownArmy().map(({ id }) => id)); match.raise(kind, 14, 84); }, EventKind.underAttack);
+  await expect(page.locator(".sod-toasts .sod-toast")).not.toHaveCount(0);
+  for (const width of [950, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+    await expect.poll(overlap, String(width)).toBeLessThanOrEqual(0);
+  }
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => innerHeight - document.querySelector(".sod-toasts")!.getBoundingClientRect().bottom)).toBeLessThan(20);
+});
+
 test("counts down to the night, and lights torches only in a match that has one", async ({ page, open, text }) => {
   await open("screen=hud");
   const day = page.locator(".sod-day");
@@ -375,6 +391,34 @@ test("says who is about to win by land or by gold", async ({ page, open, text })
   await expect(page.locator(".sod-results .is-me")).toContainText("64");
 });
 
+test("warns of weather that decides battles, and explains it", async ({ page, open, text }) => {
+  await open("screen=hud&skirmish");
+  const turn = (...words: [weather: number, next?: number, seconds?: number]) => page.evaluate((all) => window.workbench.match.turn(...all), words);
+  const [clear, storm, drought] = (["clear", "sandstorm", "drought"] as const).map((key) => WEATHER.indexOf(key)) as [number, number, number];
+  const sky = page.locator(".sod-sky"), news = page.locator(".sod-toasts");
+  await expect(sky).toHaveCount(0);
+  await turn(clear, storm, 45);
+  const name = text.t("weather.sandstorm");
+  await expect(news).toContainText(text.t("weather.soon", { name, time: text.duration(45) }));
+  await expect(news).toContainText(text.t("event.weather.sandstorm.soon"));
+  await expect(sky).toContainText(name);
+  await expect(sky).not.toHaveClass(/is-here/);
+  await sky.hover();
+  await expect(page.getByRole("tooltip")).toContainText(text.t("weather.sandstorm.info", { percent: WEATHER_EFFECTS.storm_sight_percent }));
+  // Away from everything that explains itself under the pointer.
+  await page.mouse.move(640, 600);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  expect((await audit(page)).violations).toEqual([]);
+  await turn(storm);
+  await expect(news).toContainText(text.t("event.weather.sandstorm.now"));
+  await expect(sky).toHaveClass(/is-here/);
+  expect((await audit(page)).violations).toEqual([]);
+  await turn(drought, clear, 30);
+  await expect(sky).toContainText(text.t("weather.drought"));
+  await turn(clear);
+  await expect(sky).toHaveCount(0);
+});
+
 test("ranks ten realms and counts down to the reckoning", async ({ page, open, text }) => {
   await open("screen=hud&reckoning");
   const standing = page.locator(".sod-goal");
@@ -458,9 +502,31 @@ test("shares a castle with a friend, and each of the two has a task", async ({ p
   expect((await sent(page)).map(([command]) => command)).toEqual([Command.setTax]);
   await page.keyboard.press("Escape");
 
+  // One click says what the two have to tell each other.
+  const toasts = page.locator(".sod-toasts"), calls = () => page.evaluate(() => window.workbench.online.calls);
+  const tell = (call: "soldiers" | "defend" | "yes") => button(rulers, text.t(`call.${call}`)).click();
+  await tell("soldiers");
+  await expect(toasts).toContainText(text.t("call.sent", { name: "Nura", call: text.t("call.soldiers") }));
+  await tell("defend");
+  await expect(page.locator(".sod-banner")).toContainText(text.t("call.place"));
+  await page.mouse.click(700, 380);
+  await expect.poll(calls).toEqual([["soldiers"], ["defend", { x: expect.any(Number), y: expect.any(Number) }]]);
+  await expect(page.locator(".sod-banner")).toHaveCount(0);
+  await page.keyboard.press("KeyM");
+  await page.mouse.click(700, 380);
+  await expect.poll(async () => (await calls()).at(-1)?.[0]).toBe("look");
+  await page.evaluate(() => window.workbench.online.hear("look", { x: 9000, y: 9000 }));
+  await expect(toasts).toContainText(text.t("call.heard", { name: "Nura", call: text.t("call.look") }));
+  await button(page.locator(".sod-beacons"), text.t("beacon.go", { name: text.t("call.look") })).click();
+  await expect.poll(() => page.evaluate(() => window.workbench.stage.camera.x)).toBe(9000);
+  expect((await audit(page)).violations).toEqual([]);
+  for (let i = 0; i < 4; i++) await tell("yes");
+  await expect(toasts).toContainText(text.t("online.error.rate_limited"));
+
   // Alone, one person decides everything.
   await page.evaluate(() => window.workbench.online.depart(true));
   await expect(rulers).toContainText(text.t("office.away", { name: "Nura" }));
+  await expect(rulers.getByRole("button")).toHaveCount(0);
   await page.evaluate(() => { const { model } = window.workbench.hud; model.select(model.ownArmy().map(({ id }) => id)); });
   await page.keyboard.press("KeyH");
   await expect.poll(async () => (await sent(page)).at(-1)?.[0]).toBe(Command.hold);

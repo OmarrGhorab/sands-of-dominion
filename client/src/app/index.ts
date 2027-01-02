@@ -8,6 +8,7 @@ import { Conquest, type Stamp } from "../conquest/campaign";
 import type { Mission } from "../campaign/missions";
 import type { GameLink } from "../game/contract";
 import { sharedBy } from "../game/offices";
+import { Studio } from "../highlights/studio";
 import type { MatchInfo } from "../network/online/messages";
 import { Online } from "../network/online/online";
 import { createWorldRenderer, type World } from "../renderer";
@@ -143,6 +144,7 @@ export class App {
       // A continued save can't go back to its beginning, only to the save.
       onRestart: () => void this.play(plan),
       onReplay: () => void match.record().then(async (recording) => { await battle?.settled(); await this.replay(recording, conquest && "conquest"); }),
+      studio: this.#studio(world, () => match.record()),
     });
     this.#ownTime(match, plan);
   }
@@ -237,6 +239,7 @@ export class App {
     const castle = players.find(({ slot }) => slot === you);
     this.#show(world, link, {
       online: this.#online, onQuit: () => this.menu("online"),
+      studio: this.#studio(world, () => this.#online.replay(this.#online.matchOver.peek()!.id)),
       castle: castle && sharedBy(castle, this.#online.account.peek()?.id),
       humans: (slot) => {
         const one = players.find((player) => player.slot === slot && player.user);
@@ -272,6 +275,12 @@ export class App {
     });
   }
 
+  #studio(world: World, record: () => Promise<Recording>): Studio {
+    const { settings, localization } = this.#services;
+    const [width, rate] = (new URLSearchParams(location.search).get("clip") ?? "").split("x").map(Number);
+    return new Studio({ world, text: localization, wanted: () => settings.value.clips, record, ...(width && rate ? { shape: { width, rate } } : {}) });
+  }
+
   #show(world: World, link: GameLink, options: Omit<HudOptions, "link" | "renderer" | keyof Services>): void {
     const stop = this.#draw(world, link);
     const hud = createHud(this.#interface, { ...this.#services, ...options, link, renderer: world });
@@ -281,6 +290,7 @@ export class App {
       clearInterval(loaded);
       stop();
       hud.dispose();
+      options.studio?.dispose();
       link.close();
       world.dispose();
     };

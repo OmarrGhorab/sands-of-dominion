@@ -101,6 +101,7 @@ export class Stage implements WorldRenderer {
     if (!view) return [];
     return [...records(view.units)].filter((at) => { const spot = this.place(UnitRecord.x(view.words, at), UnitRecord.y(view.words, at)); return UnitRecord.owner(view.words, at) === view.viewer && spot.x >= left && spot.x <= right && spot.y >= top && spot.y <= bottom; }).map((at) => UnitRecord.id(view.words, at));
   }
+  bystanders(): readonly [] { return []; }
   viewBounds(): readonly { x: number; y: number }[] { return [this.#ground(0, 0), this.#ground(innerWidth, 0), this.#ground(innerWidth, innerHeight), this.#ground(0, innerHeight)]; }
 
   #extent(view: View, at: number): readonly [number, number] { const [w, d] = BUILDINGS[BuildingRecord.kind(view.words, at)]!.size; return BuildingRecord.rotation(view.words, at) % 2 ? [d, w] : [w, d]; }

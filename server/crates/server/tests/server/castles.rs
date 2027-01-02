@@ -7,7 +7,7 @@ use loadtest::Client;
 use protocol::{
     api::{HistoryEntry, Session},
     generated::{command, reject, view_header},
-    messages::{Channel, ClientMessage, ErrorCode, MatchState, Occupant, Office, Outcome, ServerMessage},
+    messages::{Call, Channel, ClientMessage, ErrorCode, MatchState, Occupant, Office, Outcome, ServerMessage, Spot},
 };
 use std::time::Duration;
 use uuid::Uuid;
@@ -76,6 +76,14 @@ fn nobody_away(state: &MatchState) -> bool {
     !state.loading && state.away.is_empty()
 }
 
+async fn called(client: &mut Client) -> (Call, Option<Spot>) {
+    let heard = |message: &ServerMessage| match message {
+        ServerMessage::Call { call, spot } => Some((*call, *spot)),
+        _ => None,
+    };
+    client.expect(heard).await.unwrap()
+}
+
 async fn history(server: &Server, session: &Session) -> Vec<HistoryEntry> {
     let url = server.at(&format!("/api/players/{}/matches", session.profile.id));
     loadtest::get(&server.http, &url, &session.token).await.unwrap()
@@ -116,6 +124,15 @@ async fn each_ruler_gives_the_orders_of_their_office() {
         b.expect(heard).await.unwrap(),
         ("Salma".to_owned(), "the gate is open".to_owned())
     );
+    let (call, spot) = (Call::Defend, Some(Spot { x: 20_000, y: 9_000 }));
+    b.send(&ClientMessage::Call { call, spot }).await.unwrap();
+    assert_eq!(called(&mut a).await, (call, spot));
+    let (call, spot) = (Call::Yes, None);
+    a.send(&ClientMessage::Call { call, spot }).await.unwrap();
+    assert_eq!(called(&mut b).await, (call, spot));
+    let spot = Some(Spot { x: 20_000, y: u32::MAX });
+    a.send(&ClientMessage::Call { call, spot }).await.unwrap();
+    assert_eq!(error(&mut a).await, ErrorCode::InvalidRequest, "a place beyond the map");
 
     // The first one to go leaves the castle to the other, the last one gives it up.
     assert_eq!(a.order(SURRENDER.to_vec()).await.unwrap(), 0);
@@ -129,6 +146,8 @@ async fn each_ruler_gives_the_orders_of_their_office() {
     let tick = b.tick();
     reach(&mut b, tick + 210).await;
     assert_eq!(b.view[view_header::WINNER_TEAM], 255, "the realm still stands");
+    b.send(&ClientMessage::Call { call, spot: None }).await.unwrap();
+    assert_eq!(error(&mut b).await, ErrorCode::NotFound, "nobody is left to hear it");
     assert_eq!(b.order(SURRENDER.to_vec()).await.unwrap(), 0);
     assert_eq!(ended(&mut b).await.players[0].outcome, Outcome::Defeat);
     for client in [&mut a, &mut b] {

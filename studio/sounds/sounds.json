@@ -18,6 +18,15 @@
     "pick": { "prompt": "A pickaxe strikes rock in a quarry, sharp hits with small stones falling, one after another.", "takes": 5, "level": -24, "longest": 0.7, "floor": 80 },
     "neigh": { "prompt": "A horse neighs loudly, again and again, with pauses.", "takes": 3, "level": -18, "longest": 2.0, "floor": 150 },
     "camel": { "prompt": "A camel groans and grunts, again and again, with pauses.", "takes": 2, "level": -20, "longest": 1.8, "floor": 80 },
+    "dog": { "prompt": "A dog barks a few times in a village, again and again, with pauses.", "takes": 4, "level": -23, "longest": 1.3, "floor": 150 },
+    "sheep": { "prompt": "Sheep and goats bleat in a yard, one after another, with pauses.", "takes": 4, "level": -25, "longest": 1.5, "floor": 150 },
+    "hen": { "prompt": "Hens cluck softly in a farmyard, with pauses.", "takes": 3, "level": -28, "longest": 1.4, "floor": 300 },
+    "rooster": { "prompt": "A rooster crows loudly, again and again, with pauses.", "takes": 2, "level": -23, "longest": 2.6, "floor": 250 },
+    "cow": { "prompt": "A cow moos, again and again, with pauses.", "takes": 2, "level": -24, "longest": 2.6, "floor": 70 },
+    "donkey": { "prompt": "A donkey brays loudly, again and again, with pauses.", "takes": 2, "level": -24, "longest": 3.4, "floor": 120 },
+    "crow": { "prompt": "Crows caw over an empty field, one after another, with pauses.", "takes": 4, "level": -24, "longest": 1.2, "floor": 250 },
+    "wings": { "prompt": "A flock of pigeons takes off, wings flapping quickly, again and again, with pauses.", "takes": 2, "level": -26, "longest": 2.0, "floor": 150 },
+    "children": { "prompt": "Children laugh and squeal while they play tag outside, with pauses.", "takes": 5, "level": -26, "longest": 2.2, "floor": 200 },
     "gate": { "prompt": "A heavy wooden castle gate is raised on iron chains, chains rattle and wood creaks.", "takes": 1, "level": -18, "longest": 3.5, "floor": 50, "even": true },
     "bell": { "prompt": "A large bronze alarm bell in a castle tower rings loudly, stroke after stroke.", "takes": 1, "level": -12, "longest": 3.5, "floor": 100, "from": 9.85 },
     "cheer": { "prompt": "A medieval army cheers and shouts in victory.", "takes": 1, "level": -15, "longest": 5.0, "floor": 100, "even": true }
@@ -29,6 +38,7 @@
     "rain": { "prompt": "Steady rain falling on dry ground and roofs.", "level": -28, "floor": 80 },
     "water": { "prompt": "A calm river flowing over stones, gentle continuous water.", "level": -28, "floor": 80 },
     "market": { "prompt": "A busy old oriental bazaar, a crowd of people murmuring and bargaining, footsteps, pots clinking.", "level": -28, "floor": 100 },
+    "drum": { "prompt": "One musician plays a steady lively rhythm on a darbuka hand drum in an old oriental town.", "level": -28, "floor": 50 },
     "birds": { "prompt": "A few birds singing in an oasis with palm trees on a quiet morning.", "level": -32, "floor": 400 },
     "fire": { "prompt": "A large fire burning, steady crackling and low roar of flames.", "level": -26, "floor": 130 }
   }

@@ -3,6 +3,8 @@
 namespace sod.sim
 
 priv const RING: i32 = 12
+/// What foot soldiers cover in a tick.
+priv const MARCH: i32 = 64
 
 pub fn World.step_lords(mut w: World) {
     for p in 0..MAX_PLAYERS {
@@ -244,8 +246,9 @@ priv fn World.trade_surplus(mut w: World, p: i32) {
     if w.count_staffed(p, B_MARKET) == 0 { return }
     let q = w.players[ix(p)]
     let keep_back = match w.wanted(p, 3) { _ => 90 }
+    let dry = w.expects(WEATHER_DROUGHT)
     for g in 1..GOODS {
-        if g == WATER { continue }
+        if g == WATER || (dry && GOOD_FOOD[ix(g)]) { continue }
         if GOOD_STORE[ix(g)] == STORE_ARMORY {
             // Arms that nobody can be paid to carry are worth more as gold.
             if w.stock(p, g) > 12 { let _ = w.say(p, COMMAND_TRADE, g, -3, 0, 0) }
@@ -256,9 +259,20 @@ priv fn World.trade_surplus(mut w: World, p: i32) {
     }
     let gold = w.stock(p, GOLD)
     if w.food(p) < (q.population + q.army) / 2 && gold > 60 { let _ = w.say(p, COMMAND_TRADE, BREAD, 20, 0, 0) }
+    if dry { w.hoard(p) }
     if w.stock(p, WOOD) < 15 && gold > 80 { let _ = w.say(p, COMMAND_TRADE, WOOD, 20, 0, 0) }
     if w.stock(p, STONE) < 20 && gold > 400 { let _ = w.say(p, COMMAND_TRADE, STONE, 30, 0, 0) }
     if w.stock(p, IRON) < 6 && gold > 500 && w.count(p, B_BLACKSMITH) > 0 { let _ = w.say(p, COMMAND_TRADE, IRON, 10, 0, 0) }
+}
+
+/// Before and during a drought a lord with money fills the cellars for its longest spell.
+priv fn World.hoard(mut w: World, p: i32) {
+    let q = w.players[ix(p)]
+    if w.stock(p, GOLD) < 150 { return }
+    let days = WEATHER_SPELL[ix(WEATHER_DROUGHT)][1] / DAY + 1
+    let daily = (q.population + q.army) * days
+    if w.stock(p, WATER) < daily * WATER_PER_VILLAGER_PER_DAY_PERCENT * DROUGHT_THIRST_PERCENT / 10000 { let _ = w.say(p, COMMAND_TRADE, WATER, 20, 0, 0) }
+    else if w.food(p) < daily * FOOD_PER_VILLAGER_PER_DAY_PERCENT / 100 { let _ = w.say(p, COMMAND_TRADE, BREAD, 20, 0, 0) }
 }
 
 /// A trader's workshops make whatever the market pays best for.
@@ -469,8 +483,14 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     if w.stock(p, GOLD) < q.upkeep + 80 { size = clamp(size * 3 / 5, 12, 24) }
     let chance = (urgent && n >= 12) || skill >= 50 && n >= 12 && n * 40 > w.players[ix(enemy)].army * (40 + caution)
     let start = me.first_attack_day + (100 - skill) / 15
-    if w.day() < start || (!chance && (n < size || w.tick < w.minds[ix(p)].attack_at)) { return }
-    if !urgent && w.waits_for_night(p) { return }
+    let e = w.players[ix(enemy)]
+    // Nobody on the walls sees an army that comes with a sandstorm. A clever lord marches with fewer men then, and a ready one waits for it.
+    let march = length(e.start_x * TILE - kx, e.start_y * TILE - ky) / MARCH
+    let veiled = skill >= 50 && w.cover_after(march)
+    if veiled { size = size * 3 / 4 }
+    if w.day() < start || (!chance && (n < size || (!veiled && w.tick < w.minds[ix(p)].attack_at))) { return }
+    if !veiled && !urgent && skill >= 50 && w.forecast().0 == WEATHER_SANDSTORM { return }
+    if !veiled && !urgent && w.waits_for_night(p) { return }
     w.minds[ix(p)].enemy = enemy
     w.minds[ix(p)].attacking = true
     w.minds[ix(p)].wave += 1
@@ -479,7 +499,6 @@ priv fn World.command_army(mut w: World, p: i32, keep: i32) {
     let stay = home.len() * ix(caution) / 400
     let army: Vec<i32> = []
     for i in stay..home.len() { army.push(home[i]) }
-    let e = w.players[ix(enemy)]
     w.order_units(p, COMMAND_ATTACK_MOVE, e.start_x * TILE, e.start_y * TILE, if me.aggression > 75 { FORMATION_WEDGE } else { FORMATION_LINE }, army)
 }
 

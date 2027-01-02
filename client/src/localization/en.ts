@@ -11,7 +11,11 @@ export const en = {
   seconds: { one: "{count} second", other: "{count} seconds" },
 
   "season.spring": "Spring", "season.summer": "Summer", "season.autumn": "Autumn", "season.winter": "Winter",
-  "weather.clear": "Clear sky", "weather.rain": "Rain", "weather.sandstorm": "Sandstorm", "weather.drought": "Drought",
+  "weather.clear": "Clear sky", "weather.rain": "Rain", "weather.sandstorm": "Sandstorm", "weather.drought": "Drought", "weather.soon": "{name} in {time}", "weather.left": "{name}, {time} left",
+  "weather.rain.info": "No fire can start, and burning houses go out. Oil stays cold, and burning arrows arrive as plain ones. Fields and wells give more.",
+  "weather.sandstorm.info": "Eyes reach {percent} % as far, even from a tower. Arrows fly short and wide. An army stays hidden until it stands before the wall.",
+  "weather.drought.info": "Fields and wells give {percent} %, unless a canal waters them. People drink twice as much, merchants ask more for food and water, and fire spreads fast.",
+  "mechanic.weather.title": "Weather as a weapon", "mechanic.weather.info": "Sandstorms hide armies, rain puts out fire, and droughts empty the stores. Everybody is warned a day ahead.",
   "time.title": "Time", "time.day": "Day {day}, {season}", "time.played": "Time played", "time.weather": "Weather", "time.dusk": "Night falls in", "time.dawn": "Night ends in", "time.night.info": "In the dark nobody sees far. Torches light the way, and show from afar where you are.",
   "speed.label": "Game speed", "speed.pause": "Pause time", "speed.resume": "Resume time", "speed.times": "Speed ×{speed}",
 
@@ -61,7 +65,7 @@ export const en = {
   "order.attackMove.info": "Walk there and fight anyone on the way.", "order.patrol.info": "Walk back and forth between here and there.", "order.hold.info": "Stand still and fight only what comes close.", "order.stop.info": "Drop every order.", "order.guard.info": "Stay by a building and defend it.", "order.regroup.info": "Gather around the one in the middle, in formation.", "order.retreat.info": "Run back to the keep.", "order.torches.info": "Light them or put them out. With torches, soldiers see their way at night and are seen from afar. Without, they walk slower, and nobody notices them until they are close.",
   "action.openBuild": "Open buildings", "action.rotateBuilding": "Rotate building", "action.demolish": "Demolish selected building", "action.cycleOverlay": "Change map overlay",
   "action.inventory": "Inventory", "action.economy": "Economy", "action.military": "Army", "action.diplomacy": "Diplomacy", "action.research": "Research", "action.objectives": "Goals", "action.performance": "Performance figures",
-  "action.menu": "Menu", "action.pause": "Pause time", "action.slower": "Slower", "action.faster": "Faster", "action.quickSave": "Quick save", "action.quickLoad": "Quick load",
+  "action.menu": "Menu", "action.showPlace": "Show the other ruler a place", "action.pause": "Pause time", "action.slower": "Slower", "action.faster": "Faster", "action.quickSave": "Quick save", "action.quickLoad": "Quick load",
 
   "overlay.fertility": "Fertile soil", "overlay.water": "Water supply", "overlay.happiness": "Happiness", "overlay.height": "Height", "overlay.defense": "Defense", "overlay.scale": "low to high",
 
@@ -106,6 +110,9 @@ export const en = {
   "event.land": "{name}: most of the land, victory in {time}", "event.land.over": "Nobody holds most of the land any more", "event.riches": "{name}: gold enough, victory in {time}", "event.riches.over": "Nobody has the gold to win any more",
   "event.nightfall": "Night is falling", "event.nightfall.info": "Nobody sees far now. Look for torches", "event.daybreak": "The sun is rising",
   "event.drought": "Drought", "event.drought.info": "Wells and farms give less until it rains",
+  "event.weather.sandstorm.soon": "Nobody will see who marches in it. Gather your army, or close the gates", "event.weather.sandstorm.now": "Nobody sees farther than a few steps",
+  "event.weather.rain.soon": "It will put out every fire, yours and theirs", "event.weather.rain.now": "No fire can start until it stops",
+  "event.weather.drought.soon": "Fill the stores with water and food, and lead canals to the fields", "event.weather.drought.now": "Dry fields give little, and dry wood burns fast",
 
   "reject.ok": "Ready to build", "reject.unknown": "That isn't possible.", "reject.notYours": "That isn't yours.", "reject.noTarget": "There is nothing there.", "reject.offMap": "Outside the map.", "reject.terrain": "Can't build on this ground.", "reject.occupied": "Something is in the way.", "reject.tooExpensive": "Not enough goods.",
   "reject.limit": "You already have as many as allowed.", "reject.fertile": "Needs fertile soil.", "reject.shore": "Needs a shore.", "reject.resource": "Nothing to gather nearby.", "reject.population": "No villager is free to enlist.", "reject.equipment": "The armory lacks equipment.", "reject.queue": "The training queue is full.",
@@ -151,7 +158,7 @@ export const en = {
   "saves.error.not_a_save": "That file isn't a Sands of Dominion save.", "saves.error.damaged": "That save is damaged and can't be opened.", "saves.error.newer_version": "That save was made with a newer version of the game.",
 
   "settings.title": "Settings", "settings.general": "General", "settings.graphics": "Graphics", "settings.audio": "Sound", "settings.controls": "Controls", "settings.accessibility": "Accessibility",
-  "settings.language": "Language", "settings.hints": "Show hints", "settings.hints.info": "First steps while you learn to play.", "settings.autosave": "Save automatically", "settings.autosave.info": "Every two days of game time. Keeps the last three.",
+  "settings.language": "Language", "settings.hints": "Show hints", "settings.hints.info": "First steps while you learn to play.", "settings.autosave": "Save automatically", "settings.autosave.info": "Every two days of game time. Keeps the last three.", "settings.clips": "Video of your best moment", "settings.clips.info": "Made on this computer after every match, if it is fast enough.",
   "settings.palette": "Interface colors", "palette.amber": "Amber", "palette.olive": "Olive", "palette.turquoise": "Turquoise",
   "settings.quality": "Detail", "settings.quality.info": "Automatic lowers detail when the picture gets choppy.", "quality.auto": "Automatic", "quality.low": "Low", "quality.medium": "Medium", "quality.high": "High", "quality.ultra": "Ultra", "quality.custom": "Custom",
   "detail.sharpness": "Sharpness", "detail.shadows": "Shadows", "detail.particles": "Smoke and dust", "detail.plants": "Wild plants",
@@ -181,6 +188,7 @@ export const en = {
   "office.theirs.vizier": "{name} decides this as vizier.", "office.theirs.general": "{name} decides this as general.", "office.alone": "You rule alone",
   "office.away": "{name} is away", "office.away.info": "Until they return, every decision is yours.", "office.left": "{name} has left you the castle", "office.left.info": "From now on every decision is yours.",
   "office.back": "{name} is here", "office.back.vizier": "You decide as vizier again.", "office.back.general": "You decide as general again.", "reject.office": "That is for the other ruler of your castle.",
+  "call.title": "Tell {name}", "call.sent": "To {name}: {call}", "call.heard": "{name}: {call}", "call.place": "Click the place", "call.look": "Look here", "call.defend": "Defend this place", "call.attack": "Attack here", "call.soldiers": "We need more soldiers", "call.gold": "I need gold", "call.weapons": "I need weapons", "call.people": "I need more people", "call.yes": "On it", "call.no": "Not now",
   "menu.handOver": "Leave the castle to {name}", "menu.handOver.info": "{name} rules on alone, and you can't return to this match. When it ends, its result counts for both of you.",
   "cloud.title": "In your account", "cloud.signIn": "Sign in under Multiplayer to keep saves in your account and go on with them elsewhere.", "cloud.none": "Nothing here yet. Any save on this device can be kept here as well.", "cloud.keep": "Keep in your account", "cloud.kept": "In your account", "cloud.fetch": "Bring to this device", "cloud.day": "Day {day}",
   "account.keep": "Keep this account", "account.keep.info": "A password turns this guest into your own account, on every device. Your friends, matches and maps stay.", "account.rename": "Change name",
@@ -266,4 +274,10 @@ export const en = {
   "battle.goal.defend": "Hold the keep until the army of {lord} is beaten", "battle.withdraw": "Give up the siege", "battle.withdraw.info": "Most of the army gets away. The castle stays with {lord}, and so does the damage.", "battle.quit": "Back to the map",
   "battle.quit.info": "The battle waits for you on the map and begins anew. What happened in it is lost unless you save it.", "battle.won.attack": "{region} is yours, with every wall that still stands.", "battle.lost.attack": "The walls of {region} held. Whoever fell stays before them.",
   "battle.won.defend": "{region} held. What is broken can be repaired on the map.", "battle.lost.defend": "{region} has fallen. What is left of the castle belongs to {lord}.", "battle.past": "This battle was decided before. The map stays as it is.",
+  // Written into the picture of a clip, and then the clip itself.
+  "clip.over": "Day {day}", "clip.over.foe": "Day {day}, against {foe}",
+  "clip.conquest": "Their keep has fallen", "clip.breach": "We broke through", "clip.stand": "They did not pass", "clip.odds": "Outnumbered, never broken", "clip.battle": "Steel in the sand", "clip.fall": "The last stand", "clip.town": "My realm in the sand",
+  "clip.kills": { one: "enemy defeated", other: "enemies defeated" }, "clip.losses": { one: "soldier lost", other: "soldiers lost" }, "clip.mine": "stood with me", "clip.theirs": "came for us", "clip.days": { one: "day of my rule", other: "days of my rule" },
+  "clip.title": "Your best moment", "clip.offer": "Make a 30-second video of it, upright and with sound, ready for TikTok. This can take a few minutes.", "clip.make": "Make the video", "clip.searching": "Looking for it in the match…", "clip.filming": "Filming…", "clip.left": "{time} left", "clip.stop": "Stop",
+  "clip.facts": "{width} × {height}, {size} MB", "clip.save": "Save video", "clip.share": "Share", "clip.more": "Another moment", "clip.play": "Play the video", "clip.pause": "Pause the video", "clip.position": "Position in the video", "clip.failed": "The video could not be made.", "clip.retry": "Try again", "clip.unable": "This browser can't make videos. Current versions of Chrome, Edge and Safari can.",
 } as const satisfies Record<string, Message>;

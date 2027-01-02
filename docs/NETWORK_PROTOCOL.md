@@ -87,6 +87,10 @@ once there is none left; `take_slot` moves there at any time. `set_office` choos
 server adds the office to every command. `match_state.away` names whoever of a pair is not there, and `left` who of them never returns; the other one may then give every order.
 `resign` leaves the castle to the partner, and the realm surrenders with the last one ([0125](decisions/0125-two-rulers-one-castle.md)).
 
+`call` tells the partner something with one click, such as `gold` or `defend`, and may point at a `spot` in simulation units. Only the
+partner gets it, while both are in the match; otherwise the answer is `not_found`. It counts toward the same limit as chat. The client
+chooses the words, so each of the two reads them in their own language.
+
 ## Finding and finishing a match
 
 `join_queue` names a mode and whether it is ranked. The server answers with `queue` now and whenever something changes: how many
@@ -95,6 +99,13 @@ people wait and how many it takes to start, which goes down while somebody waits
 A player's part ends with `settled`, which carries their own result, the change of rating and what they earned. It comes when
 their realm falls, and from then on they may queue again while the others fight on. `match_ended` has the results of
 everybody and goes to whoever is still there.
+
+## Castles to break
+
+`POST /api/castles` publishes a plan: the server tries it with the armies of the lords and answers after some seconds with its code.
+`GET /api/castles/{code}` works without an account, and only the owner gets the garrison. `GET /api/castles?show=ranked`, `new` or
+`lords` lists them. `besiege` on the socket names a castle, a side of the land and the troops; then comes `match_found` like for
+any match, with `castle` in its info. See [the decision](decisions/0116-a-score-nobody-can-write.md).
 
 ## Replays
 

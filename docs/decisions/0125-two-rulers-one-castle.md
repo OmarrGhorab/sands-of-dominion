@@ -19,6 +19,9 @@ of them runs the land, the other the army, and neither can do without the other.
   partner returns. Waiting would punish the one who stayed: a castle without bread or guards falls within minutes. The castle counts as
   deserted only when nobody is there.
 - **Leaving is not losing.** Whoever surrenders leaves the castle to the partner for good. The last one gives up the realm.
+- **One click to talk.** Two people who depend on each other have to ask for things in the middle of a battle, and may not share a
+  language. So each office has a few ready-made calls for what only the other can do, a place to point at, a yes and a no. Nobody can
+  be insulted with them, so a muted player has them too.
 - **One realm, two people.** Both get its result, statistics, experience and history. It has one vote for a pause.
 - **Private and open rooms only.** The rated queue never shares a castle: two heads on one realm against one is not even, and there is no
   rating for a pair.

@@ -23,7 +23,7 @@ function world() {
   const happenings = new Happenings(model as unknown as MatchModel, () => time);
   const pass = (ms: number): void => { time += ms; frame.value++; };
   return {
-    model, units, buildings, pass,
+    model, units, buildings, pass, happenings,
     marks: () => happenings.list.value,
     unit: (x: number, y: number, owner: number, anim: number = Anim.shoot, key = "archer") => { units.push({ kind: unitKind(key), owner, anim, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE }); },
     tell: (kind: number, x: number, y: number, more: object = {}) => { hear([{ kind, player: 0, a: 0, b: 0, x: x * UNITS_PER_TILE, y: y * UNITS_PER_TILE, ...more }]); pass(0); },
@@ -57,6 +57,17 @@ test("soldiers on the march and working villagers are no fight", () => {
   unit(20, 20, 2, Anim.walk);
   unit(30, 30, 0, Anim.attack, "villager");
   pass(0);
+  expect(marks()).toEqual([]);
+});
+
+test("the last place the other ruler spoke of is marked for a while", () => {
+  const { happenings, marks, pass } = world();
+  const look = { icon: "alarm", tone: "danger", alarm: true, title: "call.defend" } as const;
+  happenings.point({ x: 5, y: 7 }, look);
+  happenings.point({ x: 90, y: 20 }, look);
+  pass(14_000);
+  expect(marks()).toMatchObject([{ x: 90, y: 20, icon: "alarm", alarm: true }]);
+  pass(2_000);
   expect(marks()).toEqual([]);
 });
 

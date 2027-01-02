@@ -2,8 +2,9 @@ import { Color } from "three/webgpu";
 import { GOODS, NIGHT, UNITS, type GoodKey } from "../generated/data";
 import { Anim, UnitFlag } from "../generated/interface";
 import { instance, type Batch } from "./batch";
+import type { Mover } from "./acting";
 import type { Model } from "./model";
-import type { FigureLibrary } from "./figure";
+import type { ClipName, FigureLibrary } from "./figure";
 import { FIGURE_SIZE, Figures } from "./figures";
 import { teamColor } from "./palette";
 import { clamp, hash, TILE } from "./scale";
@@ -11,6 +12,7 @@ import { loadShape, standIn } from "./standins";
 import { Batches, type Stage } from "./stage";
 import { presence, type Track, type Tracks } from "./tracks";
 
+type Idler = Track & Pick<Mover, "act">;
 /** Below this zoom a soldier is a few pixels tall, and the simple shape looks the same. */
 const FAR_ZOOM = 0.55;
 /** How far a torch lights the ground, in metres: a little farther than the rules say, because light ends softly. */
@@ -28,6 +30,9 @@ export class Units {
   private readonly figures: Figures;
   private readonly made = instance();
   private readonly color = new Color();
+
+  /** What somebody without work is doing, and where they look meanwhile. Comes from the life around the keep. */
+  company: (track: Track) => { act: ClipName; yaw: number } | undefined = () => undefined;
 
   constructor(private readonly stage: Stage, private readonly tracks: Tracks, library: FigureLibrary) {
     this.figures = new Figures(stage, library);
@@ -64,6 +69,7 @@ export class Units {
       made.roll = 0;
       made.fade = track.gone >= 0 || track.age < 1 ? here : 1;
       made.light = track.flags & UnitFlag.stealth ? 0.6 : 0.94 + made.seed * 0.14;
+      if (def.key === "villager") this.idle(track);
       if (this.figures.push(def.key, track, seconds, made, FIGURE_SIZE, torch)) {
         if (track.carrying && !far && def.class === "civilian") this.carry(track);
         continue;
@@ -104,6 +110,12 @@ export class Units {
         [Math.sin(track.yaw) * back, 0, Math.cos(track.yaw) * back], 1.1 + hash(track.id, i + 5) * 0.8, hash(track.id, i + 9),
       );
     }
+  }
+
+  private idle(track: Idler): void {
+    const company = this.company(track);
+    track.act = company?.act;
+    if (company) this.made.yaw = company.yaw;
   }
 
   /** What a villager brings home lies on the right shoulder. */

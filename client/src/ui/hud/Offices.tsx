@@ -1,7 +1,9 @@
 import type { ComponentChildren, JSX } from "preact";
 import { officeOf, otherOffice } from "../../game/offices";
-import { Icon, Panel } from "../components";
+import { chordLabel } from "../../input/bindings";
+import { Icon, IconButton, Panel } from "../components";
 import { OFFICE_ICONS } from "../screens/names";
+import { CALLS, callsOf } from "./calls";
 import { useHud } from "./context";
 
 interface Task { /** A command, such as `Command.recruit`. */ command: number; /** The building it is about, for commands that depend on it. */ kind?: number }
@@ -21,9 +23,9 @@ export function Reserved({ command, kind, children }: Task & { children: Compone
   return <div class="sod-reserved"><Theirs command={command} {...(kind !== undefined && { kind })} /><div inert>{children}</div></div>;
 }
 
-/** Who rules what in a shared castle. */
+/** Who rules what in a shared castle, and what the two have to tell each other. */
 export function Rulers(): JSX.Element | null {
-  const { model, castle, online, localization: text } = useHud();
+  const { model, castle, online, input, settings, call, localization: text } = useHud();
   if (!castle) return null;
   const { office, partner } = castle;
   const alone = !model.office.value;
@@ -32,6 +34,14 @@ export function Rulers(): JSX.Element | null {
     <Panel class="sod-rulers">
       <span><Icon name={OFFICE_ICONS[office]} />{text.t(alone ? "office.alone" : `office.you.${office}`)}</span>
       <span class={alone ? "is-warning" : "sod-second"}><Icon name={OFFICE_ICONS[otherOffice(office)]} />{text.t(alone ? (left ? "office.left" : "office.away") : `office.other.${otherOffice(office)}`, { name: partner.name })}</span>
+      {!alone && (
+        <div class="sod-calls" role="group" aria-label={text.t("call.title", { name: partner.name })}>
+          {callsOf(office).map((one) => (
+            <IconButton key={one} size="small" icon={CALLS[one].icon} label={text.t(`call.${one}`)} info={text.t("call.title", { name: partner.name })} keys={one === "look" ? chordLabel(settings.signal.value.bindings.showPlace[0]) : undefined}
+              onClick={() => { if (CALLS[one].sign) input.aim({ order: "call", call: one }); else call(one); }} />
+          ))}
+        </div>
+      )}
     </Panel>
   );
 }

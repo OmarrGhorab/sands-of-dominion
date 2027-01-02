@@ -4,6 +4,7 @@ import { useContext } from "preact/hooks";
 import type { GameLink, WorldRenderer } from "../../game/contract";
 import type { SharedCastle } from "../../game/offices";
 import { BUILDINGS, type BuildingDef } from "../../generated/data";
+import type { Studio } from "../../highlights/studio";
 import type { InputController } from "../../input/controller";
 import type { BuildingInfo, MatchModel, PlayerInfo } from "../../input/model";
 import type { Orders } from "../../input/orders";
@@ -11,7 +12,7 @@ import type { PlacementController } from "../../input/placement";
 import type { SaveDetails } from "../../saves/envelope";
 import type { SaveStore } from "../../saves/store";
 import type { OnlineApi } from "../../network/contract";
-import type { Person } from "../../network/online/messages";
+import type { Call, Person, Spot } from "../../network/online/messages";
 import type { Services } from "../context";
 import type { BuildCategory } from "./BuildMenu";
 import type { Happenings } from "./happenings";
@@ -69,6 +70,8 @@ export interface HudOptions extends Services {
   onReplay?: () => void;
   onQuit: () => void;
   onRestart?: () => void;
+  /** Makes the video of the best moment. Leave out where there is no match to look back on. */
+  studio?: Studio;
   /** Leaves and looks for the next match of the same kind. */
   onAgain?: () => void;
 }
@@ -92,6 +95,8 @@ export interface Hud extends HudOptions {
   hintStep: Signal<number>;
   home?: { x: number; y: number };
   saveGame(name: string, id?: string): Promise<void>;
+  /** Tells the other ruler of a shared castle something. */
+  call(call: Call, spot?: Spot): void;
   /** Opens the bag where it was closed last, or closes it. */
   toggleBag(): void;
   nameOf(player: PlayerInfo): string;
