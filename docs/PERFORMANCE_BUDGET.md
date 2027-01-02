@@ -32,6 +32,21 @@ The simulation runs in a worker and never holds up a frame.
 The demonstration settlement in a window of 1280×900 at zoom 0.45, with shadows, counted by the renderer on 2027-01-01: 2,339,000
 triangles with full models, 1,588,000 with the coarse ones.
 
+## Measured: townspeople and animals
+
+Time per frame in JavaScript to live and place everybody who is not in the rules, on 2027-01-02: shared cloud machine, 4 cores of an
+Intel Xeon at 2.10 GHz, Chromium, window of 1920×1080, medium quality, mean of 400 frames. No graphics card, so nothing is said about
+drawing them.
+
+| Scene | Zoom | Townspeople and animals | Time |
+|---|---|---|---|
+| Demonstration settlement | 1.1 | 105 | 0.26 ms |
+| Demonstration settlement | 0.5 | 134 | 0.75 ms |
+| 2,745 soldiers on screen | 0.6 | 82 | 0.23 ms |
+
+At most 90 people are drawn on medium settings, and a quarter of that when 500 soldiers and more are on screen. All of them cost one
+draw call per kind and level of detail: the settlement takes 200 draw calls with them.
+
 ## Measured: simulation
 
 `node tools/testing/benchmark.mjs` on 2027-01-02: shared cloud machine, 4 cores of an Intel Xeon at 2.10 GHz, Node 22.24, the

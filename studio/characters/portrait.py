@@ -8,7 +8,6 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import animal
 import look
 import riders
 import roster
@@ -28,7 +27,7 @@ for name in args.names:
     mounted, grips = name in [*riders.RIDERS, *riders.ALONE], {}
     if name in riders.ALONE:
         steed = riders.ALONE[name]
-        rig, parts, flesh = getattr(animal, steed.kind)(steed.color, seed=steed.seed, blaze=steed.blaze)
+        rig, parts, flesh = riders.beast(steed)
         mount = tack.Mount(rig, parts[0], flesh, under([parts[0]]))
     elif mounted:
         frame, skeleton, grips, mount, place = riders.build(name)

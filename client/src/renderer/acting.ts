@@ -14,7 +14,10 @@ const CALM = 1.45;
 export interface Moment { from: number; to: number; share: number }
 
 /** What a figure has to know about whoever it draws. */
-export type Mover = Pick<Track, "anim" | "animTime" | "travelled" | "gait" | "speed">;
+export type Mover = Pick<Track, "anim" | "animTime" | "travelled" | "gait" | "speed"> & {
+  /** What people and animals do that the simulation has no name for. It replaces everything else. */
+  act?: ClipName | undefined;
+};
 
 /** Share of a round per second by which a step may be longer or shorter to fall in with the others. */
 const FALL_IN = 0.16;
@@ -97,7 +100,8 @@ export class Actor {
   }
 
   private choose(clips: Clips, track: Mover, size: number): ClipName {
-    const { anim } = track;
+    const { anim, act } = track;
+    if (act && clips[act]) return act;
     if (anim === Anim.die) return clips.die ? "die" : "idle";
     for (const name of ["attack", "shoot", "work", "repair"] as const) if (anim === BLOWS[name]) return clips[name] ? name : "idle";
     if (track.gait > 0.2 || track.speed > 0.3) {

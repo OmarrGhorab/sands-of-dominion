@@ -4,6 +4,11 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- Castles are inhabited. Women fetch water and bread and carry it home on their heads, children play around the houses, elders sit
+  in front of them, merchants praise their goods, and a drummer and a juggler draw a crowd to the public square and the tavern.
+  Peasants without work sit down at the fire by the keep. Everybody runs home from enemy soldiers, and nobody dances for a hated ruler.
+- New animals: dogs, cows, sheep, donkeys, hens and a rooster, doves that rise when somebody walks among them, and crows that come
+  to a battlefield. Goats, camels and gazelles lie down, graze and run in a way of their own.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.
