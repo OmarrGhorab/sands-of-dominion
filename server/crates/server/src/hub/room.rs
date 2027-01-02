@@ -2,7 +2,7 @@
 use crate::error::{ErrorCode, Failure, Result};
 use protocol::{
     generated::{controller, map_kind, mode},
-    messages::{Look, MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Person, Room, RoomSettings, Slot, Style},
+    messages::{MAX_SLOTS, MatchInfo, MatchPlayer, Mode, Occupant, Office, Person, Room, RoomSettings, Slot, Style},
 };
 use uuid::Uuid;
 
@@ -41,6 +41,8 @@ pub fn open(host: Player, mut settings: RoomSettings, players: u8, code: String)
     }
     let slot = |i: u8| Slot {
         occupant: if i < players { Occupant::Open } else { Occupant::Closed },
+        partner: Occupant::Closed,
+        office: Office::default(),
         team: deal_team(settings.style, i, false),
         color: i,
     };
@@ -86,19 +88,48 @@ fn deal_team(style: Style, index: u8, computer: bool) -> u8 {
 }
 
 fn is_user(slot: &Slot, id: Uuid) -> bool {
-    matches!(&slot.occupant, Occupant::Human { user, .. } if *user == id)
+    [&slot.occupant, &slot.partner].iter().any(|seat| seat.user() == Some(id))
 }
 
-fn taken(slot: &Slot) -> bool {
-    matches!(slot.occupant, Occupant::Human { .. } | Occupant::Computer { .. })
+/// Where this person sits.
+fn seat_of(room: &mut Room, id: Uuid) -> Option<&mut Occupant> {
+    let seats = room.slots.iter_mut().flat_map(|slot| [&mut slot.occupant, &mut slot.partner]);
+    seats.into_iter().find(|seat| seat.user() == Some(id))
+}
+
+fn taken(seat: &Occupant) -> bool {
+    matches!(seat, Occupant::Human { .. } | Occupant::Computer { .. })
 }
 
 pub fn members(room: &Room) -> impl Iterator<Item = Uuid> + '_ {
-    let players = room.slots.iter().filter_map(|slot| match &slot.occupant {
-        Occupant::Human { user, .. } => Some(*user),
-        _ => None,
-    });
-    players.chain(room.spectators.iter().map(|person| person.id))
+    let players = room.slots.iter().flat_map(|slot| [&slot.occupant, &slot.partner]);
+    players
+        .filter_map(Occupant::user)
+        .chain(room.spectators.iter().map(|person| person.id))
+}
+
+/// How many places are taken, and how many there are. A shared castle has two.
+pub fn places(room: &Room) -> (usize, usize) {
+    let seats = || room.slots.iter().flat_map(|slot| [&slot.occupant, &slot.partner]);
+    (
+        seats().filter(|seat| taken(seat)).count(),
+        seats().filter(|seat| **seat != Occupant::Closed).count(),
+    )
+}
+
+/// Frees a place. Whoever stays in a shared castle keeps it, with the office they had.
+fn vacate(slot: &mut Slot, user: Uuid) {
+    if slot.partner.user() == Some(user) {
+        slot.partner = Occupant::Open;
+    } else if slot.occupant.user() == Some(user) {
+        slot.occupant = std::mem::replace(&mut slot.partner, Occupant::Closed);
+        if slot.occupant.user().is_some() {
+            slot.partner = Occupant::Open;
+            slot.office = slot.office.other();
+        } else {
+            slot.occupant = Occupant::Open;
+        }
+    }
 }
 
 pub fn join(room: &mut Room, player: Player, spectate: bool) -> Result<()> {
@@ -109,22 +140,25 @@ pub fn join(room: &mut Room, player: Player, spectate: bool) -> Result<()> {
         room.spectators.push(player.person);
         return Ok(());
     }
-    let free = room.slots.iter_mut().find(|slot| slot.occupant == Occupant::Open);
-    free.ok_or_else(|| Failure::new(ErrorCode::RoomFull, "the room is full"))?
-        .occupant = seat(player);
+    // A castle of one's own first, and only then a place in somebody else's.
+    let castle = room.slots.iter().position(|slot| slot.occupant == Occupant::Open);
+    let free = match castle {
+        Some(at) => Some(&mut room.slots[at].occupant),
+        None => room
+            .slots
+            .iter_mut()
+            .map(|slot| &mut slot.partner)
+            .find(|seat| **seat == Occupant::Open),
+    };
+    *free.ok_or_else(|| Failure::new(ErrorCode::RoomFull, "the room is full"))? = seat(player);
     Ok(())
 }
 
 /// Returns false when nobody is left to play and the room should close.
 pub fn leave(room: &mut Room, user: Uuid) -> bool {
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
-        slot.occupant = Occupant::Open;
-    }
+    room.slots.iter_mut().for_each(|slot| vacate(slot, user));
     room.spectators.retain(|person| person.id != user);
-    let next = room.slots.iter().find_map(|slot| match &slot.occupant {
-        Occupant::Human { user, .. } => Some(*user),
-        _ => None,
-    });
+    let next = room.slots.iter().find_map(|slot| slot.occupant.user());
     if room.host == user
         && let Some(next) = next
     {
@@ -144,8 +178,10 @@ fn require_host(room: &Room, user: Uuid) -> Result<()> {
 /// Whoever agreed to the old settings has to agree again.
 fn unready(room: &mut Room) {
     for slot in &mut room.slots {
-        if let Occupant::Human { ready, .. } = &mut slot.occupant {
-            *ready = false;
+        for seat in [&mut slot.occupant, &mut slot.partner] {
+            if let Occupant::Human { ready, .. } = seat {
+                *ready = false;
+            }
         }
     }
 }
@@ -196,14 +232,43 @@ pub fn set_slot(room: &mut Room, user: Uuid, index: u8, occupant: Occupant) -> R
 
 pub fn take_slot(room: &mut Room, player: Player, index: u8) -> Result<()> {
     let user = player.person.id;
-    if slot_at(room, index)?.occupant != Occupant::Open {
+    let slot = slot_at(room, index)?;
+    let shared = slot.partner == Occupant::Open && !is_user(slot, user);
+    if slot.occupant != Occupant::Open && !shared {
         return Err(Failure::new(ErrorCode::RoomFull, "the slot is not open"));
     }
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
-        slot.occupant = Occupant::Open;
-    }
+    room.slots.iter_mut().for_each(|slot| vacate(slot, user));
     room.spectators.retain(|other| other.id != user);
-    slot_at(room, index)?.occupant = seat(player);
+    let slot = slot_at(room, index)?;
+    *(if shared { &mut slot.partner } else { &mut slot.occupant }) = seat(player);
+    Ok(())
+}
+
+/// Opens or closes the second place in the castle that belongs to `user`.
+pub fn share_castle(room: &mut Room, user: Uuid, shared: bool) -> Result<()> {
+    let own = room.slots.iter_mut().find(|slot| slot.occupant.user() == Some(user));
+    let slot = own.ok_or_else(|| Failure::new(ErrorCode::Forbidden, "only whoever has a castle can share it"))?;
+    if slot.partner.user().is_some() {
+        return Err(Failure::invalid("someone sits there"));
+    }
+    slot.partner = if shared { Occupant::Open } else { Occupant::Closed };
+    Ok(())
+}
+
+pub fn set_office(room: &mut Room, user: Uuid, office: Office) -> Result<()> {
+    let shared = |slot: &&mut Slot| is_user(slot, user) && slot.partner != Occupant::Closed;
+    let slot = room.slots.iter_mut().find(shared);
+    let slot = slot.ok_or_else(|| Failure::invalid("the castle is not shared"))?;
+    let owner = slot.occupant.user() == Some(user);
+    let next = if owner { office } else { office.other() };
+    if slot.office == next {
+        return Ok(());
+    }
+    slot.office = next;
+    // Whoever gets the other office has to agree to it.
+    if let Occupant::Human { ready, .. } = if owner { &mut slot.partner } else { &mut slot.occupant } {
+        *ready = false;
+    }
     Ok(())
 }
 
@@ -221,7 +286,7 @@ pub fn set_banner(room: &mut Room, user: Uuid, index: u8, team: u8, color: u8) -
     // Colors stay unique: an empty slot gives its color away, a taken one keeps it.
     let index = usize::from(index);
     if let Some(other) = (0..room.slots.len()).find(|i| *i != index && room.slots[*i].color == color) {
-        if taken(&room.slots[other]) {
+        if taken(&room.slots[other].occupant) {
             room.slots[index].color = old;
             return Err(Failure::invalid("this color is taken"));
         }
@@ -231,29 +296,23 @@ pub fn set_banner(room: &mut Room, user: Uuid, index: u8, team: u8, color: u8) -
 }
 
 pub fn set_ready(room: &mut Room, user: Uuid, value: bool) -> Result<()> {
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
-        if let Occupant::Human { ready, .. } = &mut slot.occupant {
-            *ready = value;
-            return Ok(());
-        }
+    if let Some(Occupant::Human { ready, .. }) = seat_of(room, user) {
+        *ready = value;
+        return Ok(());
     }
     Err(Failure::invalid("spectators are always ready"))
 }
 
 pub fn set_latency(room: &mut Room, user: Uuid, value: u16) {
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
-        if let Occupant::Human { latency, .. } = &mut slot.occupant {
-            *latency = value;
-        }
+    if let Some(Occupant::Human { latency, .. }) = seat_of(room, user) {
+        *latency = value;
     }
 }
 
 pub fn set_connected(room: &mut Room, user: Uuid, value: bool) {
-    for slot in room.slots.iter_mut().filter(|slot| is_user(slot, user)) {
-        if let Occupant::Human { connected, ready, .. } = &mut slot.occupant {
-            *connected = value;
-            *ready &= value;
-        }
+    if let Some(Occupant::Human { connected, ready, .. }) = seat_of(room, user) {
+        *connected = value;
+        *ready &= value;
     }
 }
 
@@ -294,36 +353,53 @@ fn world_config(settings: &RoomSettings, players: &[MatchPlayer]) -> Vec<i32> {
     config
 }
 
+fn person_in(seat: &Occupant) -> Option<Person> {
+    match seat {
+        Occupant::Human { user, name, look, .. } => Some(Person {
+            id: *user,
+            name: name.clone(),
+            look: look.clone(),
+        }),
+        _ => None,
+    }
+}
+
 pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
     require_host(room, user)?;
     let not_ready = |why| Err(Failure::new(ErrorCode::NotReady, why));
     if room.playing.is_some() {
         return not_ready("the last match is still running");
     }
+    let seats = room.slots.iter().flat_map(|slot| [&slot.occupant, &slot.partner]);
+    for seat in seats {
+        if let Occupant::Human {
+            user, ready, connected, ..
+        } = seat
+            && (!connected || !(*ready || *user == room.host))
+        {
+            return not_ready("not everyone is ready");
+        }
+    }
+    // Whoever opens a castle for two has somebody in mind.
+    if room.slots.iter().any(|slot| slot.partner == Occupant::Open) {
+        return not_ready("a shared castle waits for its second ruler");
+    }
     let mut players: Vec<MatchPlayer> = Vec::new();
     for slot in &room.slots {
-        let (user, name, look, personality, difficulty) = match &slot.occupant {
-            Occupant::Human {
-                user,
-                name,
-                look,
-                ready,
-                connected,
-                ..
-            } => {
-                if !connected || !(*ready || *user == room.host) {
-                    return not_ready("not everyone is ready");
-                }
-                (Some(*user), name.clone(), look.clone(), 0, 0)
-            }
-            Occupant::Computer { personality, difficulty } => (None, String::new(), Look::default(), *personality, *difficulty),
+        let (person, personality, difficulty) = match &slot.occupant {
+            Occupant::Computer { personality, difficulty } => (None, *personality, *difficulty),
+            Occupant::Human { .. } => (person_in(&slot.occupant), 0, 0),
             _ => continue,
         };
+        let user = person.as_ref().map(|person| person.id);
+        let (name, look) = person.map(|person| (person.name, person.look)).unwrap_or_default();
         players.push(MatchPlayer {
             slot: players.len() as u8,
             user,
             name,
             look,
+            partner: person_in(&slot.partner),
+            office: slot.office,
             team: slot.team,
             color: slot.color,
             personality,
@@ -367,6 +443,8 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
             user: Some(person.id),
             name: person.name,
             look: person.look,
+            partner: None,
+            office: Office::default(),
             team: team(i),
             color: i as u8,
             personality: 0,
@@ -422,6 +500,7 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use protocol::messages::Look;
 
     pub fn person(n: u128) -> Person {
         Person {
@@ -545,6 +624,106 @@ pub mod tests {
         assert!(leave(&mut room, Uuid::from_u128(1)));
         assert_eq!(room.host, Uuid::from_u128(2));
         assert!(!leave(&mut room, Uuid::from_u128(2)));
+    }
+
+    const GENERAL: Office = Office::General;
+    const VIZIER: Office = Office::Vizier;
+
+    /// Player 1 has opened the castle to player 2, and a computer lord stands against them.
+    fn shared() -> Room {
+        let mut room = open(player(1), settings(), 2, random_code()).unwrap();
+        let host = Uuid::from_u128(1);
+        let lord = Occupant::Computer {
+            personality: 0,
+            difficulty: 0,
+        };
+        set_slot(&mut room, host, 1, lord).unwrap();
+        assert!(join(&mut room, player(2), false).is_err(), "nobody has asked for a partner");
+        share_castle(&mut room, host, true).unwrap();
+        join(&mut room, player(2), false).unwrap();
+        room
+    }
+
+    #[test]
+    fn two_people_enter_one_castle() {
+        let mut room = shared();
+        let (host, guest) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        assert_eq!(places(&room), (3, 3));
+        assert!(join(&mut room, player(3), false).is_err());
+        assert_eq!(start(&room, host).unwrap_err().code, ErrorCode::NotReady);
+        set_ready(&mut room, guest, true).unwrap();
+        let setup = start(&room, host).unwrap();
+        // For the simulation there is one realm with one human ruler.
+        assert_eq!(setup.config[4], 2);
+        let castle = &setup.info.players[0];
+        assert_eq!(castle.people().collect::<Vec<_>>(), [host, guest]);
+        assert_eq!((castle.office, setup.info.players[1].people().count()), (GENERAL, 0));
+    }
+
+    #[test]
+    fn partners_trade_offices_and_agree_again() {
+        let mut room = shared();
+        let (host, guest) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        set_ready(&mut room, guest, true).unwrap();
+        set_office(&mut room, host, VIZIER).unwrap();
+        assert_eq!(room.slots[0].office, VIZIER);
+        assert!(start(&room, host).is_err(), "the guest has not agreed to be the general");
+        set_ready(&mut room, guest, true).unwrap();
+        set_office(&mut room, guest, VIZIER).unwrap();
+        assert_eq!(room.slots[0].office, GENERAL);
+        assert!(start(&room, host).is_ok());
+        assert!(set_office(&mut room, Uuid::from_u128(9), VIZIER).is_err());
+    }
+
+    #[test]
+    fn whoever_stays_keeps_the_castle_and_the_office() {
+        let mut room = shared();
+        let (host, guest) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        assert!(share_castle(&mut room, host, false).is_err(), "the partner sits there");
+        assert!(share_castle(&mut room, guest, false).is_err(), "it is not the guest's castle");
+        assert!(leave(&mut room, host));
+        let slot = &room.slots[0];
+        assert_eq!((slot.occupant.user(), &slot.partner), (Some(guest), &Occupant::Open));
+        assert_eq!((slot.office, room.host), (VIZIER, guest));
+        assert!(start(&room, guest).is_err(), "a place for a partner is open");
+        share_castle(&mut room, guest, false).unwrap();
+        assert!(start(&room, guest).is_ok());
+    }
+
+    #[test]
+    fn a_partner_may_move_out_and_back() {
+        let mut room = shared();
+        let (host, guest) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        set_slot(&mut room, host, 2, Occupant::Open).unwrap();
+        take_slot(&mut room, player(2), 2).unwrap();
+        assert_eq!(
+            (room.slots[0].partner.clone(), room.slots[2].occupant.user()),
+            (Occupant::Open, Some(guest))
+        );
+        assert!(take_slot(&mut room, player(1), 0).is_err(), "nobody is their own partner");
+        take_slot(&mut room, player(2), 0).unwrap();
+        assert_eq!(
+            (room.slots[0].partner.user(), &room.slots[2].occupant),
+            (Some(guest), &Occupant::Open)
+        );
+        // The owner moves in with the former partner, and the castle stays behind with them.
+        take_slot(&mut room, player(1), 2).unwrap();
+        assert_eq!(
+            (room.slots[0].occupant.user(), room.slots[2].occupant.user()),
+            (Some(guest), Some(host))
+        );
+    }
+
+    #[test]
+    fn rooms_stored_before_castles_were_shared_still_open() {
+        let mut room = serde_json::to_value(room()).unwrap();
+        for slot in room["slots"].as_array_mut().unwrap() {
+            let slot = slot.as_object_mut().unwrap();
+            slot.remove("partner");
+            slot.remove("office");
+        }
+        let room: Room = serde_json::from_value(room).unwrap();
+        assert!(room.slots.iter().all(|slot| slot.partner == Occupant::Closed));
     }
 
     #[test]

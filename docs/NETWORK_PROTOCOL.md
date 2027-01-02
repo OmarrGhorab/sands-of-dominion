@@ -80,6 +80,13 @@ The client pings every 5 seconds and gives up after 12 silent ones. The server d
 A player without a connection keeps the place for `RECONNECT_SECONDS` (120) and then surrenders. On return `welcome`
 names the match, `join_match` brings a full view. Spectators see the match `SPECTATOR_DELAY_SECONDS` (120) late.
 
+## Sharing a castle
+
+`share_castle` opens a second place, `partner`, in your own slot of a room. Whoever joins gets a castle of their own first and this place
+once there is none left; `take_slot` moves there at any time. `set_office` chooses who is the vizier and who the general. In the match both are the same player, `you`, and each gets views and replies of their own. The
+server adds the office to every command. `match_state.away` names whoever of a pair is not there; the other one may then give every order.
+`resign` leaves the castle to the partner, and the realm surrenders with the last one ([0125](decisions/0125-two-rulers-one-castle.md)).
+
 ## Finding and finishing a match
 
 `join_queue` names a mode and whether it is ranked. The server answers with `queue` now and whenever something changes: how many

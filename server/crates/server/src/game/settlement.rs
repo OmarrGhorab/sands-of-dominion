@@ -6,7 +6,7 @@ use crate::{
     progression::{self, Feat, Merit},
     rating::{Rating, Result as Score},
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 use protocol::{
     generated::{TICKS_PER_SECOND, player},
     messages::{EndReason, MatchPlayer, Mode, Outcome, PlayerResult, RatingChange, Reward},
@@ -117,6 +117,8 @@ pub struct Settlement {
 #[derive(sqlx::FromRow)]
 struct Seat {
     slot: i16,
+    /// Above 0 for the partner in a shared castle.
+    chair: i16,
     /// Empty for computer lords and for deleted accounts.
     user_id: Option<Uuid>,
     settled: bool,
@@ -143,20 +145,19 @@ pub async fn settle(tx: &mut PgTransaction<'_>, setup: &Setup, ending: &Ending) 
         .execute(&mut **tx)
         .await?;
     let seats: Vec<Seat> = sqlx::query_as(
-        "SELECT slot, user_id, outcome IS NOT NULL AS settled, start_rating, start_deviation FROM match_players
-         WHERE match_id = $1 ORDER BY slot",
+        "SELECT slot, chair, user_id, outcome IS NOT NULL AS settled, start_rating, start_deviation FROM match_players
+         WHERE match_id = $1 ORDER BY slot, chair",
     )
     .bind(setup.info.id)
     .fetch_all(&mut **tx)
     .await?;
     let failed = ending.reason == EndReason::Failed;
     let mut settlements = Vec::new();
-    for standing in &ending.standings {
-        let find = |seat: &&Seat| seat.slot == i16::from(standing.slot);
-        let seat = seats.iter().find(find).context("a standing for an unknown player")?;
-        if seat.settled {
+    for seat in seats.iter().filter(|seat| !seat.settled) {
+        let find = |standing: &&Standing| i16::from(standing.slot) == seat.slot;
+        let Some(standing) = ending.standings.iter().find(find) else {
             continue;
-        }
+        };
         let mut result = PlayerResult {
             slot: standing.slot,
             place: standing.place,
@@ -191,7 +192,7 @@ pub async fn settle(tx: &mut PgTransaction<'_>, setup: &Setup, ending: &Ending) 
         sqlx::query(
             "UPDATE match_players SET outcome = $3, score = $4, kills = $5, losses = $6, buildings_lost = $7,
                 rating_before = $8, rating_after = $9, place = $10, conquests = $11, experience = $12
-             WHERE match_id = $1 AND slot = $2",
+             WHERE match_id = $1 AND slot = $2 AND chair = $13",
         )
         .bind(setup.info.id)
         .bind(seat.slot)
@@ -205,6 +206,7 @@ pub async fn settle(tx: &mut PgTransaction<'_>, setup: &Setup, ending: &Ending) 
         .bind(i16::from(result.place))
         .bind(result.conquests)
         .bind(reward.experience)
+        .bind(seat.chair)
         .execute(&mut **tx)
         .await?;
     }
@@ -216,7 +218,7 @@ pub async fn results(tx: &mut PgTransaction<'_>, id: Uuid) -> Result<Vec<PlayerR
     type Row = (i16, i16, String, i32, i32, i32, i32, i32, Option<i32>, Option<i32>);
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT slot, place, outcome, score, kills, losses, buildings_lost, conquests, rating_before, rating_after
-         FROM match_players WHERE match_id = $1 ORDER BY slot",
+         FROM match_players WHERE match_id = $1 AND chair = 0 ORDER BY slot",
     )
     .bind(id)
     .fetch_all(&mut **tx)
@@ -401,8 +403,8 @@ async fn achievements(
             .fetch_one(&mut **tx)
             .await?;
         let own = team(setup, result.slot);
-        let people = setup.info.players.iter().filter(|player| player.user.is_some());
-        let friends = people.filter(|player| Some(player.team) == own).count();
+        let allies = setup.info.players.iter().filter(|player| Some(player.team) == own);
+        let friends = allies.flat_map(MatchPlayer::people).count();
         earned.push("online_first_victory");
         earned.extend((victories >= 10).then_some("online_ten_victories"));
         earned.extend((victories >= 100).then_some("online_hundred_victories"));
