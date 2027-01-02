@@ -14,7 +14,7 @@ priv fn wall_core(mut k: Kit, mat: str, h: f32) {
     } }
 }
 /// The +X side of a wall tile: battered foot, string course and crenellated parapet.
-priv fn wall_edge(mut k: Kit, mat: str, h: f32, foot: f32, thick: f32, merlon: f32) {
+pub fn wall_edge(mut k: Kit, mat: str, h: f32, foot: f32, thick: f32, merlon: f32) {
     k.vary = 0.0
     let m = bloodshot.Mesh3D {}
     let uv = bloodshot.UV3D { u: 0.0, v: 0.0 }

@@ -1,0 +1,107 @@
+/// What lies under and before the walls: the way into a tunnel, ditches full of pitch, pits of stakes and a hidden gate.
+namespace bloodshot.sod_models
+
+/// Pitch lies as black and shiny as wet metal, with brushwood in it to carry the fire.
+pub fn pitch_ditch(mut k: Kit) {
+    k.grime = false
+    k.vary = 0.0
+    k.tone(0.045)
+    k.open_box("metal", 0.0, 0.0, 0.0, 2.0, 0.07, 2.0)
+    k.vary = 0.09
+    for i in 0..5u64 {
+        let z = -0.72 + 0.36 * i.to_f32()
+        let x = k.spread(-0.3, 0.3)
+        let turn = k.spread(-0.5, 0.5)
+        k.tone(0.34)
+        k.pole("trunk", v(x - 0.62, 0.07, z - turn * 0.5), v(x + 0.62, 0.15 + k.spread(0.0, 0.12), z + turn * 0.5), 0.05, 0.025, 5)
+    }
+    k.tone(0.3)
+    for i in 0..3u64 { k.ball("thatch", v(-0.55 + 0.55 * i.to_f32(), 0.06, k.spread(-0.5, 0.5)), v(0.24, 0.1, 0.17), 0u32) }
+    k.anchor("fire", -0.5, 0.15, 0.35)
+    k.anchor("fire", 0.45, 0.15, -0.4)
+}
+/// The thrown up earth on an open side, stained where the pitch was poured.
+pub fn pitch_ditch_edge(mut k: Kit) {
+    k.grime = false
+    k.vary = 0.0
+    k.tone(0.2)
+    k.ridge("dirt", [v(0.66, 0.0, 0.0), v(0.84, 0.25, 0.0), v(0.88, 0.25, 0.0)])
+    k.tone(0.72)
+    k.ridge("dirt", [v(0.84, 0.24, 0.0), v(0.94, 0.27, 0.0), v(1.13, 0.0, 0.0)])
+    k.tone(0.8)
+    for z in [-0.6f32, 0.35] { k.rock("rock", v(1.0, 0.1, z + k.spread(-0.2, 0.2)), v(0.15, 0.12, 0.17), 0u32, 0.2) }
+}
+
+/// A pit of sharpened stakes. Its cover of reeds and sand lies pulled aside, as its owner knows where it is.
+pub fn spikes(mut k: Kit) {
+    k.grime = false
+    k.vary = 0.0
+    k.tone(0.26)
+    k.stack("dirt", 0.0, 0.0, 0.0, 0.3, [ring(1.56, 1.56, 0.0), ring(1.56, 1.56, 0.03)])
+    k.vary = 0.1
+    k.tone(0.72)
+    for (x, z, w, d) in [(0.0f32, 0.86f32, 1.7f32, 0.3f32), (0.0, -0.86, 1.7, 0.3), (0.86, 0.0, 0.3, 1.5), (-0.86, 0.0, 0.3, 1.5)] {
+        k.stack("dirt", x, 0.0, z, 0.1, [ring(w, d, 0.0), ring(w * 0.9, d * 0.35, 0.16)])
+    }
+    k.tone(0.95)
+    for i in 0..3u64 { for j in 0..3u64 {
+        let x = -0.48 + 0.48 * i.to_f32() + k.spread(-0.05, 0.05)
+        let z = -0.48 + 0.48 * j.to_f32() + k.spread(-0.05, 0.05)
+        let lean_x = k.spread(-0.12, 0.12)
+        let lean_z = k.spread(-0.12, 0.12)
+        let h = k.spread(0.5, 0.66)
+        k.pole("trunk", v(x, 0.0, z), v(x + lean_x, h, z + lean_z), 0.085, 0.075, 6)
+        k.pole("wood", v(x + lean_x, h, z + lean_z), v(x + lean_x * 1.5, h + 0.36, z + lean_z * 1.5), 0.075, 0.0, 6)
+    } }
+    k.tone(0.86)
+    for i in 0..4u64 { k.pole("thatch", v(-0.9, 0.17 + 0.02 * i.to_f32(), -0.5 + 0.12 * i.to_f32()), v(-0.35, 0.3, 0.55 + 0.08 * i.to_f32()), 0.05, 0.03, 4) }
+}
+
+/// The same stones as the wall around it, and a low door that only its own side is shown.
+pub fn postern(mut k: Kit) { sandstone_wall(mut k) }
+pub fn postern_edge(mut k: Kit) {
+    wall_edge(mut k, "stone", 4.0, 0.14, 0.34, 0.6)
+    k.door("stone_dark", 1.12, 0.0, 0.0, 1.0, 2.05, 90.0)
+    k.enter(turned(1.03, 2.5, 0.0, 90.0))
+    k.hanging(0.0, 1.05, 0.0, 0.5, 0.85, 0.0)
+    k.leave()
+}
+
+/// A timbered hole in a heap of fresh earth. Its mouth looks to +Z.
+pub fn tunnel(mut k: Kit) {
+    k.grime = false
+    k.vary = 0.0
+    // The heap, higher at the back, with two arms around the yard before the mouth.
+    k.tone(0.66)
+    k.stack("dirt", 0.0, 0.0, -0.95, 0.8, [ring(3.9, 2.05, 0.0), ring(3.3, 1.75, 1.15), ring(2.3, 1.25, 1.95), ring(1.2, 0.6, 2.2)])
+    k.tone(0.74)
+    for s in [-1.0f32, 1.0] {
+        k.stack("dirt", s * 1.45, 0.0, 0.25, 0.35, [ring(1.0, 1.5, 0.0), ring(0.7, 1.15, 0.75), ring(0.3, 0.6, 1.05)])
+        k.stack("dirt", s * 1.55, 0.0, 1.2, 0.25, [ring(0.75, 0.9, 0.0), ring(0.35, 0.45, 0.42)])
+    }
+    k.vary = 0.1
+    k.tone(0.85)
+    for (x, y, z, r) in [(-1.7f32, 0.25f32, 0.9f32, 0.24f32), (1.75, 0.2, 1.35, 0.2), (-0.95, 1.85, -0.7, 0.26), (1.15, 1.45, -0.35, 0.22), (1.5, 0.95, 0.1, 0.17)] { k.rock("rock", v(x, y, z), v(r, r * 0.8, r * 1.1), 0u32, 0.2) }
+    // The mouth: a dark hole, sets of props one behind the other, and planks to walk on.
+    k.tone(0.16)
+    k.box("dirt", 0.0, 0.0, 0.02, 1.5, 1.72, 0.3)
+    k.tone(0.95)
+    for (z, w) in [(0.24f32, 1.5f32), (0.72, 1.62)] {
+        for s in [-1.0f32, 1.0] { k.beam("wood", v(s * (w / 2.0 + 0.08), 0.0, z), v(s * (w / 2.0), 1.72, z), 0.2, 0.2) }
+        k.beam("wood", v(-w / 2.0 - 0.3, 1.8, z), v(w / 2.0 + 0.3, 1.8, z), 0.24, 0.22)
+    }
+    k.tone(0.8)
+    for i in 0..5u64 { k.beam("wood_dark", v(-0.72 + 0.36 * i.to_f32(), 1.95, -0.1), v(-0.72 + 0.36 * i.to_f32(), 1.95, 0.95 + k.spread(-0.1, 0.1)), 0.3, 0.07) }
+    for i in 0..6u64 { k.beam("wood_dark", v(-0.58, 0.05, 0.3 + 0.28 * i.to_f32()), v(0.58, 0.05, 0.3 + 0.28 * i.to_f32() + k.spread(-0.04, 0.04)), 0.24, 0.07) }
+    // A lamp deep inside tells that somebody works there.
+    k.tone(1.0)
+    k.ball("glow", v(0.42, 1.2, 0.2), v(0.08, 0.11, 0.08), 0u32)
+    k.anchor("fire", 0.42, 1.24, 0.24)
+    k.tone(0.95)
+    // Props to go in, and the earth that came out.
+    k.logs(-1.28, 0.0, 1.66, 1.1, 0.1, 2, 8.0)
+    for (x, z) in [(1.25f32, 1.66f32), (1.0, 1.78), (1.16, 1.42)] { k.sack(x, 0.0, z, 0.17) }
+    k.beam("wood", v(0.72, 0.0, 1.25), v(0.95, 1.15, 0.95), 0.05, 0.05)
+    k.box("metal", 0.95, 1.1, 0.95, 0.36, 0.09, 0.07)
+    k.flag("flag", -1.15, 1.4, -0.75, 2.0, 0.6)
+}
