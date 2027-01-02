@@ -24,6 +24,8 @@ pub const ORDER_REPAIR: i32 = 10
 pub struct Unit {
     pub gen: i32, pub live: bool, pub kind: i32, pub owner: i32, pub x: i32, pub y: i32, pub top: bool
     pub hp: i32, pub facing: i32, pub anim: i32, pub burning: i32
+    /// Carries a torch, which burns at night.
+    pub torch: bool = false
 }
 
 /// Travel. `field` leads to the shared goal tile, `gx, gy` is this unit's own place there.
@@ -118,6 +120,8 @@ pub struct World {
     pub weather: i32, pub weather_until: i32, pub season: i32, pub winner: i32, pub next_shot: i32
     /// The tick at which the weakest side falls next, 0 in matches without the reckoning.
     pub reckoning: i32
+    /// The mode word of the config.
+    pub options: i32 = 0
     /// One for each WAY. Then the ids of the free villages and towers that count as land.
     pub claims: Vec<Claim>, pub outposts: Vec<i32>
     pub players: Vec<Player>, pub minds: Vec<Mind>, pub goals: Vec<Goal>
@@ -151,6 +155,8 @@ pub struct Cache {
     /// Ground tiles where a siege tower reaches the wall, by team bit.
     ladder: Vec<u16>
     stamp: Vec<i32>
+    /// The tick whose light the next two hold, 0 by day and between ticks. Then that tick by tile, doubled, and by zone.
+    night: i32, lit: Vec<i32>, lit_zone: Vec<i32>
     happenings: Vec<Happening>, happenings_base: u64
     changed: Vec<i32>, changed_base: u64
     /// Per viewer, the spectator last: the next happening and the next changed tile to send.
@@ -160,7 +166,7 @@ pub struct Cache {
 
 pub fn Cache.new() -> Cache {
     Cache {
-        at: [], watered: [], tile_head: [], tile_next: [], zone_head: [], zone_next: [], flows: [], ladder: [], stamp: []
+        at: [], watered: [], tile_head: [], tile_next: [], zone_head: [], zone_next: [], flows: [], ladder: [], stamp: [], night: 0, lit: [], lit_zone: []
         happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), sent: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), save: []
     }
 }
@@ -244,7 +250,7 @@ pub fn World.spawn(mut w: World, kind: i32, owner: i32, x: i32, y: i32) -> i32 {
     } else {
         slot = w.units.len().to_i32()
         if slot >= MAX_UNITS { return -1 }
-        w.units.push(Unit { gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, top: false, hp: 0, facing: 0, anim: 0, burning: 0 })
+        w.units.push(Unit { gen: 0, live: false, kind: 0, owner: 0, x: 0, y: 0, top: false, hp: 0, facing: 0, anim: 0, burning: 0, torch: false })
         w.motion.push(STILL)
         w.orders.push(NO_ORDER)
         w.vigor.push(Vigor { morale: 0, stamina: 0, xp: 0, level: 0, broken: false, hit_at: 0 })
@@ -255,7 +261,7 @@ pub fn World.spawn(mut w: World, kind: i32, owner: i32, x: i32, y: i32) -> i32 {
     }
     let s = ix(slot)
     let gen = if w.units[s].gen >= 32767 { 1 } else { w.units[s].gen + 1 }
-    w.units[s] = Unit { gen, live: true, kind, owner, x, y, top: false, hp: w.unit_max_hp(kind), facing: 32, anim: ANIM_IDLE, burning: 0 }
+    w.units[s] = Unit { gen, live: true, kind, owner, x, y, top: false, hp: w.unit_max_hp(kind), facing: 32, anim: ANIM_IDLE, burning: 0, torch: w.takes_torch(kind) }
     w.motion[s] = STILL
     w.orders[s] = Order { bx: x, by: y, x, y, formation: FORMATION_LINE, ..NO_ORDER }
     w.vigor[s] = Vigor { morale: 100, stamina: 100, xp: 0, level: 0, broken: false, hit_at: -DAY }
@@ -344,6 +350,8 @@ pub fn World.rebuild(mut w: World) {
     w.cache.watered = Vec.filled<bool>(tiles, false)
     w.cache.ladder = Vec.filled<u16>(tiles, 0)
     w.cache.stamp = Vec.filled<i32>(tiles, 0)
+    w.cache.lit = Vec.filled<i32>(tiles, 0)
+    w.cache.lit_zone = Vec.filled<i32>(ix(zones * zones), 0)
     w.cache.tile_head = Vec.filled<i32>(tiles, -1)
     w.cache.zone_head = Vec.filled<i32>(ix(zones * zones), -1)
     w.cache.tile_next = Vec.filled<i32>(w.units.len(), -1)

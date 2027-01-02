@@ -36,7 +36,7 @@ const march = (simulation, owner, x, y, order = Command.move, formation = -1) =>
   const code = simulation.command(owner, [order, x * TILE, y * TILE, formation, 0, ids.length, ...ids]);
   if (code !== 0) throw new Error(`The army refused: ${code}`);
 };
-const RECKONING = 2;
+const RECKONING = 2, NIGHTS = 256;
 const lords = (size, n, mode = 0) => Simulation.create(wasm, [size, 7, 0, MapKind.riverValley, n, 100, 0, mode, ...Array.from({ length: n }, (_, p) => [2, p, p % 6, 3]).flat()]);
 
 /** Name, warm-up ticks, measured ticks, world, and what happens when measuring starts. */
@@ -52,6 +52,7 @@ const SCENARIOS = [
   ["Eight lords, 256×256, days 10 to 12", 12_000, 2400, () => lords(256, 8)],
   ["Ten lords, 320×320, days 10 to 12", 12_000, 2400, () => lords(320, 10, RECKONING)],
   ["Four lords, 192×192, days 30 to 32", 36_000, 2400, () => lords(192, 4)],
+  ["Ten lords, 320×320, the night of days 10 and 11", 10_800, 2400, () => lords(320, 10, RECKONING | NIGHTS)],
 ];
 
 const only = process.argv[2] && Number(process.argv[2]);

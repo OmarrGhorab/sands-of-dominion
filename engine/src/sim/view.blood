@@ -40,7 +40,7 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         units += 1
         let v = w.vigor[ix(s)]
         let j = w.jobs[ix(s)]
-        let flags = (if u.top { UNIT_FLAG_ON_WALL } else { 0 }) | (if u.burning > 0 { UNIT_FLAG_BURNING } else { 0 }) | (if UNIT[ix(u.kind)].stealth { UNIT_FLAG_STEALTH } else { 0 })
+        let flags = (if u.torch { UNIT_FLAG_TORCH } else { 0 }) | (if u.top { UNIT_FLAG_ON_WALL } else { 0 }) | (if u.burning > 0 { UNIT_FLAG_BURNING } else { 0 }) | (if UNIT[ix(u.kind)].stealth { UNIT_FLAG_STEALTH } else { 0 })
             | (if v.broken { UNIT_FLAG_BROKEN } else { 0 }) | (if w.orders[ix(s)].kind == ORDER_HOLD { UNIT_FLAG_HOLDING } else { 0 }) | (if w.motion[ix(s)].run > 4 * TILE && UNIT[ix(u.kind)].charge > 100 && w.orders[ix(s)].foe != 0 { UNIT_FLAG_CHARGING } else { 0 })
         put(mut out, mut o, w.unit_id(s))
         put(mut out, mut o, pack(u.kind, u.owner, u.anim, flags))
@@ -137,6 +137,8 @@ pub fn World.write_view(mut w: World, viewer: i32, all_tiles: bool, mut out: [i3
         if land.open { w.land_needed() } else { 0 }, w.land_held(team), land.team, land.until
         if riches.open { w.riches_needed(team) } else { 0 }, w.riches_held(team), riches.team, riches.until]
     for i in 0..24 { out[i] = head[i] }
+    out[VIEWHEADER_NIGHT] = w.gloom()
+    out[VIEWHEADER_NIGHT_TURN] = w.night_turn()
     o.at
 }
 
@@ -253,7 +255,7 @@ pub fn World.checksum(w: World) -> u64 {
         let u = w.units[s]
         if !u.live { continue }
         h = mix(mix(h, s), ((u.x.to_u64()) << 32) | u.y.to_u64())
-        h = mix(h, (u.hp.to_u64() << 32) | pack(u.kind, u.owner, u.facing, if u.top { 1 } else { 0 }).to_u32().to_u64())
+        h = mix(h, (u.hp.to_u64() << 32) | pack(u.kind, u.owner, u.facing, (if u.top { 1 } else { 0 }) + (if u.torch { 2 } else { 0 })).to_u32().to_u64())
         h = mix(h, (w.orders[s].foe.to_u64() << 32) ^ w.vigor[s].morale.to_u64() ^ (w.jobs[s].state.to_u64() << 20))
     }
     for s in 0..w.buildings.len() {

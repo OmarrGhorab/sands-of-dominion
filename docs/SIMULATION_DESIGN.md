@@ -58,6 +58,7 @@ All buffers are `i32` words. Every call takes the world handle first. A trap end
 | 2 | The reckoning, see below |
 | 4 | Land wins, see below |
 | 8 | Gold wins, see below |
+| 256 | Nights, see below |
 
 ### Starts
 
@@ -81,6 +82,25 @@ From the dawn of day `reckoning_first_day`, and every `reckoning_every_days` aft
 until one is left. `ViewHeader.reckoning` is the tick of the next one, 0 in other matches. One day ahead every player gets
 the event `reckoning`, whose `b` counts the ticks left. All `diplomacy` is refused, and half the gold of a fallen realm goes
 to whoever brought it down. See [the decision](decisions/0060-the-reckoning.md).
+
+### Nights
+
+With mode 256 the sun sets at the start of day `first_day` of `data/night.json`, and then every `every_days` days, for `days`
+days. `World.gloom` is how dark it is, 0 to 255, with `twilight_seconds` of dusk and dawn; from 128 on it is `dark`. The view has
+it as `ViewHeader.night`, and `night_turn` is the tick at which it changes next: nightfall by day, the end of the night during one,
+and 0 in a match without nights. The events `nightfall` (`b` counts the ticks it lasts) and `daybreak` go to everybody.
+
+- Eyes reach `sight_percent` as far, but see whatever a fire lights from `beacon_percent` of their usual distance. Torches, keeps,
+  gates, towers, houses, fires and burning shots give light. The set of lit tiles (`World.is_lit`) is made at the start of a tick,
+  exists only during it, and is never saved.
+- `torches` with `a` = 1 or 0 lights the selected soldiers' torches or puts them out; the unit flag `torch` says who
+  has one lit. They are from the start, except those of scouts and infiltrators, burn only at night, and not in the rain.
+- A soldier in the dark walks at `pace_percent`. His first blow against someone who has had peace for twelve seconds does
+  `ambush_percent` of the damage and costs `ambush_shock` morale. Shots at a target in the dark spread twice as wide.
+- A soldier with a torch sets whatever wooden building he strikes on fire.
+- Computer lords raid at night, without torches until they arrive. Those who like raids also wait for the night to march.
+
+See [the decision](decisions/0100-nights.md).
 
 ### Places
 
@@ -113,6 +133,7 @@ and has `b` = 1 if the reckoning took the realm.
 | `diplomacy` | player | `Diplomacy` action | gold for tribute | |
 | `research` | technology | | | |
 | `surrender` | | | | |
+| `torches` | 1: light them, 0: put them out | | | |
 | `autopilot` | personality + 1, or 0 to take the realm back | difficulty | | |
 | `edit` | operation | see below | | |
 
