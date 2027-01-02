@@ -1,6 +1,7 @@
 //! The Sands of Dominion game server: accounts, rooms, matchmaking and authoritative matches in one process.
 pub mod account;
 pub mod auth;
+pub mod castles;
 pub mod config;
 pub mod error;
 pub mod extract;
@@ -96,6 +97,7 @@ pub async fn run(config: Config, engine: Arc<dyn Engine>, listener: TcpListener,
         redis,
         engine,
     });
+    castles::store_lords(&app.db).await?;
     let recovered = game::recover(&app).await?;
     restore_rooms(&app).await?;
     tokio::spawn(store_rooms(app.clone(), changed_rooms));
@@ -173,6 +175,9 @@ pub fn router(app: Arc<App>) -> Router {
             "/maps/{id}",
             get(library::get_map).patch(library::update_map).delete(library::delete_map),
         )
+        .route("/castles", get(castles::board).post(castles::publish))
+        .route("/castles/{code}", get(castles::show).delete(castles::withdraw))
+        .route("/me/castles", get(castles::mine))
         .route("/reports", post(social::report))
         .route("/moderation/reports", get(social::reports))
         .route("/moderation/reports/{id}", delete(social::dismiss_report))

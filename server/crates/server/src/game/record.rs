@@ -3,7 +3,7 @@
 //! The match thread only hands over records. One task per match writes them, in order, and keeps trying while the
 //! database is away, so a slow disk never slows a tick.
 use super::settlement::{self, Ending, Settlement};
-use crate::App;
+use crate::{App, castles};
 use anyhow::Result;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use protocol::{
@@ -27,11 +27,24 @@ pub struct Setup {
     pub info: MatchInfo,
     /// Words for `sod_world_new`.
     pub config: Vec<i32>,
+    /// Commands that lay out the world before the first tick, as if player 0 had given them.
+    #[serde(default)]
+    pub opening: Vec<Vec<i32>>,
+    /// What marches against the castle in `info`.
+    #[serde(default)]
+    pub attack: Option<Attack>,
     /// Anyone may watch. Otherwise only `guests`.
     pub public: bool,
     pub guests: Vec<Uuid>,
     /// The room it came from.
     pub room: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Attack {
+    pub side: u8,
+    /// Kind and number.
+    pub troops: Vec<(u8, u16)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -176,6 +189,7 @@ pub async fn create(app: &App, setup: &Setup) -> Result<()> {
             .await?;
         }
     }
+    castles::begin(&mut tx, setup).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -314,7 +328,8 @@ fn replay_file(app: &App, setup: &Setup, ending: &Ending, log: &[LogEntry], chec
         .players
         .iter()
         .map(|p| json!({ "slot": p.slot, "team": p.team, "color": p.color }));
-    let commands = log.iter().map(|entry| json!([entry.tick, entry.player, entry.words]));
+    let opening = setup.opening.iter().map(|words| json!([0, 0, words]));
+    let commands = opening.chain(log.iter().map(|entry| json!([entry.tick, entry.player, entry.words])));
     let replay = json!({
         "format": 1,
         "abi": ABI_VERSION,
@@ -339,6 +354,7 @@ async fn finish(app: &App, setup: &Setup, ending: &Ending, replay: &[u8]) -> Res
     app.storage.put(&key, replay.to_vec()).await?;
     let mut tx = app.db.begin().await?;
     let settled = settlement::settle(&mut tx, setup, ending).await?;
+    castles::end(&mut tx, setup, ending).await?;
     let players = settlement::results(&mut tx, id).await?;
     let reason = serde_json::to_value(ending.reason)?;
     sqlx::query("UPDATE matches SET status = $2, ended_at = now(), ticks = $3, reason = $4, winner_team = $5 WHERE id = $1")

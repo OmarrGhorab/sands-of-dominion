@@ -26,7 +26,7 @@ fn check_settings(settings: &mut RoomSettings) -> Result<()> {
     // The showcase settlement is a demonstration for one player.
     let map = i32::from(settings.map) < map_kind::SHOWCASE;
     let size = (64..=512).contains(&settings.size) && settings.size.is_multiple_of(16);
-    if named && map && size && (10..=1000).contains(&settings.start_scale) {
+    if named && map && size && settings.style != Style::Siege && (10..=1000).contains(&settings.start_scale) {
         Ok(())
     } else {
         Err(Failure::invalid("the room settings are not valid"))
@@ -80,7 +80,7 @@ fn seat(player: Player) -> Occupant {
 
 fn deal_team(style: Style, index: u8, computer: bool) -> u8 {
     match style {
-        Style::Duel | Style::Teams => index % 2,
+        Style::Duel | Style::Teams | Style::Siege => index % 2,
         Style::FreeForAll => index,
         Style::Cooperative => computer.into(),
     }
@@ -426,7 +426,10 @@ pub fn start(room: &Room, user: Uuid) -> Result<Setup> {
             you: None,
             players,
             spectators: room.settings.spectators,
+            castle: None,
         },
+        opening: Vec::new(),
+        attack: None,
         public: room.settings.public,
         guests: room.spectators.iter().map(|person| person.id).collect(),
         room: Some(room.code.clone()),
@@ -493,7 +496,10 @@ pub fn matchmade(mode: Mode, ranked: bool, people: Vec<Person>) -> Setup {
             you: None,
             players,
             spectators: true,
+            castle: None,
         },
+        opening: Vec::new(),
+        attack: None,
         public: true,
         guests: Vec::new(),
         room: None,

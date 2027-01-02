@@ -381,6 +381,17 @@ ${banners.map((b) => `    ${unlock(b)},`).join("\n")}
 pub const TITLES: [(&str, Unlock); ${titles.length}] = [
 ${titles.map((t) => `    ("${t.key}", ${unlock(t)}),`).join("\n")}
 ];
+
+/** Siege my castle. */
+${["rules", "size", "yard"].map((key) => `pub const CHALLENGE_${upper(key)}: i32 = ${challenge[key]};`).join("\n")}
+/** How long a castle has to stand. */
+pub const CHALLENGE_TICKS: i32 = ${challenge.days * balance.seconds_per_day * tps};
+/** Map and seed of each land. */
+pub const CHALLENGE_LANDS: [(i32, i32); ${lands.length}] = [${lands.map(({ map, seed }) => `(${map}, ${seed})`).join(", ")}];
+/** The ready armies: kind and number, those in front first. */
+pub const CHALLENGE_ARMIES: [(&str, &[(u8, u16)]); ${challenge.armies.length}] = [
+${challenge.armies.map(({ key, troops }) => `    ("${key}", &[${Object.entries(troops).map(([unit, count]) => `(${index(units, unit, "unit")}, ${count})`).join(", ")}]),`).join("\n")}
+];
 `.replaceAll("/** ", "/// ").replaceAll(" */", "");
 const tsProgression = `${note("//")}
 import type { PersonalityKey } from "./data";

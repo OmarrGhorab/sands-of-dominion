@@ -65,7 +65,7 @@ export class FixtureOnline implements OnlineApi {
   async startMatch(): Promise<void> {
     const link = this.start(), castle = this.room.peek()?.seatList.find(({ shared }) => shared?.partner);
     const players = castle ? [{ slot: 0, user: "me", name: this.#name, look: LOOK, partner: castle.shared!.partner!, office: castle.shared!.office, team: 0, color: 0, personality: 0, difficulty: 0 }] : [];
-    for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players, spectators: true });
+    for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players, spectators: true, castle: null });
     this.matchState.value = { loading: false, paused: false, votes: [], votes_needed: 2, missing: [], away: [], left: [] };
   }
   /** The other ruler of this castle goes, perhaps for good, or returns. */
