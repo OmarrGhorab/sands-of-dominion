@@ -141,7 +141,12 @@ export class Rig implements CameraRig {
     const across = dx * Math.cos(turn) - dz * Math.sin(turn);
     const along = dx * Math.sin(turn) + dz * Math.cos(turn);
     const half = VIEW_HEIGHT / this.at.zoom / 2;
-    return Math.abs(across) < (half * this.width) / this.height + radius && Math.abs(along) < half / this.steepness + radius;
+    if (Math.abs(across) > (half * this.width) / this.height + radius) return false;
+    // Ground above the level that the camera looks at stands higher on the screen, so a hill below the lower edge reaches into view.
+    const shift = 1 / Math.tan((this.at.tilt * Math.PI) / 180);
+    const below = Math.max(0, (this.ground?.highest ?? 0) - this.at.y) * shift;
+    const above = this.at.y * shift;
+    return along < half / this.steepness + radius + below && along > -half / this.steepness - radius - above;
   }
 
   /** Radius of a circle around the center that holds everything on screen. */

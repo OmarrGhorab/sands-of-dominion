@@ -53,6 +53,19 @@ test("what the corners of the screen show is in view at any turn and tilt", () =
   }
 });
 
+test("a hill below the lower edge counts as in view when its top reaches over that edge", () => {
+  for (const level of [0, 6, 12]) {
+    const camera = rig();
+    camera.setGround({ size: 128, highest: 12, topAt: () => level } as unknown as Ground);
+    for (let i = 0; i < 20; i++) camera.advance(0.5);
+    const { x, z } = camera.center;
+    for (const height of [0, 12]) for (let away = -120; away <= 120; away += 2) {
+      const at = camera.project(x + away, height, z + away);
+      if (at.y > 0 && at.y < 600) expect(camera.sees(x + away, z + away, 0.1), `${away} m away, ${height} m high, seen from ${level} m`).toBe(true);
+    }
+  }
+});
+
 test("a camera that was turned by hand finds back to the side it started from", () => {
   const camera = rig();
   const start = camera.corners();
@@ -67,7 +80,7 @@ test("a camera that was turned by hand finds back to the side it started from", 
 test("a player stays close to the land and on it, and who watches may see all of it", () => {
   const camera = rig();
   const edge = 128 * TILE;
-  camera.setGround({ size: 128, topAt: () => 0 } as unknown as Ground);
+  camera.setGround({ size: 128, highest: 0, topAt: () => 0 } as unknown as Ground);
   camera.zoomBy(0.01);
   expect(camera.zoom).toBe(ZOOM.far);
   for (const zoom of [1, 3]) for (const end of [-1, 1]) {
