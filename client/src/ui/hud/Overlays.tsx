@@ -121,14 +121,15 @@ export function PauseMenu(): JSX.Element | null {
     return () => { if (!wasPaused.current) clock.setPaused(false); };
   }, [view === "closed"]);
   if (view === "closed") return null;
-  if (view === "settings") return <Dialog size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
-  if ((view === "save" || view === "load") && saves) return <Dialog size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
+  // Each window has a key of its own. Without it one would turn into the next, and the focus would be lost on the way.
+  if (view === "settings") return <Dialog key={view} size="large" icon="settings" title={text.t("settings.title")} onClose={back}><SettingsView /></Dialog>;
+  if ((view === "save" || view === "load") && saves) return <Dialog key={view} size="large" icon={view} title={text.t(view === "save" ? "saves.saveTitle" : "saves.loadTitle")} onClose={back}><SavesView store={saves.store} onLoad={saves.load} {...(view === "save" ? { onSave: saveGame } : {})} /></Dialog>;
   if (confirm) {
     const act = { quit: onQuit, restart: () => onRestart?.(), surrender: () => { close(); void orders.send(commands.surrender()); } }[confirm];
-    return <Dialog size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
+    return <Dialog key={confirm} size="small" icon="warning" title={text.t(`menu.${confirm}`)} onClose={() => setConfirm(undefined)} footer={<><Button autoFocus onClick={() => setConfirm(undefined)}>{text.t("cancel")}</Button><Button variant="danger" onClick={() => { setConfirm(undefined); act(); }}>{text.t(`menu.${confirm}`)}</Button></>}><p>{text.t(`menu.${confirm}.info`)}</p></Dialog>;
   }
   return (
-    <Dialog size="small" icon={clock ? "paused" : "settings"} title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
+    <Dialog key="menu" size="small" icon={clock ? "paused" : "settings"} title={text.t(clock ? "menu.paused" : "menu.title")} onClose={close}>
       <div class="sod-menu-list">
         <Button size="large" variant="primary" icon="hourglass" autoFocus onClick={close}>{text.t("menu.resume")}</Button>
         {saves && <><Button size="large" icon="save" onClick={() => { menu.value = "save"; }}>{text.t("menu.save")}</Button><Button size="large" icon="load" onClick={() => { menu.value = "load"; }}>{text.t("menu.load")}</Button></>}
