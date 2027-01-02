@@ -15,6 +15,10 @@ Open work, most useful first. Finished work is in [CHANGELOG.md](CHANGELOG.md), 
 - [ ] Measure frame time, draw calls and load time on a real graphics card and write them into the
       [performance budget](docs/PERFORMANCE_BUDGET.md).
 
+## Online
+
+- [ ] Tournaments and clans, which [the requirements](docs/PRD.md) leave out of version 1.
+
 ## Release
 
 - [ ] Host client and server. Everything is prepared; [DEPLOYMENT](docs/DEPLOYMENT.md) lists the keys it needs.
