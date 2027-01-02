@@ -37,11 +37,13 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
 export function directSpeech(speaker: Speaker, model: MatchModel): () => void {
   const stop = model.onEvents((events) => {
     if (model.spectating) return;
-    for (const event of events) { const id = newsOf(event, model.viewer, model.players()); if (id) speaker.announce(id); }
+    // A garrison has no ruler who could speak.
+    const players = model.challenge ? [] : model.players();
+    for (const event of events) { const id = newsOf(event, model.viewer, players); if (id) speaker.announce(id); }
   });
   // One enemy among the rulers opens the match in person. Not again in a loaded one.
   const greeting = setTimeout(() => {
-    if (model.spectating || model.seconds > 20) return;
+    if (model.spectating || model.challenge || model.seconds > 20) return;
     const id = lineOf(model.players().find((player) => player.alive && model.relationTo(player.id) === "enemy"), "greet");
     if (id) speaker.announce(id);
   }, GREETING_MS);

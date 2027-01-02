@@ -16,7 +16,12 @@ export type Start = {
 /** Everything needed to watch a match again. */
 export interface Recording { start: Start; commands: readonly Recorded[]; ticks: number }
 
+/** How an attack on a castle went, or the `Reject` code with which the rules turned it down. */
+export interface Verdict { refused: number; fell: boolean; ticks: number }
+
 export type Request =
+  /** Plays a match that nobody watches to its end, or for a number of ticks. For a worker without a match. */
+  | { kind: "trial"; id: number; start: Start; ticks: number }
   | { kind: "start"; start: Start; viewer: number; replay?: Recording }
   | { kind: "send"; id: number; words: readonly number[] }
   | { kind: "inspect"; id: number; building: number }

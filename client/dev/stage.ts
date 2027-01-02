@@ -54,6 +54,7 @@ export class Stage implements WorldRenderer {
   setPlacement(placement: Placement | undefined): void { this.#placement = placement; }
   showOrder(x: number, y: number, kind: "move" | "attack"): void { this.#marks.push({ x, y, kind, at: performance.now() }); }
   setRally(): void {}
+  setBorder(): void {}
   setOverlay(): void {}
   setQuality(): void {}
   setReducedMotion(): void {}

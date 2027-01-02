@@ -2,14 +2,14 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import type { Account, MatchRow, OnlineApi } from "../../../network/contract";
 import { rankOf } from "../../../network/progress";
-import type { Recording } from "../../../simulation/protocol";
 import { IconButton, Medal, Segmented } from "../../components";
 import { useText } from "../../context";
 import { MAP_KEYS } from "../names";
 import { useAttempt } from "./errors";
 import { LADDER_NAMES, LADDERS, rankName, titleName, type Ladder } from "./Honours";
 import { PersonButton } from "./Profile";
-import { Pending, Problem, Table, useLoaded } from "./shared";
+import { Pending, Problem, Table, useLoaded, type ShowReplay } from "./shared";
+import { nameOfCastle } from "../siege/target";
 
 export function Leaderboard({ online, account }: { online: OnlineApi; account: Account }): JSX.Element {
   const text = useText();
@@ -36,13 +36,13 @@ export function Leaderboard({ online, account }: { online: OnlineApi; account: A
   );
 }
 
-export function History({ online, onReplay }: { online: OnlineApi; onReplay: ((recording: Recording) => void) | undefined }): JSX.Element {
+export function History({ online, onReplay }: { online: OnlineApi; onReplay: ShowReplay | undefined }): JSX.Element {
   const text = useText();
   const { busy, problem: replayProblem, attempt } = useAttempt();
   const { value: rows, problem } = useLoaded<readonly MatchRow[]>(() => online.history());
   if (!rows) return <Pending problem={problem} />;
   if (!rows.length) return <p class="sod-empty">{text.t("history.empty")}</p>;
-  const watch = (id: string): void => void attempt(async () => onReplay!(await online.replay(id)));
+  const watch = ({ id, castle }: MatchRow): void => void attempt(async () => onReplay!(await online.replay(id), castle === undefined ? undefined : nameOfCastle(text, castle)));
   return (
     <>
       <Problem problem={replayProblem} />
@@ -50,8 +50,8 @@ export function History({ online, onReplay }: { online: OnlineApi; onReplay: ((r
         {rows.map((row) => (
           <tr key={row.id}>
             <td>{text.date(row.playedAt)}</td><td class={row.won ? "is-good" : "is-bad"}>{row.place && row.sides > 2 ? text.t("history.place", { place: row.place, count: row.sides }) : text.t(row.won ? "history.won" : "history.lost")}</td>
-            <td>{text.t(MAP_KEYS[row.map] ?? "map.oasis")}</td><th scope="row"><span class="sod-people">{row.opponents.map(({ id, name }, i) => (id ? <PersonButton key={i} online={online} person={{ id, name }} /> : <bdi key={i}>{name}</bdi>))}</span></th><td>{text.duration(row.seconds)}</td><td>{row.ratingChange === undefined ? "–" : text.signed(row.ratingChange)}</td><td>{text.number(row.experience)}</td>
-            <td>{row.hasReplay && onReplay && <IconButton size="small" icon="command.play" disabled={busy} label={text.t("replay.watch")} onClick={() => watch(row.id)} />}</td>
+            <td>{text.t(MAP_KEYS[row.map] ?? "map.oasis")}</td><th scope="row"><span class="sod-people">{row.opponents.map(({ id, name }, i) => (id ? <PersonButton key={i} online={online} person={{ id, name }} /> : <bdi key={i}>{row.castle === undefined ? name : text.t("siege.row", { name: nameOfCastle(text, row.castle) })}</bdi>))}</span></th><td>{text.duration(row.seconds)}</td><td>{row.ratingChange === undefined ? "–" : text.signed(row.ratingChange)}</td><td>{text.number(row.experience)}</td>
+            <td>{row.hasReplay && onReplay && <IconButton size="small" icon="command.play" disabled={busy} label={text.t("replay.watch")} onClick={() => watch(row)} />}</td>
           </tr>
         ))}
       </Table>

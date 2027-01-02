@@ -5,7 +5,6 @@ import { ALL_MECHANICS, hasMechanic, MECHANICS } from "../../../game/mechanics";
 import { OFFICES, otherOffice, type OfficeName } from "../../../game/offices";
 import { PERSONALITIES } from "../../../generated/data";
 import type { MessageKey } from "../../../localization";
-import type { Recording } from "../../../simulation/protocol";
 import { levelOf } from "../../../network/progress";
 import { rulersOf, waitsFor } from "../../../network/rooms";
 import type { Account, Friend, OnlineApi, Room, RoomMode, RoomPlayer, RoomSettings, RoomSummary } from "../../../network/contract";
@@ -21,7 +20,7 @@ import { titleName } from "./Honours";
 import { Moderation } from "./Moderation";
 import { Play } from "./Play";
 import { OwnProfile, PersonButton, rulerOf } from "./Profile";
-import { Pending, Problem, useLoaded } from "./shared";
+import { Pending, Problem, useLoaded, type ShowReplay } from "./shared";
 
 const SEATS = [3, 4, 6, 8, 10];
 const MODES: readonly RoomMode[] = ["duel", "teams", "free_for_all", "cooperative"];
@@ -249,7 +248,7 @@ function Friends({ online }: { online: OnlineApi }): JSX.Element {
 
 type Page = "play" | "profile" | "friends" | "board" | "history" | "moderation";
 
-export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; onBack: () => void; onReplay: ((recording: Recording) => void) | undefined }): JSX.Element {
+export function OnlineScreen({ online, onBack, onReplay }: { online: OnlineApi; onBack: () => void; onReplay: ShowReplay | undefined }): JSX.Element {
   const text = useText();
   const [page, setPage] = useState<Page>("play");
   const [managing, setManaging] = useState(false);

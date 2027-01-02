@@ -7,6 +7,7 @@ import { BUILDINGS, UNITS } from "../../generated/data";
 import { Controller, Feature, NEUTRAL, Reject, Terrain, UNITS_PER_TILE } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { InputController } from "../../input/controller";
+import { onUndoKeys, paintOn } from "../../input/hand";
 import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
@@ -175,32 +176,15 @@ export function createEditor(root: HTMLElement, options: EditorOptions): { model
     actions: { menu: () => { if (tool.peek()) tool.value = undefined; else window.value = "leave"; } },
   });
 
-  // While a tool is in hand the left button paints, and everything else still moves the camera.
-  let painting: number | undefined;
-  const paint = (event: PointerEvent): void => {
-    const pick = renderer.pick(event.clientX, event.clientY);
-    if (pick) session.paint(tool.peek()!, { x: Math.floor(pick.x / UNITS_PER_TILE), y: Math.floor(pick.y / UNITS_PER_TILE) }, brush.peek());
-  };
-  const on = { capture: true, signal: abort.signal };
-  addEventListener("pointerdown", (event: PointerEvent) => {
-    if (event.target !== renderer.canvas || !tool.peek() || event.button !== 0 || !event.isPrimary || !input.enabled) return;
-    event.stopPropagation();
-    (document.activeElement as HTMLElement | null)?.blur();
-    renderer.canvas.setPointerCapture(event.pointerId);
-    painting = event.pointerId;
-    session.begin();
-    paint(event);
-  }, on);
-  addEventListener("pointermove", (event: PointerEvent) => { if (event.pointerId === painting) { event.stopPropagation(); if (tool.peek()?.kind !== "units") paint(event); } }, on);
-  const stop = (event: PointerEvent): void => { if (event.pointerId === painting) { event.stopPropagation(); painting = undefined; session.end(); } };
-  addEventListener("pointerup", stop, on);
-  addEventListener("pointercancel", stop, on);
-  addEventListener("keydown", (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.code !== "KeyZ" || (event.target as HTMLElement).tagName === "INPUT" || window.peek() !== "none") return;
-    event.preventDefault();
-    event.stopPropagation();
-    session.undo();
-  }, on);
+  paintOn(renderer.canvas, {
+    ready: () => tool.peek() !== undefined && input.enabled,
+    begin: () => session.begin(), end: () => session.end(),
+    paint: (clientX, clientY, moved) => {
+      const pick = moved && tool.peek()?.kind === "units" ? undefined : renderer.pick(clientX, clientY);
+      if (pick) session.paint(tool.peek()!, { x: Math.floor(pick.x / UNITS_PER_TILE), y: Math.floor(pick.y / UNITS_PER_TILE) }, brush.peek());
+    },
+  }, abort.signal);
+  onUndoKeys(() => window.peek() === "none", () => session.undo(), undefined, abort.signal);
 
   const save = async (): Promise<boolean> => {
     if (saving.peek()) return false;

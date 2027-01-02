@@ -26,6 +26,7 @@ export const SYSTEM_ICONS = {
   plus: line("M24 7V41M7 24H41", 6),
   minus: line("M7 24H41", 6),
   skull: solid("M24 4C36 4 43 12 43 22C43 29 39 33 35 35V44H13V35C9 33 5 29 5 22C5 12 12 4 24 4Z") + holeDisc(16, 22, 4.6) + holeDisc(32, 22, 4.6) + hole("M24 27L27 33H21Z") + cut("M20 38v6M28 38v6", 2),
+  copy: soft("M8 16H30V42H8Z") + line("M18 16V6H40V32H30M14 25H24M14 32H24", 3),
   link: line("M4 30H12M36 30H44", 3) + soft("M12 22H20V38H12ZM28 22H36V38H28Z") + line("M22 12L26 6M14 14L9 9M34 14L39 9", 3),
   send: solid("M3 6L46 24L3 42L10 26L28 24L10 22Z"),
 } as const;

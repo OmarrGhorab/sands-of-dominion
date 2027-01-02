@@ -1,4 +1,5 @@
 import { batch, signal } from "@preact/signals";
+import type { Army, Castle } from "../../challenge/castle";
 import type { GameLink } from "../../game/contract";
 import type { MapRules } from "../../game/edit";
 import type { SaveDetails } from "../../saves/envelope";
@@ -18,6 +19,9 @@ const CONNECTION: Record<SocketState, ConnectionState> = { closed: "offline", co
 const CHAT_KEPT = 200;
 /** Remembers that this browser has a session, so that strangers cause no failing request on every visit. */
 const SIGNED_IN = "sod.online.signed-in";
+
+/** What is missing for the server is a room, unless a castle was asked for. */
+const noCastle = (error: unknown): never => { throw error instanceof OnlineError && error.code === "room_gone" ? new OnlineError("castle_gone") : error; };
 
 /** The server behind the multiplayer screens. Everything beyond `OnlineApi` is for screens that want more. */
 export class Online implements OnlineApi {
@@ -195,6 +199,16 @@ export class Online implements OnlineApi {
   async shareMap(file: Uint8Array<ArrayBuffer>, { name, size, rules }: { name: string; size: number; rules?: MapRules }): Promise<void> {
     await this.api.uploadMap(file, { name, size, description: rules?.description ?? "", public: true });
   }
+
+  castles(show: "ranked" | "new" | "lords"): Promise<readonly wire.CastleSummary[]> { return this.api.castles(show); }
+  castle(code: string): Promise<wire.CastlePage> { return this.api.castle(code).catch(noCastle); }
+  myCastles(): Promise<readonly wire.CastleSummary[]> { return this.api.myCastles(); }
+  publishCastle(name: string, { land, buildings, men }: Castle): Promise<wire.CastlePage> {
+    return this.api.publishCastle({ name, plan: { land, buildings: buildings.map(([...one]) => one), men: men.map(([...one]) => one) } });
+  }
+  withdrawCastle(code: string): Promise<void> { return this.api.withdrawCastle(code); }
+  besiege(code: string, { side, troops }: Army): Promise<void> { return this.#socket.request({ type: "besiege", castle: code, side, troops: troops.map(([kind, count]) => [kind, count]) }).catch(noCastle); }
+
   async replay(match: string): Promise<Recording> {
     const file = JSON.parse(await this.api.replay(match)) as { engine: string; config: number[]; ticks: number; commands: [number, number, number[]][] };
     if (file.engine !== await engineVersion()) throw new OnlineError("version_mismatch");

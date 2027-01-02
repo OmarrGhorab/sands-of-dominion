@@ -146,7 +146,7 @@
 .sod-card strong { display: grid; align-items: center; line-height: 1.12; min-block-size: 1.15em; }
 .sod-card:hover { border-color: var(--sod-action); background: var(--sod-hover); }
 .sod-card.is-active { --sod-icon-cut: var(--sod-action); color: var(--sod-on-action); background: var(--sod-action); border-color: var(--sod-action); }
-.sod-card.is-active .sod-icon { color: var(--sod-on-action); }
+.sod-card.is-active :is(.sod-icon, .sod-cost) { color: var(--sod-on-action); }
 .sod-card.is-locked { --sod-icon-cut: var(--sod-sunken); background: var(--sod-sunken); border-color: var(--sod-line); color: var(--sod-off); }
 .sod-card.is-locked > .sod-icon { color: var(--sod-off); opacity: 0.6; }
 .sod-card.is-locked > :is(.sod-face, .sod-picture) { opacity: 1; filter: grayscale(0.85) brightness(0.55); }

@@ -2,6 +2,8 @@ import { useSignal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { rulerOf } from "../../audio/speech";
+import { ARMY_SEAT } from "../../challenge/castle";
+import { SIEGE_SECONDS } from "../../challenge/trial";
 import { BUILDINGS, PERSONALITIES } from "../../generated/data";
 import { Controller, Reject } from "../../generated/interface";
 import type { PlayerInfo } from "../../input/model";
@@ -165,10 +167,13 @@ export function PauseMenu(): JSX.Element | null {
 }
 
 export function Results(): JSX.Element | null {
-  const { model, audio, online, objectives, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
+  const { model, audio, online, objectives, siege, onQuit, onRestart, onReplay, onAgain, localization: text, nameOf, titleOf } = useHud();
   const me = useMe();
   const closed = useSignal<"fallen" | "ended" | undefined>(undefined);
   const decided = model.winner !== undefined;
+  // The world goes on behind the results, and a castle has fallen only once.
+  const end = useRef(0);
+  if (!decided) end.current = model.seconds;
   // The server also ends matches that nobody won in the world itself, by time or because everybody left.
   const result = online?.matchOver.value?.result;
   // Whoever falls early learns at once what the match brought, while the others fight on.
@@ -192,12 +197,12 @@ export function Results(): JSX.Element | null {
   const allies = standings.some(({ player }) => player.alive && player.team === me.team && player.id !== me.id);
   const title = model.spectating || mine?.outcome === "draw" ? "results.over" : won ? "results.victory" : "results.defeat";
   return (
-    <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t("play.again")}</Button>}{onRestart && <Button icon="restart" onClick={onRestart}>{text.t("menu.restart")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t("results.leave")}</Button></>}>
-      <p class="sod-results-lead">{many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
+    <Dialog size="large" icon={won || model.spectating ? "crown" : "casualties"} title={text.t(title)} footer={<><Button onClick={() => { closed.value = phase; }} icon="eye">{text.t("results.watch")}</Button>{onReplay && <Button icon="history" onClick={onReplay}>{text.t("replay.watch")}</Button>}{onAgain && !model.spectating && <Button icon="skirmish" disabled={!settled && !result} onClick={onAgain}>{text.t(siege === undefined ? "play.again" : "siege.again")}</Button>}{onRestart && <Button icon="restart" onClick={onRestart}>{text.t(siege === undefined || model.spectating ? "menu.restart" : "siege.again")}</Button>}<Button variant="primary" autoFocus onClick={onQuit}>{text.t(siege === undefined ? "results.leave" : "back")}</Button></>}>
+      <p class="sod-results-lead">{siege !== undefined ? text.t(model.winner === ARMY_SEAT ? "siege.taken" : "siege.stands", { name: siege, time: text.duration(end.current) }) : many && !model.spectating ? text.t("results.place", { place: me.place, count: sides }) : text.t(won && objectives ? "results.goals" : unbroken ? (won ? "results.claim.won" : "results.claim.lost") : `${title}.info`)}</p>
       {settled ? <Rewards settled={settled} /> : online && !model.spectating && !result && <p class="sod-second" role="status">{text.t(allies ? "reward.allies" : "reward.wait")}</p>}
       <div class="sod-scroll-table" tabIndex={0} role="group" aria-label={text.t("results.table")}>
         <table class="sod-results">
-          <thead><tr><th scope="col">{text.t("results.player")}</th>{sides > 2 && <><th scope="col">{text.t("standing.column")}</th><th scope="col">{text.t("standing.conquests")}</th></>}{(["diplomacy.score", "people.population", "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
+          <thead><tr><th scope="col">{text.t("results.player")}</th>{sides > 2 && <><th scope="col">{text.t("standing.column")}</th><th scope="col">{text.t("standing.conquests")}</th></>}{(["diplomacy.score", ...(siege === undefined ? ["people.population" as const] : []), "people.army", "military.kills", "military.losses", "military.buildingsLost"] as const).map((key) => <th key={key} scope="col">{text.t(key)}</th>)}</tr></thead>
           <tbody>
             {standings.map(({ player, place }) => (
               <tr key={player.id} class={player.id === me.id ? "is-me" : ""}>
@@ -205,13 +210,13 @@ export function Results(): JSX.Element | null {
                 {sides > 2 && <><td>{text.number(place)}</td><td>{text.number(player.conquests)}</td></>}
                 <td>{text.number(player.score)}</td>
                 {/* The engine sends nothing but zeros about a realm that is no ally. */}
-                {[player.population, player.army, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{player.visible ? text.number(value) : "–"}</td>)}
+                {[...(siege === undefined ? [player.population] : []), player.army, player.kills, player.losses, player.buildingsLost].map((value, i) => <td key={i}>{player.visible ? text.number(value) : "–"}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>
+      {siege === undefined && <p class="sod-second">{text.t("time.played")}: {text.duration(model.seconds)}</p>}
     </Dialog>
   );
 }
@@ -257,10 +262,11 @@ function Standing({ seconds }: { seconds: number }): JSX.Element | null {
 const sidesOf = (standings: readonly { player: PlayerInfo }[]): number => new Set(standings.map(({ player }) => player.team)).size;
 
 export function Goal(): JSX.Element | null {
-  const { panel, model, localization: text, nameOf } = useHud();
+  const { panel, model, siege, localization: text, nameOf } = useHud();
   const me = useMe();
   const goals = useObjectives();
   const reckoning = model.reckoning;
+  if (siege !== undefined) return model.winner === undefined ? <p class="sod-goal" role="timer"><Icon name="hourglass" /><span>{text.t(model.spectating ? "siege.clock.watch" : "siege.clock", { time: text.duration(Math.max(0, SIEGE_SECONDS - model.seconds)) })}</span></p> : null;
   // Whoever is about to win matters most.
   const [claim] = model.winner === undefined ? model.claims().filter(({ team }) => team !== undefined).sort((a, b) => a.seconds! - b.seconds!) : [];
   if (claim) {

@@ -1,16 +1,17 @@
 import type { ReadonlySignal } from "@preact/signals";
+import type { Army, Castle } from "../challenge/castle";
 import type { GameLink } from "../game/contract";
 import type { Ends } from "../game/ends";
 import type { MapRules } from "../game/edit";
 import type { SaveDetails } from "../saves/envelope";
 import type { Recording } from "../simulation/protocol";
-import type { Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Style, Week } from "./online/messages";
+import type { CastlePage, CastleSummary, Leaderboard, Look, MatchInfo, MatchResult, MatchState, Mode, Office, Person, PlayerPage, PlayerResult, Report, ReportReason, Reward, Sanction, SessionSummary, Style, Week } from "./online/messages";
 
 /**
  * What the multiplayer screens need from the server. The transport behind it belongs to the network client; the screens
  * never see a socket. Every promise rejects with an `OnlineError` whose code the interface can explain.
  */
-export type OnlineErrorCode = "offline" | "wrong_password" | "name_taken" | "weak_password" | "room_full" | "room_gone" | "not_allowed" | "rate_limited" | "version_mismatch" | "session_expired" | "limit_reached" | "server_full" | "unknown";
+export type OnlineErrorCode = "offline" | "wrong_password" | "name_taken" | "weak_password" | "room_full" | "room_gone" | "castle_gone" | "not_allowed" | "rate_limited" | "version_mismatch" | "session_expired" | "limit_reached" | "server_full" | "unknown";
 export class OnlineError extends Error {
   constructor(readonly code: OnlineErrorCode) { super(code); }
 }
@@ -173,4 +174,14 @@ export interface OnlineApi {
   shareMap(file: Uint8Array<ArrayBuffer>, map: { name: string; size: number; rules?: MapRules }): Promise<void>;
   /** One of the player's own. Copies others have made stay theirs. */
   withdrawMap(id: string): Promise<void>;
+
+  /** Castles to break. This and a castle's page need no account. */
+  castles(show: "ranked" | "new" | "lords"): Promise<readonly CastleSummary[]>;
+  castle(code: string): Promise<CastlePage>;
+  myCastles(): Promise<readonly CastleSummary[]>;
+  /** The server tries it first, which takes some seconds. Rejects with `limit_reached` when there are too many already. */
+  publishCastle(name: string, castle: Castle): Promise<CastlePage>;
+  withdrawCastle(code: string): Promise<void>;
+  /** The attack is a match, and begins like one. */
+  besiege(code: string, army: Army): Promise<void>;
 }

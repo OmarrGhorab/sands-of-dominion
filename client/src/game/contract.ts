@@ -15,7 +15,7 @@ export interface GameLink {
 }
 
 /** What lies under a screen position. `x` and `y` are simulation units on the ground. */
-export interface Pick { unit?: number; building?: number; x: number; y: number }
+export interface Pick { unit?: number; building?: number; /** Where the building is touched: up on a wall, and not on the ground behind it. */ surface?: { x: number; y: number }; x: number; y: number }
 
 export interface Placement {
   kind: number;
@@ -40,6 +40,8 @@ export interface WorldRenderer {
   setPlacement(placement: Placement | undefined): void;
   /** Flag at the rally point of the selected building, in simulation units. */
   setRally(point: { x: number; y: number } | undefined): void;
+  /** A dashed line around the square of land that may be built on, in tiles. */
+  setBorder(border: { x: number; y: number; size: number } | undefined): void;
   /** Marks where an order went. */
   showOrder(x: number, y: number, kind: "move" | "attack"): void;
   setOverlay(overlay: Overlay): void;

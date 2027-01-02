@@ -34,6 +34,7 @@ export class Markers {
   friendly: (owner: number) => boolean = (owner) => owner === this.viewer;
   private placement: Placement | undefined;
   private rally: { x: number; z: number } | undefined;
+  border: { x: number; y: number; size: number } | undefined;
   private readonly marks: Quads;
   private readonly bars: Quads;
   private readonly streaks: Quads;
@@ -102,6 +103,7 @@ export class Markers {
     while (this.orders[0] && this.orders[0].age >= ORDER_SECONDS) this.orders.shift();
     if (this.rally) mark(Mark.rally, this.rally.x, ground.topAt(this.rally.x, this.rally.z), this.rally.z, 1, 1, 0, palette.own, 1);
     this.place(mark, palette);
+    if (this.border) this.fence(this.border, mark, palette.own);
 
     for (const [from, to, burning] of projectiles.streaks()) this.streaks.push(...from, 0.035, ...to, 0, ...(burning ? [1, 0.45, 0.1, 0.8] : [1, 0.95, 0.85, 0.5]));
     for (const quads of [this.marks, this.bars, this.streaks]) quads.end();
@@ -114,6 +116,14 @@ export class Markers {
 
   private outline(site: Site, mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, color: Color): void {
     mark(Mark.corners, site.cx, site.cy, site.cz, (site.w * TILE) / 2 + 0.35, (site.h * TILE) / 2 + 0.35, 0, color, 1);
+  }
+
+  /** A dash for every tile. Too narrow for anything but the frame of its mark, so it is solid. */
+  private fence({ x, y, size }: { x: number; y: number; size: number }, mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, color: Color): void {
+    for (let i = 0.5; i < size; i++) for (const [dx, dz, along] of [[i, 0, true], [i, size, true], [0, i, false], [size, i, false]] as const) {
+      const [cx, cz] = [(x + dx) * TILE, (y + dz) * TILE];
+      mark(Mark.allowed, cx, this.stage.ground.topAt(cx, cz), cz, (along ? 0.3 : 0.05) * TILE, (along ? 0.05 : 0.3) * TILE, 0, color, 0.85);
+    }
   }
 
   private place(mark: (shape: number, x: number, y: number, z: number, w: number, h: number, yaw: number, color: Color, alpha: number) => void, palette: typeof PLAIN): void {

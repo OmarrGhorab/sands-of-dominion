@@ -21,7 +21,7 @@ priv const CROWD: i32 = 3
 pub struct Post { pub unit: i32, pub x: i32, pub y: i32, pub top: bool, pub duty: i32 }
 
 // ── Laying it out ──────────────────────────────────────────────────────────────────────────────
-priv fn World.in_yard(w: World, x: i32, y: i32) -> bool { length(x - w.size / 2, y - w.size / 2) <= CHALLENGE_YARD }
+priv fn World.in_yard(w: World, x: i32, y: i32) -> bool { (x - w.size / 2).abs() <= CHALLENGE_YARD && (y - w.size / 2).abs() <= CHALLENGE_YARD }
 
 /// What a side has spent so far.
 pub fn World.spent(w: World, p: i32) -> i32 {

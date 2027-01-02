@@ -12,13 +12,19 @@ const contexts: BrowserContext[] = [];
 // A page left open keeps drawing its world and slows the next test down.
 test.afterEach(async () => { await Promise.all(contexts.splice(0).map((context) => context.close())); });
 
-async function arrive(browser: Browser, name: string, errors: string[], registers = false): Promise<Page> {
+/** A browser of somebody who has not been here before. */
+async function newcomer(browser: Browser, name: string, errors: string[]): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1100, height: 660 } });
   contexts.push(context);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
   page.on("console", (message) => { if (message.type() === "error") errors.push(`${name}: ${message.text()}`); });
   await page.addInitScript(() => { localStorage.setItem("sod.settings", JSON.stringify({ quality: "low", language: "en" })); });
+  return page;
+}
+
+async function arrive(browser: Browser, name: string, errors: string[], registers = false): Promise<Page> {
+  const page = await newcomer(browser, name, errors);
   await page.goto("/?sharpness=0.25");
   await button(page, "Multiplayer").click();
   await page.getByRole("radio", { name: registers ? "Create account" : "Play as guest" }).click();
@@ -194,5 +200,47 @@ test("a map is shared and played by somebody else", async ({ browser }) => {
   await player.getByRole("tab", { name: "Shared maps" }).click();
   await player.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Play", exact: true }).click();
   await player.waitForFunction(() => (window.sod?.match.tick ?? 0) > 5, undefined, { timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
+
+test("a castle is published, attacked by somebody with the link, and its builder sees how", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  const title = `Rock ${suffix}`;
+  const builder = await arrive(browser, `Rashid${suffix}`, errors, true);
+  await button(builder, "Close").click();
+  await button(builder, "Siege my castle").click();
+  await button(builder, "New castle").click();
+  await builder.getByLabel("Name of the castle").fill(title);
+  await button(builder, "Build").click();
+  await expect(button(builder, "Share")).toBeVisible({ timeout: 60_000 });
+  await button(builder, "Share").click();
+  const share = builder.getByRole("dialog", { name: `Share ${title}` });
+  await share.getByRole("button", { name: "Publish", exact: true }).click();
+  // The server lets the lords attack twelve times before it hands out the link.
+  const link = share.getByLabel("Link").first();
+  await expect(link).toHaveValue(/#castle=[A-Z0-9]+$/, { timeout: 150_000 });
+  const address = await link.inputValue();
+
+  const stranger = await newcomer(browser, "stranger", errors);
+  await stranger.goto(address.replace("#", "?sharpness=0.25#"));
+  const attack = stranger.getByRole("dialog", { name: title });
+  await attack.getByLabel("Your name").fill(`Zayd${suffix}`);
+  await attack.getByRole("radio", { name: "West" }).click();
+  await attack.getByRole("button", { name: "Attack", exact: true }).click();
+  await stranger.waitForFunction(() => (window.sod?.hud.model.view?.tick ?? 0) > 20, undefined, { timeout: 90_000 });
+  await expect(stranger.locator(".sod-goal")).toContainText("Take the keep within");
+  await stranger.keyboard.press("Escape");
+  await button(stranger, "Surrender").click();
+  await stranger.getByRole("dialog").last().getByRole("button", { name: "Surrender", exact: true }).click();
+  const results = stranger.getByRole("dialog", { name: "Defeat" });
+  await expect(results).toContainText(`${title} still stands`);
+
+  await builder.keyboard.press("Escape");
+  await builder.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Results" }).click();
+  const attacks = builder.getByRole("group", { name: "Attacks on your castle" });
+  await expect(attacks.getByRole("row").filter({ hasText: `Zayd${suffix}` })).toContainText("West");
+  await attacks.getByRole("button", { name: "Watch the replay" }).click();
+  await builder.waitForFunction(() => window.sod?.hud.model.spectating && (window.sod.hud.model.view?.tick ?? 0) > 0, undefined, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });

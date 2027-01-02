@@ -7,9 +7,11 @@ import type { Recording, Reply, Request, Start } from "./protocol";
 type Question = Extract<Request, { id: number }>;
 type Ask = Question extends infer One ? One extends Question ? Omit<One, "id"> : never : never;
 
+export const startWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+
 /** A match that runs on this computer, in its own worker. */
 export class LocalMatch implements GameLink {
-  readonly #worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  readonly #worker = startWorker();
   readonly #listeners = new Set<(view: View) => void>();
   readonly #open = new Map<number, (value: unknown) => void>();
   readonly #speed = signal(1);

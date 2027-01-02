@@ -162,7 +162,7 @@ pub fn World.besiege(mut w: World, p: i32) {
         w.minds[m].attacking = false
         w.minds[m].attack_at = w.tick + BOMBARDMENT
         w.minds[m].wall_step = w.defences(enemy)
-        w.tell(EVERYONE, EVENTKIND_RAID, p, 1, w.players[m].start_x * TILE, w.players[m].start_y * TILE, 1)
+        if !w.challenge { w.tell(EVERYONE, EVENTKIND_RAID, p, 1, w.players[m].start_x * TILE, w.players[m].start_y * TILE, 1) }
     }
     let engines: Vec<i32> = []
     let men: Vec<i32> = []

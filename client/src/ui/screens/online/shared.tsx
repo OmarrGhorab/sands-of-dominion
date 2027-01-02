@@ -1,17 +1,24 @@
 import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { MessageKey } from "../../../localization";
 import { Icon } from "../../components";
+import type { Recording } from "../../../simulation/protocol";
 import { useText } from "../../context";
 import { useAttempt } from "./errors";
 
 export const Problem = ({ problem }: { problem: MessageKey | undefined }): JSX.Element | null => { const text = useText(); return problem ? <p class="sod-alert" role="alert"><Icon name="warning" />{text.t(problem)}</p> : null; };
 
+/** Shows a recorded match. For an attack on a castle comes the name of the castle. */
+export type ShowReplay = (recording: Recording, siege?: string) => void;
+
 /** Loads something when the page opens, when `key` changes, and on demand. */
 export function useLoaded<T>(load: () => Promise<T>, key?: unknown): { value: T | undefined; problem: MessageKey | undefined; reload: () => void } {
   const [loaded, setLoaded] = useState<{ key: unknown; value: T }>();
   const { problem, attempt } = useAttempt();
-  const reload = (): void => void attempt(async () => { const value = await load(); setLoaded({ key, value }); });
+  // A slow answer to an old question must not take the place of the new one.
+  const wanted = useRef(key);
+  wanted.current = key;
+  const reload = (): void => void attempt(async () => { const value = await load(); if (wanted.current === key) setLoaded({ key, value }); });
   useEffect(reload, [key]);
   return { value: loaded?.key === key ? loaded?.value : undefined, problem, reload };
 }

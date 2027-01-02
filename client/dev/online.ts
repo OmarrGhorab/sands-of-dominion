@@ -1,9 +1,12 @@
 import { signal } from "@preact/signals";
 import type { GameLink } from "../src/game/contract";
+import type { Castle } from "../src/challenge/castle";
+import { ATTACKS } from "../src/challenge/trial";
 import { BY_FORCE } from "../src/game/ends";
 import { ALL_MECHANICS } from "../src/game/mechanics";
+import { LORD_CASTLES } from "../src/generated/castles";
 import type { Recording } from "../src/simulation/protocol";
-import type { Look, MatchInfo, MatchState, Mode, Office, PlayerPage, Report, Sanction, SessionSummary } from "../src/network/online/messages";
+import type { CastleAttack, CastlePage, CastleSummary, Look, MatchInfo, MatchState, Mode, Office, PlayerPage, Report, Sanction, SessionSummary } from "../src/network/online/messages";
 import { OnlineError, type Account, type ChatMessage, type CloudSaveRow, type ConnectionState, type Friend, type Invitation, type OnlineApi, type Queue, type Room, type RoomPlayer, type RoomSettings, type RoomSummary } from "../src/network/contract";
 
 const PEOPLE: readonly { name: string; look: Look; portrait: number }[] = [
@@ -12,6 +15,14 @@ const PEOPLE: readonly { name: string; look: Look; portrait: number }[] = [
 ];
 const LOOK: Look = { banner: 4, title: "well_digger" };
 const EXPERIENCE = 9200;
+
+/** Castles with and without a place, and those of the lords. Nobody can take more than one from a list of four. */
+const castle = (code: string, name: string, land: number, scores: Partial<CastleSummary> = {}): CastleSummary => ({ code, name, owner: { id: "Nura", name: "Nura" }, land, survived: 6720, broken: true, attempts: 41, breaks: 9, held: 32, rank: null, created: Date.UTC(2026, 11, 28), ...scores });
+const CASTLES = {
+  ranked: [castle("K7M2PQ", "Gate of Winds", 0, { rank: 1, survived: 12_000, broken: false, breaks: 0, held: 41 }), castle("ZX81AB", "قلعة الصقر", 3, { rank: 2, owner: { id: "سالم", name: "سالم" } }), castle("B2B2B2", "Three rings and a well", 2, { rank: 3, survived: 3100, breaks: 30, held: 11 })],
+  new: [castle("NEW123", "First try", 1, { attempts: 1, breaks: 1, held: 0, survived: 2200 })],
+  lords: LORD_CASTLES.map(({ key, land }, i) => castle(key.toUpperCase(), key, land, { owner: null, survived: i % 2 ? 12_000 : 7300, broken: !(i % 2), attempts: 120 + i, breaks: i % 2 ? 0 : 14, held: 106 })),
+};
 
 /** A lobby with nobody in it but this browser, for working on the multiplayer screens without the server. */
 export class FixtureOnline implements OnlineApi {
@@ -100,6 +111,28 @@ export class FixtureOnline implements OnlineApi {
   async maps(): ReturnType<OnlineApi["maps"]> { return [{ id: "s1", name: "Twin Springs", description: "Two wells, one winner", author: "Nura", size: 128, downloads: 41 }]; }
   async downloadMap(): Promise<Uint8Array<ArrayBuffer>> { throw new OnlineError("unknown"); }
   async shareMap(): Promise<void> { /* Nobody is there to see it. */ }
+  #castles: { castle: CastleSummary; plan: Castle }[] = [];
+  async castles(show: keyof typeof CASTLES): Promise<readonly CastleSummary[]> { return CASTLES[show]; }
+  async castle(code: string): Promise<CastlePage> {
+    const own = this.#castles.find((one) => one.castle.code === code);
+    const found = own?.castle ?? Object.values(CASTLES).flat().find((one) => one.code === code);
+    if (!found) throw new OnlineError("castle_gone");
+    const { land, buildings, men } = own?.plan ?? LORD_CASTLES[found.land % LORD_CASTLES.length]!;
+    const attack = (id: string, player: string, fell: boolean, side: number): CastleAttack => ({ id, player, fell, ticks: fell ? 6720 : 12_000, men: 96, lost: fell ? 41 : 96, side, at: Date.UTC(2026, 11, 30, 18, 20) });
+    return {
+      castle: found, mine: !!own, plan: { land, buildings: buildings.map(([...one]) => one), men: own ? men.map(([...one]) => one) : [] },
+      trial: ATTACKS.map(({ army, side }, i) => ({ army, side, fell: i % 5 === 0, ticks: i % 5 === 0 ? 6720 + i * 300 : 12_000 })),
+      breakers: found.breaks ? [attack("a1", "Qamar", true, 1)] : [], attacks: own ? [attack("a2", "Ibex", false, 0), attack("a1", "Qamar", true, 1)] : [],
+    };
+  }
+  async myCastles(): Promise<readonly CastleSummary[]> { return this.#castles.map((one) => one.castle); }
+  async publishCastle(name: string, plan: Castle): Promise<CastlePage> {
+    const code = `MINE${this.#castles.length + 10}`;
+    this.#castles = [{ castle: castle(code, name, plan.land, { owner: { id: "me", name: this.#name }, attempts: 2, breaks: 1, held: 1 }), plan }, ...this.#castles];
+    return this.castle(code);
+  }
+  async withdrawCastle(code: string): Promise<void> { this.#castles = this.#castles.filter((one) => one.castle.code !== code); }
+  async besiege(): Promise<void> { await this.startMatch(); }
   async reconnect(): Promise<void> { this.connection.value = "online"; this.reconnectSeconds.value = undefined; }
 
   async sendChat(text: string, allies = false): Promise<void> { this.chat.value = [...this.chat.peek(), { id: crypto.randomUUID(), from: this.#name, author: "me", text, at: Date.now(), ...(allies ? { allies } : {}) }]; }

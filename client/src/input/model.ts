@@ -5,7 +5,7 @@ import { officeOf, type OfficeName } from "../game/offices";
 import { records, type View } from "../game/view";
 import { NOMADS, PERSONALITIES, UNITS } from "../generated/data";
 import {
-  BuildingRecord, Controller, EventRecord, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
+  BuildingRecord, Controller, EventRecord, Mode, NEUTRAL, PlayerRecord, Relation, TICKS_PER_SECOND, TileRecord, UnitFlag, UnitRecord, UNITS_PER_TILE, ViewHeaderRecord,
 } from "../generated/interface";
 
 /** Viewer id of the unrestricted spectator. */
@@ -132,6 +132,9 @@ export class MatchModel {
 
   /** Whether the match has one of the rules that a match may have or not. */
   plays(key: MechanicKey): boolean { return this.view !== undefined && hasMechanic(ViewHeaderRecord.options(this.view.words, 0), key); }
+
+  /** An attack on a castle that somebody built, held by a garrison without a ruler. */
+  get challenge(): boolean { return this.view !== undefined && (ViewHeaderRecord.options(this.view.words, 0) & Mode.challenge) !== 0; }
 
   players(): PlayerInfo[] {
     const view = this.view;
