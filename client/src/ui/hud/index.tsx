@@ -1,7 +1,8 @@
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 import type { JSX } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
+import type { Manner } from "../../audio/speech";
 import { ABI_VERSION, Controller } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
 import { InputController } from "../../input/controller";
@@ -16,10 +17,11 @@ import { OnlineBanner } from "../screens/online/Banner";
 import { titleName } from "../screens/online/Honours";
 import { BuildingPanel } from "./BuildingPanel";
 import { CATEGORIES, type BuildCategory } from "./BuildMenu";
+import { HINTS } from "./hints";
 import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from "./context";
 import { Happenings, onScreen } from "./happenings";
 import { Notices } from "./notices";
-import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Subtitles, Toasts } from "./Overlays";
+import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Speech, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
 import { Bag } from "./Panels";
 import { Day, Shortages, Watching } from "./Stores";
@@ -97,7 +99,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
           <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="settings" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
-          <div class="sod-bottom" data-tips-above><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
+          <div class="sod-bottom" data-tips-above><Speech /><Subtitles /><ModeBanner /><Timeline /><Selection /></div>
           <div class="sod-pocket"><MatchChat /><BagButton /></div>
           <DragBox />
         </>
@@ -133,6 +135,8 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const menu: Hud["menu"] = signal("closed");
   const showPerformance = signal(false);
   const buildCategory = signal<BuildCategory>("castle");
+  const hintStep = signal(0);
+  const hint = computed(() => (options.tutorial && model.frame.value && settings.signal.value.hints ? HINTS[hintStep.value]?.key : undefined));
   /** Where the bag opens: at the section that was open last. */
   let section: PanelName = "build";
   let saving = false;
@@ -164,8 +168,16 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
     const speeds = [1, 2, 4];
     clock.setSpeed(speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(clock.speed.peek()) + by))]!);
   };
+  const ordered = (kind: Manner): void => {
+    audio.play(kind === "select" ? "select" : kind === "move" ? "order" : "orderAttack");
+    // A click is confirmed before the selection changes, and the new one is who answers.
+    queueMicrotask(() => {
+      const units = model.selectedUnits();
+      if (units.length && units.every((unit) => unit.owner === model.viewer)) audio.speaker.answer(units.map((unit) => unit.kind), kind);
+    });
+  };
   const input = new InputController({
-    model, renderer, orders, placement, settings, ordered: (kind) => audio.play(kind === "select" ? "select" : kind === "move" ? "order" : "orderAttack"),
+    model, renderer, orders, placement, settings, ordered,
     closeWindow: () => { const open = panel.peek() !== undefined; panel.value = undefined; return open; },
     actions: {
       economy: () => togglePanel("economy"), military: () => togglePanel("military"), diplomacy: () => togglePanel("diplomacy"), research: () => togglePanel("research"), objectives: () => togglePanel("objectives"),
@@ -183,11 +195,13 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },
   });
-  const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, saveGame, toggleBag, nameOf, titleOf };
+  const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, hintStep, saveGame, toggleBag, nameOf, titleOf };
 
   let savedDay = 0;
   const stops = [
     effect(() => { input.enabled = menu.value === "closed"; }),
+    // Told from here and not by the panel with the hint, so that it goes on while the bag is open.
+    effect(() => { if (hint.value) audio.speaker.tell(hint.value); else audio.speaker.endStory(); }),
     effect(() => {
       input.edges = panel.value === undefined;
       if (!panel.value) return;

@@ -84,21 +84,30 @@ test("the camera moves, zooms and turns", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("soldiers are boxed, ordered and march", async ({ page }) => {
+test("soldiers are boxed, ordered and march, and say so", async ({ page }) => {
+  const said: string[] = [];
+  page.on("response", (answer) => { const line = /\/voices\/\w+\.(\w+)\.\d\.mp3$/.exec(answer.url())?.[1]; if (line && answer.ok()) said.push(line); });
   await open(page);
   await ready(page);
+  // Sound starts with the first click, which is in the menu for a player.
+  await page.mouse.click(640, 200);
   const spears = (await army(page)).filter((unit) => unit.y > 85 * TILE && unit.y < 89 * TILE);
   await look(page, 56, 86);
   const points = await Promise.all(spears.map((unit) => screen(page, unit.x, unit.y)));
   const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
-  await page.mouse.move(Math.max(4, Math.min(...xs) - 12), Math.min(...ys) - 24);
-  await page.mouse.down();
-  await page.mouse.move(Math.max(...xs) + 12, Math.min(530, Math.max(...ys) + 12), { steps: 4 });
-  await page.mouse.up();
+  // Soldiers don't interrupt the enemy ruler, who greets in the first seconds of a match, so they may have to be asked again.
+  await expect(async () => {
+    await page.mouse.move(Math.max(4, Math.min(...xs) - 12), Math.min(...ys) - 24);
+    await page.mouse.down();
+    await page.mouse.move(Math.max(...xs) + 12, Math.min(530, Math.max(...ys) + 12), { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => said, { timeout: 2000 }).toContain("select");
+  }).toPass({ timeout: 60_000 });
   const chosen = await page.evaluate(() => [...window.sod.hud.model.selection.value.units]);
   expect(chosen.length).toBeGreaterThan(10);
   const goal = await tile(page, 48, 82);
   await page.mouse.click(goal.x, goal.y, { button: "right" });
+  await expect.poll(() => said).toContain("move");
   await page.evaluate(() => window.sod.match.setSpeed(4));
   await expect.poll(async () => {
     const there = (await army(page)).filter((unit) => chosen.includes(unit.id));

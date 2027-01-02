@@ -2,7 +2,7 @@ import { BUILDINGS, type BuildingKey } from "../../generated/data";
 import type { MessageKey } from "../../localization";
 import type { Hud } from "./context";
 
-interface Hint { key: MessageKey; /** True once the player has done it. */ done: (hud: Hud, start: { x: number; y: number }) => boolean }
+interface Hint { key: Extract<MessageKey, `hint.${string}`>; /** True once the player has done it. */ done: (hud: Hud, start: { x: number; y: number }) => boolean }
 
 const kindOf = (key: BuildingKey): number => BUILDINGS.findIndex((def) => def.key === key);
 const built = (...keys: BuildingKey[]) => ({ model }: Hud): boolean => keys.every((key) => model.buildings((kind, owner) => owner === model.viewer && kind === kindOf(key)).length > 0);

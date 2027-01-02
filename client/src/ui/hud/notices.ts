@@ -1,6 +1,5 @@
 import { signal } from "@preact/signals";
-import type { AudioEngine } from "../../audio/engine";
-import type { Sound } from "../../audio/synth";
+import type { AudioEngine, Sound } from "../../audio/engine";
 import { BUILDINGS } from "../../generated/data";
 import { EventKind, NEUTRAL, TICKS_PER_SECOND, Way, type Reject } from "../../generated/interface";
 import type { GameEvent, MatchModel, PlayerInfo } from "../../input/model";
@@ -55,7 +54,7 @@ const RULES: Partial<Record<number, Rule>> = {
   [EventKind.caravanArrived]: { tone: "good", title: "event.caravan", icon: "unit.caravan", sound: "coin" },
   [EventKind.villageCaptured]: { tone: "good", title: "event.village", detail: "event.jump", icon: "objectives", urgent: true, sound: "notify" },
   [EventKind.researchDone]: { tone: "good", title: "event.research", icon: (e) => technologyIcon(e.a), params: (e, text) => ({ name: text.technology(e.a) }), sound: "notify" },
-  [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "warning", params: (e) => ({ n: e.a, limit: e.b }) },
+  [EventKind.raid]: { tone: "warning", title: "event.raid", detail: "event.raid.info", icon: "army", everyone: true, sound: "horn", params: (e) => ({ n: e.a, limit: e.b }) },
   [EventKind.diplomacyOffer]: { tone: "info", title: "event.offer", detail: "event.offer.info", icon: "diplomacy", sound: "notify" },
   [EventKind.diplomacyChanged]: { tone: "info", title: "event.relation", icon: "diplomacy", sound: "notify" },
   [EventKind.playerDefeated]: {
