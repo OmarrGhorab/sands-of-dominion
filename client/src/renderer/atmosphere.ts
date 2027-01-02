@@ -1,5 +1,5 @@
 import {
-  Color, DataTexture, LinearFilter, NoColorSpace, RGFormat, UnsignedByteType, Vector3, type Camera,
+  Color, DataTexture, LinearFilter, NoColorSpace, RenderTarget, RGFormat, UnsignedByteType, Vector3, type Camera,
   type DataArrayTexture, type Node,
 } from "three/webgpu";
 import {
@@ -10,6 +10,11 @@ import { createDetail, Layer } from "./detail";
 import { TILE } from "./scale";
 
 const FOG_SECONDS = 0.5;
+/** Pixels along one side of the picture of firelight. */
+export const LIGHT_MAP = 256;
+/** What is left of a color by moonlight and by a fire next to it. The moon is brighter here than in any desert: people have to play by it. */
+const MOON = [0.25, 0.38, 0.7] as const;
+const FIRE = [1, 0.62, 0.27] as const;
 
 /** What every material shares: clock, wind, detail textures, fog of war, haze, cloud shadows and the season. */
 export class Atmosphere {
@@ -28,6 +33,11 @@ export class Atmosphere {
   readonly dust = uniform(0);
   /** 1 while the map is photographed from above: no clouds, haze or fog of war, and no overlay on the ground. */
   readonly aloft = uniform(0);
+  /** 0 by day, 1 when the last light is gone. */
+  readonly night = uniform(0);
+  /** Firelight on the land around the camera, the corner of that picture in metres, and one over its side. */
+  readonly fires = new RenderTarget(LIGHT_MAP, LIGHT_MAP, { depthBuffer: false });
+  readonly firesAt = uniform(new Vector3(0, 0, 1));
   /** The camera's axes, for everything that turns to face it. */
   readonly right = uniform(new Vector3(1, 0, 0));
   readonly up = uniform(new Vector3(0, 1, 0));
@@ -88,6 +98,21 @@ export class Atmosphere {
     return mix(fog.g, fog.r, this.fogBlend).mul(smoothstep(3, 0, this.past())) as unknown as Node<"float">;
   }
 
+  /** How brightly torches burn: not by day, and not in the rain. */
+  get torches(): number {
+    return Math.min(1, this.night.value * 4) * Math.max(0, 1 - this.wetness.value * 1.5);
+  }
+
+  /** Turns a color of the day into the same place at night, by the moon and whatever burns near it. */
+  darken(color: Node<"vec3">): Node<"vec3"> {
+    const fire = texture(this.fires.texture, positionWorld.xz.sub(this.firesAt.xy).mul(this.firesAt.z)).r;
+    return mix(color, this.moonlit(color).add(color.mul(vec3(...FIRE)).mul(fire)), this.night) as unknown as Node<"vec3">;
+  }
+
+  private moonlit(color: Node<"vec3">): Node<"vec3"> {
+    return mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.4).mul(vec3(...MOON)) as unknown as Node<"vec3">;
+  }
+
   /** The last step of every lit material. */
   finish(): Node<"vec4"> {
     const drift = positionWorld.xz.mul(0.006).add(vec2(this.time.mul(0.0035), this.time.mul(0.0014)));
@@ -95,6 +120,7 @@ export class Atmosphere {
     let color = output.rgb.mul(this.grade).mul(vec3(1).sub(cloud.mul(vec3(1, 0.92, 0.78)))) as unknown as Node<"vec3">;
     const far = smoothstep(0.45, 1.1, screenUV.y.oneMinus()).mul(this.hazeAmount);
     color = mix(color, this.haze, far) as unknown as Node<"vec3">;
+    color = this.darken(color);
     return vec4(mix(this.veil(color), output.rgb.mul(this.grade), this.aloft), output.a) as unknown as Node<"vec4">;
   }
 
@@ -112,20 +138,22 @@ export class Atmosphere {
   veil(color: Node<"vec3">): Node<"vec3"> {
     const sight = this.sight();
     const ink = dot(color, vec3(0.3, 0.55, 0.15));
-    const memory = mix(vec3(ink), color, 0.8).mul(vec3(0.76, 0.75, 0.7));
-    const unknown = mix(vec3(ink), color, 0.7).mul(vec3(0.57, 0.57, 0.53));
+    // The night has already taken its share.
+    const memory = mix(vec3(ink), color, 0.8).mul(mix(vec3(0.76, 0.75, 0.7), vec3(0.82), this.night));
+    const unknown = mix(vec3(ink), color, 0.7).mul(mix(vec3(0.57, 0.57, 0.53), vec3(0.72), this.night));
     const known = mix(unknown, memory, smoothstep(0.06, 0.44, sight));
     // In a storm that blinds people, sand drives over whatever they can't see.
     const drift = positionWorld.xz.mul(0.02).sub(vec2(this.time.mul(0.2), this.time.mul(0.09)));
     const swirl = this.layer(drift, Layer.cloud).rg.dot(vec2(0.55, 0.45));
-    const sand = this.haze.mul(swirl.mul(0.55).add(0.42));
-    const buried = mix(known, sand, this.dust.mul(swirl.mul(0.5).add(0.5))) as unknown as Node<"vec3">;
+    const sand = this.haze.mul(swirl.mul(0.55).add(0.42)) as unknown as Node<"vec3">;
+    const buried = mix(known, mix(sand, this.moonlit(sand), this.night), this.dust.mul(swirl.mul(0.5).add(0.5))) as unknown as Node<"vec3">;
     return mix(buried, color, smoothstep(0.55, 0.95, sight)) as unknown as Node<"vec3">;
   }
 
   dispose(): void {
     this.detail.dispose();
     this.fogMap.dispose();
+    this.fires.dispose();
   }
 }
 

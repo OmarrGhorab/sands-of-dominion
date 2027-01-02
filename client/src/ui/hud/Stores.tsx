@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { weatherKey } from "../../game/weather";
-import { GOODS, type GoodKey } from "../../generated/data";
+import { BALANCE, GOODS, NIGHT, type GoodKey } from "../../generated/data";
 import { STORES } from "../../generated/interface";
 import type { PlayerInfo } from "../../input/model";
 import type { MessageKey } from "../../localization";
@@ -61,15 +61,32 @@ export function Speed(): JSX.Element | null {
   );
 }
 
+/** How much of this day or this night is over, between 0 and 1. The first day is not as long as the others. */
+function elapsed(seconds: number, left: number, dark: boolean): number {
+  const days = dark ? NIGHT.days : Math.min(NIGHT.every_days - NIGHT.days, (seconds + left) / BALANCE.seconds_per_day);
+  return Math.max(0, 1 - left / (days * BALANCE.seconds_per_day));
+}
+
 export function Day(): JSX.Element {
   const { model, clock, localization: text } = useHud();
   void model.frame.value;
   const speed = clock?.speed.value ?? 1;
+  const dark = model.night > 0;
+  const turn = model.nightTurn;
   return (
-    <Tooltip side="bottom" content={() => <><h3>{text.t("time.title")}</h3><Row label={text.t("time.played")} value={text.duration(model.seconds)} /><Row label={text.t("time.weather")} value={text.t(`weather.${weatherKey(model.weather)}`)} /></>}>
-      <div class="sod-day" tabIndex={0} role="note">
-        <Icon name={clock?.paused.value ? "paused" : "hourglass"} /><span>{text.t("time.day", { day: model.day, season: text.t(SEASONS[model.season & 3]!) })}</span>
+    <Tooltip side="bottom" content={() => (
+      <>
+        <h3>{text.t("time.title")}</h3>
+        <Row label={text.t("time.played")} value={text.duration(model.seconds)} />
+        {turn !== undefined && <Row label={text.t(dark ? "time.dawn" : "time.dusk")} value={text.duration(turn)} />}
+        <Row label={text.t("time.weather")} value={text.t(`weather.${weatherKey(model.weather)}`)} />
+        {turn !== undefined && <p class="sod-second">{text.t("time.night.info")}</p>}
+      </>
+    )}>
+      <div class={`sod-day${turn === undefined ? "" : dark ? " is-night" : " is-sunlit"}`} tabIndex={0} role="note" style={turn === undefined ? undefined : { "--gone": elapsed(model.seconds, turn, dark) }}>
+        <Icon name={clock?.paused.value ? "paused" : turn === undefined ? "hourglass" : dark ? "moon" : "sun"} /><span>{text.t("time.day", { day: model.day, season: text.t(SEASONS[model.season & 3]!) })}</span>
         {speed > 1 && <b dir="ltr">{speed}×</b>}
+        {turn !== undefined && <span class="sod-turn"><span class="sod-hidden">{text.t(dark ? "time.dawn" : "time.dusk")} </span><Icon name={dark ? "sun" : "moon"} /><span class="sod-number">{text.duration(turn)}</span></span>}
       </div>
     </Tooltip>
   );

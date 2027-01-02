@@ -23,10 +23,11 @@ test.afterAll(() => server.close());
 const frames = (page: Page) => page.evaluate(() => Number(document.body.dataset["frames"]));
 
 /**
- * Share of the picture that is sand and that is river, how far down the river lies, and how many shades there are.
+ * Share of the picture that is sand and that is river, how far down the river lies, how many shades there are, and how
+ * bright it is on average, from 0 to 1.
  * The desk is an empty page: one that draws the world in software has hardly any time left to read a picture.
  */
-function look(desk: Page, picture: Buffer): Promise<{ sand: number; river: number; down: number; shades: number }> {
+function look(desk: Page, picture: Buffer): Promise<{ sand: number; river: number; down: number; shades: number; light: number }> {
   return desk.evaluate(async (png) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
     const canvas = document.createElement("canvas");
@@ -36,15 +37,16 @@ function look(desk: Page, picture: Buffer): Promise<{ sand: number; river: numbe
     context.drawImage(bitmap, 0, 0);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     const shades = new Set<number>();
-    let [sand, river, down] = [0, 0, 0];
+    let [sand, river, down, light] = [0, 0, 0, 0];
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
       shades.add(((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
+      light += (r * 0.3 + g * 0.59 + b * 0.11) / 255;
       if (r > 120 && r > g && g > b + 20) sand++;
       if (b > 70 && g > r + 25 && b > r + 25) { river++; down += Math.floor(i / 4 / canvas.width); }
     }
     const pixels = data.length / 4;
-    return { sand: sand / pixels, river: river / pixels, down: down / river / canvas.height, shades: shades.size };
+    return { sand: sand / pixels, river: river / pixels, down: down / river / canvas.height, shades: shades.size, light: light / pixels };
   }, picture.toString("base64"));
 }
 
@@ -60,7 +62,7 @@ for (const backend of ["webgpu", "webgl2"] as const) {
       await page.goto(`${bench}&zoom=0.5&renderer=${backend}`);
       await expect.poll(() => frames(page), { timeout: 120_000 }).toBeGreaterThan(5);
       await page.waitForFunction(() => document.body.dataset["loading"] === "false", null, { timeout: 120_000 });
-      let seen = { sand: 0, river: 0, down: 0, shades: 0 };
+      let seen = { sand: 0, river: 0, down: 0, shades: 0, light: 0 };
       await expect.poll(async () => {
         seen = await look(desk, await page.screenshot({ path: info.outputPath(`${backend}.png`) }));
         return seen.river;
@@ -84,6 +86,16 @@ for (const backend of ["webgpu", "webgl2"] as const) {
       // And the world on screen goes on.
       const still = await page.screenshot();
       await expect.poll(async () => still.equals(await page.screenshot()), { timeout: 30_000 }).toBe(false);
+
+      // Night takes the color out of the sand, but the land can still be read, and fires light some of it.
+      await page.evaluate(() => { window.fixture.night = 255; });
+      let night = seen;
+      await expect.poll(async () => (night = await look(desk, await page.screenshot({ path: info.outputPath(`${backend}-night.png`) }))).light, { timeout: 60_000 }).toBeLessThan(seen.light * 0.75);
+      expect(night.light).toBeGreaterThan(seen.light * 0.3);
+      expect(night.sand).toBeLessThan(seen.sand * 0.6);
+      expect(night.sand).toBeGreaterThan(0.01);
+      await page.evaluate(() => { window.fixture.night = 0; });
+      await expect.poll(async () => (await look(desk, await page.screenshot())).light, { timeout: 60_000 }).toBeGreaterThan(seen.light * 0.95);
 
       // The middle of the screen is the middle of the view, and a zoom keeps the ground under the pointer.
       const [center, before, after] = await page.evaluate(async () => {

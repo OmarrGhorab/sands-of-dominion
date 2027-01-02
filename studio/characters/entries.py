@@ -371,6 +371,36 @@ def alliance(w):
     return dict(turn=-8, pitch=24)
 
 
+def sun(w):
+    """A gilt sun, as on the face of an old clock."""
+    metal = gilt(0.1)
+    rays = [(math.sin(a) * r, math.cos(a) * r) for k in range(16) for a, r in ((math.pi * 2 * (k - 0.5) / 16, 0.43), (math.pi * 2 * k / 16, 0.86 if k % 2 == 0 else 0.68))]
+    slab("rays", rays, 0.1, metal, 0.02)
+    put([turned("face", [(0.44, 0), (0.44, 0.06), (0.4, 0.1), (0.36, 0.1), (0.34, 0.08), (0.3, 0.13), (0.2, 0.19), (0.1, 0.215), (0, 0.22)], metal)], (0, -0.03, 0), (90, 0, 0))
+    return dict(turn=-16, pitch=10)
+
+
+def moon(w):
+    """And its silver moon, beaten to a ridge along the middle."""
+    # The hollow side is a circle of its own, which meets the round one in both horns.
+    n, aside, verts = 160, 0.28, []
+    hollow = math.hypot(0.72 * math.cos(math.radians(40)) - aside, 0.72 * math.sin(math.radians(40)))
+    for a in np.radians(np.linspace(40, 320, n)):
+        x, z = math.cos(a), math.sin(a)
+        thick = 0.72 - aside * x - math.sqrt(hollow ** 2 - (aside * z) ** 2)
+        for r, y in ((0.72, 0.05), (0.72, -0.03), (0.72 - thick * 0.46, -0.03 - thick * 0.34), (0.72 - thick, -0.03), (0.72 - thick, 0.05)):
+            verts.append((x * r, y, z * r))
+    faces = [(5 * i + k, 5 * i + 5 + k, 5 * i + 5 + (k + 1) % 5, 5 * i + (k + 1) % 5) for i in range(n - 1) for k in range(5)]
+    m = fabric.Mix("silver")
+    dull = m.ramp(m.noise(5, 4), 0.3, 0.8)
+    silver = m.done(m.blend(dull, (0.82, 0.88, 1.0), (0.6, 0.66, 0.78)), m.math("ADD", 0.2, m.math("MULTIPLY", dull, 0.12)), 1.0)
+    made = finish(mesh_object("moon", verts, faces), silver, 0)
+    made.data.shade_smooth()
+    made.data.set_sharp_from_angle(angle=math.radians(20))
+    put([made], turn=(0, -24, 0))
+    return dict(turn=-16, pitch=10)
+
+
 def rain(w):
     """A heavy cloud and the drops under it."""
     grey = rough("cloud", (0.36, 0.42, 0.5), (0.16, 0.2, 0.27), 2.4, 0.03)
@@ -418,7 +448,7 @@ def drought(w):
     return dict(turn=-8, pitch=18)
 
 
-ENTRIES = {made.__name__: made for made in (hourglass, campaign, online, maps, load, save, settings, credits, controls, restart, surrender, crown, trophy, eye, history, graphics, sound, accessibility, bag, heart, stamina, chat, alliance, rain, sandstorm, drought)}
+ENTRIES = {made.__name__: made for made in (hourglass, campaign, online, maps, load, save, settings, credits, controls, restart, surrender, crown, trophy, eye, history, graphics, sound, accessibility, bag, heart, stamina, chat, alliance, sun, moon, rain, sandstorm, drought)}
 
 
 if __name__ == "__main__":

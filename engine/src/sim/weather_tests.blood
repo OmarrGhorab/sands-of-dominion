@@ -114,3 +114,20 @@ test "a clever lord marches so that he arrives in the storm" {
     w.weather_until = w.tick + WEATHER_WARNING + SECOND
     assert !w.cover_after(WEATHER_WARNING + 10 * SECOND)
 }
+
+test "a storm at night swallows torchlight too" {
+    let w = outdoors(48, WEATHER_SANDSTORM)
+    w.options |= MODE_NIGHTS
+    w.no_fog = false
+    let (day, far) = (w.eyes(20, true), w.beacon(20, true))
+    w.tick = (NIGHT_FIRST_DAY - 1) * DAY + 30 * SECOND
+    assert day == 8 && far == 8 && w.eyes(20, true) < day && w.beacon(20, true) == 12
+    let _ = w.spawn(U_SPEARMAN, 0, at(30), at(30))
+    let man = w.spawn(U_SPEARMAN, 1, at(42), at(30))
+    assert w.ask_unit(1, COMMAND_HOLD, 0, 0, 0, 0, man) == REJECT_OK
+    w.run(1)
+    assert w.units[ix(man)].torch && !w.sees(0, w.tile(42, 30))
+    w.weather = WEATHER_CLEAR
+    w.run(1)
+    assert w.sees(0, w.tile(42, 30))
+}

@@ -1,0 +1,20 @@
+{
+  "$comment": "Nights, for matches that have them. A calendar day is a minute, too short for an army to go anywhere and back, so a night lasts `days` of them and comes every `every_days`. Twilight is part of the night, at both ends. Lights are radii in tiles. `sight_percent` is what eyes reach in the dark, `beacon_percent` from how far they see what is lit.",
+  "first_day": 4,
+  "every_days": 6,
+  "days": 2,
+  "twilight_seconds": 15,
+  "sight_percent": 45,
+  "beacon_percent": 150,
+  "pace_percent": 85,
+  "ambush_percent": 150,
+  "ambush_shock": 12,
+  "torch_heat": 20,
+  "light_torch": 3,
+  "light_keep": 8,
+  "light_gate": 6,
+  "light_tower": 6,
+  "light_building": 3,
+  "light_fire": 7,
+  "light_flame": 2
+}

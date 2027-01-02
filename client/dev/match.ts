@@ -52,6 +52,7 @@ export class FixtureMatch implements GameLink, MatchClock {
   readonly #buildings: Building[] = [];
   readonly #tiles: number[][] = [];
   #events: Event[] = [];
+  #night: readonly [gloom: number, turn: number] = [0, 0];
   #claims: readonly number[] = [0, 0, NEUTRAL, 0, 0, 0, NEUTRAL, 0];
   #weather = 0;
   #coming: readonly [weather: number, tick: number] = [0, 0];
@@ -89,6 +90,8 @@ export class FixtureMatch implements GameLink, MatchClock {
   finish(team: number): void { this.#winner = team; this.#publish(); }
   /** Opens land and gold as ways to win: needed, held, the team about to win and the tick at which it does, for each. */
   claim(words: readonly number[]): void { this.#claims = words; this.#publish(); }
+  /** Makes it a match with nights: how dark it is now, up to 255, and the seconds until the sun sets or rises. */
+  darken(gloom: number, seconds: number): void { this.#night = [gloom, this.#tick + seconds * 20]; this.#publish(); }
   /** Weather that decides battles: the one of now, and the one that follows in so many seconds. 0 seconds: nothing is known. */
   turn(weather: number, next = 0, seconds = 0): void {
     this.#weather = weather;
@@ -137,6 +140,7 @@ export class FixtureMatch implements GameLink, MatchClock {
       case Command.stop: case Command.hold:
         for (const unit of units) { unit.goal = undefined; unit.flags = command === Command.hold ? unit.flags | UnitFlag.holding : unit.flags & ~UnitFlag.holding; }
         return Reject.ok;
+      case Command.torches: for (const unit of units) unit.flags = a ? unit.flags | UnitFlag.torch : unit.flags & ~UnitFlag.torch; break;
       case Command.build: {
         const code = await this.checkBuild(a, b, c, d);
         if (code === Reject.ok) { this.#pay(BUILDINGS[a]!.cost); this.#place(a, ME, b, c, d, 0); this.raise(EventKind.buildingPlaced, b, c, a); }
@@ -281,14 +285,14 @@ export class FixtureMatch implements GameLink, MatchClock {
       fog[(y * SIZE + x) >> 4]! |= seen << (((y * SIZE + x) & 15) * 2);
     }
     const words = [
-      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), this.#weather, this.#winner, this.reckoning ? RECKONING_TICK : 0, ...this.#claims, ALL_MECHANICS, ...this.#coming,
+      ABI_VERSION, this.#tick, this.viewer, SIZE, this.#units.length, this.#buildings.length, 0, this.#events.length, tiles.length, fog.length, this.#players.length, Season.spring, 1 + Math.floor(this.#tick / 1200), this.#weather, this.#winner, this.reckoning ? RECKONING_TICK : 0, ...this.#claims, ALL_MECHANICS, ...this.#night, ...this.#coming,
       ...this.#units.flatMap((u) => [u.id, u.kind | (u.owner << 8) | (u.anim << 16) | (u.flags << 24), u.x, u.y, 0, share(u.hp) | (share(u.morale) << 8) | (share(u.stamina) << 16) | (u.level << 24)]),
       ...this.#buildings.flatMap((b) => [b.id, b.kind | (b.owner << 8) | (b.rotation << 16) | (b.flags << 24), b.x | (b.y << 16), share(b.hp) | (share(b.progress) << 8) | (b.workers << 16) | (share(b.fire) << 24), b.stock | (b.good << 16) | (share(b.work) << 24)]),
       ...this.#events.flatMap((e) => [this.#tick, e.kind | (e.player << 8) | (e.a << 16), e.x, e.y, e.b]),
       ...tiles.flat(), ...fog, ...this.#players.flat(),
     ];
     this.#events = [];
-    const sizes = [[ViewHeaderRecord.words, 27], [UnitRecord.words, 6], [BuildingRecord.words, 5], [EventRecord.words, 5], [TileRecord.words, 2], [PlayerRecord.words, this.#players[0]!.length]];
+    const sizes = [[ViewHeaderRecord.words, 29], [UnitRecord.words, 6], [BuildingRecord.words, 5], [EventRecord.words, 5], [TileRecord.words, 2], [PlayerRecord.words, this.#players[0]!.length]];
     if (sizes.some(([expected, used]) => expected !== used)) throw new Error("The fixture no longer matches the view records");
     const view = new View(Int32Array.from(words));
     for (const listener of this.#listeners) listener(view);
