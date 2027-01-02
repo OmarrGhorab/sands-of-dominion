@@ -49,9 +49,9 @@ function ShareCard({ online, account }: { online: OnlineApi; account: Account })
   const text = useText();
   const { busy, problem, attempt } = useAttempt();
   const open = (): void => void attempt(async () => {
-    const { map, size, startGoods, opponents: [lord] } = defaultSetup();
+    const { map, size, startGoods, mechanics, opponents: [lord] } = defaultSetup();
     const { personality, difficulty } = lord!;
-    await online.createRoom({ name: text.t("room.defaultName", { name: account.name }), mode: "cooperative", map, size, seats: 2, isPrivate: true, startGoods, ...BY_FORCE, spectators: true });
+    await online.createRoom({ name: text.t("room.defaultName", { name: account.name }), mode: "cooperative", map, size, seats: 2, isPrivate: true, startGoods, mechanics, ...BY_FORCE, spectators: true });
     await online.setComputer(1, { personality, difficulty });
     await online.shareCastle(true);
   });

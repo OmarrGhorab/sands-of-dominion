@@ -213,6 +213,7 @@ pub fn settings() -> RoomSettings {
         reckoning: false,
         land: false,
         riches: false,
+        mechanics: 0,
         spectators: true,
     }
 }

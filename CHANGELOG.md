@@ -4,9 +4,8 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
-- After a match, its best moment becomes a video of 30 seconds, ready to post: upright, seven shots like in a film with slow motion,
-  titles, music and the sounds of the battle. It is made on the player's own computer, can be watched on the results screen, saved
-  and shared, and the settings can turn it off. In English and Arabic.
+- Fixed: archers told to shoot somebody on a tower of a closed castle stood still. They walk up until they are in range.
+- Computer armies at a siege shoot the archers off the towers, and their engines turn on the keep once the walls are open.
 - Two people can rule one castle. One is the vizier and runs the economy, the other is the general and leads the army. Multiplayer has a
   button that opens a castle for two against the computer, and every castle in a room can be shared. Whoever is left alone rules
   alone until the other one returns.
@@ -29,6 +28,9 @@ Newest first. The number links to the pull request.
 - Fixed: opening the inventory sent the tutorial back to its first hint.
 - Fixed: the results showed 0 enemies defeated, soldiers lost and buildings lost for rivals whose numbers the player cannot
   know. Now there is a dash.
+- After a match, its best moment becomes a video of 30 seconds, ready to post: upright, seven shots like in a film with slow motion,
+  titles, music and the sounds of the battle. It is made on the player's own computer, can be watched on the results screen, saved
+  and shared, and the settings can turn it off. In English and Arabic.
 - For trailers, the game can be filmed through a camera with a lens, a low sun and a sky. See `studio/trailer`.
 - The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
 - Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the

@@ -1,0 +1,31 @@
+{
+  "$comment": "The map of conquest. Order is the region's id. at: longitude and latitude. near: roads, listed from one side only. gold, stone: income of a turn with an undamaged castle. lord: who rules at the start; home belongs to the player. Capitals are strongly held, outlying towns weakly. grown: who built the town, for how many days, and the plan of its walls, see tools/conquest/grow-castles.mjs.",
+  "home": "yanbu",
+  "to_win": 12,
+  "start_gold": 700,
+  "start_stone": 150,
+  "garrison_limit": 60,
+  "recruits_per_turn": 12,
+  "upkeep_gold": 2,
+  "regions": [
+    { "key": "petra", "at": [35.6, 30.3], "near": ["dumat", "ula"], "map": "ruins", "seed": 411, "gold": 240, "stone": 70, "lord": "architect", "capital": true, "grown": { "lord": "architect", "days": 24, "walls": "citadel" } },
+    { "key": "dumat", "at": [40.0, 29.7], "near": ["ula", "hail", "kazima"], "map": "oasis", "seed": 412, "gold": 190, "stone": 30, "lord": "architect", "grown": { "lord": "architect", "days": 17, "walls": "ring" } },
+    { "key": "ula", "at": [37.9, 26.8], "near": ["hail", "yanbu"], "map": "ruins", "seed": 413, "gold": 170, "stone": 50, "lord": "architect", "outlying": true, "grown": { "lord": "falcon", "days": 11, "walls": "town" } },
+    { "key": "hail", "at": [41.9, 27.4], "near": ["qasim"], "map": "mountain_pass", "seed": 414, "gold": 180, "stone": 50, "lord": "iron_regent", "outlying": true, "grown": { "lord": "merchant", "days": 14, "walls": "ring" } },
+    { "key": "yanbu", "at": [38.5, 24.1], "near": ["qasim", "tihama"], "map": "coast", "seed": 415, "gold": 230, "stone": 50, "grown": { "lord": "iron_regent", "days": 15, "walls": "ring" } },
+    { "key": "qasim", "at": [44.0, 26.2], "near": ["kazima", "najd"], "map": "oasis", "seed": 416, "gold": 220, "stone": 30, "lord": "iron_regent", "grown": { "lord": "iron_regent", "days": 17, "walls": "bastions" } },
+    { "key": "kazima", "at": [47.3, 29.3], "near": ["ahsa"], "map": "coast", "seed": 417, "gold": 230, "stone": 20, "lord": "merchant", "grown": { "lord": "merchant", "days": 17, "walls": "octagon" } },
+    { "key": "ahsa", "at": [49.3, 25.3], "near": ["najd", "wabar", "sohar"], "map": "oasis", "seed": 418, "gold": 290, "stone": 20, "lord": "merchant", "capital": true, "grown": { "lord": "merchant", "days": 24, "walls": "octagon" } },
+    { "key": "najd", "at": [46.0, 23.7], "near": ["wabar", "najran"], "map": "plains", "seed": 419, "gold": 260, "stone": 40, "lord": "iron_regent", "capital": true, "grown": { "lord": "iron_regent", "days": 24, "walls": "double" } },
+    { "key": "tihama", "at": [40.9, 20.2], "near": ["asir"], "map": "coast", "seed": 420, "gold": 180, "stone": 20, "lord": "falcon", "outlying": true, "grown": { "lord": "scorpion", "days": 11, "walls": "town" } },
+    { "key": "asir", "at": [43.0, 18.5], "near": ["najran"], "map": "mountain_pass", "seed": 421, "gold": 200, "stone": 60, "lord": "falcon", "capital": true, "grown": { "lord": "architect", "days": 20, "walls": "bastions" } },
+    { "key": "najran", "at": [45.6, 18.2], "near": ["marib", "wabar"], "map": "river_valley", "seed": 422, "gold": 200, "stone": 30, "lord": "falcon", "grown": { "lord": "falcon", "days": 17, "walls": "octagon" } },
+    { "key": "marib", "at": [45.0, 15.4], "near": ["aden", "hadramawt"], "map": "river_valley", "seed": 423, "gold": 260, "stone": 50, "lord": "scorpion", "capital": true, "grown": { "lord": "merchant", "days": 20, "walls": "citadel" } },
+    { "key": "aden", "at": [45.6, 13.5], "near": ["hadramawt"], "map": "coast", "seed": 424, "gold": 240, "stone": 30, "lord": "scorpion", "grown": { "lord": "scorpion", "days": 17, "walls": "bastions" } },
+    { "key": "hadramawt", "at": [49.1, 16.0], "near": ["wabar", "dhofar"], "map": "desert", "seed": 425, "gold": 170, "stone": 40, "lord": "scorpion", "outlying": true, "grown": { "lord": "architect", "days": 13, "walls": "ring" } },
+    { "key": "dhofar", "at": [54.0, 17.7], "near": ["nizwa"], "map": "forest", "seed": 426, "gold": 210, "stone": 20, "lord": "sand_queen", "outlying": true, "grown": { "lord": "sand_queen", "days": 13, "walls": "town" } },
+    { "key": "wabar", "at": [50.8, 20.5], "near": ["nizwa"], "map": "ruins", "seed": 427, "gold": 120, "stone": 80, "lord": "merchant", "outlying": true, "grown": { "lord": "scorpion", "days": 11, "walls": "town" } },
+    { "key": "nizwa", "at": [56.9, 21.4], "near": ["sohar"], "map": "mountain_pass", "seed": 428, "gold": 200, "stone": 60, "lord": "sand_queen", "capital": true, "grown": { "lord": "iron_regent", "days": 20, "walls": "double" } },
+    { "key": "sohar", "at": [55.9, 24.0], "near": [], "map": "coast", "seed": 429, "gold": 240, "stone": 30, "lord": "sand_queen", "grown": { "lord": "sand_queen", "days": 17, "walls": "ring" } }
+  ]
+}

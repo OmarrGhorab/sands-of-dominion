@@ -12,6 +12,8 @@ const { technologies } = await json("data/technologies.json");
 const { personalities, raids, difficulties } = await json("data/personalities.json");
 const balance = await json("data/balance.json");
 const progression = await json("data/progression.json");
+const conquest = await json("data/conquest.json");
+const regionCastles = await json("data/conquest-castles.json");
 const challenge = await json("data/challenge.json");
 const lordCastles = await json("data/castles.json");
 
@@ -51,7 +53,9 @@ function layout(record) {
       if (shift > 32) throw new Error(`packed word over 32 bits: ${JSON.stringify(field)}`);
       word++;
     } else {
-      const [[name, count]] = Object.entries(field);
+      // A count is a number, or the name of a list that has one entry for each.
+      const [[name, many]] = Object.entries(field);
+      const count = typeof many === "string" ? { units }[many].length : many;
       fields.push({ name, word, shift: 0, bits: 32, count });
       word += count;
     }
@@ -244,6 +248,9 @@ pub const TILE: i32 = ${perTile}
 pub const MAX_PLAYERS: i32 = ${schema.max_players}
 pub const NEUTRAL: i32 = ${schema.neutral}
 
+// Bits of the mode word of a new world
+${Object.entries({ ...schema.modes, ...schema.mechanics }).map(([k, bit]) => `pub const MODE_${upper(k)}: i32 = ${bit}`).join("\n")}
+
 ${Object.entries(schema.enums).map(([name, list]) => `// ${name}\n${consts("i32", list, `${upper(name)}_`)}`).join("\n\n")}
 
 ${Object.entries(schema.flags).map(([name, list]) => list.map((k, i) => `pub const ${upper(name)}_FLAG_${upper(k)}: i32 = ${1 << i}`).join("\n")).join("\n")}
@@ -276,6 +283,10 @@ export const MAX_PLAYERS = ${schema.max_players};
 export const NEUTRAL = ${schema.neutral};
 export const TICKS_PER_SECOND = ${tps};
 
+/** Bits of the mode word of a new world: what is edited or ends a match, and the rules that a match may have or not. */
+export const Mode = ${JSON.stringify(schema.modes)} as const;
+export const Mechanic = ${JSON.stringify(schema.mechanics)} as const;
+
 ${Object.entries(schema.enums).map(([n, l]) => tsEnum(n, l)).join("\n\n")}
 
 ${Object.entries(schema.flags).map(([n, l]) => `export const ${n}Flag = { ${l.map((k, i) => `${camel(k)}: ${1 << i}`).join(", ")} } as const;`).join("\n")}
@@ -290,6 +301,44 @@ export const COMMAND_OFFICE: readonly number[] = ${JSON.stringify(commandOffices
 /** Readers for packed records: \`UnitRecord.hp(words, offset)\`. */
 ${Object.entries(records).map(([n, r]) => `export const ${n}Record = {\n  words: ${r.words},\n${r.fields.map(tsField).join("\n")}\n} as const;`).join("\n\n")}
 `;
+// ── Conquest ───────────────────────────────────────────────────────────────────────────────────
+const { regions, $comment: _, ...warfare } = conquest;
+const region = (key) => index(regions, key, "region");
+const homeOf = ({ key, lord }) => (key === warfare.home ? 0 : index(personalities, lord, "personality") + 1);
+/** Roads lead both ways. */
+const roads = regions.map((one, i) => regions.reduce((mask, other, k) => (one.near.includes(other.key) || other.near.includes(one.key) ? mask | (1 << k) : mask), 0));
+/** `CastleBuilding` records, undamaged. */
+const pieces = regions.map(({ key }) => Object.entries(regionCastles[key]).flatMap(([kind, places]) => places.flatMap(([x, y, rotation]) => [index(buildings, kind, "building") | (rotation << 8) | (100 << 16), x | (y << 16)])));
+regions.forEach(({ near }) => near.forEach(region));
+const bloodConquest = `${note("//")}
+namespace sod.sim
+
+@derive(Copy)
+pub struct RegionDef { pub near: i32, pub map: i32, pub seed: i32, pub gold: i32, pub stone: i32, pub owner: i32, pub weight: i32, pub first: i32, pub words: i32 }
+
+pub const REGIONS: i32 = ${regions.length}
+${Object.entries(warfare).map(([k, v]) => `pub const CONQUEST_${upper(k)}: i32 = ${typeof v === "string" ? region(v) : v}`).join("\n")}
+
+/// Who holds a region at the start, and how strongly in percent. \`near\` has one bit for each region a road leads to.
+pub const REGION: [RegionDef; ${regions.length}] = [
+${regions.map((r, i) => `    RegionDef { near: ${roads[i]}, map: ${index(schema.enums.MapKind, r.map, "map")}, seed: ${r.seed}, gold: ${r.gold}, stone: ${r.stone}, owner: ${homeOf(r)}, weight: ${r.capital ? 150 : r.outlying ? 40 : 100}, first: ${pieces.slice(0, i).flat().length}, words: ${pieces[i].length} }`).join("\n")}
+]
+
+pub const CASTLES: [i32; ${pieces.flat().length}] = [
+${pieces.map((words) => `    ${words.join(", ")}`).join(",\n")}
+]
+`;
+const tsConquest = `${note("//")}
+
+export type RegionKey = ${regions.map((r) => `"${r.key}"`).join(" | ")};
+export interface RegionDef { key: RegionKey; /** Longitude and latitude. */ at: readonly [number, number]; near: readonly RegionKey[]; map: number; capital?: boolean }
+/** Array order is the region's id. */
+export const REGIONS: readonly RegionDef[] = [
+${regions.map((r, i) => `  ${JSON.stringify({ key: r.key, at: r.at, near: regions.filter((_, k) => roads[i] >> k & 1).map(({ key }) => key), map: index(schema.enums.MapKind, r.map, "map"), ...(r.capital ? { capital: true } : {}) })},`).join("\n")}
+];
+export const CONQUEST = ${JSON.stringify(warfare)} as const;
+`;
+
 const strip = (list) => list.map(({ $comment, ...x }) => x);
 const tsData = `${note("//")}
 
@@ -355,6 +404,13 @@ pub const ABI_VERSION: u32 = ${schema.abi};
 pub const TICKS_PER_SECOND: u32 = ${tps};
 pub const MAX_PLAYERS: usize = ${schema.max_players};
 
+/// Bits of the mode word of a new world.
+pub mod mode {
+${Object.entries(schema.modes).map(([k, bit]) => `    pub const ${upper(k)}: i32 = ${bit};`).join("\n")}
+    /// All the rules that a match may have or not.
+    pub const MECHANICS: i32 = ${Object.values(schema.mechanics).reduce((all, bit) => all | bit, 0)};
+}
+
 ${["Command", "Reject", "EventKind", "MapKind", "Controller", "Office"].map((n) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n${schema.enums[n].map((k, i) => `    pub const ${upper(k)}: i32 = ${i};`).join("\n")}\n}`).join("\n\n")}
 
 ${Object.entries(records).map(([n, r]) => `pub mod ${n.replace(/(.)([A-Z])/g, "$1_$2").toLowerCase()} {\n    pub const WORDS: usize = ${r.words};\n${r.fields.map((f) => `    pub const ${upper(f.name)}: usize = ${f.word};`).join("\n")}\n}`).join("\n\n")}
@@ -416,9 +472,11 @@ ${castles.map((castle) => `  ${JSON.stringify(castle)},`).join("\n")}
 const outputs = {
   "engine/src/generated/data.blood": bloodData,
   "engine/src/generated/abi.blood": bloodInterface,
+  "engine/src/generated/conquest.blood": bloodConquest,
   "client/src/generated/interface.ts": tsInterface,
   "client/src/generated/data.ts": tsData,
   "client/src/generated/progression.ts": tsProgression,
+  "client/src/generated/conquest.ts": tsConquest,
   "client/src/generated/castles.ts": tsCastles,
   "server/crates/protocol/src/generated.rs": rust,
   "server/crates/server/src/generated.rs": rustProgression,
