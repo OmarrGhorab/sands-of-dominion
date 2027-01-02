@@ -15,7 +15,7 @@ flowchart BT
 
 | Layer | Where | Runs | Catches |
 |---|---|---|---|
-| Rules | `engine/src/sim/match_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
+| Rules | `engine/src/sim/*_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
 | Same results everywhere | `engine/tests/checksums.json` | `node tools/testing/checksums.mjs` | Any change of a rule, wanted or not. `--write` pins new results and belongs in the same commit as the rule |
 | Missions | `tools/testing/missions.mjs` | by itself, needs `build/sod.wasm` | A mission, the tutorial or survival that cannot be won any more. A computer steward plays them to the end |
 | Castles to break | `tools/testing/siege.mjs` | by itself, needs `build/sod.wasm` | A castle of a lord that breaks the rules for castles, the easiest not falling, the hardest always falling |
