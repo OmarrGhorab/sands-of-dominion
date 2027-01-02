@@ -144,6 +144,9 @@ pub struct World {
     pub cache: Cache
 }
 
+/// People who may follow one realm at the same time.
+pub const READERS: i32 = 2
+
 /// Derived data. Never saved, never hashed, always rebuilt by `World.rebuild`.
 pub struct Cache {
     /// Building slot + 1 on each tile.
@@ -157,7 +160,7 @@ pub struct Cache {
     stamp: Vec<i32>
     happenings: Vec<Happening>, happenings_base: u64
     changed: Vec<i32>, changed_base: u64
-    /// Per viewer, the spectator last: the next happening and the next changed tile to send.
+    /// Per reader and viewer, the spectator last: the next happening and the next changed tile to send.
     heard: Vec<u64>, sent: Vec<u64>
     save: Vec<u8>
 }
@@ -165,7 +168,7 @@ pub struct Cache {
 pub fn Cache.new() -> Cache {
     Cache {
         at: [], watered: [], tile_head: [], tile_next: [], zone_head: [], zone_next: [], flows: [], ladder: [], stamp: []
-        happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), sent: Vec.filled<u64>(ix(MAX_PLAYERS) + 1, 0), save: []
+        happenings: [], happenings_base: 0, changed: [], changed_base: 0, heard: Vec.filled<u64>(ix(READERS * (MAX_PLAYERS + 1)), 0), sent: Vec.filled<u64>(ix(READERS * (MAX_PLAYERS + 1)), 0), save: []
     }
 }
 

@@ -156,20 +156,25 @@ pub async fn create(app: &App, setup: &Setup) -> Result<()> {
             Some(user) if info.ranked => Some(settlement::current_rating(&mut *tx, user, info.mode).await?),
             _ => None,
         };
-        sqlx::query(
-            "INSERT INTO match_players (match_id, slot, user_id, computer, team, color, start_rating, start_deviation)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind(info.id)
-        .bind(i16::from(player.slot))
-        .bind(player.user)
-        .bind(player.user.is_none())
-        .bind(i16::from(player.team))
-        .bind(i16::from(player.color))
-        .bind(rating.map(|rating| rating.rating))
-        .bind(rating.map(|rating| rating.deviation))
-        .execute(&mut *tx)
-        .await?;
+        // A computer lord has a row as well, without a person.
+        let people = player.people().map(Some).chain(player.user.is_none().then_some(None));
+        for (chair, user) in (0i16..).zip(people) {
+            sqlx::query(
+                "INSERT INTO match_players (match_id, slot, chair, user_id, computer, team, color, start_rating, start_deviation)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            )
+            .bind(info.id)
+            .bind(i16::from(player.slot))
+            .bind(chair)
+            .bind(user)
+            .bind(user.is_none())
+            .bind(i16::from(player.team))
+            .bind(i16::from(player.color))
+            .bind(rating.map(|rating| rating.rating))
+            .bind(rating.map(|rating| rating.deviation))
+            .execute(&mut *tx)
+            .await?;
+        }
     }
     tx.commit().await?;
     Ok(())

@@ -61,7 +61,8 @@ pub mod reject {
     pub const DEFEATED: i32 = 18;
     pub const NEEDS_BUILDING: i32 = 19;
     pub const ALREADY_DONE: i32 = 20;
-    pub const OUTSIDE_YARD: i32 = 21;
+    pub const OTHER_OFFICE: i32 = 21;
+    pub const OUTSIDE_YARD: i32 = 22;
 }
 
 pub mod event_kind {
@@ -113,6 +114,12 @@ pub mod controller {
     pub const NONE: i32 = 0;
     pub const HUMAN: i32 = 1;
     pub const COMPUTER: i32 = 2;
+}
+
+pub mod office {
+    pub const BOTH: i32 = 0;
+    pub const VIZIER: i32 = 1;
+    pub const GENERAL: i32 = 2;
 }
 
 pub mod view_header {
