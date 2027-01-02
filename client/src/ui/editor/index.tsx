@@ -11,7 +11,7 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { MessageKey } from "../../localization";
-import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Loading, Minimap, MinimapPainter, Panel, ScrollArea, Segmented, Select, Tabs, UnitArt } from "../components";
+import { Button, Dialog, Emblem, Icon, IconButton, KeyCap, Loading, Minimap, MinimapPainter, OrderArt, Panel, ScrollArea, Segmented, Select, Tabs, UnitArt } from "../components";
 import { NEUTRAL_COLOR, PLAYER_COLORS } from "../art/heraldry";
 import { useText, type Services } from "../context";
 import { CATEGORIES, categoryIcon } from "../hud/BuildMenu";
@@ -136,7 +136,7 @@ function Editor({ state }: { state: State }): JSX.Element {
           <h2><bdi>{title.value}</bdi>{session.changed.value && " *"}</h2>
           <div>
             <IconButton icon="history" mirror label={text.t("editor.undo")} disabled={!session.canUndo.value} onClick={() => session.undo()} />
-            <IconButton icon="command.demolish" label={text.t("editor.erase")} toggle active={same(tool.value, erase)} onClick={() => { placement.cancel(); tool.value = same(tool.peek(), erase) ? undefined : erase; }} />
+            <IconButton icon={<OrderArt order="demolish" />} label={text.t("editor.erase")} toggle active={same(tool.value, erase)} onClick={() => { placement.cancel(); tool.value = same(tool.peek(), erase) ? undefined : erase; }} />
             <IconButton icon="objectives" label={text.t("editor.rules")} onClick={() => { window.value = "rules"; }} />
           </div>
           <div class="sod-editor-actions">
