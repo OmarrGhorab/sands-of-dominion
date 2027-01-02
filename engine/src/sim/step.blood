@@ -14,6 +14,8 @@ pub fn World.create(config: [i32]) -> Option<World> {
     let map = config[3]
     let n = config[4]
     let percent = config[5]
+    let challenge = config[7] & MODE_CHALLENGE != 0
+    if challenge && (n != 2 || size != CHALLENGE_SIZE) { return .None }
     if size < 64 || size > 1024 || map < 0 || map > MAPKIND_SHOWCASE || n < 1 || n > MAX_PLAYERS || percent < 0 || percent > 1000 || config.len() != 8 + 4 * ix(n) { return .None }
     for p in 0..n {
         let at = ix(8 + p * 4)
@@ -27,9 +29,9 @@ pub fn World.create(config: [i32]) -> Option<World> {
     let w = World {
         version: SAVE_VERSION, tick: 0, rng: Rng.new(seed), size, map, no_fog: config[6] != 0, editing: config[7] & MODE_EDIT != 0
         weather: WEATHER_CLEAR, weather_until: DAY * 2, season: SEASON_SPRING, winner: 255, next_shot: 0
-        reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }, siege: config[7] & MODE_SIEGE != 0
+        reckoning: if config[7] & MODE_RECKONING != 0 { (RECKONING_FIRST_DAY - 1) * DAY } else { 0 }, siege: config[7] & (MODE_SIEGE | MODE_CHALLENGE) != 0, challenge
         claims: [Claim { open: config[7] & MODE_LAND != 0, team: 255, until: 0 }, Claim { open: config[7] & MODE_RICHES != 0, team: 255, until: 0 }], outposts: []
-        players: [], minds: [], goals: []
+        players: [], minds: [], goals: [], posts: [], ward: []
         goods: Vec.filled<i32>(players * ix(GOODS), 0), income: Vec.filled<i32>(players * ix(GOODS), 0), flow: Vec.filled<i32>(players * ix(GOODS), 0)
         price: Vec.filled<i32>(ix(GOODS), 100), relation: Vec.filled<i32>(players * players, RELATION_WAR), offer: Vec.filled<i32>(players * players, 0)
         happy: Vec.filled<i32>(players * 10, 0)
@@ -94,7 +96,8 @@ pub fn World.step(mut w: World) {
     if w.editing { return }
     w.tick += 1
     w.index_units()
-    w.step_weather()
+    // The same sky for everybody who tries.
+    if !w.challenge { w.step_weather() }
     w.step_buildings()
     w.step_caravans()
     w.step_training()
@@ -115,7 +118,8 @@ pub fn World.step(mut w: World) {
         if w.tick % SECOND == p && w.players[ix(p)].alive { w.assign_work(p) }
     }
     w.step_lords()
-    if w.tick % SECOND == 19 { w.judge_victory(); w.reckon(); w.hear_claims() }
+    if w.challenge && w.tick % SECOND == 3 { w.step_garrison() }
+    if w.tick % SECOND == 19 { w.judge_victory(); w.reckon(); w.hear_claims(); if w.challenge { w.judge_challenge() } }
 }
 
 // ── Sight ──────────────────────────────────────────────────────────────────────────────────────
@@ -297,7 +301,7 @@ pub fn World.judge_victory(mut w: World) {
 }
 
 /// Ends the match. Sides that still stand take their places by strength.
-priv fn World.crown(mut w: World, won: i32) {
+pub fn World.crown(mut w: World, won: i32) {
     w.winner = won
     let sides: Vec<i32> = []
     for p in 0..MAX_PLAYERS { if w.leads_side(p) && w.players[ix(p)].team != won { sides.push(w.players[ix(p)].team) } }
