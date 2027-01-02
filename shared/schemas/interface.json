@@ -1,6 +1,6 @@
 {
   "$comment": "Binary interface of the simulation module. Everything is little-endian i32 words. Packed fields list [name, bits] from the low bit up. tools/code-generation turns this into Blood, TypeScript and Rust.",
-  "abi": 7,
+  "abi": 8,
   "units_per_tile": 1024,
   "max_players": 10,
   "neutral": 255,
