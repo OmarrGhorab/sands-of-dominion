@@ -295,7 +295,8 @@ pub fn World.step_buildings(mut w: World) {
         if (w.tick + slot) % SECOND != 0 { continue }
         if !b.done { w.craft(slot, 5) }
         if b.fire > 0 { w.burn(slot) }
-        if b.repairing { w.mend(slot, max(1, b.max_hp / 60)) }
+        // Masons stay down while it is being hit; only engineers work under fire.
+        if b.repairing && w.tick - b.hit_at > 5 * SECOND { w.mend(slot, max(1, b.max_hp / 60)) }
         if b.owner == NEUTRAL || b.kind == B_WATCHTOWER { w.capture(slot) }
         if b.role() is .Oil && b.done { w.heat_oil(slot) }
     }

@@ -13,6 +13,17 @@ Newest first. The number links to the pull request.
   are in an inventory on Tab. Orders appear only while something is selected, and a good only while it runs short.
 - New colors: dark glass with one strong color, in three palettes to choose from in the settings. Older saved keys are kept,
   except that Tab now opens the inventory and C looks at the next selected unit.
+- Fairer starts. Every castle has its woods, fields and mines on the same sides, rulers know the land around their keep from
+  the first moment, and in a duel one half of the map mirrors the other. Seeds give other maps than before.
+- Cleverer lords: they take villages and towers that nobody holds, send the next wave while the last one still fights, strike
+  back after a won battle, leave by their gates, buy what their workshops cannot deliver, and don't wait for an army they can't
+  pay. Masons stay down while their wall is under attack. Soldiers climb a tower from its foot.
+- New prices and strengths after hundreds of matches between all lords. Riders reach archers, spearmen cost more, hired swords
+  and the academy less. See [BALANCE](docs/BALANCE.md).
+- Every mission, the tutorial and survival are now played to the end in every automatic check.
+- Ways across the map are found about twice as fast.
+- Fixed: loud passages of the music could crackle at full volume.
+- Fixed: a soldier who attacked before ever having walked could end the match with an error.
 - Ranked free-for-alls for four to ten players, in which the place decides how the rating changes. Named ranks from Bronze to
   Sultan, placement matches, seasons of 90 days and a leaderboard for each mode.
 - Levels, three missions a week, and a profile with banners, titles, portraits and achievements. The results page shows what a

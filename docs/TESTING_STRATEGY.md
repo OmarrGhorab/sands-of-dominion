@@ -17,6 +17,8 @@ flowchart BT
 |---|---|---|---|
 | Rules | `engine/src/sim/match_tests.blood` | `blood test --release` | Wrong economy, combat, pathfinding, walls, win conditions. Tests with a `seed` run on many worlds |
 | Same results everywhere | `engine/tests/checksums.json` | `node tools/testing/checksums.mjs` | Any change of a rule, wanted or not. `--write` pins new results and belongs in the same commit as the rule |
+| Missions | `tools/testing/missions.mjs` | by itself, needs `build/sod.wasm` | A mission, the tutorial or survival that cannot be won any more. A computer steward plays them to the end |
+| Balance | `tools/testing/balance.mjs` | by hand | A lord, a seat or a soldier that wins too often. Results are in [BALANCE](BALANCE.md) |
 | Generated contract | `shared/schemas`, `data` | `node tools/code-generation/generate.mjs --check` | Blood, TypeScript and Rust reading different layouts |
 | Models, figures | `client/public` | `check_models.mjs`, `check_figures.mjs` in `tools/asset-pipeline` | Missing models or clips, footprints, triangle budgets, broken weights |
 | Client parts | `client/src/**/*.test.ts` | `npm test` | Save files, input, localization, view decoding, animation choices, network messages |
@@ -37,7 +39,7 @@ flowchart BT
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs everything above except the benchmark on every pull request. `tools/scripts/merge-pr.sh`
+`.github/workflows/ci.yml` runs everything above except the benchmark and the balance matches on every pull request. `tools/scripts/merge-pr.sh`
 refuses to merge unless all of it passed. CI machines have no graphics card, so the browser draws in software there: it proves
 that pictures are drawn and answer clicks, and says nothing about frame rate.
 

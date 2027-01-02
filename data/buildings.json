@@ -55,7 +55,7 @@
     {"key": "armory", "category": "military", "size": [3, 3], "cost": {"stone": 25, "wood": 10}, "hp": 1400, "build": 9, "role": "store", "stores": "armory", "capacity": 200},
     {"key": "training_grounds", "category": "military", "size": [5, 4], "cost": {"wood": 30, "gold": 80}, "hp": 900, "build": 12, "role": "training", "limit": 1},
     {"key": "command_headquarters", "category": "military", "size": [3, 3], "cost": {"stone": 60, "gold": 250}, "hp": 2600, "build": 20, "role": "barracks", "trains": ["commander", "mounted_commander", "royal_guard", "standard_bearer"], "limit": 1},
-    {"key": "military_academy", "category": "military", "size": [4, 4], "cost": {"stone": 60, "gold": 400}, "hp": 2200, "build": 24, "role": "academy", "trains": ["engineer", "medic", "infiltrator", "mercenary"], "limit": 1},
+    {"key": "military_academy", "category": "military", "size": [4, 4], "cost": {"stone": 60, "gold": 250}, "hp": 2200, "build": 24, "role": "academy", "trains": ["engineer", "medic", "infiltrator", "mercenary"], "limit": 1},
     {"key": "siege_workshop", "category": "siege", "size": [4, 4], "cost": {"wood": 50, "iron": 10, "gold": 150}, "hp": 1500, "build": 16, "role": "siege_workshop", "workers": 2, "uses": {"wood": 4, "iron": 1}, "makes": ["siege_parts"], "batch": 1, "seconds": 30, "trains": ["catapult", "trebuchet", "battering_ram", "siege_tower", "ballista", "mobile_shield"]}
   ]
 }

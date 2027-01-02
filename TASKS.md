@@ -8,8 +8,7 @@ Open work, most useful first. Finished work is in [CHANGELOG.md](CHANGELOG.md), 
 
 ## Game
 
-- [ ] Balance after long matches between computer opponents of every temper.
-- [ ] Play every mission and the tutorial from start to end after each change of the rules.
+- [ ] Balance after matches between people. What computer lords could tell is in [BALANCE](docs/BALANCE.md).
 
 ## Speed
 

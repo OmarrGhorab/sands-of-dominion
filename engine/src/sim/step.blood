@@ -45,7 +45,7 @@ pub fn World.create(config: [i32]) -> Option<World> {
             starving: false, thirsty: false, objectives: 0, warned_at: 0, steward: false, drilled: false
             besieger: NEUTRAL, besieged_at: 0, place: 0, conquests: 0
         })
-        w.minds.push(Mind { think_at: SECOND * (p + 1), plan_step: 0, wall_step: 0, attacking: false, attack_at: 0, enemy: -1, raid_at: 0, scout_at: DAY, defend_until: 0, wave: 0 })
+        w.minds.push(Mind { think_at: SECOND + w.rng.below(3 * SECOND), plan_step: 0, wall_step: 0, attacking: false, attack_at: 0, enemy: -1, raid_at: 0, scout_at: DAY, defend_until: 0, wave: 0 })
     }
     for a in 0..MAX_PLAYERS { for b in 0..MAX_PLAYERS { if a == b || w.players[ix(a)].team == w.players[ix(b)].team { w.relation[ix(a * MAX_PLAYERS + b)] = RELATION_ALLIED } } }
     w.rebuild()
@@ -59,6 +59,9 @@ pub fn World.create(config: [i32]) -> Option<World> {
     .Some(w)
 }
 
+/// How far around the keep a realm knows the land from the start, in tiles. The promised resources lie within it.
+priv const HOME_LAND: i32 = 24
+
 /// A keep, a few villagers, a small guard and the starting stock.
 priv fn World.settle(mut w: World, p: i32, percent: i32) {
     let q = w.players[ix(p)]
@@ -66,6 +69,12 @@ priv fn World.settle(mut w: World, p: i32, percent: i32) {
     let keep = w.place_free(B_KEEP, p, q.start_x - 3, q.start_y - 3, 0, 6)
     if keep < 0 { w.players[ix(p)].alive = false; return }
     w.players[ix(p)].keep = w.building_id(keep)
+    // Rulers know their own land. The guard stands south of the keep, and a mine in the north would have to wait for a scout.
+    for y in max(0, q.start_y - HOME_LAND)..min(w.size, q.start_y + HOME_LAND + 1) { for x in max(0, q.start_x - HOME_LAND)..min(w.size, q.start_x + HOME_LAND + 1) {
+        if length(x - q.start_x, y - q.start_y) > HOME_LAND { continue }
+        let t = ix(w.tile(x, y))
+        w.explored[t] = w.explored[t] | bit(p).to_u16()
+    } }
     for _ in 0..START_VILLAGERS { let _ = w.arrive(p, U_VILLAGER, keep) }
     let b = w.buildings[ix(keep)]
     let guard: [i32; 2] = [U_SPEARMAN, U_ARCHER]
