@@ -151,6 +151,16 @@ test("shows the fortress behind the menu, and a picture on every button", async 
   await expect.poll(() => pictures.evaluateAll((all) => all.length > 6 && all.every((one) => (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
 });
 
+test("reaches the last button of the menu on a phone on its side", async ({ page, open, text }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open("screen=main");
+  const last = button(page, text.t("main.credits"));
+  await expect(last).not.toBeInViewport();
+  await page.getByRole("navigation", { name: text.t("main.nav") }).hover({ position: { x: 40, y: 40 } });
+  await page.mouse.wheel(0, 2000);
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
+
 test("shows a picture for everything in the bag", async ({ page, open, text }) => {
   await open("screen=hud");
   await page.keyboard.press("Tab");

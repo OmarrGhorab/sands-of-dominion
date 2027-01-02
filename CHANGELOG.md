@@ -15,6 +15,7 @@ Newest first. The number links to the pull request.
   building is photographed from the model that stands in the world. Only signs such as arrows and warnings stay flat.
 - Behind the main menu stands a fortress at sunset with a caravan before its gate, rendered from the game's own models, and its
   buttons show pictures in 3D: an hourglass, a map, a globe, a chest, gears.
+- Fixed: on a low screen, such as a phone on its side, the last buttons of the main menu could not be reached.
 - From high up, buildings, palms and bushes are drawn with simpler models made from the full ones when they load: about a third
   fewer triangles for the same picture.
 - The world fills the screen. The map is top left, and building, recruiting, goods, people, market, diplomacy, research and goals

@@ -4,7 +4,8 @@
 .sod-menu-screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 9 10 / 0.92), rgb(8 9 10 / 0.64) 30%, transparent 58%); }
 [dir="rtl"] .sod-menu-screen::after { background: linear-gradient(270deg, rgb(8 9 10 / 0.92), rgb(8 9 10 / 0.64) 30%, transparent 58%); }
 [dir="rtl"] .sod-backdrop { transform: scaleX(-1); }
-.sod-main { position: absolute; z-index: 1; inset-block: 0; inset-inline-start: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5em; inline-size: min(100%, 36em); padding: clamp(1.4em, 5.5vh, 5em) clamp(1.5em, 5vw, 7em) 1.4em; }
+/* On a low screen, such as a phone on its side, the buttons are scrolled. */
+.sod-main { position: absolute; z-index: 1; overflow-y: auto; scrollbar-width: none; inset-block: 0; inset-inline-start: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5em; inline-size: min(100%, 36em); padding: clamp(1.4em, 5.5vh, 5em) clamp(1.5em, 5vw, 7em) 1.4em; }
 .sod-title h1 { font-size: clamp(3em, 4.6em, 9.5vh); line-height: 0.95; color: var(--sod-highlight); text-shadow: 0 4px 18px rgb(0 0 0 / 0.55); }
 .sod-root:lang(ar) .sod-title h1 { line-height: 1.5; }
 .sod-title p { margin-block-start: 0.5em; font-size: 1.25em; color: var(--sod-text); text-shadow: 0 1px 4px #000; }
