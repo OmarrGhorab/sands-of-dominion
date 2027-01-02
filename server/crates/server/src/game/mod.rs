@@ -6,7 +6,7 @@ mod runner;
 pub mod settlement;
 
 pub use record::Setup;
-pub use runner::Input;
+pub use runner::{Input, Place};
 
 use crate::App;
 use anyhow::{Context, Result};

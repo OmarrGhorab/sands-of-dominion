@@ -17,7 +17,7 @@ use std::{io::Read, sync::Arc, time::Duration};
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
-async fn ended(client: &mut Client) -> MatchResult {
+pub async fn ended(client: &mut Client) -> MatchResult {
     client
         .expect(|m| {
             if let ServerMessage::MatchEnded { result, .. } = m {
@@ -30,7 +30,7 @@ async fn ended(client: &mut Client) -> MatchResult {
         .unwrap()
 }
 
-async fn state(client: &mut Client, test: impl Fn(&MatchState) -> bool) -> MatchState {
+pub async fn state(client: &mut Client, test: impl Fn(&MatchState) -> bool) -> MatchState {
     let pick = |m: &ServerMessage| match m {
         ServerMessage::MatchState { state } if test(state) => Some(state.clone()),
         _ => None,
@@ -38,11 +38,11 @@ async fn state(client: &mut Client, test: impl Fn(&MatchState) -> bool) -> Match
     client.expect(pick).await.unwrap()
 }
 
-async fn reach(client: &mut Client, tick: i32) {
+pub async fn reach(client: &mut Client, tick: i32) {
     client.wait(|client| (client.tick() >= tick).then_some(())).await.unwrap();
 }
 
-fn own_units(client: &Client, slot: u8) -> Vec<i32> {
+pub fn own_units(client: &Client, slot: u8) -> Vec<i32> {
     client
         .units()
         .into_iter()
@@ -51,14 +51,14 @@ fn own_units(client: &Client, slot: u8) -> Vec<i32> {
         .collect()
 }
 
-fn march(units: &[i32], x: i32, y: i32) -> Vec<i32> {
+pub fn march(units: &[i32], x: i32, y: i32) -> Vec<i32> {
     [&[command::MOVE, x, y, 0, 0, units.len() as i32], units].concat()
 }
 
-const BUILD: [i32; 6] = [command::BUILD, 2, 30, 30, 0, 0];
+pub const BUILD: [i32; 6] = [command::BUILD, 2, 30, 30, 0, 0];
 
 /// Runs the replay from its first tick on a fresh world and compares every checksum.
-async fn verify_replay(server: &Server, id: Uuid, token: &str) -> Value {
+pub async fn verify_replay(server: &Server, id: Uuid, token: &str) -> Value {
     let file = server
         .http
         .get(server.at(&format!("/api/matches/{id}/replay")))

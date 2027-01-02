@@ -59,7 +59,7 @@ export class FixtureOnline implements OnlineApi {
   async setTeam(seat: number, team: number): Promise<void> { this.#seats((one) => (one.seat === seat ? { ...one, team } : one)); }
   async setComputer(seat: number, computer: { personality: number; difficulty: number } | undefined): Promise<void> { this.#seats(({ computer: _, ...one }) => (one.seat === seat && computer ? { ...one, computer, ready: true } : one.seat === seat ? { ...one, ready: false } : one)); }
   async kick(seat: number): Promise<void> { this.#seats(({ player, ...one }) => (one.seat === seat || !player ? one : { ...one, player })); }
-  async startMatch(): Promise<void> { const link = this.start(); for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players: [], spectators: true }); this.matchState.value = { loading: false, paused: false, votes: [], votes_needed: 2, missing: [] }; }
+  async startMatch(): Promise<void> { const link = this.start(); for (const listener of this.#matches) listener(link, { id: "m", mode: "1v1", style: "duel", ranked: false, map: 1, size: 128, you: 0, players: [], spectators: true }); this.matchState.value = { loading: false, paused: false, votes: [], votes_needed: 2, missing: [], away: [] }; }
   async findMatch(mode: Mode, ranked: boolean): Promise<void> { this.queue.value = { mode, ranked, players: mode === "ffa" ? 6 : 1, needed: mode === "ffa" ? 10 : 2, since: Date.now() - 42_000 }; }
   async stopSearching(): Promise<void> { this.queue.value = undefined; }
   /** The match of this browser is over, in place seven of ten. */

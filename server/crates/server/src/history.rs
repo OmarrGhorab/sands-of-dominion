@@ -62,7 +62,7 @@ pub async fn history(
     let mut players: HashMap<Uuid, Vec<HistoryPlayer>> = HashMap::new();
     let lines = sqlx::query(
         "SELECT p.match_id, p.user_id, p.team, p.outcome, coalesce(u.name::text, '') AS name
-         FROM match_players p LEFT JOIN users u ON u.id = p.user_id WHERE p.match_id = ANY($1) ORDER BY p.slot",
+         FROM match_players p LEFT JOIN users u ON u.id = p.user_id WHERE p.match_id = ANY($1) ORDER BY p.slot, p.chair",
     )
     .bind(&ids)
     .fetch_all(&app.db)

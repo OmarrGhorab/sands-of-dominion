@@ -144,6 +144,7 @@ pub const REJECT_NOT_CONNECTED: i32 = 17
 pub const REJECT_DEFEATED: i32 = 18
 pub const REJECT_NEEDS_BUILDING: i32 = 19
 pub const REJECT_ALREADY_DONE: i32 = 20
+pub const REJECT_OTHER_OFFICE: i32 = 21
 
 // EventKind
 pub const EVENTKIND_NONE: i32 = 0
@@ -180,6 +181,11 @@ pub const EVENTKIND_CLAIM: i32 = 29
 // Way
 pub const WAY_LAND: i32 = 0
 pub const WAY_RICHES: i32 = 1
+
+// Office
+pub const OFFICE_BOTH: i32 = 0
+pub const OFFICE_VIZIER: i32 = 1
+pub const OFFICE_GENERAL: i32 = 2
 
 // Diplomacy
 pub const DIPLOMACY_DECLARE_WAR: i32 = 0
@@ -230,6 +236,11 @@ pub const HAPPY_SAFETY: i32 = 6
 pub const HAPPY_JOBS: i32 = 7
 pub const HAPPY_CASUALTIES: i32 = 8
 pub const HAPPY_HEALTH: i32 = 9
+
+/// The office of each command, by its number. OFFICE_BY_BUILDING looks at the building that the command is about.
+pub const OFFICE_BY_BUILDING: i32 = 3
+pub const COMMAND_OFFICE: [i32; 32] = [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 1, 1, 1, 1, 2, 3, 3, 0, 0, 0]
+pub const CATEGORY_OFFICE: [i32; 6] = [2, 1, 1, 1, 2, 2]
 
 pub const VIEWHEADER_WORDS: u64 = 24
 pub const VIEWHEADER_ABI: u64 = 0
