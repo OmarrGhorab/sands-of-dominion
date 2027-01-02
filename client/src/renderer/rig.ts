@@ -16,6 +16,8 @@ export class Rig implements CameraRig {
   reducedMotion = false;
   /** Called with each frame's movement, to redo culling only when needed. */
   moved = true;
+  /** Set while the whole map is photographed from above: everything counts as in view, and as far away. */
+  aloft = false;
   private width = 1;
   private height = 1;
   private at = { x: 0, z: 0, y: 0, zoom: 1, turn: 0 };
@@ -32,7 +34,7 @@ export class Rig implements CameraRig {
   get rotation(): number { return ((this.goal.turn % 4) + 4) % 4; }
   /** Where the camera is now, in metres. */
   get center(): { readonly x: number; readonly y: number; readonly z: number } { return this.at; }
-  get currentZoom(): number { return this.at.zoom; }
+  get currentZoom(): number { return this.aloft ? 0 : this.at.zoom; }
   get metresPerPixel(): number { return VIEW_HEIGHT / this.at.zoom / this.height; }
 
   setGround(ground: Ground): void {
@@ -118,6 +120,7 @@ export class Rig implements CameraRig {
 
   /** Whether a circle on the ground can touch the screen. Tall things need a larger radius. */
   sees(x: number, z: number, radius: number): boolean {
+    if (this.aloft) return true;
     const turn = this.azimuth(this.at.turn);
     const dx = x - this.at.x;
     const dz = z - this.at.z;

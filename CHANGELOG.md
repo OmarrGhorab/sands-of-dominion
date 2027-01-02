@@ -4,6 +4,10 @@ Newest first. The number links to the pull request.
 
 ## Unreleased
 
+- The small map is a photo of the real land, taken from above by the game itself. Land nobody has explored is a dark chart.
+- Battles, fires, breaches, raids and caravans are marked on the map. What threatens you turns its frame red, and a button at the
+  edge of the screen points to it and goes there.
+- The rulers are realistic people, made like the soldiers.
 - The buttons of orders and formations show pictures in 3D instead of flat signs: formations are the soldiers themselves drawn up
   in ranks, orders are blades, shields, a tower, a glove and gilt arrows. The buttons are larger, and the key sits in a corner.
 - So do the buttons of buildings: a gate that stands open or shut, burning oil, tools, a flag for recruits, a purse, a treaty.

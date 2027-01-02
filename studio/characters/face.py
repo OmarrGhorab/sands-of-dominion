@@ -14,6 +14,7 @@ FACES = {
     "lean": {"head/head-rectangular": 0.5, "cheek/l-cheek-volume-decr": 0.7, "cheek/r-cheek-volume-decr": 0.7, "nose/nose-hump-incr": 0.4, "nose/nose-scale-vert-incr": 0.3},
     "round": {"head/head-round": 0.6, "head/head-fat-incr": 0.4, "nose/nose-volume-incr": 0.3},
     "long": {"head/head-oval": 0.6, "head/head-scale-vert-incr": 0.3, "nose/nose-scale-vert-incr": 0.5, "chin/chin-height-incr": 0.3},
+    "fair": {"head/head-oval": 0.9, "chin/chin-width-decr": 0.5, "chin/chin-bones-decr": 0.3, "cheek/l-cheek-bones-incr": 0.45, "cheek/r-cheek-bones-incr": 0.45, "nose/nose-volume-decr": 0.35, "nose/nose-scale-horiz-decr": 0.35, "mouth/mouth-upperlip-volume-incr": 0.55, "mouth/mouth-lowerlip-volume-incr": 0.6, "mouth/mouth-cupidsbow-incr": 0.4, "eyes/l-eye-scale-incr": 0.55, "eyes/r-eye-scale-incr": 0.55, "eyes/l-eye-height2-incr": 0.35, "eyes/r-eye-height2-incr": 0.35, "eyebrows/eyebrows-trans-up": 0.35, "neck/neck-scale-horiz-decr": 0.5, "neck/neck-scale-depth-decr": 0.3, "torso/measure-shoulder-dist-decr": 0.5},
     "soft": {"head/head-oval": 0.7, "mouth/mouth-upperlip-volume-incr": 0.3, "mouth/mouth-lowerlip-volume-incr": 0.3},
 }
 # What a face does. `*` stands for both sides, which never do quite the same.
@@ -80,6 +81,8 @@ class Landmarks:
         self.ears = group_weights(body, "ears") > 0.5
         balls = coordinates(eyes.data)
         self.eye = {k: balls[balls[:, 0] * k > 0].mean(0) for k in (1, -1)}
+        side = balls[balls[:, 0] > 0]
+        self.ball = (side[:, 0].max() - side[:, 0].min()) / 2
         low, high = self.co[self.lips].min(0), self.co[self.lips].max(0)
         self.mouth, self.wide = (low + high) / 2, (high[0] - low[0]) / 2
         front = self.skin & (np.abs(self.co[:, 0]) < 0.01) & (self.co[:, 2] > self.mouth[2]) & (self.co[:, 2] < self.eye[1][2])
@@ -180,8 +183,9 @@ def relief(body, marks, years, rough, rng):
     return made
 
 
-def paint(body, marks, grown):
-    """Where skin is red from the sun, dark around the eyes, oily, or shaded by stubble, as attributes of the mesh."""
+def paint(body, marks, grown, kohl=0.0):
+    """Where skin is red from the sun, dark around the eyes, oily, lined with `kohl` or shaded by stubble, as attributes
+    of the mesh."""
     co, nose = marks.co, marks.nose
     near = lambda at, size: np.exp(-(((co - at) / size) ** 2).sum(1))
     sockets = sum(near(marks.eye[k] + [-k * 0.004, -0.012, -0.002], (0.02, 0.03, 0.0125)) for k in (1, -1))
@@ -190,7 +194,9 @@ def paint(body, marks, grown):
     brow = near([0, nose[1] + 0.02, marks.eye[1][2] + 0.045], (0.045, 0.05, 0.018))
     flush = np.clip(0.7 * cheeks + 0.35 * tip + 0.3 * brow + 0.6 * marks.ears, 0, 1)
     oil = np.clip(0.9 * tip + 0.7 * brow + 0.4 * cheeks + near(nose + [0, 0.012, 0.025], (0.009, 0.03, 0.03)), 0, 1)
-    for name, values in (("flush", flush), ("socket", sockets), ("oil", oil), ("lip", marks.lips * 1.0), ("stubble", grown)):
+    # The edges of the lids are where skin all but touches the eye.
+    lids = kohl * sum(smooth(0.0036, 0.0012, np.abs(np.linalg.norm(co - marks.eye[k], axis=1) - marks.ball)) for k in (1, -1)).clip(0, 1)
+    for name, values in (("kohl", lids), ("flush", flush), ("socket", sockets), ("oil", oil), ("lip", marks.lips * 1.0), ("stubble", grown)):
         layer = body.data.attributes.new(name, "FLOAT", "POINT")
         layer.data.foreach_set("value", np.ascontiguousarray(values, np.float32))
 
@@ -245,6 +251,7 @@ def skin_material(name, pictures, dark, relief_image):
     color = blend(math("MULTIPLY", painted("socket"), 0.5), color, (0.6, 0.45, 0.4), "MULTIPLY")
     color = blend(math("MULTIPLY", painted("lip"), 0.62), color, (0.2, 0.088, 0.062))
     color = blend(math("MULTIPLY", painted("stubble"), 0.5), color, (0.34, 0.3, 0.28), "MULTIPLY")
+    color = blend(math("MULTIPLY", painted("kohl"), 0.9), color, (0.012, 0.009, 0.008))
     lines = tree.nodes.new("ShaderNodeTexImage")
     lines.image = relief_image
     parts = tree.nodes.new("ShaderNodeSeparateColor")
@@ -285,8 +292,8 @@ def hair_material(color=(0.016, 0.011, 0.008), grey=0.02):
     return material
 
 
-def strands(body, key, points, material, thick=0.00024):
-    """Hairs that follow the head bone. `points` has (hair, step, xyz) on the body at rest."""
+def strands(body, key, points, material, thick=0.00024, bone="head"):
+    """Hairs that follow a bone. `points` has (hair, step, xyz) on the body at rest."""
     count, steps, _ = points.shape
     curves = bpy.data.hair_curves.new(f"{body.name}.{key}")
     curves.add_curves([steps] * count)
@@ -296,7 +303,7 @@ def strands(body, key, points, material, thick=0.00024):
     curves.materials.append(material)
     made = bpy.data.objects.new(f"{body.name}.{key}", curves)
     bpy.context.scene.collection.objects.link(made)
-    made.parent, made.parent_type, made.parent_bone = body.find_armature(), "BONE", "head"
+    made.parent, made.parent_type, made.parent_bone = body.find_armature(), "BONE", bone
     bpy.context.view_layer.update()
     made.matrix_world = body.matrix_world
     return made
@@ -343,6 +350,8 @@ def beard(body, marks, length, color, grey, rng, count=30000, moustache=True):
     down = np.stack([np.sign(root[:, 0]) * is_lip * 1.4, np.full(count, -0.25), np.full(count, -1.0)], 1)
     way = out * 0.5 + down * 0.7 + lean * 0.22 + rng.normal(0, 0.11, (count, 3))
     way /= np.linalg.norm(way, axis=1)[:, None]
+    # A long beard hangs from the chin; on the cheeks it is trimmed.
+    length = np.minimum(length, 0.05 + (length - 0.05) * np.exp(-(root[:, 0] / 0.034) ** 2))
     long = length * (0.55 + 0.45 * rng.random(count)) * (0.3 + 0.7 * dense) * np.where(is_lip, 0.55, 1)
     curl = np.cross(way, rng.normal(0, 1, (count, 3))) * (long * 0.14)[:, None]
     steps = np.linspace(0, 1, 5)

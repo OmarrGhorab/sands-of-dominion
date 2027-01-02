@@ -154,6 +154,7 @@ test("the catapult breaks the outpost's wall, and the match is saved and continu
   await page.mouse.click(at.x, at.y - 10, { button: "right" });
   // Others come into view meanwhile, so counting them would not do.
   const broken = async () => { const now = new Set((await buildings(page, WALL, 1)).map((wall) => wall.id)); return before.filter((wall) => !now.has(wall.id)).length; };
+  await expect(page.locator(".sod-minimap.is-alarmed .sod-mark.is-danger").first()).toBeAttached({ timeout: 50_000 });
   await expect.poll(broken, { timeout: 50_000 }).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath("siege.png") });
 

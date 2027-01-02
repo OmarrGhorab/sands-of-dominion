@@ -128,7 +128,7 @@ function Editor({ state }: { state: State }): JSX.Element {
     <main class="sod-hud sod-editor">
       <div class="sod-bottom"><ToolOptions state={state} /></div>
       <div class="sod-console" data-tips-above>
-        <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={() => []} onOrder={() => undefined} /></Panel>
+        <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} marks={[]} onOrder={() => undefined} /></Panel>
         <Panel class="sod-center">
           <Tabs label={text.t("editor.tools")} tabs={PAGES.map(({ id, label, icon }) => ({ id, label: text.t(label), icon }))} value={page.value} onChange={(next) => { page.value = next; tool.value = undefined; placement.cancel(); }}><Palette state={state} /></Tabs>
         </Panel>
@@ -168,7 +168,7 @@ export function createEditor(root: HTMLElement, options: EditorOptions): { model
   const goals = signal(options.rules);
   const saving = signal(false);
   const abort = new AbortController();
-  const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR);
+  const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR, () => renderer.aerial);
   const input = new InputController({
     model, renderer, orders, placement, settings: () => settings.value, ordered: () => undefined, closeWindow: () => false,
     actions: { menu: () => { if (tool.peek()) tool.value = undefined; else window.value = "leave"; } },

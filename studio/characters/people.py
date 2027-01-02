@@ -47,7 +47,7 @@ def active(ob):
     bpy.context.view_layer.objects.active = ob
 
 
-def person(name, male=1.0, age=0.5, muscle=0.65, weight=0.5, height=0.55, african=0.2, asian=0.0, face="falcon", mood="calm", skin=("middleage", 0.35), brow=3, hair=0.02, grey=0.02, color=(0.016, 0.011, 0.008), scalp=False):
+def person(name, male=1.0, age=0.5, muscle=0.65, weight=0.5, height=0.55, african=0.2, asian=0.0, face="falcon", mood="calm", skin=("middleage", 0.35), brow=3, hair=0.02, grey=0.02, color=(0.016, 0.011, 0.008), scalp=False, kohl=0.0):
     """Returns (body, rig). `skin` mixes MakeHuman's light and dark skin of an age group, `hair` is the length of the
     beard in metres, `grey` the share of grey hairs, and `scalp` shows more than temples and nape."""
     HumanService, TargetService = service("HumanService"), service("TargetService")
@@ -71,7 +71,7 @@ def person(name, male=1.0, age=0.5, muscle=0.65, weight=0.5, height=0.55, africa
     apply_all_but_armature(body)
     marks, rng = faces.Landmarks(body, extras["eyes"]), faces.dice(name + "hair")
     grown = faces.whiskers(marks, True)[0] * (1.0 if hair else 0.35) * (male > 0.5)
-    faces.paint(body, marks, grown)
+    faces.paint(body, marks, grown, kohl)
     body.data.materials.clear()
     pictures = [HUMAN / f"skins/{skin[0]}_{tone}_{'male' if male > 0.5 else 'female'}_diffuse.png" for tone in ("lightskinned", "darkskinned")]
     body.data.materials.append(faces.skin_material(name, pictures, skin[1], faces.relief(body, marks, np.clip((age - 0.45) / 0.35, 0, 1), 1.0 if male > 0.5 else 0.45, rng)))

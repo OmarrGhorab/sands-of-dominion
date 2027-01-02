@@ -96,6 +96,35 @@ test("leaves the world free, and says only what runs short", async ({ page, open
   await expect(page.getByRole("tab", { name: text.t("panel.goods") })).toHaveAttribute("aria-selected", "true");
 });
 
+test("marks a fight on the map, and leads to it", async ({ page, open, text }) => {
+  await open("screen=hud");
+  const beacon = button(page, text.t("beacon.go", { name: text.t("event.battle") }));
+  // The lumber camp is on fire from the start.
+  await expect(page.locator(".sod-minimap.is-alarmed .sod-mark.is-danger")).toHaveCount(1);
+  await expect(beacon).toHaveCount(0);
+  await page.evaluate((kind) => window.workbench.match.raise(kind, 14, 84), EventKind.underAttack);
+  await expect(page.locator(".sod-mark.is-danger")).toHaveCount(2);
+  await beacon.click();
+  // In sight, the world itself shows it.
+  await expect(beacon).toBeHidden();
+  const { x, y } = await page.evaluate(() => { const { x, y } = window.workbench.stage.camera; return { x, y }; });
+  expect(Math.hypot(x / 1024 - 14, y / 1024 - 84)).toBeLessThan(1);
+});
+
+test("draws the whole map again in other colors", async ({ page, open }) => {
+  await open("screen=hud");
+  /** How much of the lower part of the map has the viewer's first red. */
+  const lower = () => page.locator(".sod-minimap canvas").evaluate((node: HTMLCanvasElement) => {
+    const { data } = node.getContext("2d")!.getImageData(0, node.height * 0.6, node.width, node.height * 0.4);
+    let red = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i]! > 140 && data[i + 1]! < 60 && data[i + 2]! < 60) red++;
+    return red;
+  });
+  await expect.poll(lower).toBeGreaterThan(20);
+  await page.evaluate(() => window.workbench.services.settings.update({ colorblind: true }));
+  await expect.poll(lower).toBeLessThan(5);
+});
+
 test("walks through the bag by keyboard", async ({ page, open, text }) => {
   await open("screen=hud");
   const tab = (key: MessageKey) => page.getByRole("tab", { name: text.t(key), exact: true });

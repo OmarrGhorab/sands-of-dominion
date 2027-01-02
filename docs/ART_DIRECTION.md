@@ -70,6 +70,8 @@ soldier recognizable next to a wall without making doors look wrong.
   expression (`MOODS`) that fits the work, so that an archer squints and a medic is calm. Age shows in creases of the skin.
   Hair, brows and beards are single strands, and none of them goes through what is worn on the head.
 - Panels use `client/public/units`: head and shoulders from the same portrait, in the light of the studio.
+- The rulers (`rulers.py`) are made the same way. Each has one color for the wall behind and one thing on the head that is told
+  apart at the size of a thumbnail: blue headcloth, feather, spectacles, yellow turban, black veil, crowned helmet, crown, rust veil.
 
 ## Orders
 
@@ -95,10 +97,12 @@ flowchart LR
     roster --> bake[bake.py: one mesh, three levels, three pictures]
     clips --> bake
     roster --> headshot[headshot.py: pictures for the panels]
+    face --> rulers[rulers.py: portraits of the rulers]
     bake --> orders[orders.py, things.py: pictures of orders]
   end
   bake --> figures[client/public/figures]
   headshot --> units[client/public/units]
+  rulers --> portraits[client/public/rulers]
   orders --> buttons[client/public/orders]
   glb --> renderer[client/src/renderer]
   sprites --> renderer

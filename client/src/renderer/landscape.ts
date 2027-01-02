@@ -137,6 +137,10 @@ export class Landscape {
     this.gridAmount.value = shown ? 1 : 0;
   }
 
+  owns(object: unknown): boolean {
+    return object === this.land || object === this.water;
+  }
+
   /** Chooses the chunks to draw. */
   cull(visible: (x: number, z: number, radius: number) => boolean): void {
     const land = this.land.geometry.getAttribute("chunk") as InstancedBufferAttribute;
@@ -244,10 +248,10 @@ export class Landscape {
       color.mulAssign(mix(vec3(1), vec3(0.62, 0.55, 0.45), contact.mul(contact).mul(0.9)));
       color.mulAssign(mix(vec3(1), vec3(0.6, 0.56, 0.5), air.wetness.mul(0.8)));
       const overlay = texture(this.overlayMap, p.div(this.ground.size * TILE));
-      color.assign(mix(color, overlay.rgb.mul(overlay.rgb), overlay.a.mul(this.overlayAmount)));
+      color.assign(mix(color, overlay.rgb.mul(overlay.rgb), overlay.a.mul(this.overlayAmount).mul(air.aloft.oneMinus())));
       const tile = p.div(TILE);
       const line = abs(fract(tile.sub(0.5)).sub(0.5)).div(fwidth(tile));
-      color.assign(mix(color, color.mul(0.8), smoothstep(1.1, 0.2, min(line.x, line.y)).mul(this.gridAmount)));
+      color.assign(mix(color, color.mul(0.8), smoothstep(1.1, 0.2, min(line.x, line.y)).mul(this.gridAmount).mul(air.aloft.oneMinus())));
       return vec4(color.mul(this.inside().mul(0.97).add(0.03)), 1);
     })();
 

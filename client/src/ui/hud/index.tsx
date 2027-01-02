@@ -1,5 +1,6 @@
 import { effect, signal } from "@preact/signals";
 import type { JSX } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { directAudio } from "../../audio/director";
 import { ABI_VERSION, Controller } from "../../generated/interface";
 import { chordLabel } from "../../input/bindings";
@@ -8,7 +9,7 @@ import { MatchModel, type PlayerInfo } from "../../input/model";
 import { Orders } from "../../input/orders";
 import { PlacementController } from "../../input/placement";
 import type { SaveKind } from "../../saves/store";
-import { IconButton, Loading, Minimap, MinimapPainter, Panel, usePlayerColor } from "../components";
+import { Icon, IconButton, Loading, Minimap, MinimapPainter, Panel, usePlayerColor } from "../components";
 import { PLAYER_COLORS, NEUTRAL_COLOR } from "../art/heraldry";
 import { mount } from "../mount";
 import { OnlineBanner } from "../screens/online/Banner";
@@ -16,7 +17,8 @@ import { titleName } from "../screens/online/Honours";
 import { BuildingPanel } from "./BuildingPanel";
 import { CATEGORIES, type BuildCategory } from "./BuildMenu";
 import { HudContext, useHud, type Hud, type HudOptions, type PanelName } from "./context";
-import { Notices, PING_MS } from "./notices";
+import { Happenings, onScreen } from "./happenings";
+import { Notices } from "./notices";
 import { DragBox, Goal, Hints, MatchChat, ModeBanner, OverlayLegend, PauseMenu, Performance, Results, Subtitles, Toasts } from "./Overlays";
 import { MatchStatus } from "./MatchStatus";
 import { Bag } from "./Panels";
@@ -37,10 +39,39 @@ function Selection(): JSX.Element | null {
 }
 
 function WorldMap(): JSX.Element {
-  const { model, renderer, notices, input } = useHud();
-  const colorOf = usePlayerColor();
-  const pings = (): { x: number; y: number; age: number }[] => notices.pings.map(({ x, y, at }) => ({ x, y, age: Math.min(1, (performance.now() - at) / PING_MS) }));
-  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={colorOf} pings={pings} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /></Panel>;
+  const { model, renderer, happenings, input } = useHud();
+  return <Panel class="sod-map"><Minimap model={model} renderer={renderer} colorOf={usePlayerColor()} marks={happenings.list.value} onOrder={(x, y, queue) => input.orderTo({ x, y }, queue)} /><Day /></Panel>;
+}
+
+/** Arrows along the edge of the screen to alarms outside of it. */
+function Beacons(): JSX.Element {
+  const { renderer, happenings, localization: text } = useHud();
+  const host = useRef<HTMLDivElement>(null);
+  const alarms = happenings.list.value.filter((mark) => mark.alarm);
+  const places = useRef(alarms);
+  places.current = alarms;
+  const any = alarms.length > 0;
+  useEffect(() => {
+    const nodes = host.current!.children as HTMLCollectionOf<HTMLElement>;
+    let frame = 0;
+    const draw = (): void => {
+      frame = requestAnimationFrame(draw);
+      const corners = renderer.viewBounds();
+      for (const [i, node] of [...nodes].entries()) {
+        const at = onScreen(corners, places.current[i]!);
+        node.hidden = at.x > 0.02 && at.x < 0.98 && at.y > 0.02 && at.y < 0.98;
+        // Where the line from the middle of the screen to the place crosses an oval that stays clear of the corners.
+        const [x, y] = [at.x - 0.5, at.y - 0.5];
+        const reach = 1 / Math.hypot(x / 0.44, y / 0.36);
+        node.style.left = `${50 + x * reach * 100}%`;
+        node.style.top = `${48 + y * reach * 100}%`;
+        node.style.setProperty("--turn", `${Math.atan2(y * innerHeight, x * innerWidth)}rad`);
+      }
+    };
+    if (any) draw();
+    return () => cancelAnimationFrame(frame);
+  }, [renderer, any]);
+  return <div ref={host} class="sod-beacons">{alarms.map(({ id, x, y, icon, tone, title }) => <button key={id} type="button" hidden class={`sod-beacon is-${tone}`} aria-label={text.t("beacon.go", { name: text.t(title) })} onClick={() => renderer.camera.moveTo(x, y)}><Icon name={icon} /></button>)}</div>;
 }
 
 function BagButton(): JSX.Element {
@@ -62,6 +93,7 @@ function Play({ hud }: { hud: Hud }): JSX.Element {
     <main class="sod-hud" onPointerUp={(event) => { const button = (event.target as HTMLElement).closest("button"); if (button && !button.matches(":focus-visible")) requestAnimationFrame(() => button.blur()); }}>
       {panel.value ? <Bag /> : (
         <>
+          <Beacons />
           <div class="sod-start"><WorldMap /><Watching /><Shortages /><Goal /><Hints /></div>
           <div class="sod-top"><OverlayLegend /></div>
           <div class="sod-end"><IconButton icon="menu" label={text.t("menu.title")} keys={chordLabel(settings.signal.value.bindings.menu[0])} showKeys onClick={() => { menu.value = "pause"; }} /><Performance /></div>
@@ -93,9 +125,10 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
   const nameOf = (player: PlayerInfo): string => options.humans?.(player.id)?.name ?? (player.controller === Controller.computer ? text.lord(player.personality) : text.t("lord.player"));
   const titleOf = (player: PlayerInfo): string | undefined => (player.controller === Controller.computer ? text.lordTitle(player.personality) : titleName(text, options.humans?.(player.id)?.look.title ?? ""));
   const notices = new Notices(model, text, audio, nameOf);
+  const happenings = new Happenings(model);
   const orders = new Orders(link, (reason) => notices.refused(reason));
   const placement = new PlacementController(link, renderer, orders);
-  const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR);
+  const painter = new MinimapPainter(model, (seat) => PLAYER_COLORS[seat] ?? NEUTRAL_COLOR, () => renderer.aerial);
   const panel: Hud["panel"] = signal(undefined);
   const menu: Hud["menu"] = signal("closed");
   const showPerformance = signal(false);
@@ -150,7 +183,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       quickLoad: () => void saves?.store.list().then((list) => { if (list.some((entry) => entry.id === "quick")) saves.load("quick"); else notices.add({ group: "save", tone: "info", icon: "load", title: () => text.t("saves.noQuick") }); }),
     },
   });
-  const hud: Hud = { ...options, model, orders, input, placement, notices, panel, menu, showPerformance, buildCategory, saveGame, toggleBag, nameOf, titleOf };
+  const hud: Hud = { ...options, model, orders, input, placement, notices, happenings, panel, menu, showPerformance, buildCategory, saveGame, toggleBag, nameOf, titleOf };
 
   let savedDay = 0;
   const stops = [
@@ -182,6 +215,7 @@ export function createHud(root: HTMLElement, options: HudOptions): HudHandle {
       for (const stop of stops) stop();
       input.dispose();
       placement.cancel();
+      happenings.dispose();
       notices.dispose();
       model.dispose();
     },

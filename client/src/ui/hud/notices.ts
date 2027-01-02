@@ -27,7 +27,7 @@ interface Rule {
   icon: IconName | ((event: GameEvent) => IconName);
   /** Values for `{name}` and friends. */
   params?: (event: GameEvent, text: Localization, name: (player: number) => string) => Record<string, string | number>;
-  /** Worth jumping to with Space, and a ring on the minimap. */
+  /** Worth jumping to with Space. */
   urgent?: boolean;
   /** Shown whichever player the event belongs to. */
   everyone?: boolean;
@@ -41,7 +41,7 @@ const building = (event: GameEvent, text: Localization): Record<string, string> 
 const RULES: Partial<Record<number, Rule>> = {
   [EventKind.underAttack]: { tone: "danger", title: "event.underAttack", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
   [EventKind.wallBreached]: { tone: "danger", title: "event.wallBreached", detail: "event.jump", icon: "alarm", urgent: true, sound: "bell" },
-  [EventKind.fireStarted]: { tone: "danger", title: "event.fire", detail: "event.jump", icon: "building.oil_station", urgent: true, sound: "warning" },
+  [EventKind.fireStarted]: { tone: "danger", title: "event.fire", detail: "event.jump", icon: "fire", urgent: true, sound: "warning" },
   [EventKind.buildingDestroyed]: { tone: "danger", title: "event.buildingLost", detail: "event.jump", icon: (e) => (BUILDINGS[e.a] ? buildingIcon(e.a) : "warning"), params: building, urgent: true },
   [EventKind.buildingCompleted]: { tone: "good", title: "event.buildingDone", icon: (e) => (BUILDINGS[e.a] ? buildingIcon(e.a) : "check"), params: building, skip: (e) => BUILDINGS[e.a]?.drag === true },
   [EventKind.storageFull]: { tone: "warning", title: "event.storageFull", detail: "event.storageFull.info", icon: "storage", sound: "warning" },
@@ -72,7 +72,6 @@ const SHOWN = 4;
 /** Turns engine events into a short, grouped list. Repeats raise a counter instead of stacking up. */
 export class Notices {
   readonly list = signal<readonly Notice[]>([]);
-  readonly pings: { x: number; y: number; at: number }[] = [];
   #nextId = 1;
   #latest: { x: number; y: number } | undefined;
   readonly #stop: () => void;
@@ -91,10 +90,7 @@ export class Notices {
     const rule = RULES[event.kind];
     if (!rule || rule.skip?.(event) || (!rule.everyone && event.player !== this.model.viewer && !this.model.spectating)) return;
     const place = event.x || event.y ? { x: event.x, y: event.y } : undefined;
-    if (rule.urgent && place) {
-      this.#latest = place;
-      this.pings.push({ ...place, at: performance.now() });
-    }
+    if (rule.urgent && place) this.#latest = place;
     const name = (id: number): string => { const player = this.model.players().find((one) => one.id === id); return player ? this.nameOf(player) : ""; };
     const fresh = this.add({
       group: `${event.kind}:${rule.params ? `${event.a}:${event.player}` : ""}`, tone: rule.tone, place, icon: typeof rule.icon === "function" ? rule.icon(event) : rule.icon,
@@ -125,10 +121,8 @@ export class Notices {
     const now = performance.now();
     const list = this.list.peek().filter((notice) => notice.until > now);
     if (list.length !== this.list.peek().length) this.list.value = list;
-    while (this.pings[0] && now - this.pings[0].at > PING_MS) this.pings.shift();
   }
 }
-export const PING_MS = 6000;
 
 const REJECT_KEYS: readonly MessageKey[] = [
   "reject.ok", "reject.unknown", "reject.notYours", "reject.noTarget", "reject.offMap", "reject.terrain", "reject.occupied", "reject.tooExpensive", "reject.limit", "reject.fertile", "reject.shore",

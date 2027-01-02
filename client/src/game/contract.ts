@@ -33,6 +33,8 @@ export interface WorldRenderer {
   readonly stats: RenderStats;
   /** True until the first picture stands and its models have arrived. */
   readonly loading: boolean;
+  /** The latest picture of the whole map from straight above. Undefined until one has been taken, and where nothing draws the land. */
+  readonly aerial: AerialPhoto | undefined;
   update(view: View): void;
   setSelection(units: ReadonlySet<number>, building: number | undefined): void;
   setPlacement(placement: Placement | undefined): void;
@@ -50,6 +52,14 @@ export interface WorldRenderer {
   /** Ground corners of the visible area, for the minimap. */
   viewBounds(): readonly { x: number; y: number }[];
   dispose(): void;
+}
+
+/** North is up and nothing is hidden: whoever shows it covers what the player has not seen. */
+export interface AerialPhoto {
+  /** Square. The same canvas every time. */
+  readonly image: HTMLCanvasElement;
+  /** Higher with every new picture. */
+  readonly version: number;
 }
 
 export interface CameraRig {
