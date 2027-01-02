@@ -63,9 +63,13 @@ test("the camera moves, zooms and turns", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("soldiers are boxed, ordered and march", async ({ page }) => {
+test("soldiers are boxed, ordered and march, and say so", async ({ page }) => {
+  const said: string[] = [];
+  page.on("response", (answer) => { const line = /\/voices\/\w+\.(\w+)\.\d\.mp3$/.exec(answer.url())?.[1]; if (line && answer.ok()) said.push(line); });
   await open(page);
   await ready(page);
+  // Sound starts with the first click, which is in the menu for a player.
+  await page.mouse.click(640, 200);
   const spears = (await army(page)).filter((unit) => unit.y > 85 * TILE && unit.y < 89 * TILE);
   await look(page, 56, 86);
   const points = await Promise.all(spears.map((unit) => screen(page, unit.x, unit.y)));
@@ -76,8 +80,10 @@ test("soldiers are boxed, ordered and march", async ({ page }) => {
   await page.mouse.up();
   const chosen = await page.evaluate(() => [...window.sod.hud.model.selection.value.units]);
   expect(chosen.length).toBeGreaterThan(10);
+  await expect.poll(() => said).toContain("select");
   const goal = await tile(page, 48, 82);
   await page.mouse.click(goal.x, goal.y, { button: "right" });
+  await expect.poll(() => said).toContain("move");
   await page.evaluate(() => window.sod.match.setSpeed(4));
   await expect.poll(async () => {
     const there = (await army(page)).filter((unit) => chosen.includes(unit.id));
