@@ -232,6 +232,11 @@
 .sod-speaker strong { color: var(--sod-action); }
 .sod-subtitles p { padding: 0.15em 0.8em; background: var(--sod-glass); }
 .sod-toasts { position: absolute; z-index: 6; inset-block-end: 1em; inset-inline-start: 1em; display: flex; flex-direction: column; gap: 0.35em; }
+/* Up to this width the order bar reaches below the notices: they move on top of it, however tall it is. */
+@media (max-width: 1800px) {
+  .sod-context { anchor-name: --order-bar; }
+  .sod-toasts { inset-block-end: calc(anchor(--order-bar top, 0.5em) + 0.5em); }
+}
 .sod-bag ~ .sod-toasts { inset-inline-start: 1.4em; inset-block-end: 1.4em; }
 .sod-bag ~ .sod-toasts .sod-toast { inline-size: 18em; }
 .sod-performance { min-inline-size: 15em; padding: 0.7em 0.9em; background: var(--sod-glass); font-size: 0.9375em; }

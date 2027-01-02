@@ -23,6 +23,7 @@ Newest first. The number links to the pull request.
   for victory and defeat. A rain shower and a sandstorm can now be heard, and so can an army on the march.
 - "Order signals" in the sound settings is now "Voices".
 - Fixed: soldiers striking a wall by hand sounded like a hail of boulders, and broken siege engines cried out like people.
+- Fixed: on screens up to 1800 pixels wide, notices covered the left part of the order bar. They move above it now.
 - Fixed: opening the inventory sent the tutorial back to its first hint.
 - Fixed: the results showed 0 enemies defeated, soldiers lost and buildings lost for rivals whose numbers the player cannot
   know. Now there is a dash.

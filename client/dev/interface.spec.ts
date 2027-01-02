@@ -214,6 +214,22 @@ test("selects and commands soldiers with mouse and keyboard", async ({ page, ope
   for (const command of [Command.attackMove, Command.hold]) expect(orders).toContain(command);
 });
 
+test("keeps the order bar free when something is reported", async ({ page, open }) => {
+  await open("screen=hud");
+  const overlap = (): Promise<number> => page.evaluate(() => {
+    const [bar, notices] = [".sod-context", ".sod-toasts"].map((one) => document.querySelector(one)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+    return Math.min(bar.right, notices.right) > Math.max(bar.left, notices.left) ? notices.bottom - bar.top : 0;
+  });
+  await page.evaluate((kind) => { const { hud: { model }, match } = window.workbench; model.select(model.ownArmy().map(({ id }) => id)); match.raise(kind, 14, 84); }, EventKind.underAttack);
+  await expect(page.locator(".sod-toasts .sod-toast")).not.toHaveCount(0);
+  for (const width of [950, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+    await expect.poll(overlap, String(width)).toBeLessThanOrEqual(0);
+  }
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => innerHeight - document.querySelector(".sod-toasts")!.getBoundingClientRect().bottom)).toBeLessThan(20);
+});
+
 test("recruits, sets taxes and closes the gate", async ({ page, open, text }) => {
   await open("screen=hud");
   await page.keyboard.press("F2");
