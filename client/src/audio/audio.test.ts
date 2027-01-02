@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS } from "../campaign/missions";
 import { PERSONALITIES, UNITS } from "../generated/data";
 import { Controller, Diplomacy, EventKind, NEUTRAL, ProjectileKind, Saying, WEATHER } from "../generated/interface";
-import type { GameEvent, PlayerInfo } from "../input/model";
+import type { GameEvent, MatchModel, PlayerInfo } from "../input/model";
 import { en } from "../localization/en";
 import { SPEECH } from "../localization/speech";
 import { HINTS } from "../ui/hud/hints";
 import { moodFor, soundOf } from "./director";
-import { newsOf } from "./heralds";
+import { directSpeech, newsOf } from "./heralds";
 import { pickTrack, PROGRAMS } from "./music";
 import { files, TAKES, type Recorded } from "./samples";
 import { answers, Speaker, spokesman, voiceOf, type Mouth } from "./speech";
@@ -165,6 +165,26 @@ describe("what is said about a match", () => {
     // The Scorpion doesn't announce an attack, and nomads have nothing to say.
     expect([said(1, Saying.march), said(2, Saying.taunt)]).toEqual([undefined, undefined]);
     expect(newsOf({ ...event(EventKind.saying, 0, 1), b: Saying.greetDeceived }, 0, [players[0]!, ruler(1, "architect")])).toBe("architect.greet");
+  });
+  it("keeps quiet until the player can see the world", async () => {
+    vi.useFakeTimers();
+    const said: string[] = [];
+    let loading = true;
+    let tell: (events: readonly GameEvent[]) => void = () => undefined;
+    const model = { spectating: false, viewer: 0, seconds: 30, players: () => players, onEvents: (listener: typeof tell) => { tell = listener; return () => undefined; } } as unknown as MatchModel;
+    const stop = directSpeech({ announce: (id: string) => said.push(id), silence: () => undefined } as unknown as Speaker, model, () => loading);
+    tell([{ ...event(EventKind.saying, 0, 1), b: Saying.greetCrushed }]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(said).toEqual([]);
+    loading = false;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(said).toEqual(["scorpion.greetCrushed"]);
+    // What loads later, with a new building, silences nobody.
+    loading = true;
+    tell([event(EventKind.underAttack, 0)]);
+    expect(said).toEqual(["scorpion.greetCrushed", "narrator.underAttack"]);
+    stop();
+    vi.useRealTimers();
   });
   it("leaves a plea for mercy to the one who begs", () => {
     const plea = (a: number): string | undefined => newsOf({ ...event(EventKind.diplomacyOffer, 0, a), b: Diplomacy.begMercy }, 0, players);

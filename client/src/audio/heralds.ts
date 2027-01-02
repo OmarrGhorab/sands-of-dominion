@@ -15,6 +15,7 @@ const NEWS: Partial<Record<number, SpeechId>> = {
 /** And what everybody hears. */
 const TIDINGS: Partial<Record<number, SpeechId>> = { [EventKind.raid]: "narrator.raid", [EventKind.reckoning]: "narrator.reckoning", [EventKind.drought]: "narrator.drought" };
 const GREETING_MS = 4500;
+const LOOK_MS = 100;
 
 const SAYINGS = Object.keys(Saying) as (keyof typeof Saying)[];
 
@@ -42,23 +43,35 @@ export function newsOf(event: GameEvent, viewer: number, players: readonly Playe
   return (event.kind === EventKind.diplomacyOffer && lineOf(ruler(event.a), "offer")) || NEWS[event.kind];
 }
 
-/** Lets the narrator and the rulers speak about a match. Returns the function that stops them. */
-export function directSpeech(speaker: Speaker, model: MatchModel): () => void {
+/**
+ * Lets the narrator and the rulers speak about a match. Returns the function that stops them. The match is already running
+ * while the world is still loading, so they wait until the player can see who speaks.
+ */
+export function directSpeech(speaker: Speaker, model: MatchModel, loading: () => boolean): () => void {
+  let waiting: SpeechId[] | undefined = [];
+  const say = (id: SpeechId | undefined): void => { if (id) { if (waiting) waiting.push(id); else speaker.announce(id); } };
+  const curtain = setInterval(() => {
+    if (loading()) return;
+    clearInterval(curtain);
+    const lines = waiting ?? [];
+    waiting = undefined;
+    lines.forEach(say);
+  }, LOOK_MS);
   const stop = model.onEvents((events) => {
     if (model.spectating) return;
     // A ruler who is spared for the match gives thanks instead of mourning his realm.
     const thankful = new Set(events.filter(({ kind, b }) => kind === EventKind.saying && b === Saying.thanks).map(({ a }) => a));
-    for (const event of events) if (event.kind !== EventKind.playerDefeated || !thankful.has(event.player)) { const id = newsOf(event, model.viewer, model.players()); if (id) speaker.announce(id); }
+    for (const event of events) if (event.kind !== EventKind.playerDefeated || !thankful.has(event.player)) say(newsOf(event, model.viewer, model.players()));
   });
   // One enemy among the rulers opens the match in person. Not again in a loaded one, and where they remember the engine
   // picks who speaks.
   const greeting = setTimeout(() => {
     if (model.spectating || model.seconds > 20 || model.players().some(({ memory }) => memory !== 0)) return;
-    const id = lineOf(model.players().find((player) => player.alive && model.relationTo(player.id) === "enemy"), "greet");
-    if (id) speaker.announce(id);
+    say(lineOf(model.players().find((player) => player.alive && model.relationTo(player.id) === "enemy"), "greet"));
   }, GREETING_MS);
   return () => {
     clearTimeout(greeting);
+    clearInterval(curtain);
     stop();
     speaker.silence();
   };

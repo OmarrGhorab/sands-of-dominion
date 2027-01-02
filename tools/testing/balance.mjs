@@ -34,7 +34,9 @@ const worth = (unit) => Object.entries(unit.cost).reduce((sum, [good, n]) => sum
 /** One match to its end or to `last`, with the state of the realms every fifth day. */
 async function play(wasm, { lords, map, seed, size, last, mode, feeling }) {
   const config = [size, seed, 0, map, lords.length, 100, 0, mode, ...lords.flatMap(([temper, difficulty], team) => [feeling && team === 0 ? HUMAN : COMPUTER, team, temper, difficulty])];
-  if (feeling && feeling !== "off") config[7] |= Mechanic.grudges, config.push(0, ...lords.slice(1).map(() => FEELINGS[feeling]));
+  if (feeling && feeling !== "off") config[7] |= Mechanic.grudges;
+  // One word of memory for each of them.
+  if (config[7] & Mechanic.grudges) config.push(...lords.map((_, team) => (feeling && team > 0 ? FEELINGS[feeling] : 0)));
   const world = await Simulation.create(wasm, config);
   if (feeling) world.command(0, [Command.autopilot, lords[0][0] + 1, lords[0][1], 0, 0, 0]);
   const book = [];
