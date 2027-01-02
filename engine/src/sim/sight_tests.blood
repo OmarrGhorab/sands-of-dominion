@@ -1,0 +1,8 @@
+namespace sod.sim
+
+test "a sandstorm shortens sight, except from a building" {
+    let w = arena(40)
+    assert w.eyes(10, false) == 10
+    w.weather = WEATHER_SANDSTORM
+    assert w.eyes(10, false) == 7 && w.eyes(5, false) == 4 && w.eyes(10, true) == 10
+}
